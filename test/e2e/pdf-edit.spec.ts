@@ -1,0 +1,357 @@
+import { readFile } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { decodePDFRawStream, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts, rgb } from 'pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { fixturePath, waitForFonts } from './helpers';
+
+test.describe.configure({ timeout: 120_000 });
+
+test('opens a focused editor and virtualizes a 320-page document', async ({ page }) => {
+  const document = await PDFDocument.create();
+  for (let index = 0; index < 320; index++) document.addPage([300, 420]);
+  await page.goto('/pdf/');
+  const input = page.getByLabel('PDF and image files');
+  await expect(input).toBeEnabled();
+  await input.setInputFiles({ name: 'large.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await document.save()) });
+  await page.getByRole('tab', { name: 'Edit', exact: true }).click();
+  const editor = page.getByRole('region', { name: 'PDF editor' });
+  await expect(editor.getByRole('button', { name: 'Done editing' })).toBeVisible();
+  await expect(editor.getByText('1 / 320', { exact: true })).toBeVisible();
+  await expect.poll(() => editor.locator('[data-editor-page]').count()).toBeGreaterThan(0);
+  expect(await editor.locator('[data-editor-page]').count()).toBeLessThan(12);
+  const thumbnails = editor.getByRole('navigation', { name: 'Page thumbnails' });
+  if (!await thumbnails.isVisible()) await editor.getByRole('button', { name: 'Page thumbnails' }).click();
+  await thumbnails.getByRole('button', { name: 'Go to page 3' }).click();
+  await expect(editor.getByText('3 / 320', { exact: true })).toBeVisible();
+  await editor.getByRole('button', { name: 'Done editing' }).click();
+  await expect(page.getByRole('tab', { name: 'Organize' })).toBeVisible();
+});
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const choose = (page: Page, name: string) => button(page, name).click();
+const surface = (page: Page, number = 1) => page.locator(`[data-editor-page="${number}"]`);
+const properties = (page: Page) => page.getByRole('complementary', { name: 'Object and tool properties' });
+
+async function tool(page: Page, group: string, name: string) {
+  await choose(page, `${group} tools`);
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
+async function open(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) {
+  await page.goto('/pdf/');
+  const input = page.getByLabel('PDF and image files');
+  await expect(input).toBeEnabled();
+  await input.setInputFiles(file);
+  await page.getByRole('tab', { name: 'Edit', exact: true }).click();
+  await expect(surface(page)).toBeVisible({ timeout: 30_000 });
+  await expect(button(page, 'Text')).toBeEnabled();
+}
+
+async function gesture(page: Page, target: Locator, points: [number, number][], mobile: boolean, browser: string) {
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  const coordinates = points.map(([x, y]) => ({ x: box.x + box.width * x, y: box.y + box.height * y }));
+  if (mobile && browser === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      for (const [index, point] of coordinates.entries()) {
+        await cdp.send('Input.dispatchTouchEvent', { type: index ? 'touchMove' : 'touchStart', touchPoints: [point] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await cdp.detach();
+    }
+  } else if (mobile) {
+    for (const [index, point] of coordinates.entries()) {
+      await target.dispatchEvent(index ? 'pointermove' : 'pointerdown', {
+        pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, buttons: 1, clientX: point.x, clientY: point.y, bubbles: true,
+      });
+    }
+    const point = coordinates.at(-1)!;
+    await target.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, clientX: point.x, clientY: point.y, bubbles: true });
+    if (points.length === 1) await target.dispatchEvent('click', { button: 0, clientX: point.x, clientY: point.y, bubbles: true });
+  } else {
+    await page.mouse.move(coordinates[0].x, coordinates[0].y);
+    await page.mouse.down();
+    for (const point of coordinates.slice(1)) await page.mouse.move(point.x, point.y, { steps: 4 });
+    await page.mouse.up();
+  }
+}
+
+async function exportPdf(page: Page) {
+  await choose(page, 'Export PDF');
+  const link = page.getByRole('link', { name: 'Save to device' });
+  await expect(link).toBeVisible({ timeout: 45_000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  return new Uint8Array(await readFile((await download.path())!));
+}
+
+async function inspect(bytes: Uint8Array) {
+  const doc = getDocument({ data: bytes.slice(), useSystemFonts: true });
+  try {
+    const pdf = await doc.promise;
+    return await Promise.all(Array.from({ length: pdf.numPages }, async (_, index) => {
+      const page = await pdf.getPage(index + 1);
+      const items = (await page.getTextContent()).items.flatMap(item => 'str' in item ? [item.str] : []);
+      const annotations = await page.getAnnotations();
+      return { text: items.join(' '), annotations };
+    }));
+  } finally {
+    await doc.destroy();
+  }
+}
+
+test('edits and exports text, signatures, marks, shapes and image stamps', async ({ page, isMobile, browserName, context, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const violations = new Set<string>();
+  const wasm = new Set<string>();
+  const verify = (request: Request) => {
+    if (request.url().startsWith('blob:')) return;
+    const url = new URL(request.url());
+    if (url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() ||
+      /mixed\.pdf|Private%20note|transparent\.png/i.test(url.pathname + url.search)) violations.add(url.href);
+    if (url.pathname.endsWith('/embedpdf-3.4.0.wasm')) wasm.add(url.href);
+  };
+  context.on('request', verify);
+  await open(page, fixturePath('pdf/mixed.pdf'));
+  await page.keyboard.press('Control+f');
+  await page.getByRole('searchbox').fill('First page');
+  await page.getByRole('searchbox').press('Enter');
+  await expect(page.getByText('1 match', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('h');
+  await expect(page.getByRole('region', { name: 'PDF pages', exact: true })).toHaveAttribute('data-tool', 'pan');
+  await page.keyboard.press('t');
+  await expect(button(page, 'Text')).toHaveAttribute('aria-pressed', 'true');
+  const canvas = surface(page);
+  await gesture(page, canvas, [[.28, .16]], isMobile, browserName);
+  const text = page.locator('[contenteditable="true"]');
+  await text.fill('Private note');
+  await text.blur();
+  const x = page.getByLabel('X (pt)', { exact: true });
+  await expect(x).toBeVisible();
+  const initial = Number(await x.inputValue());
+  await page.getByRole('region', { name: 'PDF pages', exact: true }).focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(async () => Number(await x.inputValue())).toBeCloseTo(initial + 10, 1);
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => Number(await x.inputValue())).toBeCloseTo(initial, 1);
+  await page.keyboard.press('Control+Shift+z');
+  await expect.poll(async () => Number(await x.inputValue())).toBeCloseTo(initial + 10, 1);
+  await choose(page, 'Duplicate object');
+  await expect.poll(async () => Number(await x.inputValue())).toBeCloseTo(initial + 20, 1);
+  await page.getByRole('region', { name: 'PDF pages', exact: true }).focus();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Escape');
+  await expect(properties(page)).toHaveCount(0);
+
+  await tool(page, 'Insert', 'Signature');
+  await gesture(page, page.getByLabel('Signature drawing pad'), [[.15, .75], [.3, .25], [.4, .62], [.72, .45]], isMobile, browserName);
+  await choose(page, 'Use signature');
+  await expect(page.getByText('Click or tap a page to place the item.')).toBeVisible();
+  await gesture(page, canvas, [[.21, .60]], isMobile, browserName);
+  await expect(page.getByText('Click or tap a page to place the item.')).toBeHidden();
+  await tool(page, 'Insert', 'Signature');
+  await page.getByLabel('Signature method').selectOption('type');
+  await page.getByLabel('Signature text', { exact: true }).fill('Jane Tester');
+  await page.getByLabel('Script font').selectOption('vibes');
+  await choose(page, 'Save signature');
+  await expect(page.getByText('Saved only in this browser.')).toBeVisible();
+  await choose(page, 'Use saved signature 1');
+  await expect(page.getByText('Click or tap a page to place the item.')).toBeVisible();
+  await gesture(page, canvas, [[.78, .40]], isMobile, browserName);
+  await expect(page.getByText('Click or tap a page to place the item.')).toBeHidden();
+  await tool(page, 'Insert', 'Signature');
+  await expect(button(page, 'Use saved signature 1')).toBeVisible();
+  await choose(page, 'Delete saved signature 1');
+  await expect(button(page, 'Use saved signature 1')).toHaveCount(0);
+
+  await tool(page, 'Annotate', 'Highlight');
+  await gesture(page, canvas, [[.125, .35], [.50, .35]], isMobile, browserName);
+  await tool(page, 'Annotate', 'Freehand draw');
+  await gesture(page, canvas, [[.09, .43], [.13, .49], [.19, .51]], isMobile, browserName);
+  await tool(page, 'Shapes', 'Rectangle');
+  await gesture(page, canvas, [[.22, .69], [.57, .76]], isMobile, browserName);
+  await tool(page, 'Shapes', 'Arrow');
+  await gesture(page, canvas, [[.52, .72], [.73, .80]], isMobile, browserName);
+  await tool(page, 'Insert', 'Image');
+  await page.getByLabel('Stamp image').setInputFiles(fixturePath('transparent.png'));
+  await expect(page.getByText('Click or tap a page to place the item.')).toBeVisible();
+  await gesture(page, canvas, [[.68, .54]], isMobile, browserName);
+  await expect(page.getByText('Click or tap a page to place the item.')).toBeHidden();
+  await tool(page, 'Insert', 'Checkmark stamp');
+  await choose(page, 'Place stamp');
+  await expect(page.getByText('Click or tap a page to place the item.')).toBeVisible();
+  await gesture(page, canvas, [[.84, .62]], isMobile, browserName);
+  await expect(page.getByText('Click or tap a page to place the item.')).toBeHidden();
+
+  await choose(page, 'Export options');
+  await page.getByLabel('Keep annotations editable').check();
+  await page.keyboard.press('Escape');
+  const bytes = await exportPdf(page);
+  const [first] = await inspect(bytes);
+  expect(first.text).toContain('First page');
+  expect(first.annotations.map(annotation => annotation.subtype)).toEqual(expect.arrayContaining([
+    'FreeText', 'Highlight', 'Ink', 'Square', 'Line', 'Stamp',
+  ]));
+  expect(first.annotations.filter(annotation => annotation.subtype === 'Stamp')).toHaveLength(4);
+  const addedText = first.annotations.find(annotation => annotation.subtype === 'FreeText');
+  expect(addedText?.contentsObj.str).toBe('Private note');
+  expect(addedText?.rect[0]).toBeCloseTo(initial + 10, 0);
+  await choose(page, 'Done editing');
+  await choose(page, 'Rotate right');
+  const organizedBytes = await exportPdf(page);
+  const organized = await inspect(organizedBytes);
+  expect(organized[0].text).toContain('Private note');
+  expect(organized[0].text).toContain('Jane Tester');
+  expect(organized[0].annotations.some(annotation => annotation.subtype === 'FreeText')).toBe(false);
+  expect(organized[0].annotations.filter(annotation => annotation.subtype === 'Link')).toHaveLength(2);
+  expect((await PDFDocument.load(organizedBytes)).catalog.has(PDFName.of('Outlines'))).toBe(true);
+  expect([...wasm]).toEqual([`${origin}/workers/pdf/embedpdf-3.4.0.wasm`]);
+  expect([...violations]).toEqual([]);
+});
+
+test('fills on-page AcroForm fields and downloads them with and without flattening', async ({ page }) => {
+  const doc = await PDFDocument.create();
+  const paper = doc.addPage([300, 390]);
+  const fields = doc.getForm();
+  fields.createTextField('Name').addToPage(paper, { x: 54, y: 300, width: 150, height: 24 });
+  fields.createCheckBox('Yes').addToPage(paper, { x: 54, y: 250, width: 26, height: 26 });
+  const radio = fields.createRadioGroup('Direction');
+  radio.addOptionToPage('North', paper, { x: 54, y: 200, width: 26, height: 26 });
+  radio.addOptionToPage('South', paper, { x: 54, y: 153, width: 26, height: 26 });
+  const dropdown = fields.createDropdown('Level');
+  dropdown.addOptions(['One', 'Two']);
+  dropdown.addToPage(paper, { x: 54, y: 100, width: 150, height: 26 });
+  await open(page, { name: 'fields.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) });
+  await choose(page, 'Forms');
+  const input = page.getByRole('textbox', { name: 'Name', exact: true });
+  await input.fill('On-device form');
+  await input.blur();
+  await page.getByRole('checkbox', { name: 'Yes' }).check();
+  await page.getByRole('radio', { name: /Direction.*South/ }).check();
+  await page.getByRole('combobox', { name: 'Level' }).selectOption({ label: 'Two' });
+  const interactive = (await PDFDocument.load(await exportPdf(page))).getForm();
+  expect(interactive.getTextField('Name').getText()).toBe('On-device form');
+  expect(interactive.getCheckBox('Yes').isChecked()).toBe(true);
+  expect(interactive.getRadioGroup('Direction').getSelected()).toBe('South');
+  expect(interactive.getDropdown('Level').getSelected()).toEqual(['Two']);
+  await page.getByLabel('Make fields non-editable').check();
+  const bytes = await exportPdf(page);
+  expect((await PDFDocument.load(bytes)).getForm().getFields()).toHaveLength(0);
+  expect((await inspect(bytes))[0].text).toContain('On-device form');
+});
+
+test('permanently removes redacted content and hidden PDF copies', async ({ page, isMobile, browserName }) => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const secret = 'FILEKIT-DISTINCT-SECRET';
+  const [first, second] = [doc.addPage([300, 400]), doc.addPage([300, 400])];
+  first.drawText(secret, { x: 42, y: 313, font, size: 16 });
+  first.drawText('Unmarked on the edited page', { x: 42, y: 120, font, size: 13 });
+  first.drawRectangle({ x: 43, y: 292, width: 48, height: 16, color: rgb(1, 0, 0) });
+  first.drawImage(await doc.embedPng(await readFile(fixturePath('transparent.png'))), { x: 50, y: 296, width: 28, height: 14 });
+  second.drawText('Unedited text stays selectable', { x: 36, y: 315, font, size: 14 });
+  doc.setTitle(secret);
+  await doc.attach(new TextEncoder().encode(secret), 'hidden-original.txt', { mimeType: 'text/plain' });
+  const marker = doc.context.register(doc.context.flateStream(`% ${secret}\n`, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 10, 10] }));
+  const metadata = doc.context.register(doc.context.flateStream(secret, { Type: 'Metadata', Subtype: 'XML' }));
+  const used = doc.context.register(doc.context.flateStream('0 0 4 4 re f', {
+    Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 10, 10], Metadata: metadata,
+  }));
+  const resources = second.node.Resources()!;
+  resources.set(PDFName.of('XObject'), doc.context.obj({ Hidden: marker, Keep: used }));
+  second.node.addContentStream(doc.context.register(doc.context.flateStream('/Keep Do')));
+  const tree = doc.context.register(doc.context.obj({ Type: 'StructTreeRoot', K: { Type: 'StructElem', ActualText: PDFString.of(secret) } }));
+  doc.catalog.set(PDFName.of('StructTreeRoot'), tree);
+  const outline = doc.context.obj({ Type: 'Outlines' });
+  const outlineRef = doc.context.register(outline);
+  const hiddenBookmark = doc.context.obj({ Title: PDFString.of(secret), Parent: outlineRef, Dest: [first.ref, 'Fit'] });
+  const visibleBookmark = doc.context.obj({
+    Title: PDFString.of('Unedited bookmark'), Parent: outlineRef, Dest: [second.ref, 'Fit'],
+  });
+  const hiddenRef = doc.context.register(hiddenBookmark);
+  const visibleRef = doc.context.register(visibleBookmark);
+  hiddenBookmark.set(PDFName.of('Next'), visibleRef);
+  visibleBookmark.set(PDFName.of('Prev'), hiddenRef);
+  outline.set(PDFName.of('First'), hiddenRef);
+  outline.set(PDFName.of('Last'), visibleRef);
+  doc.catalog.set(PDFName.of('Outlines'), outlineRef);
+  const originalBytes = await doc.save({ useObjectStreams: false });
+  const imageData = (stream: PDFRawStream) => Buffer.from(decodePDFRawStream(stream).decode()).toString('base64');
+  const originalImages = (await PDFDocument.load(originalBytes)).context.enumerateIndirectObjects().flatMap(([, object]) =>
+    object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype')) === PDFName.of('Image') ? [imageData(object)] : []);
+  expect(originalImages.length).toBeGreaterThan(0);
+  await open(page, { name: 'security.pdf', mimeType: 'application/pdf', buffer: Buffer.from(originalBytes) });
+  await choose(page, 'Done editing');
+  await choose(page, 'Duplicate');
+  await page.getByRole('tab', { name: 'Edit', exact: true }).click();
+  await choose(page, 'Redact');
+  await gesture(page, surface(page), [[.04, .13], [.90, .32]], isMobile, browserName);
+  await choose(page, 'Export PDF');
+  await expect(page.getByRole('region', { name: 'PDF editor' }).getByRole('alert')).toContainText('Apply or remove the marked redactions');
+  await choose(page, 'Apply redactions');
+  const confirm = page.getByRole('dialog', { name: 'Apply redactions?' });
+  await expect(confirm).toContainText('permanently removes content');
+  await confirm.getByRole('button', { name: 'Confirm redactions' }).click();
+  const bytes = await exportPdf(page);
+  const pages = await inspect(bytes);
+  expect(pages[0].text).toContain('Unmarked on the edited page');
+  expect(pages[1].text).toContain('Unmarked on the edited page');
+  expect(pages.every(item => !item.text.includes(secret))).toBe(true);
+  expect(pages[2].text).toContain('Unedited text stays selectable');
+  const output = await PDFDocument.load(bytes, { updateMetadata: false });
+  expect(output.catalog.has(PDFName.of('Names'))).toBe(false);
+  expect(output.catalog.has(PDFName.of('StructTreeRoot'))).toBe(false);
+  expect(output.getTitle()).toBeUndefined();
+  const firstBookmark = output.catalog.lookup(PDFName.of('Outlines'), PDFDict).lookup(PDFName.of('First'), PDFDict);
+  const title = firstBookmark.lookup(PDFName.of('Title'));
+  expect(title instanceof PDFString || title instanceof PDFHexString ? title.decodeText() : '').toBe('Unedited bookmark');
+  expect(firstBookmark.has(PDFName.of('Next'))).toBe(false);
+  for (const [, object] of output.context.enumerateIndirectObjects()) {
+    expect(object.toString()).not.toContain(secret);
+    if (object instanceof PDFRawStream) {
+      if (object.dict.get(PDFName.of('Subtype')) === PDFName.of('Image')) {
+        expect(originalImages).not.toContain(imageData(object));
+        continue;
+      }
+      const stream = new TextDecoder().decode(decodePDFRawStream(object).decode());
+      expect(stream).not.toContain(secret);
+    }
+  }
+  await choose(page, 'Done editing');
+  await choose(page, 'Rotate right');
+  const organized = await inspect(await exportPdf(page));
+  expect(organized.every(item => !item.text.includes(secret))).toBe(true);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`PDF editor is accessible in ${colorScheme} mode`, async ({ page }, info) => {
+    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Desktop and mobile Chromium screenshots');
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open(page, fixturePath('pdf/mixed.pdf'));
+    await choose(page, 'Text');
+    const paper = surface(page);
+    await paper.click({ position: { x: 60, y: 62 } });
+    const text = page.locator('[contenteditable="true"]');
+    await text.fill('Reviewed on this device');
+    await text.blur();
+    await expect(properties(page).getByText('X (pt)', { exact: true })).toBeVisible();
+    await waitForFonts(page);
+    const original = page.viewportSize()!;
+    for (const width of info.project.name === 'android-chromium' ? [360] : [360, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: original.height });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize(original);
+    const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
+    expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
+    await expect(paper).toBeVisible();
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const screenshot = `pdf-edit-${colorScheme}.png`;
+    const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
+    await page.screenshot({ path: info.outputPath(screenshot), ...capture });
+    if (process.platform === 'linux') await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
+  });
+}

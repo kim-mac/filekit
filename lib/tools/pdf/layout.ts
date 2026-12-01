@@ -1,3 +1,5 @@
+import type { Box } from './overlay';
+
 export interface PageSize {
   width: number;
   height: number;
@@ -25,16 +27,36 @@ export function imagePlacement(imageWidth: number, imageHeight: number, { size, 
   return { width, height, imageWidth: imageWidth * scale, imageHeight: imageHeight * scale };
 }
 
+export function mapImageMask(mask: Box, size: PageSize, from: ImageLayout, to: ImageLayout): Box | undefined {
+  const area = (layout: ImageLayout) => {
+    const { width, height, imageWidth, imageHeight } = imagePlacement(size.width, size.height, layout);
+    return { x: (width - imageWidth) / 2, y: (height - imageHeight) / 2, width: imageWidth, height: imageHeight };
+  };
+  const source = area(from);
+  const target = area(to);
+  const x = Math.max(source.x, mask.x);
+  const y = Math.max(source.y, mask.y);
+  const right = Math.min(source.x + source.width, mask.x + mask.width);
+  const top = Math.min(source.y + source.height, mask.y + mask.height);
+  if (right <= x || top <= y) return undefined;
+  const scaleX = target.width / source.width;
+  const scaleY = target.height / source.height;
+  return {
+    x: target.x + (x - source.x) * scaleX, y: target.y + (y - source.y) * scaleY,
+    width: (right - x) * scaleX, height: (top - y) * scaleY,
+  };
+}
+
 export function rotatedSize({ width, height }: PageSize, rotation: number): PageSize {
   return rotation % 180 === 0 ? { width, height } : { width: height, height: width };
 }
 
-export function pixelDimensions({ width, height }: PageSize, dpi: number, mobile: boolean) {
+export function pixelDimensions({ width, height }: PageSize, dpi: number, mobile: boolean, fitToLimit = mobile) {
   const cap = mobile ? mobileRasterPixels : desktopRasterPixels;
   const requested = dpi / 72;
   const limit = Math.min(Math.sqrt(cap / (width * height)), (mobile ? 8192 : 16380) / Math.max(width, height));
-  const scale = mobile ? Math.min(requested, limit) : requested;
-  if (!Number.isFinite(scale) || scale <= 0 || (!mobile && requested > limit)) {
+  const scale = fitToLimit ? Math.min(requested, limit) : requested;
+  if (!Number.isFinite(scale) || scale <= 0 || (!fitToLimit && requested > limit)) {
     throw new Error('This page is too large at the selected DPI. Choose a lower DPI.');
   }
   const limited = scale < requested;

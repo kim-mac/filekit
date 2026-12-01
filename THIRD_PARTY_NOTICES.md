@@ -35,12 +35,17 @@ FileKit distributes the 344,799-byte checkpoint without changes. The worker veri
 
 | Component | License and attribution |
 | --- | --- |
+| [EmbedPDF 3.4.0](https://github.com/embedpdf/embed-pdf-viewer) | Apache-2.0, Copyright 2026 CloudPDF LTD. Applies to the `@embedpdf/react`, `@embedpdf/engine`, `@embedpdf/engine-runtime-wasm32`, and resolved `@embedpdf/core*`, `@embedpdf/engine*`, `@embedpdf/plugin-*`, and `@embedpdf/web` packages. Exact package versions and integrity hashes are recorded in `package-lock.json`. [Distributed license](/licenses/pdf/EmbedPDF-Apache-2.0.txt). |
+| [EmbedPDF Runtime and PDFium](https://github.com/embedpdf/runtime) | CloudPDF Runtime additions are Apache-2.0. PDFium-derived parts retain the PDFium Authors’ BSD-3-Clause terms. FileKit serves the pinned runtime package’s worker and WASM files from its own origin. [Runtime and PDFium licenses](licenses/pdf/EmbedPDF-runtime-LICENSE.txt), [upstream notice](licenses/pdf/EmbedPDF-runtime-upstream-NOTICE.txt), [distribution notice](/licenses/pdf/EmbedPDF-runtime-NOTICE.md). |
+| [@embedpdf/default-fallback-fonts 1.0.1](https://www.npmjs.com/package/@embedpdf/default-fallback-fonts) | Apache-2.0. Noto Sans Hebrew © 2012 Google Inc. and Noto Naskh Arabic © 2014 Google Inc. [Font license](/licenses/pdf/EmbedPDF-Noto-Apache-2.0.txt), [notice](/licenses/pdf/EmbedPDF-Noto-NOTICE.md). |
 | [PDF.js 6.5.438](https://github.com/mozilla/pdf.js) | Apache-2.0, Mozilla and PDF.js contributors. The bundled CMaps, Foxit and Liberation fonts, color profiles, and WASM decoders ship with their upstream notices in the corresponding `/workers/pdf/` directories. |
 | [pdf-lib 1.17.1](https://github.com/Hopding/pdf-lib) | MIT, Copyright (c) 2019 Andrew Dillon. Its standard-fonts and UPNG modules also ship under the MIT license. |
 | [QPDF 12.2.0](https://github.com/qpdf/qpdf/tree/v12.2.0) | Apache-2.0, Jay Berkenbilt and contributors. [License](licenses/pdf/QPDF-Apache-2.0.txt) and [third-party notices](licenses/pdf/QPDF-NOTICE.md). |
 | [@neslinesli93/qpdf-wasm 0.3.1](https://github.com/neslinesli93/qpdf-wasm) | ISC, Copyright (c) 2026 Tommaso Pifferi. This wrapper loads QPDF on first encrypted input. |
 
 The deployed [licenses page](/about/licenses/) links to the complete license texts. See [PDF fixture provenance](test/fixtures/pdf/SOURCES.md).
+
+The PDF editor serves [Lato](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/lato), [Crimson Text](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/crimsontext), [IBM Plex Mono](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/ibmplexmono), [Pacifico](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/pacifico), and [Great Vibes](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/greatvibes) from the same origin. The original TrueType files and [their SIL Open Font License 1.1 notices](licenses/pdf-fonts) are bundled. [@pdf-lib/fontkit 1.1.1](https://github.com/Hopding/fontkit) provides font embedding and subsetting. [MIT license](licenses/pdf/Fontkit-MIT.txt)
 
 ## Interface font
 

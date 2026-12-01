@@ -81,11 +81,28 @@ await copyFile(require.resolve('@imagemagick/magick-wasm/magick.wasm'), `${outdi
 const pdf = dirname(require.resolve('pdfjs-dist/package.json'));
 const pdfAssets = resolve(outdir, 'pdf');
 const pdfLicenses = resolve('public/licenses/pdf');
+const pdfFontLicenses = resolve('public/licenses/pdf-fonts');
 const qpdfDist = dirname(require.resolve('@neslinesli93/qpdf-wasm'));
 await mkdir(pdfAssets, { recursive: true });
 await mkdir(pdfLicenses, { recursive: true });
+await mkdir(pdfFontLicenses, { recursive: true });
+await cp(resolve('licenses/pdf-fonts'), pdfFontLicenses, { recursive: true });
 await copyFile(resolve(pdf, 'legacy/build/pdf.worker.min.mjs'), resolve(pdfAssets, 'pdf.worker.min.mjs'));
 await copyFile(resolve(qpdfDist, 'qpdf.wasm'), resolve(pdfAssets, 'qpdf.wasm'));
+const embedWasm = require.resolve('@embedpdf/engine-runtime-wasm32/embedpdf.wasm');
+const embedRuntime = dirname(dirname(embedWasm));
+const embedFonts = dirname(require.resolve('@embedpdf/default-fallback-fonts/package.json'));
+await Promise.all([
+  copyFile(embedWasm, resolve(pdfAssets, 'embedpdf-3.4.0.wasm')),
+  ...['embedpdf-worker.js', 'encoder-worker.js'].map(worker =>
+    copyFile(require.resolve(`@embedpdf/engine/workers/${worker}`), resolve(pdfAssets, worker))),
+  copyFile(resolve(embedRuntime, 'LICENSE'), resolve(pdfLicenses, 'EmbedPDF-Apache-2.0.txt')),
+  copyFile(resolve(embedRuntime, 'NOTICE.md'), resolve(pdfLicenses, 'EmbedPDF-runtime-NOTICE.md')),
+  copyFile(resolve('licenses/pdf/EmbedPDF-runtime-LICENSE.txt'), resolve(pdfLicenses, 'EmbedPDF-runtime-LICENSE.txt')),
+  copyFile(resolve('licenses/pdf/EmbedPDF-runtime-upstream-NOTICE.txt'), resolve(pdfLicenses, 'EmbedPDF-runtime-upstream-NOTICE.txt')),
+  copyFile(resolve(embedFonts, 'licenses/Noto-Apache-2.0.txt'), resolve(pdfLicenses, 'EmbedPDF-Noto-Apache-2.0.txt')),
+  copyFile(resolve(embedFonts, 'NOTICE.md'), resolve(pdfLicenses, 'EmbedPDF-Noto-NOTICE.md')),
+]);
 await Promise.all(['cmaps', 'iccs', 'standard_fonts', 'wasm'].map(directory =>
   cp(resolve(pdf, directory), resolve(pdfAssets, directory), { recursive: true })));
 await Promise.all([
@@ -93,6 +110,7 @@ await Promise.all([
   ['pdf-lib-MIT.txt', require.resolve('pdf-lib/LICENSE.md')],
   ['pdf-lib-standard-fonts-MIT.txt', require.resolve('@pdf-lib/standard-fonts/LICENSE.md')],
   ['pdf-lib-upng-MIT.txt', require.resolve('@pdf-lib/upng/LICENSE')],
+  ['pdf-lib-fontkit-MIT.txt', resolve('licenses/pdf/Fontkit-MIT.txt')],
   ['qpdf-wasm-ISC.txt', resolve(qpdfDist, '../LICENSE')],
   ['QPDF-Apache-2.0.txt', resolve('licenses/pdf/QPDF-Apache-2.0.txt')],
   ['QPDF-NOTICE.md', resolve('licenses/pdf/QPDF-NOTICE.md')],

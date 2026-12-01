@@ -1,4 +1,4 @@
-import { Combine, Copy, FileImage, FilePlus2, Files, ImagePlus, PanelsTopLeft, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
+import { Combine, Copy, FileImage, FilePlus2, Files, ImagePlus, PanelsTopLeft, Pencil, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Select } from '../../../components/ui/select';
@@ -268,8 +268,17 @@ const raster: PdfTool<RasterOptions> = {
   },
 };
 
+const editPdf: PdfTool<null> = {
+  id: 'edit', name: 'Edit', category: 'pdf', icon: Pencil, actionLabel: false,
+  defaultOptions: null,
+  parseOptions: () => null,
+  OptionsPanel: () => null,
+  async apply(state) { return state; },
+};
+
 export const pdfTools = new CategoryRegistry<PdfToolState, PdfToolContext>('pdf');
 pdfTools.register(organize);
+pdfTools.register(editPdf);
 pdfTools.register(merge);
 pdfTools.register(split);
 pdfTools.register(images);

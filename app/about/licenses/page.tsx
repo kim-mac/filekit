@@ -44,10 +44,19 @@ export default function LicensesPage() {
         </ul>
         <h2>PDF tools</h2>
         <ul>
+          <li><a href="/licenses/pdf/EmbedPDF-Apache-2.0.txt">EmbedPDF 3.4.0 viewer, engine and plugins · Apache-2.0</a></li>
+          <li><a href="/licenses/pdf/EmbedPDF-runtime-LICENSE.txt">EmbedPDF Runtime and PDFium · Apache-2.0 and BSD-3-Clause</a></li>
+          <li><a href="/licenses/pdf/EmbedPDF-runtime-upstream-NOTICE.txt">EmbedPDF Runtime attribution</a></li>
+          <li><a href="/licenses/pdf/EmbedPDF-Noto-Apache-2.0.txt">Noto Hebrew and Arabic fallback fonts · Apache-2.0</a> · <a href="/licenses/pdf/EmbedPDF-Noto-NOTICE.md">Noto attribution</a></li>
           <li><a href="/licenses/pdf/PDF.js-Apache-2.0.txt">PDF.js · Apache-2.0</a></li>
           <li><a href="/licenses/pdf/pdf-lib-MIT.txt">pdf-lib · MIT</a></li>
           <li><a href="/licenses/pdf/pdf-lib-standard-fonts-MIT.txt">pdf-lib standard fonts module · MIT</a></li>
           <li><a href="/licenses/pdf/pdf-lib-upng-MIT.txt">pdf-lib UPNG module · MIT</a></li>
+          <li><a href="/licenses/pdf/pdf-lib-fontkit-MIT.txt">pdf-lib fontkit · MIT</a></li>
+          {[
+            ['Lato', 'lato'], ['Crimson Text', 'crimsontext'], ['IBM Plex Mono', 'ibmplexmono'],
+            ['Pacifico', 'pacifico'], ['Great Vibes', 'greatvibes'],
+          ].map(([font, file]) => <li key={file}><a href={`/licenses/pdf-fonts/${file}-OFL.txt`}>{font} · SIL Open Font License 1.1</a></li>)}
           <li><a href="/licenses/pdf/QPDF-Apache-2.0.txt">QPDF · Apache-2.0</a></li>
           <li><a href="/licenses/pdf/QPDF-NOTICE.md">QPDF third-party notices</a></li>
           <li><a href="/licenses/pdf/qpdf-wasm-ISC.txt">QPDF WASM wrapper · ISC</a></li>

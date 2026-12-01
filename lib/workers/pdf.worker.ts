@@ -31,6 +31,14 @@ expose({
     return render.preview(page, source, edge, mobile);
   }),
   size: (page, source, mobile) => serial(async () => (await getRenderer()).size(page, source, mobile)),
+  prepareImage: (blob, removeBackground) => serial(async () => (await import('./pdf/editor-image')).prepareImage(blob, removeBackground)),
+  sanitizeEditorPdf: (blob, pages) => serial(async () => (await import('./pdf/write')).sanitizeEditorPdf(blob, pages)),
   retain: ids => serial(async () => { await (await renderer)?.retain(ids); }),
-  export: (request, report) => reportUntilDone(report, () => exportPdf(request, report, getRenderer)),
+  export: (request, report, processPdf) => reportUntilDone(report, async () => {
+    try {
+      return await exportPdf(request, report, getRenderer, processPdf);
+    } finally {
+      (processPdf as typeof processPdf & { [releaseProxy]?: () => void })?.[releaseProxy]?.();
+    }
+  }),
 } satisfies PdfWorkerApi);

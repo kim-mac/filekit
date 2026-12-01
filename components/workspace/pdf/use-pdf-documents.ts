@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { activeCommands, createEditStack, recordEdit, type EditStack } from '../../../lib/core/edit-stack';
 import { originalBaseName } from '../../../lib/core/file-name';
 import type { ToolProgress } from '../../../lib/core/contracts';
-import { imagePage, pdfPages, replayPages, type PageOperation, type PageRef } from '../../../lib/tools/pdf/pages';
+import { editorPages, imagePage, pdfPages, replayPages, type PageOperation, type PageRef } from '../../../lib/tools/pdf/pages';
 import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import type { IntakeResult, PdfDetails } from '../../../lib/workers/pdf/types';
 
@@ -22,6 +22,10 @@ export interface PdfEntry {
 export const documentBaseName = (entry: PdfEntry) => entry.baseName ?? originalBaseName(entry.stack.original.name, 'document');
 export const documentName = (entry: PdfEntry) => entry.baseName ? `${entry.baseName}.pdf` : entry.stack.original.name;
 export const documentPages = (entry: PdfEntry) => replayPages(entry.initial, activeCommands(entry.stack));
+export function documentPrimary(entry: PdfEntry) {
+  const latest = activeCommands(entry.stack).findLast(command => (command.options as PageOperation).kind === 'editor');
+  return (latest?.options as Extract<PageOperation, { kind: 'editor' }> | undefined)?.source ?? entry.primary;
+}
 const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 
 const openError = (kind: PdfEntry['kind'], error: unknown) => error instanceof Error && kind === 'pdf' ? error.message
@@ -107,6 +111,7 @@ export function usePdfDocuments(mobile: boolean) {
     function retain(pages: readonly PageRef[]) {
       for (const page of pages) {
         if (page.kind !== 'blank') retained.add(page.source);
+        if (page.kind === 'pdf' && page.lineage?.kind === 'image') retained.add(page.lineage.source);
       }
     }
     for (const entry of entries) {
@@ -116,7 +121,7 @@ export function usePdfDocuments(mobile: boolean) {
       retain(entry.initial);
       for (const command of entry.stack.commands) {
         const operation = command.options as PageOperation;
-        if (operation.kind === 'insert') retain(operation.pages);
+        if (operation.kind === 'insert' || operation.kind === 'editor') retain(operation.pages);
       }
     }
     let removed = false;
@@ -138,6 +143,7 @@ export function usePdfDocuments(mobile: boolean) {
     const source = page.kind === 'blank' ? undefined : sources.current.get(page.source)?.blob;
     return client.size(page, source, mobile);
   }, [client, mobile]);
+  const prepareImage = useCallback((blob: Blob, removeBackground: boolean) => client.prepareImage(blob, removeBackground), [client]);
 
   function addFiles(files: readonly File[]) {
     if (!files.length) return;
@@ -218,6 +224,12 @@ export function usePdfDocuments(mobile: boolean) {
       ? { ...entry, stack: recordEdit(entry.stack, { toolId, options: operation }) } : entry));
   }
 
+  function checkpoint(entry: PdfEntry, pages: readonly PageRef[], blob: Blob, forms: boolean) {
+    const source = crypto.randomUUID();
+    sources.current.set(source, { blob, size: blob.size, pages: pages.length, forms, encrypted: false });
+    edit(entry.id, { kind: 'editor', source, pages: editorPages(source, pages) }, 'edit');
+  }
+
   function addDocument(name: string, initial: readonly PageRef[], primary?: string) {
     const id = crypto.randomUUID();
     const original = new File([], `${name}.pdf`, { type: 'application/pdf' });
@@ -231,6 +243,6 @@ export function usePdfDocuments(mobile: boolean) {
 
   return {
     entries, selected, work, lockedFile, passwordError, unlocking, canRender, sources: sources.current,
-    addFiles, select, closePassword, unlock, remove, move, edit, addDocument, setEntry, render, size,
+    addFiles, select, closePassword, unlock, remove, move, edit, checkpoint, addDocument, setEntry, render, size, prepareImage,
   };
 }

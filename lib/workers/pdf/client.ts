@@ -1,6 +1,6 @@
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
 import type { PageRef } from '../../tools/pdf/pages';
-import type { ExportRequest, IntakeResult, PdfWorkerApi, ReportPdfProgress } from './types';
+import type { ExportRequest, IntakeResult, PdfWorkerApi, ProcessPdf, ReportPdfProgress } from './types';
 
 export class PdfWorkerClient {
   private worker?: Worker;
@@ -44,12 +44,20 @@ export class PdfWorkerClient {
     return this.call(worker => worker.size(page, source, mobile));
   }
 
+  prepareImage(blob: Blob, removeBackground: boolean) {
+    return this.call(worker => worker.prepareImage(blob, removeBackground));
+  }
+
+  sanitizeEditorPdf(blob: Blob, pages: readonly number[]) {
+    return this.call(worker => worker.sanitizeEditorPdf(blob, pages));
+  }
+
   retain(ids: string[]) {
     if (this.remote) void this.call(worker => worker.retain(ids)).catch(() => {});
   }
 
-  export(request: ExportRequest, report: ReportPdfProgress) {
-    return this.call(worker => worker.export(request, proxy(report)));
+  export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf) {
+    return this.call(worker => worker.export(request, proxy(report), processPdf && proxy(processPdf)));
   }
 
   stop(error: Error = new DOMException('PDF processing canceled.', 'AbortError')) {
