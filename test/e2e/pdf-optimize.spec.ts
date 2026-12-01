@@ -64,6 +64,7 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   expect(bytes.length).toBeLessThan(100_000);
   expect(bytes.subarray(0, 1000).includes('/Linearized')).toBe(true);
   await expect(sizeResult(page)).toHaveText(/MB → .+% smaller/);
+  await expect(sizeResult(page)).not.toContainText('100% smaller');
   await capture(page, info, 'compress');
   await action(page, 'Undo');
   await expect(saveLink(page)).toHaveCount(0);
@@ -80,7 +81,7 @@ test('Protect and Unlock use a local password and keep protected exports encrypt
     assets.add(url.pathname);
     const invalid = url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
       !(url.pathname === '/pdf/' || /^\/(?:_next|workers|fonts)\//.test(url.pathname)) ||
-      /mixed\.pdf|fixture-only-passphrase|bad-password/i.test(decodeURI(url.href));
+      /(?:mixed|form)\.pdf|fixture-only-passphrase|bad-password/i.test(decodeURI(url.href));
     if (invalid) violations.add(url.href);
     return invalid;
   }

@@ -542,7 +542,10 @@ export function PdfWorkspace() {
           <div className="export-content">
             {ready && selected ? <>
               <p className="output-summary">{documentBaseName(selected)}.pdf</p>
-              <p className="section-note">{pageCount(pages.length)} · {protectedPdf ? formatBytes(protectedPdf.size) : `≈ ${formatBytes(bytes)} estimated`}</p>
+              <p className="section-note">{pageCount(pages.length)}
+                {!(download?.pdf && download.document === activeId) &&
+                  ` · ${protectedPdf ? formatBytes(protectedPdf.size) : `≈ ${formatBytes(bytes)} estimated`}`}
+              </p>
               <label className="pdf-checkbox">
                 <input type="checkbox" checked={strip} disabled={locked || encrypted} onChange={event => {
                   setStrip(event.target.checked);

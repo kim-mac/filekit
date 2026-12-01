@@ -14,7 +14,11 @@ import { pdfPasswordMaxBytes, type PdfPermissions } from './security';
 const presets = { light: 'Light · Best quality', balanced: 'Balanced · Recommended', strong: 'Strong · Smallest', custom: 'Custom' };
 
 export function compressionSummary(before: number, after: number) {
-  return `${formatBytes(before)} → ${formatBytes(after)}${after < before ? `, ${Math.round(100 * (before - after) / before)}% smaller` : ''}`;
+  const sizes = `${formatBytes(before)} → ${formatBytes(after)}`;
+  if (after >= before) return sizes;
+  const savings = 100 * (before - after) / before;
+  const percent = savings >= 99.95 ? '>99.9' : savings < .05 ? '<0.1' : Number(savings.toFixed(1));
+  return `${sizes}, ${percent}% smaller`;
 }
 
 export const compressTool: PdfTool<CompressionOptions> = {
