@@ -101,6 +101,188 @@ async function inspect(bytes: Uint8Array) {
   }
 }
 
+async function typeOnForm(page: Page) {
+  await choose(page, 'Forms');
+  await expect(page.getByText('This PDF has no fillable fields. You can still type on it.')).toBeVisible();
+  await choose(page, 'Type on form');
+  await expect(button(page, 'Toggle checkbox 1')).toBeVisible();
+}
+
+test('fills flat form spots, toggles marks, and exports on-page text even with editable annotations', async ({
+  page, isMobile, browserName, context, baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const violations = new Set<string>();
+  context.on('request', request => {
+    if (request.url().startsWith('blob:')) return;
+    const url = new URL(request.url());
+    if (url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() ||
+      /flat-vector|Avery/i.test(url.pathname + url.search)) violations.add(url.href);
+  });
+  await open(page, fixturePath('pdf/flat-vector.pdf'));
+  await typeOnForm(page);
+  await choose(page, 'Type in box 1');
+  const text = page.getByRole('textbox', { name: 'PDF text entry' });
+  const overflow = 'Too much text\n'.repeat(25).trim();
+  await text.fill(overflow);
+  await text.press('Escape');
+  await expect(page.getByRole('region', { name: 'PDF editor' }).getByRole('alert')).toContainText('This entry is too long for this space.');
+  await expect(text).toHaveValue(overflow);
+  await text.fill('Avery Reed');
+  await text.press('Tab');
+  await expect(text).toBeFocused();
+  await text.fill('Second entry');
+  await text.press('Escape');
+  await expect(text).toHaveCount(0);
+
+  const checkbox = button(page, 'Toggle checkbox 1');
+  const radio = button(page, 'Toggle radio circle 1');
+  await checkbox.click();
+  await expect(checkbox).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Undo');
+  await expect(checkbox).toHaveAttribute('aria-pressed', 'false');
+  await choose(page, 'Redo');
+  await expect(checkbox).toHaveAttribute('aria-pressed', 'true');
+  await radio.click();
+  await expect(radio).toHaveAttribute('aria-pressed', 'true');
+  await radio.click();
+  await expect(radio).toHaveAttribute('aria-pressed', 'false');
+  await radio.click();
+  await expect(radio).toHaveAttribute('aria-pressed', 'true');
+
+  await choose(page, 'Type on line 1');
+  await text.fill('Avery R.');
+  await text.press('Escape');
+  await gesture(page, surface(page), [[.55, .71]], isMobile, browserName);
+  await text.fill('Free placement');
+  await text.press('Enter');
+  await text.press('E');
+  await text.press('Escape');
+
+  await choose(page, 'Done editing');
+  await expect(page.getByRole('tab', { name: 'Organize' })).toBeVisible();
+  await choose(page, 'Rotate right');
+  await page.getByRole('tab', { name: 'Edit', exact: true }).click();
+  await expect(button(page, 'Forms')).toBeEnabled();
+  await typeOnForm(page);
+  await expect(checkbox).toHaveAttribute('aria-pressed', 'true');
+  await expect(radio).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Export options');
+  await page.getByText('Keep annotations editable', { exact: true }).click();
+  await page.keyboard.press('Escape');
+  const result = await exportPdf(page);
+  const task = getDocument({ data: result, useSystemFonts: true });
+  try {
+    const pdf = await task.promise;
+    const paper = await pdf.getPage(1);
+    expect(paper.rotate).toBe(90);
+    const items = (await paper.getTextContent()).items.filter(item => 'str' in item);
+    const input = items.find(item => item.str === 'Avery Reed')!;
+    const line = items.find(item => item.str === 'Avery R.')!;
+    expect(input?.transform[4]).toBeCloseTo(107, 1);
+    expect(480 - input.transform[5]).toBeCloseTo(107, 1);
+    expect(480 - line.transform[5]).toBeCloseTo(288, 1);
+    expect(items.map(item => item.str)).toEqual(expect.arrayContaining(['Second entry', 'Free placement', 'E']));
+    expect(await paper.getAnnotations()).toEqual([]);
+  } finally {
+    await task.destroy();
+  }
+  expect([...violations]).toEqual([]);
+});
+
+test('grows new text boxes and matches the navbar and workspace edges', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop viewport widths');
+  await open(page, fixturePath('pdf/flat-vector.pdf'));
+  const editor = page.getByRole('region', { name: 'PDF editor' });
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const nav = (await page.locator('.site-header').boundingBox())!;
+    const panel = (await editor.boundingBox())!;
+    expect(Math.abs(nav.x - panel.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(nav.x + nav.width - panel.x - panel.width)).toBeLessThanOrEqual(1);
+  }
+  await choose(page, 'Text');
+  await surface(page).click({ position: { x: 90, y: 76 } });
+  const box = page.getByRole('textbox', { name: 'PDF text entry' });
+  await box.fill('Hi');
+  const small = (await box.boundingBox())!;
+  await box.fill('This entry grows with its content');
+  expect((await box.boundingBox())!.width).toBeGreaterThan(small.width * 2);
+  await box.fill('An entry wraps onto the next line when it reaches the page margin. '.repeat(5));
+  const large = (await box.boundingBox())!;
+  expect(large.height).toBeGreaterThan(small.height * 2);
+  const paper = (await surface(page).boundingBox())!;
+  expect(large.x + large.width).toBeLessThan(paper.x + paper.width);
+  await box.press('Escape');
+  await choose(page, 'Done editing');
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const workspace = (await page.locator('main.workspace').boundingBox())!;
+    const nav = (await page.locator('.site-header').boundingBox())!;
+    expect(Math.abs(workspace.x - nav.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(workspace.x + workspace.width - nav.x - nav.width)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('fills mixed AcroForms, shows signature targets, and flattens appearances', async ({ page }) => {
+  await open(page, fixturePath('pdf/form-mixed.pdf'));
+  await choose(page, 'Forms');
+  const applicant = page.getByRole('textbox', { name: 'Applicant', exact: true });
+  await applicant.fill('Avery Reed');
+  await applicant.blur();
+  const notes = page.getByRole('textbox', { name: 'Notes', exact: true });
+  await expect(notes).toHaveValue('Existing notes');
+  await notes.fill('First line\nSecond line');
+  await notes.blur();
+  await page.getByRole('checkbox', { name: 'Volunteer', exact: true }).check();
+  await page.getByRole('radio', { name: 'Schedule: Evening', exact: true }).check();
+  await page.getByRole('combobox', { name: 'Plot', exact: true }).selectOption({ label: 'South' });
+  await expect(page.getByRole('listbox', { name: 'Days', exact: true })).toBeVisible();
+  await choose(page, 'Sign here: Approval');
+  await page.getByLabel('Signature method').selectOption('type');
+  await page.getByLabel('Signature text').fill('Avery Reed');
+  await choose(page, 'Use signature');
+  await expect(page.getByText('Signature placed in the field.')).toBeVisible();
+  await choose(page, 'Next page');
+  const rotated = page.getByRole('textbox', { name: 'Rotated', exact: true });
+  await rotated.fill('Rotated value');
+  await rotated.blur();
+  const bytes = await exportPdf(page);
+  const form = (await PDFDocument.load(bytes)).getForm();
+  expect(form.getTextField('Applicant').getText()).toBe('Avery Reed');
+  expect(form.getTextField('Notes').getText()).toBe('First line\nSecond line');
+  expect(form.getCheckBox('Volunteer').isChecked()).toBe(true);
+  expect(form.getRadioGroup('Schedule').getSelected()).toBe('Evening');
+  expect(form.getDropdown('Plot').getSelected()).toEqual(['South']);
+  expect(form.getTextField('Rotated').getText()).toBe('Rotated value');
+  expect(form.getSignature('Approval').acroField.getWidgets()[0].getAppearances()?.normal).toBeDefined();
+  await choose(page, 'Export options');
+  await page.getByText('Make fields non-editable', { exact: true }).last().click();
+  await page.keyboard.press('Escape');
+  const flattened = await exportPdf(page);
+  const [first, second] = await inspect(flattened);
+  expect(first.text).toContain('Avery Reed');
+  expect(first.text).toContain('South');
+  expect(first.annotations.filter(item => item.subtype === 'Widget')).toEqual([]);
+  expect(second.text).toContain('Rotated value');
+});
+
+test('recovers orphan widgets and offers the XFA fallback', async ({ page }) => {
+  await open(page, fixturePath('pdf/form-widget-only.pdf'));
+  await choose(page, 'Forms');
+  const orphan = page.getByRole('textbox', { name: 'Recovered', exact: true });
+  await expect(orphan).toHaveValue('Existing');
+  await orphan.fill('Repaired value');
+  await orphan.blur();
+  const bytes = await exportPdf(page);
+  expect((await PDFDocument.load(bytes)).getForm().getTextField('Recovered').getText()).toBe('Repaired value');
+  await open(page, fixturePath('pdf/form-xfa.pdf'));
+  await choose(page, 'Forms');
+  await expect(page.getByText("This form uses Adobe XFA, which browsers can't fill. Use 'Type on form' to add text instead.")).toBeVisible();
+  await choose(page, 'Type on form');
+  await expect(page.getByText('Click a marker or anywhere on the page.', { exact: false })).toBeVisible();
+});
+
 test('edits and exports text, signatures, marks, shapes and image stamps', async ({ page, isMobile, browserName, context, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   const violations = new Set<string>();
@@ -125,7 +307,7 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   await expect(button(page, 'Text')).toHaveAttribute('aria-pressed', 'true');
   const canvas = surface(page);
   await gesture(page, canvas, [[.28, .16]], isMobile, browserName);
-  const text = page.locator('[contenteditable="true"]');
+  const text = page.getByRole('textbox', { name: 'PDF text entry' });
   await text.fill('Private note');
   await text.blur();
   const x = page.getByLabel('X (pt)', { exact: true });
@@ -211,7 +393,7 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   expect([...violations]).toEqual([]);
 });
 
-test('fills on-page AcroForm fields and downloads them with and without flattening', async ({ page }) => {
+test('fills on-page AcroForm fields and downloads them with and without flattening', async ({ page, isMobile }) => {
   const doc = await PDFDocument.create();
   const paper = doc.addPage([300, 390]);
   const fields = doc.getForm();
@@ -225,6 +407,13 @@ test('fills on-page AcroForm fields and downloads them with and without flatteni
   dropdown.addToPage(paper, { x: 54, y: 100, width: 150, height: 26 });
   await open(page, { name: 'fields.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) });
   await choose(page, 'Forms');
+  if (isMobile) {
+    await expect(button(page, 'Expand properties')).toBeVisible();
+    await choose(page, 'Expand properties');
+    const stage = (await page.getByRole('region', { name: 'PDF pages' }).boundingBox())!;
+    const sheet = (await properties(page).boundingBox())!;
+    expect(stage.y + stage.height).toBeLessThanOrEqual(sheet.y + 1);
+  }
   const input = page.getByRole('textbox', { name: 'Name', exact: true });
   await input.fill('On-device form');
   await input.blur();
@@ -326,6 +515,28 @@ test('permanently removes redacted content and hidden PDF copies', async ({ page
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`Type on form markers are accessible in ${colorScheme} mode`, async ({ page }, info) => {
+    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Desktop and mobile Chromium screenshots');
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open(page, fixturePath('pdf/flat-vector.pdf'));
+    await typeOnForm(page);
+    await choose(page, 'Type in box 1');
+    const text = page.getByRole('textbox', { name: 'PDF text entry' });
+    await text.fill('Avery Reed');
+    await text.press('Escape');
+    await choose(page, 'Toggle checkbox 1');
+    await expect(button(page, 'Toggle checkbox 1')).toHaveAttribute('aria-pressed', 'true');
+    await waitForFonts(page);
+    const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
+    expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const screenshot = `pdf-type-on-form-${colorScheme}.png`;
+    const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
+    await page.screenshot({ path: info.outputPath(screenshot), ...capture });
+    if (process.platform === 'linux') await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
+  });
+
   test(`PDF editor is accessible in ${colorScheme} mode`, async ({ page }, info) => {
     test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Desktop and mobile Chromium screenshots');
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
@@ -333,7 +544,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await choose(page, 'Text');
     const paper = surface(page);
     await paper.click({ position: { x: 60, y: 62 } });
-    const text = page.locator('[contenteditable="true"]');
+    const text = page.getByRole('textbox', { name: 'PDF text entry' });
     await text.fill('Reviewed on this device');
     await text.blur();
     await expect(properties(page).getByText('X (pt)', { exact: true })).toBeVisible();

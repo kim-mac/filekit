@@ -280,7 +280,7 @@ export function PdfWorkspace() {
     clearOutput();
     setExporting({ id: entry.id, progress: exportStart });
     try {
-      const needsFlatten = !options?.raster && !editableHighlights && final.some(page => page.kind === 'pdf' && page.lineage !== undefined);
+      const needsFlatten = !options?.raster && final.some(page => page.kind === 'pdf' && page.lineage !== undefined);
       const result = await exporter.export({
         baseName: documentBaseName(entry) + (options?.suffix ?? ''), sources: input,
         primary, strip, initial: entry.initial, commands: activeCommands(entry.stack), groups,
@@ -293,7 +293,7 @@ export function PdfWorkspace() {
         const { createPdfEditorEngine, flattenEditorAnnotations } = await import('../../../lib/tools/pdf/embed-engine');
         if (exportToken.current !== token) throw new DOMException('Export canceled.', 'AbortError');
         flattenEngine ??= createPdfEditorEngine();
-        return flattenEditorAnnotations(blob, flattenEngine);
+        return flattenEditorAnnotations(blob, flattenEngine, editableHighlights);
       } : undefined);
       if (exportToken.current !== token) return;
       setDownload({ ...result, document: entry.id, direct, pdf: !options });

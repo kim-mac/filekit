@@ -10,7 +10,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import styles from './embed-editor.module.css';
 
 export type InsertTool = 'image' | 'signature' | 'check' | 'cross' | 'date';
-type Panel = InsertTool | 'forms' | 'redact';
+export type EditorPanel = InsertTool | 'forms' | 'type-on-form' | 'redact';
+type Panel = EditorPanel;
 
 export function IconButton({ label, icon: Icon, showLabel, className = '', ...props }: ComponentProps<typeof Button> & {
   label: string; icon: LucideIcon; showLabel?: boolean;
@@ -97,7 +98,7 @@ export function EditorToolBar({ tool, panel, disabled, find, activate, search }:
     <IconButton label="Redact" showLabel icon={Ban} disabled={disabled}
       aria-pressed={tool === 'redact' || panel === 'redact'} onClick={() => activate('redact', 'redact')} />
     <IconButton label="Forms" showLabel icon={TextCursorInput} disabled={disabled}
-      aria-pressed={panel === 'forms'} onClick={() => activate('pointer', 'forms')} />
+      aria-pressed={panel === 'forms' || panel === 'type-on-form'} onClick={() => activate('pointer', 'forms')} />
     <IconButton label="Search" showLabel icon={Search} aria-keyshortcuts="Control+F Meta+F" disabled={disabled}
       aria-expanded={find} onClick={search} />
   </div>;

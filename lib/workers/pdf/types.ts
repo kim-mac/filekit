@@ -1,4 +1,5 @@
 import type { EditCommand, ToolProgress } from '../../core/contracts';
+import type { FormSpot } from '../../tools/pdf/form-spots';
 import type { PageSize } from '../../tools/pdf/layout';
 import type { Matrix } from '../../tools/pdf/overlay';
 import type { PageRef } from '../../tools/pdf/pages';
@@ -57,6 +58,8 @@ export interface PdfWorkerApi {
   size(ref: PageRef, blob: Blob | undefined, mobile: boolean): Promise<PageSize>;
   prepareImage(blob: Blob, removeBackground: boolean): Promise<{ image: Blob; size: PageSize }>;
   sanitizeEditorPdf(blob: Blob, pages: readonly number[]): Promise<Blob>;
+  setFormSpotSource(blob: Blob): Promise<void>;
+  formSpots(index: number): Promise<FormSpot[]>;
   retain(ids: string[]): Promise<void>;
   export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<ExportResult>;
 }
