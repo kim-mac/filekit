@@ -202,6 +202,9 @@
     border-radius: 12px 12px 0 0;
     box-shadow: 0 -5px 20px rgb(0 0 0 / .12);
   }
+  .body[data-forms-panel='true'] { flex-direction: column; }
+  .body[data-forms-panel='true'] .viewport { min-height: 0; }
+  .body[data-forms-panel='true'] .properties { position: relative; inset: auto; }
   .propertiesHeader { position: sticky; top: 0; z-index: 1; background: var(--surface); padding-block: 0; }
   .expandProperties { display: inline-flex; }
   .properties[data-expanded='false'] .propertiesContent { display: none; }

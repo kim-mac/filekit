@@ -108,7 +108,8 @@ export function EditorProperties({
 }) {
   const annotation = useAnnotation();
   const style = useAnnotationProperties(selected ? undefined : activeTool);
-  const [expanded, setExpanded] = useState(Boolean((panel && panel !== 'type-on-form') || selected));
+  const [expanded, setExpanded] = useState(() => panel === 'forms'
+    ? fields === 0 : Boolean((panel && panel !== 'type-on-form') || selected));
   const change = (field: string, value: unknown) => {
     if (selected) update({ [field]: value } as AnnotationPatch);
     else annotation.tools.updateDefaults(activeTool, { [field]: value });

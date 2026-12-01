@@ -498,7 +498,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       <IconButton label="Next match" icon={ChevronRight} disabled={!searchState.hitCount} onClick={() => search.nextHit()} />
       <IconButton label="Close search" icon={X} onClick={() => { setFind(false); search.clear(); viewport.current?.focus(); }} />
     </form>}
-    <div className={styles.body}>
+    <div className={styles.body} data-forms-panel={panel === 'forms' && fillable > 0}>
       {rail && <ThumbnailRail current={current} jump={index => {
         stage.goToPage(index, { behavior: 'instant' });
         if (mobile) setRail(false);

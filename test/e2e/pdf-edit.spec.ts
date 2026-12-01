@@ -393,7 +393,7 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   expect([...violations]).toEqual([]);
 });
 
-test('fills on-page AcroForm fields and downloads them with and without flattening', async ({ page }) => {
+test('fills on-page AcroForm fields and downloads them with and without flattening', async ({ page, isMobile }) => {
   const doc = await PDFDocument.create();
   const paper = doc.addPage([300, 390]);
   const fields = doc.getForm();
@@ -407,6 +407,13 @@ test('fills on-page AcroForm fields and downloads them with and without flatteni
   dropdown.addToPage(paper, { x: 54, y: 100, width: 150, height: 26 });
   await open(page, { name: 'fields.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) });
   await choose(page, 'Forms');
+  if (isMobile) {
+    await expect(button(page, 'Expand properties')).toBeVisible();
+    await choose(page, 'Expand properties');
+    const stage = (await page.getByRole('region', { name: 'PDF pages' }).boundingBox())!;
+    const sheet = (await properties(page).boundingBox())!;
+    expect(stage.y + stage.height).toBeLessThanOrEqual(sheet.y + 1);
+  }
   const input = page.getByRole('textbox', { name: 'Name', exact: true });
   await input.fill('On-device form');
   await input.blur();
