@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, useMemo } from 'react';
 import type { Category, EditCommand, ToolDefinition } from './contracts';
 
 type RegisteredTool<State, Context> = ToolDefinition<State, unknown, State, Context>;
@@ -18,8 +18,10 @@ export class CategoryRegistry<State, Context = undefined> {
 
     this.tools.set(tool.id, {
       ...tool,
-      OptionsPanel: ({ value, context, onChange, onApply }) =>
-        createElement(tool.OptionsPanel, { value: tool.parseOptions(value), context, onChange, onApply }),
+      OptionsPanel({ value, context, onChange, onApply }) {
+        const options = useMemo(() => tool.parseOptions(value), [value]);
+        return createElement(tool.OptionsPanel, { value: options, context, onChange, onApply });
+      },
       ...(tool.getApplyError ? {
         getApplyError: (options, context) => tool.getApplyError!(tool.parseOptions(options), context),
       } : {}),

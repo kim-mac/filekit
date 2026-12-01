@@ -84,7 +84,7 @@ export function FocusedPdfEditor(props: EditorProps) {
     const primary = documentPrimary(entry);
     const source = primary ? sources.get(primary) : undefined;
     const hasAllPages = source?.pages === pages.length && pages.every((page, index) => page.kind === 'pdf' && page.source === primary &&
-      page.index === index && page.rotation === 0 && !page.objects?.length && !page.fields);
+      page.index === index && page.rotation === 0 && !page.objects?.length && !page.fields && !page.stamps?.length);
     let live = true;
     async function prepare() {
       if (hasAllPages && source) return source.blob;

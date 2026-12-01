@@ -1,12 +1,15 @@
 import type { EditCommand } from '../../core/contracts';
+import { isDocumentOperation, type DocumentOperation } from './document-operations';
 import { defaultImageLayout, type ImageLayout, type PageSize } from './layout';
 import type { FormValue, Overlay } from './overlay';
+import type { Stamp, StampOperation } from './stamps';
 
 interface PageBase {
   readonly id: string;
   readonly rotation: number;
   readonly objects?: readonly Overlay[];
   readonly fields?: Readonly<Record<string, FormValue>>;
+  readonly stamps?: readonly Stamp[];
 }
 
 export type PageLineage =
@@ -29,6 +32,7 @@ export type PageOperation =
   | { kind: 'overlay'; id: string; objects: readonly Overlay[] }
   | { kind: 'form'; id: string; name: string; value: FormValue }
   | { kind: 'layout'; ids: string[]; layout: ImageLayout };
+export type PdfPageOperation = PageOperation | StampOperation;
 
 export const rotationDegrees = (rotation: number) => (rotation % 360 + 360) % 360;
 
@@ -58,7 +62,16 @@ export function editorPages(source: string, pages: readonly PageRef[]): PageRef[
   }));
 }
 
-export function applyPageOperation(pages: readonly PageRef[], operation: PageOperation): PageRef[] {
+export function applyPageOperation(pages: readonly PageRef[], operation: PdfPageOperation): PageRef[] {
+  if (operation.kind === 'stamps') {
+    const stamps = new Map(operation.entries.map(({ id, stamp }) => [id, stamp]));
+    return pages.map(page => {
+      const stamp = stamps.get(page.id);
+      if (!stamp && !page.stamps?.some(item => item.kind === operation.stampKind)) return page;
+      const remaining = (page.stamps ?? []).filter(item => item.kind !== operation.stampKind);
+      return { ...page, stamps: stamp ? [...remaining, stamp] : remaining };
+    });
+  }
   if (operation.kind === 'editor') return operation.pages;
   if (operation.kind === 'overlay') {
     return pages.map(page => page.id === operation.id ? { ...page, objects: operation.objects } : page);
@@ -100,5 +113,11 @@ export function applyPageOperation(pages: readonly PageRef[], operation: PageOpe
 }
 
 export function replayPages(pages: readonly PageRef[], commands: readonly EditCommand[]): readonly PageRef[] {
-  return commands.reduce((current, command) => applyPageOperation(current, command.options as PageOperation), pages);
+  return commands.reduce((current, command) => {
+    if (isDocumentOperation(command)) {
+      const operation = command.options as DocumentOperation;
+      return operation.kind === 'unlock' ? operation.pages ?? current : current;
+    }
+    return applyPageOperation(current, command.options as PdfPageOperation);
+  }, pages);
 }

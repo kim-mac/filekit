@@ -96,6 +96,12 @@ export class PdfRenderer {
   private image?: { id: string; size: PageSize; preview: ImageData };
   private readonly canRender = hasWorkerCanvas();
 
+  async discard(id: string) {
+    const document = this.documents.get(id);
+    this.documents.delete(id);
+    await document?.task.destroy();
+  }
+
   async retain(ids: string[]) {
     const retained = new Set(ids);
     if (this.image && !retained.has(this.image.id)) this.image = undefined;

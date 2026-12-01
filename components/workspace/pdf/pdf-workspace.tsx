@@ -9,8 +9,13 @@ import { activeCommands, redo, undo } from '../../../lib/core/edit-stack';
 import { isMemoryError } from '../../../lib/core/processing-error';
 import { formatBytes } from '../../../lib/tools/image/size-estimate';
 import { pdfTools, type OrganizeAction, type PdfToolContext } from '../../../lib/tools/pdf';
+import type { CompressionOptions } from '../../../lib/tools/pdf/compression';
+import { documentOptions, isDocumentOperation, type DocumentOperation, type SecurityRequest } from '../../../lib/tools/pdf/document-operations';
+import { compressionSummary } from '../../../lib/tools/pdf/document-tools';
+import { emptyPdfMetadata, type PdfMetadata } from '../../../lib/tools/pdf/metadata';
 import { hasRedactions, redactionWarning } from '../../../lib/tools/pdf/overlay';
-import { pageRenderKey, type PageOperation, type PageRef } from '../../../lib/tools/pdf/pages';
+import { pageRenderKey, type PageRef, type PdfPageOperation } from '../../../lib/tools/pdf/pages';
+import type { DraftStamp } from '../../../lib/tools/pdf/stamps';
 import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import type { ExportResult, RasterOptions } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
@@ -37,9 +42,18 @@ const emptyPages: readonly PageRef[] = [];
 const pageCount = (count: number) => `${count} ${count === 1 ? 'page' : 'pages'}`;
 const exportStart = { message: 'Preparing export', step: 1, totalSteps: 2 };
 const uniquePages = (pages: readonly PageRef[]) => pages.map(page => ({ ...page, id: crypto.randomUUID() }));
+const encryptedTools = ['unlock'];
 
 interface Selection { document: string; ids: Set<string>; anchor: string; focus: string }
-interface Download extends ExportResult { document: string; direct: boolean; pdf: boolean }
+interface Download extends ExportResult { document: string; direct: boolean; pdf: boolean; originalBytes: number }
+interface ExportOptions {
+  groups?: number[][];
+  archive?: boolean;
+  suffix?: string;
+  raster?: RasterOptions;
+  compression?: CompressionOptions;
+  security?: SecurityRequest;
+}
 
 export function PdfWorkspace() {
   const [device, setDevice] = useState<'desktop' | 'mobile'>();
@@ -57,6 +71,8 @@ export function PdfWorkspace() {
   const [editableHighlights, setEditableHighlights] = useState(false);
   const [flattenFields, setFlattenFields] = useState(false);
   const [activeTool, setActiveTool] = useState('organize');
+  const [draftStamp, setDraftStamp] = useState<DraftStamp>();
+  const [readMetadata, setReadMetadata] = useState<{ primary: Blob; value?: PdfMetadata; failed?: boolean }>();
   const toolCard = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'grid' | 'single'>('grid');
   const [multi, setMulti] = useState(false);
@@ -71,10 +87,16 @@ export function PdfWorkspace() {
   const ready = selected?.status === 'ready';
   const locked = Boolean(exporting);
   const activeId = selected?.id;
+  const commands = selected ? activeCommands(selected.stack) : [];
+  const saved = documentOptions(commands);
+  const primary = selected ? documentPrimary(selected) : undefined;
+  const primaryBlob = primary ? sources.get(primary)?.blob : undefined;
+  const protectedPdf = saved.protectedPdf;
+  const encrypted = Boolean(protectedPdf || selected?.status === 'locked');
   const openFiles = useMemo(() => entries.filter(entry => entry.status === 'ready').map(entry => {
     const pages = documentPages(entry);
     return { id: entry.id, name: documentName(entry), image: pages.every(page => page.kind === 'image'),
-      primary: documentPrimary(entry), pages };
+      primary: documentPrimary(entry), pages, protected: Boolean(documentOptions(activeCommands(entry.stack)).protectedPdf) };
   }), [entries]);
   const pages = openFiles.find(file => file.id === activeId)?.pages ?? emptyPages;
   const first = pages[0]?.id;
@@ -84,9 +106,7 @@ export function PdfWorkspace() {
   const pageIndex = Math.max(0, pages.findIndex(page => page.id === (selectionHere?.focus ?? first)));
   const currentView = selectionHere ? view : 'grid';
   const { canRender } = documents;
-  const editing = activeTool === 'edit' && ready;
-  const context = ready && activeId
-    ? { activeId, pages, selected: chosenPages, documents: openFiles, mobile, canRender } satisfies PdfToolContext : undefined;
+  const editing = activeTool === 'edit' && ready && !encrypted;
   const primarySources = new Set(pages.flatMap(page => page.kind === 'blank' ? [] : [page.source]));
   const containsEncrypted = [...primarySources].some(source => sources.get(source)?.encrypted);
   const containsForms = [...primarySources].some(source => sources.get(source)?.forms);
@@ -94,7 +114,29 @@ export function PdfWorkspace() {
   const containsEditorPages = pages.some(page => page.kind === 'pdf' && page.lineage !== undefined);
   const appliedRedactions = pages.some(page => hasRedactions(page.objects));
   const bytes = estimateBytes(pages, sources);
+  const originalBytes = selected?.stack.original.size || bytes;
+  const metadata = saved.metadata !== undefined ? saved.metadata : !primaryBlob ? emptyPdfMetadata()
+    : readMetadata?.primary === primaryBlob ? readMetadata?.value : undefined;
+  const metadataError = readMetadata?.primary === primaryBlob && readMetadata?.failed
+    ? 'Could not read this PDF’s metadata. You can still remove it.' : undefined;
+  const context = selected && (ready || encrypted)
+    ? { activeId: selected.id, pages, selected: chosenPages, documents: openFiles.filter(file => !file.protected), mobile, canRender,
+      pageIndex, onDraftStamp: setDraftStamp, prepareImage: documents.prepareImage, originalBytes, compressionSource: primaryBlob,
+      metadata, metadataError, encrypted, requestUnlock: selected.status === 'locked' ? () => documents.select(selected) : undefined
+    } satisfies PdfToolContext : undefined;
+  const numbering = pages.find(page => page.stamps?.some(stamp => stamp.kind === 'number'))?.stamps?.find(stamp => stamp.kind === 'number');
   const large = pages.length >= 200 || bytes >= 64 * 1024 * 1024;
+
+  useEffect(() => {
+    if (activeTool !== 'metadata' || !primaryBlob || saved.metadata !== undefined || !ready || encrypted) return;
+    let live = true;
+    void documents.metadata(primaryBlob).then(value => {
+      if (live) setReadMetadata({ primary: primaryBlob, value });
+    }, () => {
+      if (live) setReadMetadata({ primary: primaryBlob, failed: true });
+    });
+    return () => { live = false; };
+  }, [activeTool, documents.metadata, encrypted, primaryBlob, ready, saved.metadata]);
 
   useEffect(() => () => {
     exportToken.current = undefined;
@@ -106,7 +148,7 @@ export function PdfWorkspace() {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (editing || event.defaultPrevented || locked || !context || documents.lockedFile || event.altKey ||
+      if (editing || event.defaultPrevented || locked || !ready || documents.lockedFile || event.altKey ||
         (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=dialog], [role=menu]'))) return;
       const key = event.key.toLowerCase();
       if (event.metaKey || event.ctrlKey) {
@@ -119,7 +161,7 @@ export function PdfWorkspace() {
         }
         return;
       }
-      if (key === 'r' || key === 'delete' || key === 'backspace') {
+      if (!encrypted && (key === 'r' || key === 'delete' || key === 'backspace')) {
         event.preventDefault();
         if (!event.repeat) organizePages(key === 'r' ? event.shiftKey ? 'rotateLeft' : 'rotateRight' : 'delete');
       }
@@ -179,8 +221,8 @@ export function PdfWorkspace() {
     }
   }
 
-  function edit(operation: PageOperation, message: string, id = activeId, tool = 'organize') {
-    if (!id || locked) return;
+  function edit(operation: PdfPageOperation | DocumentOperation, message: string, id = activeId, tool = 'organize') {
+    if (!id || locked || openFiles.some(file => file.id === id && file.protected)) return;
     if (id === activeId && operation.kind === 'delete') {
       const focused = document.activeElement?.closest<HTMLElement>('[data-pdf-page]')?.dataset.pdfPage;
       const removed = new Set(operation.ids);
@@ -198,7 +240,7 @@ export function PdfWorkspace() {
   }
 
   function movePage(id: string, target: string, after: boolean) {
-    if (!activeId || id === target || locked) return;
+    if (!activeId || id === target || locked || encrypted) return;
     const ids = chosen.has(id) ? chosenPages.map(page => page.id) : [id];
     if (ids.includes(target)) return;
     setSelection({ document: activeId, ids: new Set(ids), anchor: id, focus: id });
@@ -214,7 +256,7 @@ export function PdfWorkspace() {
   }
 
   function insertPage(id: string, target: string) {
-    if (target === activeId || !openFiles.some(file => file.id === target && !file.image)) return;
+    if (encrypted || target === activeId || !openFiles.some(file => file.id === target && !file.image && !file.protected)) return;
     const copies = uniquePages(chosen.has(id) ? chosenPages : pages.filter(page => page.id === id));
     edit({ kind: 'insert', pages: copies }, `Copied ${pageCount(copies.length)} to ${openFiles.find(file => file.id === target)?.name}.`, target, 'merge');
   }
@@ -226,8 +268,10 @@ export function PdfWorkspace() {
   }
 
   async function useTool(command: EditCommand, target?: readonly PageRef[]) {
-    if (!context || !selected || locked) return;
+    const password = command.toolId === 'protect' || command.toolId === 'unlock'
+      ? (command.options as { password?: Uint8Array }).password : undefined;
     try {
+      if (!context || !selected || locked || encrypted && command.toolId !== 'unlock') return;
       const tool = pdfTools.get(command.toolId);
       const input = target ? { ...context, selected: target } : context;
       const message = tool.getApplyError?.(command.options, input);
@@ -247,8 +291,12 @@ export function PdfWorkspace() {
         setAnnouncement(`Created ${result.name}.pdf with ${pageCount(result.pages.length)}.`);
       }
       if (result.kind === 'output') void startExport(selected, result);
+      if (result.kind === 'compression') void startExport(selected, { compression: result.options });
+      if (result.kind === 'security') void startExport(selected, { security: result.request });
     } catch (error) {
       setNotice({ type: 'error', text: error instanceof Error ? error.message : 'This PDF operation failed. Try again.' });
+    } finally {
+      password?.fill(0);
     }
   }
 
@@ -259,13 +307,18 @@ export function PdfWorkspace() {
     setNotice({ type: 'info', text: 'Export canceled.' });
   }
 
-  async function startExport(entry: PdfEntry, options?: {
-    groups: number[][]; archive?: boolean; suffix?: string; raster?: RasterOptions;
-  }, direct = false) {
-    if (entry.status !== 'ready' || exportToken.current) return;
+  async function startExport(entry: PdfEntry, options?: ExportOptions, direct = false) {
+    if (entry.status !== 'ready' || exportToken.current) {
+      options?.security?.password.fill(0);
+      return;
+    }
     const final = documentPages(entry);
     const groups = options?.groups ?? [final.map((_, index) => index)];
     const primary = documentPrimary(entry);
+    const commands = activeCommands(entry.stack);
+    const originalPdf = entry.kind === 'pdf' && primary === entry.id &&
+      commands.every(isDocumentOperation)
+      ? sources.get(primary)?.blob : undefined;
     const ids = new Set(primary ? [primary] : []);
     for (const group of groups) {
       for (const index of group) {
@@ -281,11 +334,13 @@ export function PdfWorkspace() {
     setExporting({ id: entry.id, progress: exportStart });
     try {
       const needsFlatten = !options?.raster && final.some(page => page.kind === 'pdf' && page.lineage !== undefined);
-      const result = await exporter.export({
+      const operation = exporter.export({
         baseName: documentBaseName(entry) + (options?.suffix ?? ''), sources: input,
-        primary, strip, initial: entry.initial, commands: activeCommands(entry.stack), groups,
+        primary, strip, initial: entry.initial, commands, groups, originalPdf,
         editableHighlights, flattenFields, mobile,
         archive: options?.archive,
+        compression: options?.compression,
+        security: options?.security,
         raster: options?.raster && { ...options.raster, mobile, pageNumbers: groups.map(([index]) => index + 1) },
       }, progress => {
         if (exportToken.current === token) setExporting({ id: entry.id, progress });
@@ -295,19 +350,32 @@ export function PdfWorkspace() {
         flattenEngine ??= createPdfEditorEngine();
         return flattenEditorAnnotations(blob, flattenEngine, editableHighlights);
       } : undefined);
+      options?.security?.password.fill(0);
+      const result = await operation;
       if (exportToken.current !== token) return;
-      setDownload({ ...result, document: entry.id, direct, pdf: !options });
+      const command = options?.security?.kind;
+      if (options?.compression) documents.edit(entry.id, { kind: 'compress', value: options.compression }, 'compress');
+      if (command === 'protect') documents.edit(entry.id, { kind: 'protect', blob: result.blob }, command);
+      if (command === 'unlock') documents.checkpointUnlocked(entry, final, result.blob);
+      setDownload({ ...result, document: entry.id, direct, pdf: !options?.raster && !options?.archive,
+        originalBytes: entry.stack.original.size || estimateBytes(final, sources) });
+      if (result.compression && result.compression.after === result.compression.before) {
+        setNotice({ type: 'info', text: 'Compression did not reduce the size. The original PDF was kept.' });
+      }
+      if (command) setNotice({ type: 'info', text: command === 'protect'
+        ? 'The exported PDF requires your password to open.' : 'The exported PDF opens without a password.' });
       if (result.limited) setNotice({ type: 'warning', text: mobile
         ? 'Some images reached the mobile limit of 16 MP and 8,192 pixels per side and were exported at a lower effective DPI.'
         : 'Some redacted pages reached the desktop raster limit and were saved at a lower effective DPI.' });
     } catch (error) {
       if (exportToken.current === token) {
         const message = isMemoryError(error) ? 'This device ran out of memory. Try fewer pages, a lower DPI, or a desktop.'
-          : error instanceof Error && /too large at the selected DPI|PDF worker stopped|Apply or remove|bundled PDF font|selected PDF font|removal of unused PDF resources|redaction is outside/.test(error.message) ? error.message
+          : error instanceof Error && /too large at the selected DPI|PDF worker stopped|Apply or remove|bundled PDF font|selected PDF font|removal of unused PDF resources|redaction is outside|password|Could not protect|Could not unlock/.test(error.message) ? error.message
           : 'Could not export this PDF. Try fewer pages or open the original in another PDF reader.';
         setNotice({ type: 'error', text: message });
       }
     } finally {
+      options?.security?.password.fill(0);
       if (flattenEngine) void flattenEngine.destroy().catch(() => {});
       if (exportToken.current === token) {
         exportToken.current = undefined;
@@ -362,7 +430,7 @@ export function PdfWorkspace() {
           {selected.status === 'error' && <Button variant="outline" onClick={() => picker.current?.click()}>Choose another file</Button>}
           {selected.status === 'locked' && <Button variant="outline" onClick={() => documents.select(selected)}>Enter password</Button>}
         </div>}
-        {context && currentView === 'grid' && <>
+        {ready && currentView === 'grid' && <>
           <div className="pdf-actions pdf-selection" role="group" aria-label="Page selection">
             <span role="status">{chosenPages.length} selected</span>
             <Button type="button" size="sm" variant="ghost" aria-keyshortcuts="Control+A Meta+A"
@@ -370,18 +438,18 @@ export function PdfWorkspace() {
             {mobile && <Button type="button" size="sm" variant="outline" aria-pressed={multi} onClick={() => setMulti(!multi)}>Multi-select</Button>}
             <div className="pdf-move">
               <Button aria-label="Move selected pages earlier" title="Move selected pages earlier" variant="ghost" size="icon"
-                disabled={locked || !chosenPages.length || chosenPages[0] === pages[0]} onClick={() => nudge(-1)}><ArrowLeft aria-hidden /></Button>
+                disabled={locked || encrypted || !chosenPages.length || chosenPages[0] === pages[0]} onClick={() => nudge(-1)}><ArrowLeft aria-hidden /></Button>
               <Button aria-label="Move selected pages later" title="Move selected pages later" variant="ghost" size="icon"
-                disabled={locked || !chosenPages.length || chosenPages.at(-1) === pages.at(-1)} onClick={() => nudge(1)}><ArrowRight aria-hidden /></Button>
+                disabled={locked || encrypted || !chosenPages.length || chosenPages.at(-1) === pages.at(-1)} onClick={() => nudge(1)}><ArrowRight aria-hidden /></Button>
             </div>
           </div>
-          <PageGrid key={activeId} pages={pages} selected={chosen} locked={locked} render={canRender ? documents.render : undefined}
+          <PageGrid key={activeId} pages={pages} selected={chosen} locked={locked || encrypted} render={canRender ? documents.render : undefined}
             onSelect={selectPage} onRotate={id => organizePages('rotateRight', id)} onDelete={id => organizePages('delete', id)} onOpen={id => {
               if (!canRender) return;
               focusPage(pages.findIndex(page => page.id === id));
               setView('single');
             }} onMove={movePage} onInsert={insertPage} onFileTarget={setDragTarget} />
-          <p className="section-note">Drag by the handle or use Alt + arrow keys.{openFiles.length > 1 && ' Drop onto another PDF to copy pages.'}</p>
+          {!encrypted && <p className="section-note">Drag by the handle or use Alt + arrow keys.{openFiles.length > 1 && ' Drop onto another PDF to copy pages.'}</p>}
         </>}
         {context && currentView === 'single' && pages[pageIndex] && <>
           <div className="preview-navigation pdf-page-navigation">
@@ -391,7 +459,8 @@ export function PdfWorkspace() {
             <Button variant="ghost" size="icon" aria-label="Next page" title="Next page"
               disabled={pageIndex + 1 === pages.length} onClick={() => focusPage(pageIndex + 1)}><ChevronRight aria-hidden /></Button>
           </div>
-          <SinglePage page={pages[pageIndex]} number={pageIndex + 1} render={documents.render} />
+          <SinglePage page={pages[pageIndex]} number={pageIndex + 1} render={documents.render}
+            draft={!encrypted && draftStamp?.pageId === pages[pageIndex].id ? draftStamp : undefined} />
         </>}
         {ready && selected && <div className="preview-footer">
           <div className="preview-facts"><span>{pageCount(pages.length)}</span>{pages[pageIndex] &&
@@ -409,7 +478,7 @@ export function PdfWorkspace() {
       </Card>
 
       <FilesStrip listRef={fileStrip} locked={locked} onAdd={() => picker.current?.click()} addLabel="Add more PDFs or images"
-        empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && file.id !== activeId) ? dragTarget : undefined}
+        empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}
         onMove={(id, index) => {
           documents.move(id, index);
           clearOutput();
@@ -451,42 +520,50 @@ export function PdfWorkspace() {
         })} />
 
       <aside className="workspace-sidebar" aria-label="Editing and export">
-        <Card ref={toolCard} className="workspace-card settings-panel" role="region" aria-labelledby="tools-title">
+        <Card ref={toolCard} className="workspace-card settings-panel pdf-settings" role="region" aria-labelledby="tools-title">
           <div className="panel-heading"><h2 id="tools-title">Tools</h2></div>
-          <ToolPanel registry={pdfTools} disabled={locked} emptyMessage="Add a PDF or image to start." onToolChange={id => {
+          <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined}
+            emptyMessage="Add a PDF or image to start." onToolChange={id => {
             setActiveTool(id);
+            if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
+              focusPage(pageIndex);
+              setView('single');
+            }
           }}
             session={selected && context ? {
-              revision: selected.stack, context, initialOptions: {}, onApply: command => { void useTool(command); },
+              revision: selected.stack, context,
+              initialOptions: { compress: saved.compression, metadata: metadata === undefined ? undefined : { value: metadata },
+                'page-numbers': numbering?.options },
+              onApply: command => { void useTool(command); },
             } : undefined} />
         </Card>
         <Card className="workspace-card export-panel" role="region" aria-labelledby="export-title">
           <div className="panel-heading"><h2 id="export-title">Export</h2></div>
           <div className="export-content">
-            {context && selected ? <>
+            {ready && selected ? <>
               <p className="output-summary">{documentBaseName(selected)}.pdf</p>
-              <p className="section-note">{pageCount(pages.length)} · {download?.pdf && download.document === activeId
-                ? formatBytes(download.blob.size) : `≈ ${formatBytes(bytes)} estimated`}</p>
+              <p className="section-note">{pageCount(pages.length)} · {protectedPdf ? formatBytes(protectedPdf.size) : `≈ ${formatBytes(bytes)} estimated`}</p>
               <label className="pdf-checkbox">
-                <input type="checkbox" checked={strip} disabled={locked} onChange={event => {
+                <input type="checkbox" checked={strip} disabled={locked || encrypted} onChange={event => {
                   setStrip(event.target.checked);
                   clearOutput();
                 }} /> Remove PDF metadata
               </label>
               {(containsHighlights || containsEditorPages) && <label className="field pdf-field"><span>PDF annotations</span>
-                <Select value={editableHighlights ? 'editable' : 'flatten'} disabled={locked} onChange={event => {
+                <Select value={editableHighlights ? 'editable' : 'flatten'} disabled={locked || encrypted} onChange={event => {
                   setEditableHighlights(event.target.value === 'editable');
                   clearOutput();
                 }}><option value="flatten">Flatten everything</option><option value="editable">Keep annotations editable</option></Select>
               </label>}
               {containsForms && <label className="pdf-checkbox">
-                <input type="checkbox" checked={flattenFields || appliedRedactions} disabled={locked || appliedRedactions} onChange={event => {
+                <input type="checkbox" checked={flattenFields || appliedRedactions} disabled={locked || encrypted || appliedRedactions} onChange={event => {
                   setFlattenFields(event.target.checked);
                   clearOutput();
                 }} /> Make fields non-editable
               </label>}
               {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
-              {containsEncrypted && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
+              {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
+              {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
               {appliedRedactions && !editing && <Notice variant="warning" announce={false}>{redactionWarning}</Notice>}
               {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
               <Button disabled={locked} onClick={() => void startExport(selected)}><ArrowDownToLine aria-hidden /> Export PDF</Button>
@@ -497,6 +574,10 @@ export function PdfWorkspace() {
               <Button variant="outline" onClick={cancelExport}>Cancel export</Button>
             </>}
             {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}>{notice.text}</Notice>}
+            {download?.pdf && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
+              {download.compression ? compressionSummary(download.compression.before, download.compression.after)
+                : `${formatBytes(download.originalBytes)} → ${formatBytes(download.blob.size)}`}
+            </p>}
             {download && url && <Button asChild variant="secondary">
               <a ref={save} href={url} download={download.name}><Check aria-hidden /> Save to device</a>
             </Button>}

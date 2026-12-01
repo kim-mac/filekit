@@ -1,4 +1,5 @@
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
+import type { CompressionOptions } from '../../tools/pdf/compression';
 import type { PageRef } from '../../tools/pdf/pages';
 import type { ExportRequest, IntakeResult, PdfWorkerApi, ProcessPdf, ReportPdfProgress } from './types';
 
@@ -36,8 +37,8 @@ export class PdfWorkerClient {
     return this.call<IntakeResult>(worker => worker.inspect(id, file, kind, password, mobile, proxy(report)));
   }
 
-  preview(page: PageRef, source: Blob | undefined, edge: number, mobile: boolean) {
-    return this.call(worker => worker.preview(page, source, edge, mobile));
+  preview(page: PageRef, source: Blob | undefined, edge: number, mobile: boolean, showStamps?: boolean) {
+    return this.call(worker => worker.preview(page, source, edge, mobile, showStamps));
   }
 
   size(page: PageRef, source: Blob | undefined, mobile: boolean) {
@@ -58,6 +59,14 @@ export class PdfWorkerClient {
 
   formSpots(index: number) {
     return this.call(worker => worker.formSpots(index));
+  }
+
+  estimateCompression(blob: Blob, options: CompressionOptions) {
+    return this.call(worker => worker.estimateCompression(blob, options));
+  }
+
+  metadata(blob: Blob) {
+    return this.call(worker => worker.metadata(blob));
   }
 
   retain(ids: string[]) {

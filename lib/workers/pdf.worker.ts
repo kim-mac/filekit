@@ -27,8 +27,20 @@ expose({
     const render = await getRenderer();
     return render.inspect(id, file, kind, password, mobile, report);
   })),
-  preview: (page, source, edge, mobile) => serial(async () => {
+  preview: (page, source, edge, mobile, showStamps) => serial(async () => {
     const render = await getRenderer();
+    if (showStamps && page.stamps?.length) {
+      const { writePdf } = await import('./pdf/write');
+      const id = crypto.randomUUID();
+      const sources = source && page.kind !== 'blank' ? { [page.source]: source } : {};
+      const bytes = await writePdf(sources, [page], undefined, false, undefined, undefined, { rasterSource: true });
+      const preview = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+      try {
+        return await render.preview({ kind: 'pdf', id, source: id, index: 0, rotation: 0 }, preview, edge, mobile);
+      } finally {
+        await render.discard(id);
+      }
+    }
     return render.preview(page, source, edge, mobile);
   }),
   size: (page, source, mobile) => serial(async () => (await getRenderer()).size(page, source, mobile)),
@@ -43,11 +55,14 @@ expose({
     });
   }),
   formSpots: index => serial(async () => spotAnalyzer?.spots(index) ?? []),
+  estimateCompression: async (blob, options) => (await import('./pdf/compress')).estimateCompression(blob, options),
+  metadata: async blob => (await import('./pdf/metadata')).readPdfMetadata(blob),
   retain: ids => serial(async () => { await (await renderer)?.retain(ids); }),
   export: (request, report, processPdf) => reportUntilDone(report, async () => {
     try {
       return await exportPdf(request, report, getRenderer, processPdf);
     } finally {
+      request.security?.password.fill(0);
       (processPdf as typeof processPdf & { [releaseProxy]?: () => void })?.[releaseProxy]?.();
     }
   }),

@@ -7,6 +7,7 @@ FileKit generated these original fixtures with [generate.py](generate.py) using 
 - `form.pdf` has a text field.
 - `encrypted.pdf` uses AES-256 and the test password `filekit-test`.
 - `large.pdf` has 321 text pages.
+- `image-heavy.pdf` uses a synthetic high-resolution JPEG, an exact duplicate image, a thumbnail, and a rotated Form XObject on a page with a non-default unit size. Regenerate it with [generate-compression.py](generate-compression.py) using pypdf and Pillow.
 
 The original form designs and contents below are also CC0. Regenerate them with [generate-forms.mjs](generate-forms.mjs) or [generate-word-form.ps1](generate-word-form.ps1).
 

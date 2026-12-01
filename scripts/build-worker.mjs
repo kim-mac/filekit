@@ -111,6 +111,7 @@ await Promise.all([
   ['pdf-lib-standard-fonts-MIT.txt', require.resolve('@pdf-lib/standard-fonts/LICENSE.md')],
   ['pdf-lib-upng-MIT.txt', require.resolve('@pdf-lib/upng/LICENSE')],
   ['pdf-lib-fontkit-MIT.txt', resolve('licenses/pdf/Fontkit-MIT.txt')],
+  ['xmldom-MIT.txt', resolve(dirname(require.resolve('@xmldom/xmldom/package.json')), 'LICENSE')],
   ['qpdf-wasm-ISC.txt', resolve(qpdfDist, '../LICENSE')],
   ['QPDF-Apache-2.0.txt', resolve('licenses/pdf/QPDF-Apache-2.0.txt')],
   ['QPDF-NOTICE.md', resolve('licenses/pdf/QPDF-NOTICE.md')],

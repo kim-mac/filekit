@@ -587,6 +587,15 @@ button, a, label { touch-action: manipulation; }
   border: 1px solid var(--control-line); border-radius: 6px; background: var(--surface); color: var(--ink);
 }
 .pdf-field option { color: var(--ink); background: var(--surface); }
+.pdf-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.pdf-field input[type="color"] { cursor: pointer; }
+.pdf-size-result { font-variant-numeric: tabular-nums; }
+.pdf-settings .tool-panel[data-orientation="vertical"] .tool-bar {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pdf-settings .tool-panel[data-orientation="vertical"] .tool-bar [role="tab"] {
+  justify-content: flex-start; min-width: 0; white-space: normal; text-align: start;
+}
 .pdf-actions { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
 .pdf-actions > span { color: var(--muted); font-size: var(--text-helper); font-variant-numeric: tabular-nums; }
 .pdf-move { display: flex; margin-inline-start: auto; }

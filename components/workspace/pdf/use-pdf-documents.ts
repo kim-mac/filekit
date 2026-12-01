@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { activeCommands, createEditStack, recordEdit, type EditStack } from '../../../lib/core/edit-stack';
 import { originalBaseName } from '../../../lib/core/file-name';
 import type { ToolProgress } from '../../../lib/core/contracts';
-import { editorPages, imagePage, pdfPages, replayPages, type PageOperation, type PageRef } from '../../../lib/tools/pdf/pages';
+import type { DocumentOperation } from '../../../lib/tools/pdf/document-operations';
+import { editorPages, imagePage, pdfPages, replayPages, type PageOperation, type PdfPageOperation, type PageRef } from '../../../lib/tools/pdf/pages';
 import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import type { IntakeResult, PdfDetails } from '../../../lib/workers/pdf/types';
 
@@ -23,8 +24,11 @@ export const documentBaseName = (entry: PdfEntry) => entry.baseName ?? originalB
 export const documentName = (entry: PdfEntry) => entry.baseName ? `${entry.baseName}.pdf` : entry.stack.original.name;
 export const documentPages = (entry: PdfEntry) => replayPages(entry.initial, activeCommands(entry.stack));
 export function documentPrimary(entry: PdfEntry) {
-  const latest = activeCommands(entry.stack).findLast(command => (command.options as PageOperation).kind === 'editor');
-  return (latest?.options as Extract<PageOperation, { kind: 'editor' }> | undefined)?.source ?? entry.primary;
+  for (const command of activeCommands(entry.stack).toReversed()) {
+    const operation = command.options as PageOperation | DocumentOperation;
+    if (operation.kind === 'editor' || operation.kind === 'unlock' && operation.source) return operation.source;
+  }
+  return entry.primary;
 }
 const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 
@@ -77,11 +81,18 @@ export function usePdfDocuments(mobile: boolean) {
       blob: result.kind === 'pdf' ? result.unlocked ?? file : file,
       size: file.size, pages: count, forms: Boolean(details?.forms), encrypted: Boolean(details?.encrypted),
     });
-    setEntry(id, {
+    const patch = {
       status: 'ready', initial: result.kind === 'pdf' ? pdfPages(id, count) : [imagePage(id)],
       primary: result.kind === 'pdf' ? id : undefined, details,
       thumbnail: result.kind === 'image' ? result.thumbnail : undefined,
-    });
+    } as const;
+    setEntries(current => current.map(entry => {
+      if (entry.id !== id) return entry;
+      const stack = result.kind === 'pdf' && result.unlocked
+        ? recordEdit(recordEdit(entry.stack, { toolId: 'protect', options: { kind: 'protect', blob: file } }),
+          { toolId: 'unlock', options: { kind: 'unlock' } }) : entry.stack;
+      return { ...entry, ...patch, stack };
+    }));
   }, []);
 
   useEffect(() => {
@@ -120,8 +131,9 @@ export function usePdfDocuments(mobile: boolean) {
       if (entry.primary) retained.add(entry.primary);
       retain(entry.initial);
       for (const command of entry.stack.commands) {
-        const operation = command.options as PageOperation;
+        const operation = command.options as PageOperation | DocumentOperation;
         if (operation.kind === 'insert' || operation.kind === 'editor') retain(operation.pages);
+        if (operation.kind === 'unlock' && operation.pages) retain(operation.pages);
       }
     }
     let removed = false;
@@ -135,15 +147,16 @@ export function usePdfDocuments(mobile: boolean) {
     else if (removed) client.retain([...retained]);
   }, [client, entries]);
 
-  const render = useCallback((page: PageRef, edge: number) => {
+  const render = useCallback((page: PageRef, edge: number, showStamps?: boolean) => {
     const source = page.kind === 'blank' ? undefined : sources.current.get(page.source)?.blob;
-    return client.preview(page, source, edge, mobile);
+    return client.preview(page, source, edge, mobile, showStamps);
   }, [client, mobile]);
   const size = useCallback((page: PageRef) => {
     const source = page.kind === 'blank' ? undefined : sources.current.get(page.source)?.blob;
     return client.size(page, source, mobile);
   }, [client, mobile]);
   const prepareImage = useCallback((blob: Blob, removeBackground: boolean) => client.prepareImage(blob, removeBackground), [client]);
+  const metadata = useCallback((blob: Blob) => client.metadata(blob), [client]);
 
   function addFiles(files: readonly File[]) {
     if (!files.length) return;
@@ -219,7 +232,7 @@ export function usePdfDocuments(mobile: boolean) {
     });
   }
 
-  function edit(id: string, operation: PageOperation, toolId: string) {
+  function edit(id: string, operation: PdfPageOperation | DocumentOperation, toolId: string) {
     setEntries(current => current.map(entry => entry.id === id
       ? { ...entry, stack: recordEdit(entry.stack, { toolId, options: operation }) } : entry));
   }
@@ -228,6 +241,14 @@ export function usePdfDocuments(mobile: boolean) {
     const source = crypto.randomUUID();
     sources.current.set(source, { blob, size: blob.size, pages: pages.length, forms, encrypted: false });
     edit(entry.id, { kind: 'editor', source, pages: editorPages(source, pages) }, 'edit');
+  }
+
+  function checkpointUnlocked(entry: PdfEntry, pages: readonly PageRef[], blob: Blob) {
+    const source = crypto.randomUUID();
+    const forms = pages.some(page => page.kind === 'pdf' && sources.current.get(page.source)?.forms);
+    sources.current.set(source, { blob, size: blob.size, pages: pages.length, forms, encrypted: false });
+    const replacement = pdfPages(source, pages.length).map((page, index) => ({ ...page, id: pages[index].id }));
+    edit(entry.id, { kind: 'unlock', source, pages: replacement }, 'unlock');
   }
 
   function addDocument(name: string, initial: readonly PageRef[], primary?: string) {
@@ -243,6 +264,7 @@ export function usePdfDocuments(mobile: boolean) {
 
   return {
     entries, selected, work, lockedFile, passwordError, unlocking, canRender, sources: sources.current,
-    addFiles, select, closePassword, unlock, remove, move, edit, checkpoint, addDocument, setEntry, render, size, prepareImage,
+    addFiles, select, closePassword, unlock, remove, move, edit, checkpoint, checkpointUnlocked, addDocument, setEntry, render, size,
+    prepareImage, metadata,
   };
 }
