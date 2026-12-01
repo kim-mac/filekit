@@ -1,4 +1,5 @@
 import { localEngine, type Engine, type AnnotationRef, type PageRef } from '@embedpdf/engine';
+import { flatFormSubject } from './form-spots';
 import { fontFaces, textFonts } from './overlay';
 
 const staticPdf = '/workers/pdf/';
@@ -20,15 +21,17 @@ export function createPdfEditorEngine() {
 
 const editorAnnotations = new Set(['free-text', 'ink', 'square', 'circle', 'line', 'stamp', 'highlight', 'underline', 'strikeout']);
 
-export async function flattenEditorAnnotations(blob: Blob, existingEngine?: Engine) {
+export async function flattenEditorAnnotations(blob: Blob, existingEngine?: Engine, keepEditable = false) {
   const engine = existingEngine ?? createPdfEditorEngine();
   try {
     const document = await engine.open({ kind: 'bytes', bytes: await blob.arrayBuffer() });
     try {
       const { annotations } = await document.annotations.list();
       const byPage = new Map<number, { page: PageRef; refs: AnnotationRef[] }>();
-      for (const { page, ref, subtype } of annotations) {
-        if (!editorAnnotations.has(subtype)) continue;
+      for (const annotation of annotations) {
+        const { page, ref, subtype } = annotation;
+        if (!editorAnnotations.has(subtype) || keepEditable &&
+          !('subject' in annotation && annotation.subject?.startsWith(flatFormSubject))) continue;
         if (!byPage.has(page.objectNumber)) byPage.set(page.objectNumber, { page, refs: [] });
         byPage.get(page.objectNumber)!.refs.push(ref);
       }

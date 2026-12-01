@@ -3,6 +3,7 @@ import { exportPdf } from './pdf/export';
 import type { PdfWorkerApi, ReportPdfProgress } from './pdf/types';
 
 let renderer: Promise<import('./pdf/render').PdfRenderer> | undefined;
+let spotAnalyzer: Awaited<ReturnType<typeof import('./pdf/form-spot-document').openFormSpotDocument>> | undefined;
 const getRenderer = () => renderer ??= import('./pdf/render').then(({ PdfRenderer }) => new PdfRenderer());
 
 // A preview or intake owns the rendering surface and cache until it finishes.
@@ -33,6 +34,15 @@ expose({
   size: (page, source, mobile) => serial(async () => (await getRenderer()).size(page, source, mobile)),
   prepareImage: (blob, removeBackground) => serial(async () => (await import('./pdf/editor-image')).prepareImage(blob, removeBackground)),
   sanitizeEditorPdf: (blob, pages) => serial(async () => (await import('./pdf/write')).sanitizeEditorPdf(blob, pages)),
+  setFormSpotSource: blob => serial(async () => {
+    spotAnalyzer?.close();
+    spotAnalyzer = undefined;
+    const { openFormSpotDocument } = await import('./pdf/form-spot-document');
+    spotAnalyzer = await openFormSpotDocument(new Uint8Array(await blob.arrayBuffer()), {
+      wasmUrl: new URL('/workers/pdf/embedpdf-3.4.0.wasm', self.location.origin).href,
+    });
+  }),
+  formSpots: index => serial(async () => spotAnalyzer?.spots(index) ?? []),
   retain: ids => serial(async () => { await (await renderer)?.retain(ids); }),
   export: (request, report, processPdf) => reportUntilDone(report, async () => {
     try {

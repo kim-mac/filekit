@@ -1,10 +1,10 @@
 import { AnnotationLayer, useAnnotation, useAnnotationEvent, useAnnotationState, type AnnotationPatch, type StampInput } from '@embedpdf/react/annotation';
-import { FormLayer, useForm, useFormEvent, useFormState } from '@embedpdf/react/form';
+import { FormLayer, useForm, useFormEvent, useFormState, type FormFieldRef } from '@embedpdf/react/form';
 import { useHistory, useHistoryState } from '@embedpdf/react/history';
 import { useInteraction, useInteractionState } from '@embedpdf/react/interaction';
 import { useRedaction, useRedactionState } from '@embedpdf/react/redaction';
 import { RenderLayer, usePictureState } from '@embedpdf/react/render';
-import { useDocuments, useKernel, usePage, usePageList, type PageRef } from '@embedpdf/react/runtime';
+import { useCapability, useDocuments, useKernel, usePage, usePageList, type PageRef } from '@embedpdf/react/runtime';
 import { SearchLayer, useSearch, useSearchState } from '@embedpdf/react/search';
 import { SelectionLayer } from '@embedpdf/react/selection';
 import { Scrollbar, Stage, useStage, useStageState } from '@embedpdf/react/stage';
@@ -13,6 +13,7 @@ import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, Minus, PanelLeft, Pl
 import { useEffect, useRef, useState } from 'react';
 import { editorPageLineage, imagePage } from '../../../lib/tools/pdf/pages';
 import { flattenEditorAnnotations } from '../../../lib/tools/pdf/embed-engine';
+import type { FormSpot } from '../../../lib/tools/pdf/form-spots';
 import { mapImageMask, type PageSize } from '../../../lib/tools/pdf/layout';
 import type { Overlay, Point } from '../../../lib/tools/pdf/overlay';
 import type { PdfWorkerClient } from '../../../lib/workers/pdf/client';
@@ -21,28 +22,39 @@ import { Notice } from '../../ui/notice';
 import { Select } from '../../ui/select';
 import { useObjectUrl } from '../use-object-url';
 import { thumbnailsToken, type EditorProps } from './embed-editor';
-import { EditorToolBar, IconButton, type InsertTool } from './embed-editor-toolbar';
+import { EditorToolBar, IconButton, type EditorPanel } from './embed-editor-toolbar';
 import { EditorProperties } from './embed-editor-properties';
+import { SignField, signatureFieldControls, signatureFieldsToken } from './embed-editor-form-fields';
+import { FormTypingLayer, formTextOverflow, useEditorFormTyping, type FormTyping, type Placement } from './embed-editor-form-typing';
 import { documentBaseName } from './use-pdf-documents';
 import styles from './embed-editor.module.css';
 
-type Panel = InsertTool | 'forms' | 'redact';
 const nudgeDirection = new Map([
   ['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]],
 ] as const);
 
-function EditorPage({ index, place }: {
+function EditorPage({ index, place, type, typing, spots, focusPage }: {
   index: number; place?: (page: PageRef, center: Point, rotation: number) => void;
+  type?: (placement: Placement) => void;
+  typing: FormTyping; spots: readonly FormSpot[]; focusPage: () => void;
 }) {
   const picture = usePictureState();
   const page = usePage();
   const gesture = useRef<AbortController>(undefined);
-  const placing = Boolean(place);
+  const placing = Boolean(place || type);
+  function typeAt(point: Point, spot?: FormSpot) {
+    const { transform, ref } = page;
+    type?.({
+      page: ref, point, spot, turn: -transform.rotation,
+      width: transform.contentWidth / transform.viewScale, height: transform.contentHeight / transform.viewScale,
+    });
+  }
   useEffect(() => () => gesture.current?.abort(), []);
   useEffect(() => { if (!placing) gesture.current?.abort(); }, [placing]);
   return <div data-editor-page={index + 1} className={styles.paper} data-placement={placing}
     onPointerDownCapture={event => {
-      if (!place || event.button !== 0 || !event.isPrimary) return;
+      if (!placing || event.button !== 0 || !event.isPrimary ||
+        (event.target instanceof Element && event.target.closest('[data-filekit-placement-control]'))) return;
       gesture.current?.abort();
       const controller = new AbortController();
       gesture.current = controller;
@@ -58,7 +70,9 @@ function EditorPage({ index, place }: {
         if (next.pointerId !== pointerId) return;
         controller.abort();
         if (Math.hypot(next.clientX - clientX, next.clientY - clientY) <= 8) {
-          place(page.ref, page.toPagePoint(next.clientX, next.clientY), -page.transform.rotation);
+          const point = page.toPagePoint(next.clientX, next.clientY);
+          if (place) place(page.ref, point, -page.transform.rotation);
+          else typeAt(point);
         }
       }, options);
     }}>
@@ -66,7 +80,8 @@ function EditorPage({ index, place }: {
     <SearchLayer />
     <SelectionLayer />
     <AnnotationLayer />
-    <FormLayer />
+    <FormLayer controls={signatureFieldControls} />
+    <FormTypingLayer typing={typing} spots={spots} focusPage={focusPage} place={spot => typeAt(spot.box, spot)} />
     {picture.slow && picture.status === 'loading' && <span className={styles.pageLoading}>Rendering page {index + 1}…</span>}
   </div>;
 }
@@ -86,8 +101,8 @@ function ThumbnailRail({ current, jump }: { current: number; jump: (index: numbe
   </nav>;
 }
 
-export function EditorSession({ entry, pages, sources, initialPage, mobile, prepareImage, onCheckpoint, onDone, worker }: EditorProps & {
-  worker: PdfWorkerClient;
+export function EditorSession({ entry, pages, sources, initialPage, mobile, prepareImage, onCheckpoint, onDone, worker, source }: EditorProps & {
+  worker: PdfWorkerClient; source: Blob;
 }) {
   const documents = useDocuments();
   const { engine } = useKernel();
@@ -106,11 +121,12 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const redaction = useRedaction();
   const pending = useRedactionState(state => state.pendingCount);
   const form = useForm();
-  const { fields, status: formStatus } = useFormState();
+  const { fields, status: formStatus, formKind } = useFormState();
+  const signatureFields = useCapability(signatureFieldsToken);
   const search = useSearch();
   const searchState = useSearchState();
   const [rail, setRail] = useState(!mobile);
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanel] = useState<EditorPanel>();
   const [find, setFind] = useState(false);
   const [query, setQuery] = useState('');
   const [flatten, setFlatten] = useState(false);
@@ -120,6 +136,11 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const [busy, setBusy] = useState('');
   const [output, setOutput] = useState<Blob>();
   const [stamp, setStamp] = useState<StampInput>();
+  const [signatureTarget, setSignatureTarget] = useState<FormFieldRef>();
+  const [repairing, setRepairing] = useState(false);
+  const [spotSource, setSpotSource] = useState(source);
+  const repaired = useRef(false);
+  const needsRepair = !repaired.current && fields.some(field => field.origin === 'recovered');
   const saveUrl = useObjectUrl(output);
   const searchInput = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -130,6 +151,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const job = useRef(false);
   const alive = useRef(true);
   const insertGeneration = useRef(0);
+  const typing = useEditorFormTyping(spotSource, worker, panel === 'type-on-form', current, run);
 
   useEffect(() => {
     alive.current = true;
@@ -142,6 +164,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
     dirty.current = true;
     sanitized.current = undefined;
     setOutput(undefined);
+    setStatus(previous => previous?.text === formTextOverflow ? undefined : previous);
   }
   useAnnotationEvent(api => api.onCreated, changed);
   useAnnotationEvent(api => api.onUpdated, changed);
@@ -151,21 +174,45 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   useFormEvent(api => api.onValueChanged, changed);
 
   useEffect(() => {
-    form.updateSettings({ fillable: panel === 'forms' ? ['text', 'checkbox', 'radio', 'combobox', 'listbox'] : false });
+    form.updateSettings({ fillable: panel === 'forms' ? ['text', 'checkbox', 'radio', 'combobox', 'listbox', 'signature'] : false });
   }, [form, panel]);
 
-  function run(action: () => Promise<unknown>, error: string) {
-    void action().catch(() => { if (alive.current) setStatus({ error: true, text: error }); });
+  useEffect(() => {
+    if (!needsRepair || repaired.current) return;
+    repaired.current = true;
+    setRepairing(true);
+    void form.repair({ bakeAppearances: true }).then(result => {
+      if (result.fieldsLinked || result.widgetsLinked || result.acroformCreated || result.appearancesBaked) changed();
+    }, () => setStatus({ error: true, text: 'Could not repair these form fields. Try Type on form to fill the page.' }))
+      .finally(() => setRepairing(false));
+  }, [form, needsRepair]);
+
+  function reportError(cause: unknown, error: string) {
+    if (alive.current) setStatus({ error: true, text: cause instanceof Error && cause.message === formTextOverflow ? cause.message : error });
   }
 
-  function activate(tool: string, nextPanel?: Panel) {
+  function run(action: () => Promise<unknown>, error: string) {
+    void action().catch(cause => reportError(cause, error));
+  }
+
+  function focusPage() {
+    viewport.current?.focus({ preventScroll: true });
+  }
+
+  function activate(tool: string, nextPanel?: EditorPanel) {
+    if (typing.hasOverflow()) {
+      reportError(new Error(formTextOverflow), formTextOverflow);
+      return;
+    }
     insertGeneration.current++;
     setStamp(undefined);
+    setSignatureTarget(undefined);
+    run(() => typing.finish(), 'Could not save the text entry.');
     if (tool !== activeTool || nextPanel !== panel) annotation.selection.clear();
     interaction.activateTool(tool);
     setPanel(nextPanel);
     setStatus(undefined);
-    viewport.current?.focus();
+    focusPage();
   }
 
   function openSearch() {
@@ -223,8 +270,8 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
     setStatus(undefined);
     try {
       await action();
-    } catch {
-      if (alive.current) setStatus({ error: true, text: error });
+    } catch (cause) {
+      reportError(cause, error);
     } finally {
       job.current = false;
       if (alive.current) setBusy('');
@@ -254,6 +301,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
     }
     setOutput(undefined);
     void perform(exit ? 'Saving PDF edits…' : 'Preparing PDF download…', async () => {
+      await typing.finish();
       await annotation.text.end();
       if (exit) {
         if (dirty.current || documents.get()?.hasUnsavedChanges) onCheckpoint(await bytesForWorkspace(), form.list().length > 0);
@@ -270,7 +318,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         }, () => {});
         blob = result.blob;
       }
-      if (!editable && annotation.list().length) blob = await flattenEditorAnnotations(blob, engine);
+      if (annotation.list().length) blob = await flattenEditorAnnotations(blob, engine, editable);
       if (alive.current) setOutput(blob);
     }, exit ? 'Could not save the PDF edits. Try again.' : 'Could not prepare the PDF download. Try again.');
   }
@@ -279,6 +327,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
     setConfirm(false);
     setOutput(undefined);
     void perform('Applying redactions…', async () => {
+      await typing.finish();
       const marks = [...redaction.listPending()];
       const keys = pages.map(editorPageLineage);
       const existing = new Set(marks.map(mark => JSON.stringify([mark.pageIndex, mark.bounds])));
@@ -321,14 +370,13 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         throw new Error('Some redactions could not be applied.');
       }
       redactionFailed.current = false;
-      await bytesForWorkspace();
+      setSpotSource(await bytesForWorkspace());
       activate('pointer', 'redact');
       setStatus({ text: 'Redactions applied. Text outside the marked areas stays selectable.' });
     }, 'Could not finish securing this PDF. Apply or remove remaining marks and try again before sharing the file.');
   }
 
-  async function insert(object: Overlay, subject: string) {
-    const generation = ++insertGeneration.current;
+  async function stampAsset(object: Overlay) {
     let source: Blob;
     let size = { width: object.box.width, height: object.box.height };
     if ('image' in object) source = object.image;
@@ -340,6 +388,22 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         initial: [{ id: 'stamp', kind: 'blank', rotation: 0, size, objects: [{ ...object, box: { ...object.box, x: border, y: border } }] }],
       }, () => {})).blob;
     }
+    return { source, size };
+  }
+
+  async function insert(object: Overlay, subject: string) {
+    const generation = ++insertGeneration.current;
+    if (signatureTarget && subject === 'Signature') {
+      await perform('Placing signature…', async () => {
+        const { source } = await stampAsset(object);
+        await signatureFields.apply(signatureTarget, source);
+        activate('pointer', 'forms');
+        changed();
+        setStatus({ text: 'Signature placed in the field.' });
+      }, 'Could not place this signature in the field. Try again.');
+      return;
+    }
+    const { source, size } = await stampAsset(object);
     if (!alive.current || generation !== insertGeneration.current) return;
     setStamp({
       source, subject, intrinsicSize: size,
@@ -358,15 +422,17 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   }
 
   async function addTextAtCenter() {
-    const { annotation: added } = await annotation.create(current, {
-      subtype: 'free-text', rect: { x: 32, y: 32, width: 170, height: 42 },
-    }, undefined, { tool: 'free-text', select: true });
-    annotation.text.begin(added.ref);
+    const page = editorPages[current];
+    if (page) typing.place({
+      page: page.ref, point: { x: 32, y: 32 }, turn: -page.rotation, ...page.size,
+    }, panel === 'type-on-form');
   }
 
   const selected = selection[0];
+  const fillable = fields.filter(field => field.kind !== 'unknown' && field.kind !== 'pushbutton').length;
+  const flat = panel === 'type-on-form';
   const allowProperties = !stamp && Boolean(selected || panel || annotation.tools.get(activeTool));
-  const ready = annotationStatus !== 'loading' && formStatus !== 'loading';
+  const ready = annotationStatus !== 'loading' && formStatus !== 'loading' && !needsRepair && !repairing;
   const outputName = `${documentBaseName(entry)}.pdf`;
   return <>
     <header className={styles.header}>
@@ -440,18 +506,29 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       }} />}
       <div ref={viewport} tabIndex={0} role="region" aria-label="PDF pages" data-tool={activeTool}
         className={styles.viewport} aria-busy={Boolean(busy)} inert={Boolean(busy)}>
-        <Stage className={styles.stage} overlay={<><Scrollbar axis="y" /><Scrollbar axis="x" /></>}>
-          {page => <EditorPage index={page.pageIndex} place={stamp ? place : undefined} />}
-        </Stage>
+        <SignField.Provider value={field => {
+          activate('pointer', 'signature');
+          setSignatureTarget(field);
+        }}>
+          <Stage className={styles.stage} overlay={<><Scrollbar axis="y" /><Scrollbar axis="x" /></>}>
+            {page => <EditorPage index={page.pageIndex} place={stamp ? place : undefined}
+              type={flat || activeTool === 'free-text' ? placement => typing.place(placement, flat) : undefined}
+              typing={typing} spots={flat ? typing.pageSpots[page.pageIndex] ?? [] : []} focusPage={focusPage} />}
+          </Stage>
+        </SignField.Provider>
       </div>
       {allowProperties && <EditorProperties key={panel ?? (selected ? 'selection' : activeTool)} activeTool={activeTool} panel={panel} selected={selected} current={current}
-        prepareImage={prepareImage} insert={insert} pending={pending} fields={fields.length} flatten={flatten}
+        prepareImage={prepareImage} insert={insert} pending={pending} fields={fillable} xfa={formKind === 'xfa'} flatten={flatten}
         setFlatten={value => { setFlatten(value); setOutput(undefined); }} lock={Boolean(busy)} confirm={() => setConfirm(true)}
-        close={() => activate('pointer')} addText={addTextAtCenter}
+        close={() => activate('pointer')} addText={addTextAtCenter} typeOnForm={() => activate('pointer', 'type-on-form')} typing={typing}
         run={run} update={(patch: AnnotationPatch) => run(() => annotation.selection.update(patch), 'Could not change the selected object.')} />}
     </div>
     <footer className={styles.footer}>
-      <p>Editing existing PDF text isn’t supported. Add a text box to place new text.</p>
+      <p>{flat ? 'Click a marker or anywhere on the page. Tab adds a box below.' :
+        'Editing existing PDF text isn’t supported. Add a text box to place new text.'}</p>
+      {flat && typing.pending && <span role="status">Finding form spots…</span>}
+      {flat && typing.failed && <span role="status">Form spots are unavailable. You can still type anywhere.</span>}
+      {repairing && <span role="status">Preparing form fields…</span>}
       {stamp && <>
         <span role="status">Click or tap a page to place the item.</span>
         <Button variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => {

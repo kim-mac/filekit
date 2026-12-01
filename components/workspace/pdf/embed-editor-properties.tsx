@@ -4,12 +4,14 @@ import { useState, type ReactNode } from 'react';
 import { fontFaces, pathsOverlay, textFonts, type Overlay } from '../../../lib/tools/pdf/overlay';
 import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
+import { Notice } from '../../ui/notice';
 import { Select } from '../../ui/select';
-import { IconButton, type InsertTool } from './embed-editor-toolbar';
+import type { FormTyping } from './embed-editor-form-typing';
+import { IconButton, type EditorPanel, type InsertTool } from './embed-editor-toolbar';
 import { SignatureControls, type Signature } from './pdf-signatures';
 import styles from './embed-editor.module.css';
 
-type Panel = InsertTool | 'forms' | 'redact';
+type Panel = EditorPanel;
 type Run = (action: () => Promise<unknown>, message: string) => void;
 const palette = [
   ['Black', '#252525'], ['Gray', '#696969'], ['White', '#ffffff'], ['Blue', '#216795'], ['Gold', '#ffe16a'],
@@ -17,7 +19,7 @@ const palette = [
 const labels: Record<string, string> = {
   'free-text': 'Text', highlight: 'Highlight', underline: 'Underline', strikeout: 'Strikethrough',
   ink: 'Freehand draw', square: 'Rectangle', circle: 'Ellipse', line: 'Line', arrow: 'Arrow',
-  redact: 'Redactions', forms: 'Forms', image: 'Insert image', signature: 'Signature',
+  redact: 'Redactions', forms: 'Forms', 'type-on-form': 'Type on form', image: 'Insert image', signature: 'Signature',
   check: 'Checkmark stamp', cross: 'X stamp', date: 'Date stamp', stamp: 'Stamp',
 };
 
@@ -95,17 +97,18 @@ function InsertProperties({ panel, prepareImage, insert, run }: {
 }
 
 export function EditorProperties({
-  activeTool, panel, selected, current, prepareImage, insert, pending, fields, flatten, setFlatten,
-  lock, confirm, close, addText, run, update,
+  activeTool, panel, selected, current, prepareImage, insert, pending, fields, xfa, flatten, setFlatten,
+  lock, confirm, close, addText, typeOnForm, typing, run, update,
 }: {
   activeTool: string; panel?: Panel; selected?: Annotation; current: number;
   prepareImage: PdfWorkerApi['prepareImage']; insert: (object: Overlay, subject: string) => Promise<void>;
-  pending: number; fields: number; flatten: boolean; setFlatten: (value: boolean) => void;
+  pending: number; fields: number; xfa: boolean; flatten: boolean; setFlatten: (value: boolean) => void;
   lock: boolean; confirm: () => void; close: () => void; addText: () => Promise<void>; run: Run; update: (value: AnnotationPatch) => void;
+  typeOnForm: () => void; typing: FormTyping;
 }) {
   const annotation = useAnnotation();
   const style = useAnnotationProperties(selected ? undefined : activeTool);
-  const [expanded, setExpanded] = useState(Boolean(panel || selected));
+  const [expanded, setExpanded] = useState(Boolean((panel && panel !== 'type-on-form') || selected));
   const change = (field: string, value: unknown) => {
     if (selected) update({ [field]: value } as AnnotationPatch);
     else annotation.tools.updateDefaults(activeTool, { [field]: value });
@@ -122,9 +125,26 @@ export function EditorProperties({
     </>;
   } else if (panel === 'forms') {
     content = <>
-      <p>{fields ? `${fields} form ${fields === 1 ? 'field' : 'fields'}. Select a field on the page to fill it.` : 'No fillable fields found.'}</p>
+      {fields > 0 ? <p>{fields} form {fields === 1 ? 'field' : 'fields'}. Select a field on the page to fill it.</p> :
+        <Notice>{xfa ? "This form uses Adobe XFA, which browsers can't fill. Use 'Type on form' to add text instead." :
+          'This PDF has no fillable fields. You can still type on it.'}</Notice>}
+      <Button variant={fields ? 'outline' : 'default'} onClick={typeOnForm}>Type on form</Button>
       {fields > 0 && <label className="pdf-checkbox"><input type="checkbox" checked={flatten} disabled={lock}
         onChange={event => setFlatten(event.target.checked)} /> Make fields non-editable</label>}
+    </>;
+  } else if (panel === 'type-on-form') {
+    content = <>
+      <label className="field"><span>Font</span>
+        <Select value={typing.font} onChange={event => typing.setFont(event.target.value as FormTyping['font'])}>
+          {textFonts.map(font => <option key={font} value={font}>{fontFaces[font].label}</option>)}
+        </Select>
+      </label>
+      <div className={styles.formOptions} role="group" aria-label="Form entry type">
+        {([['text', 'Text'], ['check', 'Checkmark'], ['cross', 'X'], ['date', 'Date']] as const).map(([mark, label]) =>
+          <Button key={mark} type="button" size="sm" variant="outline" aria-pressed={typing.mark === mark}
+            onClick={() => typing.setMark(mark)}>{label}</Button>)}
+      </div>
+      <Button variant="outline" onClick={() => run(addText, 'Could not place an entry on this page.')}>Place on page {current + 1}</Button>
     </>;
   } else if (panel) {
     content = <InsertProperties key={panel} panel={panel} prepareImage={prepareImage} insert={insert} run={run} />;

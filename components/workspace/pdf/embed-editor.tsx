@@ -21,6 +21,7 @@ import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
 import { TooltipProvider } from '../../ui/tooltip';
 import { EditorSession } from './embed-editor-session';
+import { signatureFieldsPlugin } from './embed-editor-form-fields';
 import { documentBaseName, documentPrimary, type PdfEntry } from './use-pdf-documents';
 import styles from './embed-editor.module.css';
 
@@ -47,7 +48,7 @@ const plugins = [
       { id: 'line', enables: drawOnly, defaults: ink },
       { id: 'arrow', extends: 'line', defaults: { ...ink, lineEndings: { start: 'none', end: 'closed-arrow' } } },
       { id: 'ink', enables: drawOnly, defaults: ink, ink: { groupStrokesMs: 0 } },
-      { id: 'free-text', enables: drawOnly, defaults: { color: '#252525', strokeWidth: 0, fontFamily: 'lato', fontColor: '#252525', fontSize: 18 } },
+      { id: 'free-text', enables: [], defaults: { color: '#252525', strokeWidth: 0, fontFamily: 'lato', fontColor: '#252525', fontSize: 18 } },
       { id: 'highlight', enables: markupOnly },
       { id: 'underline', enables: markupOnly, defaults: { color: '#216795' } },
       { id: 'strikeout', enables: markupOnly, defaults: { color: '#252525' } },
@@ -56,6 +57,7 @@ const plugins = [
   }),
   redactionPlugin(),
   formPlugin({ validation: 'none', fillable: false }),
+  signatureFieldsPlugin,
   searchPlugin(),
 ];
 
@@ -102,7 +104,7 @@ export function FocusedPdfEditor(props: EditorProps) {
   const loading = <div className={styles.loading} role="status">Opening PDFium and document pages…</div>;
   const failed = <div className={styles.loading}><Notice variant="error">Could not open this PDF for editing. Try reopening it from the workspace.</Notice></div>;
   const back = <Button variant="outline" onClick={() => props.onDone(initial.initialPage)}>Done editing</Button>;
-  return <main className={styles.editorMain}>
+  return <main className={`page-container ${styles.editorMain}`}>
     <section aria-label="PDF editor" className={styles.editor}>
       <TooltipProvider delayDuration={350}>
         {!blob && <>
@@ -119,7 +121,7 @@ export function FocusedPdfEditor(props: EditorProps) {
           renderError={() => <><header className={styles.header}><h1>PDF editor</h1>{back}</header>{failed}</>}>
           <DocumentGate fallback={<><header className={styles.header}><h1>PDF editor</h1>{back}</header>{loading}</>}
             error={() => <><header className={styles.header}><h1>PDF editor</h1>{back}</header>{failed}</>}>
-            <EditorSession {...initial} onCheckpoint={props.onCheckpoint} onDone={props.onDone} worker={worker} />
+            <EditorSession {...initial} onCheckpoint={props.onCheckpoint} onDone={props.onDone} worker={worker} source={blob} />
           </DocumentGate>
         </Viewer>}
       </TooltipProvider>

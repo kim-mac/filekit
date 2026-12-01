@@ -52,6 +52,14 @@ export class PdfWorkerClient {
     return this.call(worker => worker.sanitizeEditorPdf(blob, pages));
   }
 
+  setFormSpotSource(blob: Blob) {
+    return this.call(worker => worker.setFormSpotSource(blob));
+  }
+
+  formSpots(index: number) {
+    return this.call(worker => worker.formSpots(index));
+  }
+
   retain(ids: string[]) {
     if (this.remote) void this.call(worker => worker.retain(ids)).catch(() => {});
   }

@@ -198,6 +198,9 @@ export async function writePdf(
       : load && (changed || options.flattenFields || secure) ? await loadDocument(sources[id])
       : id === primary && starting ? starting
       : await read(id);
+    if (options.flattenFields) {
+      importFormFields(document, document.getPages(), document, PDFObjectCopier.for(document.context, document.context));
+    }
     if (document.catalog.has(name('AcroForm'))) {
       const flatten = secure || Boolean(options.flattenFields);
       if (changed || flatten) {

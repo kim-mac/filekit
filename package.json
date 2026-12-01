@@ -22,7 +22,9 @@
   "dependencies": {
     "@bg0/browser": "file:vendor/bg0-browser-0.1.2.tgz",
     "@discourse/gif": "^1.0.0",
+    "@embedpdf/core": "3.4.0",
     "@embedpdf/engine": "3.4.0",
+    "@embedpdf/engine-runtime": "3.4.0",
     "@embedpdf/engine-runtime-wasm32": "3.4.0",
     "@embedpdf/react": "3.4.0",
     "@huggingface/transformers": "4.3.0",
