@@ -1,8 +1,11 @@
 import type { EditCommand, ToolProgress } from '../../core/contracts';
+import type { CompressionOptions } from '../../tools/pdf/compression';
+import type { SecurityRequest } from '../../tools/pdf/document-operations';
 import type { FormSpot } from '../../tools/pdf/form-spots';
 import type { PageSize } from '../../tools/pdf/layout';
 import type { Matrix } from '../../tools/pdf/overlay';
 import type { PageRef } from '../../tools/pdf/pages';
+import type { PdfMetadata } from '../../tools/pdf/metadata';
 
 export interface PdfDetails {
   count: number;
@@ -39,6 +42,9 @@ export interface ExportRequest extends PdfEditExportOptions {
   commands: readonly EditCommand[];
   groups: readonly (readonly number[])[];
   archive?: boolean;
+  originalPdf?: Blob;
+  compression?: CompressionOptions;
+  security?: SecurityRequest;
   raster?: RasterOptions & { mobile: boolean; pageNumbers: number[] };
 }
 
@@ -46,6 +52,7 @@ export interface ExportResult {
   blob: Blob;
   name: string;
   limited?: boolean;
+  compression?: { before: number; after: number };
 }
 
 export type ReportPdfProgress = (progress: ToolProgress) => void;
@@ -54,12 +61,14 @@ export type ProcessPdf = (blob: Blob) => Promise<Blob>;
 export interface PdfWorkerApi {
   inspect(id: string, file: File, kind: 'pdf' | 'image', password: string | undefined, mobile: boolean,
     report: ReportPdfProgress): Promise<IntakeResult>;
-  preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean): Promise<PreviewResult>;
+  preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean, showStamps?: boolean): Promise<PreviewResult>;
   size(ref: PageRef, blob: Blob | undefined, mobile: boolean): Promise<PageSize>;
   prepareImage(blob: Blob, removeBackground: boolean): Promise<{ image: Blob; size: PageSize }>;
   sanitizeEditorPdf(blob: Blob, pages: readonly number[]): Promise<Blob>;
   setFormSpotSource(blob: Blob): Promise<void>;
   formSpots(index: number): Promise<FormSpot[]>;
+  estimateCompression(blob: Blob, options: CompressionOptions): Promise<number>;
+  metadata(blob: Blob): Promise<PdfMetadata>;
   retain(ids: string[]): Promise<void>;
   export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<ExportResult>;
 }

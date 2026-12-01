@@ -1,0 +1,177 @@
+import { readFile } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page, type Request, type TestInfo } from '@playwright/test';
+import { PDFDocument, PDFName } from 'pdf-lib';
+import { fixturePath, waitForFonts } from './helpers';
+
+test.describe.configure({ timeout: 90_000 });
+const select = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
+const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+const sizeResult = (page: Page) => page.getByLabel('PDF size result');
+const saveLink = (page: Page) => page.getByRole('link', { name: 'Save to device' });
+
+async function open(page: Page, file: string) {
+  await page.goto('/pdf/');
+  const picker = page.getByLabel('PDF and image files');
+  await expect(picker).toBeEnabled({ timeout: 15_000 });
+  await picker.setInputFiles(fixturePath(`pdf/${file}.pdf`));
+  await expect(page.getByRole('button', { name: 'Page 1', exact: true })).toBeVisible({ timeout: 15_000 });
+}
+
+async function exportPdf(page: Page, name: string) {
+  await page.evaluate(() => {
+    const progress = '[role="progressbar"][aria-label="Export progress"]';
+    document.body.removeAttribute('data-pdf-export-progress');
+    const observer = new MutationObserver(records => {
+      if (records.some(record => [...record.addedNodes].some(node =>
+        node instanceof Element && (node.matches(progress) || node.querySelector(progress))))) {
+        document.body.dataset.pdfExportProgress = 'shown';
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  await action(page, name);
+  await expect(saveLink(page)).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-pdf-export-progress', 'shown');
+  await expect(sizeResult(page)).toHaveText(/\d.+ → \d/);
+  const [download] = await Promise.all([page.waitForEvent('download'), saveLink(page).click()]);
+  return readFile((await download.path())!);
+}
+
+async function capture(page: Page, info: TestInfo, name: string) {
+  if (!['desktop-chromium', 'android-chromium'].includes(info.project.name)) return;
+  await waitForFonts(page);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
+    expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: info.outputPath(`pdf-${name}-${colorScheme}.png`), fullPage: true, animations: 'disabled' });
+  }
+}
+
+test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, info) => {
+  await open(page, 'image-heavy');
+  await select(page, 'Compress');
+  await page.getByLabel('Compression preset').selectOption('custom');
+  await page.getByLabel('Image DPI cap').fill('120');
+  await page.getByLabel('JPEG quality').fill('65');
+  await page.getByLabel('Grayscale images').check();
+  await page.getByLabel('Fast web view').check();
+  await expect(page.getByRole('tabpanel', { name: 'Compress' }).getByRole('status')).toHaveText(/MB → ≈ .+ estimated/);
+  const bytes = await exportPdf(page, 'Compress PDF');
+  expect(bytes.length).toBeLessThan(100_000);
+  expect(bytes.subarray(0, 1000).includes('/Linearized')).toBe(true);
+  await expect(sizeResult(page)).toHaveText(/MB → .+% smaller/);
+  await expect(sizeResult(page)).not.toContainText('100% smaller');
+  await capture(page, info, 'compress');
+  await action(page, 'Undo');
+  await expect(saveLink(page)).toHaveCount(0);
+});
+
+test('Protect and Unlock use a local password and keep protected exports encrypted', async ({ page, context, baseURL }, info) => {
+  const origin = new URL(baseURL!).origin;
+  const password = 'fixture-only-passphrase!';
+  const violations = new Set<string>();
+  const assets = new Set<string>();
+  function check(request: Request) {
+    const url = new URL(request.url());
+    if (url.protocol === 'blob:') return false;
+    assets.add(url.pathname);
+    const invalid = url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
+      !(url.pathname === '/pdf/' || /^\/(?:_next|workers|fonts)\//.test(url.pathname)) ||
+      /(?:mixed|form)\.pdf|fixture-only-passphrase|bad-password/i.test(decodeURI(url.href));
+    if (invalid) violations.add(url.href);
+    return invalid;
+  }
+  context.on('request', check);
+  await context.route('**/*', route => check(route.request()) ? route.abort() : route.continue());
+  await open(page, 'mixed');
+  await page.getByLabel('Remove PDF metadata').check();
+  await select(page, 'Protect');
+  await page.getByLabel('Open password').fill(password);
+  await expect(page.getByText('Password strength · Strong')).toBeVisible();
+  await page.getByLabel('Allow copying').uncheck();
+  expect(assets.has('/workers/pdf/qpdf.wasm')).toBe(false);
+  await capture(page, info, 'protect');
+  const protectedBytes = await exportPdf(page, 'Protect PDF');
+  expect((await PDFDocument.load(protectedBytes, { ignoreEncryption: true })).isEncrypted).toBe(true);
+  expect(assets.has('/workers/pdf/qpdf.wasm')).toBe(true);
+  const repeat = await exportPdf(page, 'Export PDF');
+  expect(repeat.equals(protectedBytes)).toBe(true);
+  await page.getByLabel('PDF and image files').setInputFiles(fixturePath('pdf/form.pdf'));
+  const files = page.getByRole('region', { name: 'Files' });
+  await files.getByRole('button', { name: /^form\.pdf 1 page/ }).click();
+  await page.getByLabel('Remove PDF metadata').uncheck();
+  await files.getByRole('button', { name: /^mixed\.pdf 4 pages/ }).click();
+  await select(page, 'Unlock');
+  await page.getByLabel('PDF password').fill('bad-password');
+  await action(page, 'Unlock PDF');
+  await expect(page.getByRole('region', { name: 'Export' }).getByRole('alert')).toContainText('The password is incorrect.');
+  await expect(page.getByLabel('PDF password')).toHaveValue('');
+  await capture(page, info, 'unlock');
+  await page.getByLabel('PDF password').fill(password);
+  const unlocked = await exportPdf(page, 'Unlock PDF');
+  const unlockedDoc = await PDFDocument.load(unlocked, { updateMetadata: false });
+  expect(unlockedDoc.isEncrypted).toBe(false);
+  expect(unlockedDoc.getTitle()).toBeUndefined();
+  const reexported = await exportPdf(page, 'Export PDF');
+  expect((await PDFDocument.load(reexported, { updateMetadata: false })).getTitle()).toBeUndefined();
+  expect([...violations]).toEqual([]);
+});
+
+test('Watermark previews the current page and applies a page range', async ({ page }, info) => {
+  await open(page, 'mixed');
+  const canPreview = await page.getByRole('button', { name: 'Single page', exact: true }).isEnabled();
+  await select(page, 'Watermark');
+  const preview = page.getByRole('img', { name: 'Preview of page 1' });
+  const original = canPreview ? await preview.getAttribute('src', { timeout: 15_000 }) : null;
+  await page.getByLabel('Watermark text').fill('For review');
+  await page.getByLabel('Rotation (°)').fill('0');
+  await page.getByLabel('Apply to').selectOption('range');
+  await page.getByLabel('Page range').fill('1, 3');
+  if (original) await expect(preview).not.toHaveAttribute('src', original);
+  await capture(page, info, 'watermark');
+  await action(page, 'Apply watermark');
+  const output = await exportPdf(page, 'Export PDF');
+  const doc = await PDFDocument.load(output);
+  expect(doc.getPages().map(item => item.node.Resources()?.lookup(PDFName.of('ExtGState'))?.toString().includes('/GS-')))
+    .toEqual([true, undefined, true, undefined]);
+});
+
+test('Page numbers update the preview and export with the original page count', async ({ page }, info) => {
+  await open(page, 'mixed');
+  const canPreview = await page.getByRole('button', { name: 'Single page', exact: true }).isEnabled();
+  await select(page, 'Page numbers');
+  const preview = page.getByRole('img', { name: 'Preview of page 1' });
+  const original = canPreview ? await preview.getAttribute('src', { timeout: 15_000 }) : null;
+  await page.getByLabel('Position').selectOption('top-right');
+  await page.getByLabel('Number format').selectOption('page-total');
+  await page.getByLabel('Start number').fill('7');
+  if (original) await expect(preview).not.toHaveAttribute('src', original);
+  await capture(page, info, 'page-numbers');
+  await action(page, 'Apply page numbers');
+  const output = await exportPdf(page, 'Export PDF');
+  expect((await PDFDocument.load(output)).getPageCount()).toBe(4);
+});
+
+test('Metadata reads, edits and removes document details through export', async ({ page }, info) => {
+  await open(page, 'mixed');
+  await select(page, 'Metadata');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Page samples');
+  await expect(page.getByLabel('Author', { exact: true })).toHaveValue('FileKit');
+  await page.getByLabel('Author', { exact: true }).fill('Fixture editor');
+  await page.getByLabel('Creation date', { exact: true }).fill('2026-12-01');
+  await capture(page, info, 'metadata');
+  await action(page, 'Apply metadata');
+  let output = await exportPdf(page, 'Export PDF');
+  let doc = await PDFDocument.load(output, { updateMetadata: false });
+  expect(doc.getAuthor()).toBe('Fixture editor');
+  expect(doc.getCreationDate()?.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+  await action(page, 'Remove all metadata');
+  output = await exportPdf(page, 'Export PDF');
+  doc = await PDFDocument.load(output, { updateMetadata: false });
+  expect(doc.context.trailerInfo.Info).toBeUndefined();
+  expect(doc.catalog.has(PDFName.of('Metadata'))).toBe(false);
+});

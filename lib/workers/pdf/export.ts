@@ -1,4 +1,5 @@
 import { createBlobZip } from '../blob-zip';
+import { documentOptions } from '../../tools/pdf/document-operations';
 import { imagePage, pdfPages, replayPages, type PageRef } from '../../tools/pdf/pages';
 import { mapImageMask, type PageSize } from '../../tools/pdf/layout';
 import { hasRedactions, isAppliedRedaction, type Box, type Overlay } from '../../tools/pdf/overlay';
@@ -8,8 +9,28 @@ import type { ExportRequest, ExportResult, ProcessPdf, ReportPdfProgress } from 
 export async function exportPdf(request: ExportRequest, report: ReportPdfProgress, renderer: () => Promise<PdfRenderer>,
   processPdf?: ProcessPdf): Promise<ExportResult> {
   const { raster, baseName, primary, sources, strip } = request;
+  const saved = documentOptions(request.commands);
+  const { compression = saved.compression, security } = request;
+  const { metadata, protectedPdf } = saved;
+  const replayed = replayPages(request.initial, request.commands);
+  if (protectedPdf) {
+    if (raster || request.archive || request.groups.length !== 1 || request.groups[0].length !== replayed.length ||
+      request.groups[0].some((index, position) => index !== position)) {
+      throw new Error('Unlock this PDF before exporting selected pages.');
+    }
+    if (security?.kind === 'unlock') {
+      report({ message: 'Checking password and removing encryption', step: 1, totalSteps: 2 });
+      const { decryptPdf } = await import('./unlock');
+      const blob = await decryptPdf(protectedPdf, security.password);
+      report({ message: 'Preparing unlocked download', step: 2, totalSteps: 2 });
+      return { blob, name: `${baseName}.pdf` };
+    }
+    report({ message: 'Preparing protected download', step: 1, totalSteps: 1 });
+    return { blob: protectedPdf, name: `${baseName}.pdf` };
+  }
+  if (security?.kind === 'unlock') throw new Error('This PDF already opens without a password.');
   const selected = new Set(request.groups.flat());
-  const pages = await protectCopies(replayPages(request.initial, request.commands), selected, async source =>
+  const pages = await protectCopies(replayed, selected, async source =>
     (await renderer()).size(imagePage(source), sources[source], request.mobile ?? false));
   const groups = request.groups.map(indices => {
     const seen = new Set<number>();
@@ -21,6 +42,9 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
     });
   });
   const zip = groups.length > 1 || request.archive ? createBlobZip() : undefined;
+  const original = request.originalPdf && (compression || security?.kind === 'protect') && groups.length === 1 && !raster && !strip && !request.flattenFields &&
+    !request.editableHighlights && metadata === undefined && request.groups[0].length === pages.length &&
+    request.groups[0].every((index, position) => index === position) ? request.originalPdf : undefined;
   const extension = raster ? (raster.format === 'jpeg' ? 'jpg' : raster.format) : 'pdf';
   let limited = false;
   let offset = 0;
@@ -29,22 +53,26 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
   }
   const needsProcessing = (group: readonly PageRef[]) =>
     Boolean(processPdf && group.some(page => page.kind === 'pdf' && page.lineage !== undefined));
-  const steps = groups.map(group => raster ? 1
+  const compressionSteps = compression && !raster ? 3 : 0;
+  const protectionSteps = security?.kind === 'protect' ? 2 : 0;
+  const writeSteps = groups.map(group => raster || original ? 1
     : group.length + new Set(group.flatMap(page => page.kind === 'pdf' ? [page.source] : [])).size + 1 +
       Number(group.some(page => hasRedactions(page.objects))) + Number(needsProcessing(group)));
+  const steps = writeSteps.map(count => count + compressionSteps + protectionSteps);
   const totalSteps = steps.reduce((sum, step) => sum + step, zip ? 1 : 0);
   const rasterizer = raster ? await renderer() : undefined;
-  const writer = !raster || groups.some(group => group.some(page => page.objects?.length || page.fields))
+  const writer = !raster && !original || groups.some(group => group.some(page => page.objects?.length || page.fields || page.stamps?.length))
     ? await import('./write') : undefined;
   const load = groups.length > 1 && !raster ? writer?.reusePdfSources(sources) : undefined;
   for (const [index, group] of groups.entries()) {
     let blob: Blob;
+    let compressionResult: ExportResult['compression'];
     if (raster && rasterizer) {
       report({ message: `Rendering page ${raster.pageNumbers[index]}`, step: index + 1, totalSteps });
       let page = group[0];
       let source = page.kind === 'blank' ? undefined : sources[page.source];
       const masks = page.objects?.filter(isAppliedRedaction).map(object => object.box);
-      if (page.objects?.length || page.fields) {
+      if (page.objects?.length || page.fields || page.stamps?.length) {
         const bytes = await writer!.writePdf(sources, [page], page.kind === 'pdf' ? page.source : undefined, true, undefined, undefined,
           { flattenFields: true, rasterSource: true });
         source = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
@@ -53,12 +81,15 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
       const result = await rasterizer.raster(page, source, raster, masks);
       blob = result.blob;
       limited ||= result.limited;
+    } else if (original) {
+      report({ message: 'Reading original PDF', step: offset + 1, totalSteps });
+      blob = original;
     } else {
       const secure = group.some(page => hasRedactions(page.objects));
       const bytes = await writer!.writePdf(sources, group, primary, strip, update => {
         report({ ...update, step: offset + update.step, totalSteps });
       }, load, {
-        editableHighlights: request.editableHighlights, flattenFields: request.flattenFields,
+        editableHighlights: request.editableHighlights, flattenFields: request.flattenFields, metadata,
         redactedPage: secure ? async (source, masks) => {
           const render = await renderer();
           const ref = pdfPages(crypto.randomUUID(), 1)[0];
@@ -72,19 +103,34 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
       });
       blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
       if (secure) {
-        report({ message: 'Removing unused PDF resources', step: offset + steps[index] - Number(needsProcessing(group)), totalSteps });
+        report({ message: 'Removing unused PDF resources', step: offset + writeSteps[index] - Number(needsProcessing(group)), totalSteps });
         const { removeUnusedResources } = await import('./unlock');
         blob = await removeUnusedResources(blob);
       }
       if (needsProcessing(group)) {
-        report({ message: 'Flattening PDF annotations', step: offset + steps[index], totalSteps });
+        report({ message: 'Flattening PDF annotations', step: offset + writeSteps[index], totalSteps });
         blob = await processPdf!(blob);
       }
+    }
+    if (compression && !raster) {
+      const { compressPdf } = await import('./compress');
+      const result = await compressPdf(blob, compression, update => {
+        const stage = Math.max(1, Math.ceil(compressionSteps * update.step / update.totalSteps));
+        report({ message: update.message, step: offset + writeSteps[index] + stage, totalSteps });
+      });
+      blob = result.blob;
+      compressionResult = { before: result.before, after: result.after };
+    }
+    if (security?.kind === 'protect') {
+      report({ message: 'Encrypting PDF with AES-256', step: offset + steps[index] - 1, totalSteps });
+      const { protectPdf } = await import('./unlock');
+      blob = await protectPdf(blob, security.password, security.permissions, undefined, compression?.linearize);
+      report({ message: 'Preparing protected download', step: offset + steps[index], totalSteps });
     }
     offset += steps[index];
     const suffix = raster ? `-page-${raster.pageNumbers[index]}` : zip ? `-part-${index + 1}` : '';
     const name = `${baseName}${suffix}.${extension}`;
-    if (!zip) return { blob, name, limited };
+    if (!zip) return { blob, name, limited, compression: security ? undefined : compressionResult };
     await zip.add(name, blob);
   }
   if (!zip) throw new Error('Choose at least one page to export.');

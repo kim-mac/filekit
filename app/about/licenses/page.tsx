@@ -53,6 +53,7 @@ export default function LicensesPage() {
           <li><a href="/licenses/pdf/pdf-lib-standard-fonts-MIT.txt">pdf-lib standard fonts module · MIT</a></li>
           <li><a href="/licenses/pdf/pdf-lib-upng-MIT.txt">pdf-lib UPNG module · MIT</a></li>
           <li><a href="/licenses/pdf/pdf-lib-fontkit-MIT.txt">pdf-lib fontkit · MIT</a></li>
+          <li><a href="/licenses/pdf/xmldom-MIT.txt">xmldom · MIT</a></li>
           {[
             ['Lato', 'lato'], ['Crimson Text', 'crimsontext'], ['IBM Plex Mono', 'ibmplexmono'],
             ['Pacifico', 'pacifico'], ['Great Vibes', 'greatvibes'],

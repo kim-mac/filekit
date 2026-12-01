@@ -1,16 +1,18 @@
 import { Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { pageRenderKey, type PageRef } from '../../../lib/tools/pdf/pages';
+import type { DraftStamp } from '../../../lib/tools/pdf/stamps';
 import type { PreviewResult } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { useObjectUrl } from '../use-object-url';
 import { usePreviewView } from '../use-preview-view';
 
-export function SinglePage({ page, number, render }: {
+export function SinglePage({ page, number, render, draft }: {
   page: PageRef;
   number: number;
-  render: (page: PageRef, edge: number) => Promise<PreviewResult>;
+  render: (page: PageRef, edge: number, showStamps?: boolean) => Promise<PreviewResult>;
+  draft?: DraftStamp;
 }) {
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const [preview, setPreview] = useState<{ key: string; value?: PreviewResult }>();
@@ -23,13 +25,19 @@ export function SinglePage({ page, number, render }: {
   const viewport = usePreviewView(stage, value?.size, page.id);
   useEffect(() => {
     let live = true;
-    void render(pageRef.current, 2048).then(result => {
-      if (live) setPreview({ key, value: result });
-    }, () => {
-      if (live) setPreview({ key });
-    });
-    return () => { live = false; };
-  }, [key, render]);
+    const timer = window.setTimeout(() => {
+      const ref = pageRef.current;
+      const stamps = draft ? [
+        ...(ref.stamps ?? []).filter(stamp => stamp.kind !== draft.kind), ...(draft.stamp ? [draft.stamp] : []),
+      ] : ref.stamps;
+      void render({ ...ref, stamps }, 2048, true).then(result => {
+        if (live) setPreview({ key, value: result });
+      }, () => {
+        if (live) setPreview({ key });
+      });
+    }, draft ? 180 : 0);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [draft, key, page.stamps, render]);
   return <>
     <div ref={setStage} className={`preview-stage pdf-single ${url ? 'is-loaded' : ''} ${viewport.panning ? 'is-panning' : ''}`}
       aria-busy={!current}>

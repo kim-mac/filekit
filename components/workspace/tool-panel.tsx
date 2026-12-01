@@ -20,7 +20,7 @@ const useVerticalTools = () => useSyncExternalStore(subscribeToToolLayout,
   () => !isMobileDevice() && window.matchMedia(desktopTools).matches, () => false);
 
 export function ToolPanel<State, Context>({
-  registry, session, onBusyChange, onToolChange, disabled, emptyMessage = 'Add an image to start',
+  registry, session, onBusyChange, onToolChange, disabled, allowedTools, emptyMessage = 'Add an image to start',
 }: {
   registry: CategoryRegistry<State, Context>;
   session?: {
@@ -32,12 +32,14 @@ export function ToolPanel<State, Context>({
   onBusyChange?: (busy: boolean) => void;
   onToolChange?: (id: string) => void;
   disabled: boolean;
+  allowedTools?: readonly string[];
   emptyMessage?: string;
 }) {
   const revision = session?.revision;
   const vertical = useVerticalTools();
   const tools = registry.list();
-  const [activeId, setActiveId] = useState(tools[0]?.id);
+  const [selectedId, setActiveId] = useState(tools[0]?.id);
+  const activeId = allowedTools && !allowedTools.includes(selectedId) ? allowedTools[0] : selectedId;
   const [draft, setDraft] = useState<{ revision: object; options: Readonly<Record<string, unknown>> }>();
   const activeJob = useRef<AbortController>(null);
   const [progress, setProgress] = useState<ToolProgress>();
@@ -94,7 +96,7 @@ export function ToolPanel<State, Context>({
       <TabsList className="tool-bar" aria-label="Available tools"
         {...(!vertical && (!session || disabled || busy) ? { tabIndex: 0 } : {})}>
         {tools.map(({ id, name, icon: Icon }) => (
-          <TabsTrigger key={id} value={id} disabled={!session || disabled || busy}>
+          <TabsTrigger key={id} value={id} disabled={!session || disabled || busy || Boolean(allowedTools && !allowedTools.includes(id))}>
             <Icon aria-hidden /> {name}
           </TabsTrigger>
         ))}

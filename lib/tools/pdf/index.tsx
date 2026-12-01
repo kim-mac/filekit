@@ -5,8 +5,14 @@ import { Select } from '../../../components/ui/select';
 import type { ToolDefinition } from '../../core/contracts';
 import { CategoryRegistry } from '../../core/registry';
 import type { RasterOptions } from '../../workers/pdf/types';
+import type { CompressionOptions } from './compression';
+import type { DocumentOperation, SecurityRequest } from './document-operations';
 import { a4, defaultImageLayout, letter, parseRanges, splitGroups, type ImageLayout } from './layout';
-import type { PageOperation, PageRef } from './pages';
+import type { PageOperation, PdfPageOperation, PageRef } from './pages';
+import type { PdfMetadata } from './metadata';
+import type { DraftStamp } from './stamps';
+import { compressTool, metadataTool, protectTool, unlockTool } from './document-tools';
+import { numberTool, watermarkTool } from './stamp-tools';
 
 interface OpenDocument {
   id: string;
@@ -23,15 +29,26 @@ export interface PdfToolContext {
   documents: readonly OpenDocument[];
   mobile: boolean;
   canRender: boolean;
+  pageIndex?: number;
+  onDraftStamp?: (stamp: DraftStamp | undefined) => void;
+  prepareImage?: (blob: Blob, removeBackground: boolean) => Promise<{ image: Blob }>;
+  originalBytes?: number;
+  compressionSource?: Blob;
+  metadata?: PdfMetadata | null;
+  metadataError?: string;
+  encrypted?: boolean;
+  requestUnlock?: () => void;
 }
 
 type ToolResult =
-  | { kind: 'edit'; operation: PageOperation; target?: string; message: string }
+  | { kind: 'edit'; operation: PdfPageOperation | DocumentOperation; target?: string; message: string }
   | { kind: 'document'; name: string; pages: readonly PageRef[]; primary?: string }
-  | { kind: 'output'; groups: number[][]; archive?: boolean; raster?: RasterOptions; suffix?: string };
+  | { kind: 'output'; groups: number[][]; archive?: boolean; raster?: RasterOptions; suffix?: string }
+  | { kind: 'compression'; options: CompressionOptions }
+  | { kind: 'security'; request: SecurityRequest };
 
 interface PdfToolState extends PdfToolContext { result?: ToolResult }
-type PdfTool<Options> = ToolDefinition<PdfToolState, Options, PdfToolState, PdfToolContext>;
+export type PdfTool<Options> = ToolDefinition<PdfToolState, Options, PdfToolState, PdfToolContext>;
 
 function fieldValue(input: unknown) {
   return (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
@@ -283,3 +300,9 @@ pdfTools.register(merge);
 pdfTools.register(split);
 pdfTools.register(images);
 pdfTools.register(raster);
+pdfTools.register(compressTool);
+pdfTools.register(protectTool);
+pdfTools.register(unlockTool);
+pdfTools.register(watermarkTool);
+pdfTools.register(numberTool);
+pdfTools.register(metadataTool);

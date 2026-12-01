@@ -3,6 +3,7 @@ import {
   PDFRef, PDFStream, PDFString, type PDFObject,
 } from 'pdf-lib';
 import type { ToolProgress } from '../../core/contracts';
+import type { PdfMetadata } from '../../tools/pdf/metadata';
 import { imagePlacement } from '../../tools/pdf/layout';
 import { hasRedactions, isAppliedRedaction, type Box } from '../../tools/pdf/overlay';
 import { pageRenderKey, rotationDegrees, type PageRef } from '../../tools/pdf/pages';
@@ -10,6 +11,7 @@ import { decodeImage, encodeImage } from '../image/codecs';
 import { name, pageLinks, restoreBookmarks, restorePageLinks, sourceNavigation } from './navigation';
 import { fillFields, importFormFields, updateFields } from './forms';
 import { overlayResources, writeOverlays, type LoadFont } from './overlay-write';
+import { writeStamps } from './stamp-write';
 import type { PdfEditExportOptions } from './types';
 
 type PdfPageRef = Extract<PageRef, { kind: 'pdf' }>;
@@ -25,6 +27,7 @@ function loadDocument(source: Blob) {
 interface WriteOptions extends PdfEditExportOptions {
   loadFont?: LoadFont;
   rasterSource?: boolean;
+  metadata?: PdfMetadata | null;
   redactedPage?: (source: Blob, masks: Box[]) => Promise<{ blob: Blob; size: { width: number; height: number } }>;
 }
 
@@ -164,7 +167,7 @@ export async function writePdf(
   async function replaceRedacted(ref: PageRef) {
     const objects = ref.objects!;
     const masks = objects.filter(isAppliedRedaction).map(object => object.box);
-    const key = objects.some(object => object.kind !== 'redaction') ? undefined : JSON.stringify([pageRenderKey(ref), ref.fields, masks]);
+    const key = ref.stamps?.length || objects.some(object => object.kind !== 'redaction') ? undefined : JSON.stringify([pageRenderKey(ref), ref.fields, masks]);
     let rendered = key === undefined ? undefined : redactedRasters.get(key);
     if (!rendered) {
       const original = ref.kind === 'pdf' ? ref.source : undefined;
@@ -245,7 +248,6 @@ export async function writePdf(
         }
       }
       page.setRotation(degrees(rotationDegrees(rotations[ref.index] + ref.rotation)));
-      if (strip) page.node.delete(name('Metadata'));
       imported.set(ref.id, page);
       if (!targets.has(ref.index)) targets.set(ref.index, page);
       pairs.push({ ref, original: secure ? links.filter(link => link?.get(name('Subtype')) === name('Link')) : links });
@@ -294,10 +296,11 @@ export async function writePdf(
       page = drawImagePage(output, ref, image);
     }
     if (!redacted && ref.objects?.length) await writeOverlays(page, ref.objects, resources, Boolean(options.editableHighlights));
+    if (!redacted && ref.stamps?.length) await writeStamps(page, ref.stamps, resources);
   }
-  if (strip) {
-    output.context.trailerInfo.Info = undefined;
-    output.catalog.delete(name('Metadata'));
+  if (strip || options.metadata !== undefined) {
+    const { writePdfMetadata } = await import('./metadata');
+    writePdfMetadata(output, strip ? null : options.metadata!);
   }
   update('Saving PDF');
   await output.flush();
