@@ -7,7 +7,7 @@ import { boxBetween, pageTransform, pdfToView, type Box, type Matrix } from '../
 import { imagePage, rotationDegrees, type PageRef } from '../../tools/pdf/pages';
 import { decodeImage, encodeImage } from '../image/codecs';
 import { resizePreview } from '../image/pixels';
-import type { IntakeResult, PageEditingData, PdfDetails, PreviewResult, RasterOptions, ReportPdfProgress } from './types';
+import type { IntakeResult, PdfDetails, PreviewResult, RasterOptions, ReportPdfProgress } from './types';
 
 const assetRoot = new URL('/workers/pdf/', self.location.origin).href;
 
@@ -220,26 +220,6 @@ export class PdfRenderer {
     const page = await pdf.getPage(ref.index + 1);
     const { width, height } = page.getViewport({ scale: 1, rotation: rotationDegrees(page.rotate + ref.rotation) });
     return { width, height };
-  }
-
-  async editing(ref: PageRef, blob: Blob | undefined, mobile: boolean): Promise<PageEditingData> {
-    if (ref.kind !== 'pdf') return { lines: [], widgets: [] };
-    const pdf = await this.document(ref.source, blob!, mobile);
-    const page = await pdf.getPage(ref.index + 1);
-    const lines = (await page.getTextContent()).items.flatMap(item => {
-      if (!('str' in item) || !item.str.trim() || !item.width || !item.height) return [];
-      const [a, b, , , x, y] = item.transform;
-      const length = Math.hypot(a, b) || 1;
-      const dx = a / length;
-      const dy = b / length;
-      const aBox = boxBetween({ x: x + dy * item.height * .2, y: y - dx * item.height * .2 },
-        { x: x + dx * item.width - dy * item.height * .8, y: y + dy * item.width + dx * item.height * .8 });
-      return [aBox];
-    });
-    const { info } = await pdf.getMetadata();
-    const widgets = (info as Record<string, unknown>).IsAcroFormPresent
-      ? await (await import('./forms')).readPageWidgets(blob!, ref.index) : [];
-    return { lines, widgets };
   }
 
   async raster(ref: PageRef, blob: Blob | undefined, options: RasterOptions & { mobile: boolean }, masks: Box[] = []) {

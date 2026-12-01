@@ -3,40 +3,8 @@ import {
   PDFWidgetAnnotation, StandardFonts,
   type PDFFont, type PDFObject, type PDFObjectCopier, type PDFPage,
 } from 'pdf-lib';
-import type { FormValue, FormWidget } from '../../tools/pdf/overlay';
+import type { FormValue } from '../../tools/pdf/overlay';
 import { name } from './navigation';
-
-const hiddenOnScreen = 1 | 2 | 32; // Invisible, Hidden and NoView.
-
-export async function readPageWidgets(source: Blob, index: number) {
-  const document = await PDFDocument.load(await source.arrayBuffer(), { updateMetadata: false });
-  return pageWidgets(document, document.getPage(index));
-}
-
-export function pageWidgets(document: PDFDocument, page: PDFPage): FormWidget[] {
-  if (!document.catalog.has(name('AcroForm'))) return [];
-  const annotations = new Set((page.node.Annots()?.asArray() ?? []).map(ref => document.context.lookup(ref)));
-  return document.getForm().getFields().flatMap(field => {
-    const common = { name: field.getName(), readOnly: field.isReadOnly(), options: [] as string[] };
-    return field.acroField.getWidgets().flatMap((widget, index): FormWidget[] => {
-      if (!annotations.has(widget.dict)) return [];
-      if (widget.getFlags() & hiddenOnScreen) return [];
-      const base = { ...common, id: `${field.ref}:${index}`, box: widget.getRectangle() };
-      if (!(base.box.width > 0 && base.box.height > 0)) return [];
-      if (field instanceof PDFTextField) return [{ ...base, kind: 'text', value: field.getText() ?? '',
-        multiline: field.isMultiline(), maxLength: field.getMaxLength() }];
-      if (field instanceof PDFCheckBox) return [{ ...base, kind: 'checkbox', value: field.isChecked() }];
-      if (field instanceof PDFRadioGroup) {
-        const option = widget.getOnValue()?.decodeText();
-        const label = field.getOptions()[index] ?? option;
-        return label === undefined ? [] : [{ ...base, kind: 'radio', value: field.getSelected() ?? null, options: [label] }];
-      }
-      if (field instanceof PDFDropdown) return [{ ...base, kind: 'dropdown', value: field.getSelected(),
-        options: field.getOptions(), multiple: field.isMultiselect() }];
-      return [];
-    });
-  });
-}
 
 export function fillFields(document: PDFDocument, values: Readonly<Record<string, FormValue>>) {
   const form = document.getForm();

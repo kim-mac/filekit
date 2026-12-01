@@ -6,14 +6,11 @@ import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { useObjectUrl } from '../use-object-url';
 import { usePreviewView } from '../use-preview-view';
-import { PdfEditLayer } from './pdf-edit-layer';
-import type { PdfEditor } from './use-pdf-editor';
 
-export function SinglePage({ page, number, render, editor }: {
+export function SinglePage({ page, number, render }: {
   page: PageRef;
   number: number;
   render: (page: PageRef, edge: number) => Promise<PreviewResult>;
-  editor: PdfEditor;
 }) {
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const [preview, setPreview] = useState<{ key: string; value?: PreviewResult }>();
@@ -41,7 +38,6 @@ export function SinglePage({ page, number, render, editor }: {
       }}>
         <div className="preview-media" style={{ '--preview-ratio': value.size.width / value.size.height } as CSSProperties}>
           <img src={url} alt={`Preview of page ${number}`} draggable={false} />
-          <PdfEditLayer key={page.id} editor={editor} preview={value} />
         </div>
       </div>}
       {!current && <p className="section-note" role="status">Rendering page {number}…</p>}

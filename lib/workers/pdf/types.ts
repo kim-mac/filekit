@@ -1,6 +1,6 @@
 import type { EditCommand, ToolProgress } from '../../core/contracts';
 import type { PageSize } from '../../tools/pdf/layout';
-import type { FormWidget, Matrix } from '../../tools/pdf/overlay';
+import type { Matrix } from '../../tools/pdf/overlay';
 import type { PageRef } from '../../tools/pdf/pages';
 
 export interface PdfDetails {
@@ -24,7 +24,6 @@ export interface PreviewResult {
   transform: Matrix;
 }
 
-export interface PageEditingData { widgets: FormWidget[]; lines: import('../../tools/pdf/overlay').Box[] }
 export interface PdfEditExportOptions { editableHighlights?: boolean; flattenFields?: boolean; mobile?: boolean }
 
 export type RasterOptions = { format: 'png' | 'jpeg' | 'webp'; dpi: 72 | 150 | 300 };
@@ -49,14 +48,15 @@ export interface ExportResult {
 }
 
 export type ReportPdfProgress = (progress: ToolProgress) => void;
+export type ProcessPdf = (blob: Blob) => Promise<Blob>;
 
 export interface PdfWorkerApi {
   inspect(id: string, file: File, kind: 'pdf' | 'image', password: string | undefined, mobile: boolean,
     report: ReportPdfProgress): Promise<IntakeResult>;
   preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean): Promise<PreviewResult>;
   size(ref: PageRef, blob: Blob | undefined, mobile: boolean): Promise<PageSize>;
-  editing(ref: PageRef, blob: Blob | undefined, mobile: boolean): Promise<PageEditingData>;
   prepareImage(blob: Blob, removeBackground: boolean): Promise<{ image: Blob; size: PageSize }>;
+  sanitizeEditorPdf(blob: Blob, pages: readonly number[]): Promise<Blob>;
   retain(ids: string[]): Promise<void>;
-  export(request: ExportRequest, report: ReportPdfProgress): Promise<ExportResult>;
+  export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<ExportResult>;
 }

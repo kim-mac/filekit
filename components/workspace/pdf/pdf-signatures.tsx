@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  fontFaces, pathsOverlay, signatureFonts, smoothPath, type Font, type Point,
+  fontFaces, pathsOverlay, signatureFonts, smoothPath, type Font, type Overlay, type Point,
 } from '../../../lib/tools/pdf/overlay';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { Select } from '../../ui/select';
-import type { PdfEditor, Signature } from './use-pdf-editor';
+import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
+
+export type Signature = (Extract<Overlay, { paths: Point[][] }> & { kind: 'drawn-signature' }) |
+  (Extract<Overlay, { text: string }> & { kind: 'typed-signature' }) |
+  (Extract<Overlay, { image: Blob }> & { kind: 'image-signature' });
 
 const storageKey = 'filekit.pdf.signatures';
 type Saved = { id: string; signature: Signature };
@@ -36,7 +40,11 @@ async function storage<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore)
   }
 }
 
-export function SignatureControls({ editor }: { editor: PdfEditor }) {
+export function SignatureControls({ editor }: { editor: {
+  loadImage: PdfWorkerApi['prepareImage'];
+  placement?: Signature;
+  setPlacement: (signature?: Signature) => void;
+} }) {
   const [method, setMethod] = useState<'draw' | 'type' | 'image'>('draw');
   const [text, setText] = useState('');
   const [font, setFont] = useState<Font>('pacifico');

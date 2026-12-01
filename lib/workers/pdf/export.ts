@@ -1,11 +1,12 @@
 import { createBlobZip } from '../blob-zip';
 import { imagePage, pdfPages, replayPages, type PageRef } from '../../tools/pdf/pages';
-import { imagePlacement, type ImageLayout, type PageSize } from '../../tools/pdf/layout';
-import { boxBetween, hasRedactions, isAppliedRedaction, type Box, type Overlay } from '../../tools/pdf/overlay';
+import { mapImageMask, type PageSize } from '../../tools/pdf/layout';
+import { hasRedactions, isAppliedRedaction, type Box, type Overlay } from '../../tools/pdf/overlay';
 import type { PdfRenderer } from './render';
-import type { ExportRequest, ExportResult, ReportPdfProgress } from './types';
+import type { ExportRequest, ExportResult, ProcessPdf, ReportPdfProgress } from './types';
 
-export async function exportPdf(request: ExportRequest, report: ReportPdfProgress, renderer: () => Promise<PdfRenderer>): Promise<ExportResult> {
+export async function exportPdf(request: ExportRequest, report: ReportPdfProgress, renderer: () => Promise<PdfRenderer>,
+  processPdf?: ProcessPdf): Promise<ExportResult> {
   const { raster, baseName, primary, sources, strip } = request;
   const selected = new Set(request.groups.flat());
   const pages = await protectCopies(replayPages(request.initial, request.commands), selected, async source =>
@@ -26,8 +27,11 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
   if (groups.some(group => group.some(page => page.objects?.some(object => object.kind === 'redaction' && !object.applied)))) {
     throw new Error('Apply or remove the marked redactions before exporting.');
   }
+  const needsProcessing = (group: readonly PageRef[]) =>
+    Boolean(processPdf && group.some(page => page.kind === 'pdf' && page.lineage !== undefined));
   const steps = groups.map(group => raster ? 1
-    : group.length + new Set(group.flatMap(page => page.kind === 'pdf' ? [page.source] : [])).size + 1 + Number(group.some(page => hasRedactions(page.objects))));
+    : group.length + new Set(group.flatMap(page => page.kind === 'pdf' ? [page.source] : [])).size + 1 +
+      Number(group.some(page => hasRedactions(page.objects))) + Number(needsProcessing(group)));
   const totalSteps = steps.reduce((sum, step) => sum + step, zip ? 1 : 0);
   const rasterizer = raster ? await renderer() : undefined;
   const writer = !raster || groups.some(group => group.some(page => page.objects?.length || page.fields))
@@ -68,9 +72,13 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
       });
       blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
       if (secure) {
-        report({ message: 'Removing unused PDF resources', step: offset + steps[index], totalSteps });
+        report({ message: 'Removing unused PDF resources', step: offset + steps[index] - Number(needsProcessing(group)), totalSteps });
         const { removeUnusedResources } = await import('./unlock');
         blob = await removeUnusedResources(blob);
+      }
+      if (needsProcessing(group)) {
+        report({ message: 'Flattening PDF annotations', step: offset + steps[index], totalSteps });
+        blob = await processPdf!(blob);
       }
     }
     offset += steps[index];
@@ -83,7 +91,6 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
   report({ message: 'Finishing ZIP', step: totalSteps, totalSteps });
   return { blob: zip.finish(), name: `${baseName}.zip`, limited };
 }
-
 async function protectCopies(pages: readonly PageRef[], selected: ReadonlySet<number>,
   imageSize: (source: string) => Promise<PageSize>): Promise<readonly PageRef[]> {
   const key = (page: PageRef) => page.kind === 'blank' ? undefined
@@ -118,23 +125,4 @@ async function protectCopies(pages: readonly PageRef[], selected: ReadonlySet<nu
     }
     return { ...page, objects: [...page.objects?.filter(object => !isAppliedRedaction(object)) ?? [], ...masks.values()] };
   }));
-}
-
-function mapImageMask(mask: Box, size: PageSize, from: ImageLayout, to: ImageLayout) {
-  const area = (layout: ImageLayout) => {
-    const { width, height, imageWidth, imageHeight } = imagePlacement(size.width, size.height, layout);
-    return { x: (width - imageWidth) / 2, y: (height - imageHeight) / 2, width: imageWidth, height: imageHeight };
-  };
-  const source = area(from);
-  const target = area(to);
-  const x = Math.max(source.x, mask.x);
-  const y = Math.max(source.y, mask.y);
-  const right = Math.min(source.x + source.width, mask.x + mask.width);
-  const top = Math.min(source.y + source.height, mask.y + mask.height);
-  if (right <= x || top <= y) return undefined;
-  const translate = (x: number, y: number) => ({
-    x: target.x + (x - source.x) / source.width * target.width,
-    y: target.y + (y - source.y) / source.height * target.height,
-  });
-  return boxBetween(translate(x, y), translate(right, top));
 }

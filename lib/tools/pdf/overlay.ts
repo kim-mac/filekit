@@ -6,19 +6,6 @@ export type Matrix = readonly [number, number, number, number, number, number];
 export type Font = 'lato' | 'crimson' | 'plex' | 'pacifico' | 'vibes';
 export type Alignment = 'left' | 'center' | 'right';
 export type FormValue = string | boolean | string[] | null;
-export interface FormWidget {
-  id: string;
-  name: string;
-  kind: 'text' | 'checkbox' | 'radio' | 'dropdown';
-  box: Box;
-  value: FormValue;
-  options: string[];
-  readOnly: boolean;
-  multiline?: boolean;
-  maxLength?: number;
-  multiple?: boolean;
-}
-
 interface ObjectBase { id: string; box: Box; turn?: number }
 export interface TextOverlay extends ObjectBase {
   kind: 'text' | 'typed-signature'; text: string; font: Font; size: number; color: string; bold: boolean; align: Alignment;

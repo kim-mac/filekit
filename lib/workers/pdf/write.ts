@@ -45,7 +45,10 @@ export function reusePdfSources(sources: Sources): LoadSource {
   };
 }
 
-const privateKeys = new Set(['Metadata', 'PieceInfo', 'AF', 'EmbeddedFiles', 'AA', 'OpenAction', 'Thumb', 'SpiderInfo']);
+const privateKeys = new Set([
+  'Metadata', 'PieceInfo', 'AF', 'EmbeddedFiles', 'AA', 'OpenAction', 'Thumb', 'SpiderInfo',
+  'StructTreeRoot', 'MarkInfo', 'StructParent', 'StructParents', 'ActualText', 'XFA',
+]);
 const resourceKeys = ['XObject', 'Font', 'ExtGState', 'ColorSpace', 'Pattern', 'Shading', 'Properties'];
 
 function pruneUnreachable(pdf: PDFDocument, secure: boolean) {
@@ -91,6 +94,28 @@ function pruneUnreachable(pdf: PDFDocument, secure: boolean) {
   for (const [ref] of pdf.context.enumerateIndirectObjects()) {
     if (!visited.has(ref)) pdf.context.delete(ref);
   }
+}
+
+export async function sanitizeEditorPdf(source: Blob, redacted: readonly number[]) {
+  const pdf = await loadDocument(source);
+  const pages = pdf.getPages();
+  const targets = new Map(pages.map((page, index) => [index, page]));
+  const navigation = sourceNavigation(pdf, pages);
+  for (const page of pages) restorePageLinks(pageLinks(page), page, navigation.resolve, targets);
+  restoreBookmarks(pdf, [{ targets, bookmarks: navigation.bookmarks, redacted: new Set(redacted) }]);
+  pdf.context.trailerInfo.Info = undefined;
+  pdf.catalog.delete(name('Dests'));
+  const names = pdf.catalog.lookup(name('Names'));
+  if (names instanceof PDFDict) {
+    names.delete(name('JavaScript'));
+    names.delete(name('EmbeddedFiles'));
+    names.delete(name('Dests'));
+    if (!names.entries().length) pdf.catalog.delete(name('Names'));
+  }
+  pruneUnreachable(pdf, true);
+  const bytes = await pdf.save({ updateFieldAppearances: false });
+  const { removeUnusedResources } = await import('./unlock');
+  return removeUnusedResources(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }));
 }
 
 function copyMetadata(from: PDFDocument, to: PDFDocument) {

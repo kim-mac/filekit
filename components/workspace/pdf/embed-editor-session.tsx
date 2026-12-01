@@ -1,0 +1,480 @@
+import { AnnotationLayer, useAnnotation, useAnnotationEvent, useAnnotationState, type AnnotationPatch, type StampInput } from '@embedpdf/react/annotation';
+import { FormLayer, useForm, useFormEvent, useFormState } from '@embedpdf/react/form';
+import { useHistory, useHistoryState } from '@embedpdf/react/history';
+import { useInteraction, useInteractionState } from '@embedpdf/react/interaction';
+import { useRedaction, useRedactionState } from '@embedpdf/react/redaction';
+import { RenderLayer, usePictureState } from '@embedpdf/react/render';
+import { useDocuments, useKernel, usePage, usePageList, type PageRef } from '@embedpdf/react/runtime';
+import { SearchLayer, useSearch, useSearchState } from '@embedpdf/react/search';
+import { SelectionLayer } from '@embedpdf/react/selection';
+import { Scrollbar, Stage, useStage, useStageState } from '@embedpdf/react/stage';
+import { Dialog, Popover } from 'radix-ui';
+import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, Minus, PanelLeft, Plus, Redo2, Settings2, Undo2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { editorPageLineage, imagePage } from '../../../lib/tools/pdf/pages';
+import { flattenEditorAnnotations } from '../../../lib/tools/pdf/embed-engine';
+import { mapImageMask, type PageSize } from '../../../lib/tools/pdf/layout';
+import type { Overlay, Point } from '../../../lib/tools/pdf/overlay';
+import type { PdfWorkerClient } from '../../../lib/workers/pdf/client';
+import { Button } from '../../ui/button';
+import { Notice } from '../../ui/notice';
+import { Select } from '../../ui/select';
+import { useObjectUrl } from '../use-object-url';
+import { thumbnailsToken, type EditorProps } from './embed-editor';
+import { EditorToolBar, IconButton, type InsertTool } from './embed-editor-toolbar';
+import { EditorProperties } from './embed-editor-properties';
+import { documentBaseName } from './use-pdf-documents';
+import styles from './embed-editor.module.css';
+
+type Panel = InsertTool | 'forms' | 'redact';
+const nudgeDirection = new Map([
+  ['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]],
+] as const);
+
+function EditorPage({ index, place }: {
+  index: number; place?: (page: PageRef, center: Point, rotation: number) => void;
+}) {
+  const picture = usePictureState();
+  const page = usePage();
+  const gesture = useRef<AbortController>(undefined);
+  const placing = Boolean(place);
+  useEffect(() => () => gesture.current?.abort(), []);
+  useEffect(() => { if (!placing) gesture.current?.abort(); }, [placing]);
+  return <div data-editor-page={index + 1} className={styles.paper} data-placement={placing}
+    onPointerDownCapture={event => {
+      if (!place || event.button !== 0 || !event.isPrimary) return;
+      gesture.current?.abort();
+      const controller = new AbortController();
+      gesture.current = controller;
+      const { pointerId, clientX, clientY } = event;
+      const options = { capture: true, signal: controller.signal };
+      window.addEventListener('pointerdown', next => {
+        if (next.pointerId !== pointerId) controller.abort();
+      }, options);
+      window.addEventListener('pointercancel', next => {
+        if (next.pointerId === pointerId) controller.abort();
+      }, options);
+      window.addEventListener('pointerup', next => {
+        if (next.pointerId !== pointerId) return;
+        controller.abort();
+        if (Math.hypot(next.clientX - clientX, next.clientY - clientY) <= 8) {
+          place(page.ref, page.toPagePoint(next.clientX, next.clientY), -page.transform.rotation);
+        }
+      }, options);
+    }}>
+    <RenderLayer />
+    <SearchLayer />
+    <SelectionLayer />
+    <AnnotationLayer />
+    <FormLayer />
+    {picture.slow && picture.status === 'loading' && <span className={styles.pageLoading}>Rendering page {index + 1}…</span>}
+  </div>;
+}
+
+function ThumbnailRail({ current, jump }: { current: number; jump: (index: number) => void }) {
+  const rail = useStage(thumbnailsToken);
+  useEffect(() => {
+    if (!rail.isPageVisible(current)) rail.goToPage(current, { behavior: 'instant' });
+  }, [current, rail]);
+  return <nav aria-label="Page thumbnails" className={styles.thumbnails}>
+    <Stage token={thumbnailsToken} className={styles.thumbStage}
+      pageChrome={page => <button type="button" className={styles.thumbButton}
+        aria-label={`Go to page ${page.pageIndex + 1}`} aria-current={current === page.pageIndex ? 'page' : undefined}
+        onClick={() => jump(page.pageIndex)}><span>{page.pageIndex + 1}</span></button>}>
+      {() => <RenderLayer thumbnail />}
+    </Stage>
+  </nav>;
+}
+
+export function EditorSession({ entry, pages, sources, initialPage, mobile, prepareImage, onCheckpoint, onDone, worker }: EditorProps & {
+  worker: PdfWorkerClient;
+}) {
+  const documents = useDocuments();
+  const { engine } = useKernel();
+  const editorPages = usePageList();
+  const stage = useStage();
+  const current = useStageState(state => state.currentPageIndex);
+  const zoom = useStageState(state => state.zoomLevel);
+  const zoomMode = useStageState(state => state.zoomMode);
+  const annotation = useAnnotation();
+  const selection = useAnnotationState(state => state.selected);
+  const annotationStatus = useAnnotationState(state => state.status);
+  const interaction = useInteraction();
+  const activeTool = useInteractionState(state => state.activeToolId) ?? 'pointer';
+  const history = useHistory();
+  const { canUndo, canRedo } = useHistoryState();
+  const redaction = useRedaction();
+  const pending = useRedactionState(state => state.pendingCount);
+  const form = useForm();
+  const { fields, status: formStatus } = useFormState();
+  const search = useSearch();
+  const searchState = useSearchState();
+  const [rail, setRail] = useState(!mobile);
+  const [panel, setPanel] = useState<Panel>();
+  const [find, setFind] = useState(false);
+  const [query, setQuery] = useState('');
+  const [flatten, setFlatten] = useState(false);
+  const [editable, setEditable] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [status, setStatus] = useState<{ error?: boolean; text: string }>();
+  const [busy, setBusy] = useState('');
+  const [output, setOutput] = useState<Blob>();
+  const [stamp, setStamp] = useState<StampInput>();
+  const saveUrl = useObjectUrl(output);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const dirty = useRef(false);
+  const applied = useRef(new Set<number>());
+  const redactionFailed = useRef(false);
+  const sanitized = useRef<Blob>(undefined);
+  const job = useRef(false);
+  const alive = useRef(true);
+  const insertGeneration = useRef(0);
+
+  useEffect(() => {
+    alive.current = true;
+    viewport.current?.focus();
+    if (initialPage > 0) stage.goToPage(initialPage, { behavior: 'instant' });
+    return () => { alive.current = false; };
+  }, [initialPage, stage]);
+
+  function changed() {
+    dirty.current = true;
+    sanitized.current = undefined;
+    setOutput(undefined);
+  }
+  useAnnotationEvent(api => api.onCreated, changed);
+  useAnnotationEvent(api => api.onUpdated, changed);
+  useAnnotationEvent(api => api.onDeleted, changed);
+  useAnnotationEvent(api => api.onReordered, changed);
+  useAnnotationEvent(api => api.onWriteFailed, () => setStatus({ error: true, text: 'Could not save this annotation. Try another tool or page.' }));
+  useFormEvent(api => api.onValueChanged, changed);
+
+  useEffect(() => {
+    form.updateSettings({ fillable: panel === 'forms' ? ['text', 'checkbox', 'radio', 'combobox', 'listbox'] : false });
+  }, [form, panel]);
+
+  function run(action: () => Promise<unknown>, error: string) {
+    void action().catch(() => { if (alive.current) setStatus({ error: true, text: error }); });
+  }
+
+  function activate(tool: string, nextPanel?: Panel) {
+    insertGeneration.current++;
+    setStamp(undefined);
+    if (tool !== activeTool || nextPanel !== panel) annotation.selection.clear();
+    interaction.activateTool(tool);
+    setPanel(nextPanel);
+    setStatus(undefined);
+    viewport.current?.focus();
+  }
+
+  function openSearch() {
+    setFind(true);
+    requestAnimationFrame(() => searchInput.current?.focus());
+  }
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || job.current || event.altKey || confirm) return;
+      const key = event.key.toLowerCase();
+      const shortcut = event.ctrlKey || event.metaKey;
+      if (shortcut && key === 'f') {
+        event.preventDefault();
+        openSearch();
+        return;
+      }
+      if (event.target instanceof Element) {
+        if (event.target.closest('[role=dialog], [role=menu]')) return;
+        if (event.target.closest('input, select, textarea, [contenteditable=true]') && !(key === 'escape' && find)) return;
+      }
+      let action: (() => void) | undefined;
+      if (shortcut) {
+        if (key === 'z') action = () => event.shiftKey ? history.redo() : history.undo();
+      } else if (key === 'v' || key === 'h' || key === 't') {
+        action = () => activate(key === 'v' ? 'pointer' : key === 'h' ? 'pan' : 'free-text');
+      } else if (key === 'escape') {
+        action = () => {
+          if (find) { setFind(false); search.clear(); }
+          annotation.cancel();
+          annotation.selection.clear();
+          activate('pointer');
+        };
+      } else if (key === 'delete' || key === 'backspace') {
+        if (selection.length) action = () => run(() => annotation.selection.delete(), 'Could not delete the selected object.');
+      } else {
+        const direction = nudgeDirection.get(event.key as Parameters<typeof nudgeDirection.get>[0]);
+        if (direction && selection.some(item => annotation.isMovable(item.ref))) action = () => {
+          const step = event.shiftKey ? 10 : 1;
+          run(() => annotation.selection.update(item => annotation.isMovable(item.ref) ? {
+            rect: { ...item.rect, x: item.rect.x + direction[0] * step, y: item.rect.y + direction[1] * step },
+          } : {}), 'Could not move the selected object.');
+        };
+      }
+      if (action) { event.preventDefault(); event.stopPropagation(); action(); }
+    }
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  });
+
+  async function perform(message: string, action: () => Promise<void>, error: string) {
+    if (job.current) return;
+    job.current = true;
+    setBusy(message);
+    setStatus(undefined);
+    try {
+      await action();
+    } catch {
+      if (alive.current) setStatus({ error: true, text: error });
+    } finally {
+      job.current = false;
+      if (alive.current) setBusy('');
+    }
+  }
+
+  async function bytesForWorkspace() {
+    if (sanitized.current && !documents.get()?.hasUnsavedChanges) return sanitized.current;
+    const bytes = await documents.download(undefined, { mode: 'rewrite' });
+    if (redaction.getPendingCount()) throw new Error('Redaction marks are still pending.');
+    const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+    if (!applied.current.size) return blob;
+    const result = await worker.sanitizeEditorPdf(blob, [...applied.current]);
+    sanitized.current = result;
+    return result;
+  }
+
+  function saveDocument(exit: boolean) {
+    if (annotationStatus === 'loading') return;
+    if (redaction.getPendingCount()) {
+      setStatus({ error: true, text: 'Apply or remove the marked redactions before continuing.' });
+      return;
+    }
+    if (redactionFailed.current) {
+      setStatus({ error: true, text: 'Some redactions could not be verified. Mark and apply those areas again before continuing.' });
+      return;
+    }
+    setOutput(undefined);
+    void perform(exit ? 'Saving PDF edits…' : 'Preparing PDF download…', async () => {
+      await annotation.text.end();
+      if (exit) {
+        if (dirty.current || documents.get()?.hasUnsavedChanges) onCheckpoint(await bytesForWorkspace(), form.list().length > 0);
+        onDone(current);
+        return;
+      }
+      let blob = await bytesForWorkspace();
+      if (flatten && form.list().length) {
+        const id = 'editor-output';
+        const result = await worker.export({
+          sources: { [id]: blob }, primary: id, baseName: documentBaseName(entry), strip: false,
+          initial: pages.map((page, index) => ({ id: page.id, kind: 'pdf', source: id, index, rotation: 0 })),
+          commands: [], groups: [pages.map((_, index) => index)], flattenFields: true, mobile,
+        }, () => {});
+        blob = result.blob;
+      }
+      if (!editable && annotation.list().length) blob = await flattenEditorAnnotations(blob, engine);
+      if (alive.current) setOutput(blob);
+    }, exit ? 'Could not save the PDF edits. Try again.' : 'Could not prepare the PDF download. Try again.');
+  }
+
+  function applyRedactions() {
+    setConfirm(false);
+    setOutput(undefined);
+    void perform('Applying redactions…', async () => {
+      const marks = [...redaction.listPending()];
+      const keys = pages.map(editorPageLineage);
+      const existing = new Set(marks.map(mark => JSON.stringify([mark.pageIndex, mark.bounds])));
+      const imageSizes = new Map<string, PageSize>();
+      for (const mark of marks) {
+        const origin = keys[mark.pageIndex];
+        if (!origin || origin.kind === 'blank') continue;
+        for (const [index, key] of keys.entries()) {
+          if (index === mark.pageIndex || key.kind === 'blank' || key.source !== origin.source) continue;
+          let bounds = mark.bounds;
+          if (key.kind === 'pdf' && origin.kind === 'pdf') {
+            if (key.index !== origin.index) continue;
+          } else if (key.kind === 'image' && origin.kind === 'image') {
+            if (JSON.stringify(key.layout) !== JSON.stringify(origin.layout)) {
+              let size = imageSizes.get(key.source);
+              if (!size) {
+                const blob = sources.get(key.source)?.blob;
+                if (!blob) throw new Error('The original image could not be located for redaction.');
+                size = await worker.size(imagePage(key.source), blob, mobile);
+                imageSizes.set(key.source, size);
+              }
+              const mapped = mapImageMask(bounds, size, origin.layout, key.layout);
+              if (!mapped) continue;
+              bounds = mapped;
+            }
+          } else continue;
+          const identity = JSON.stringify([index, bounds]);
+          if (existing.has(identity)) continue;
+          await redaction.markArea(index, bounds);
+          existing.add(identity);
+        }
+      }
+      const affected = [...new Set(redaction.listPending().map(mark => mark.pageIndex))];
+      const result = await redaction.applyPages(affected);
+      for (const index of affected) applied.current.add(index);
+      changed();
+      await annotation.refresh();
+      if (result.results.length !== affected.length || result.results.some(item => item.status !== 'applied') || redaction.getPendingCount()) {
+        redactionFailed.current = true;
+        throw new Error('Some redactions could not be applied.');
+      }
+      redactionFailed.current = false;
+      await bytesForWorkspace();
+      activate('pointer', 'redact');
+      setStatus({ text: 'Redactions applied. Text outside the marked areas stays selectable.' });
+    }, 'Could not finish securing this PDF. Apply or remove remaining marks and try again before sharing the file.');
+  }
+
+  async function insert(object: Overlay, subject: string) {
+    const generation = ++insertGeneration.current;
+    let source: Blob;
+    let size = { width: object.box.width, height: object.box.height };
+    if ('image' in object) source = object.image;
+    else {
+      const border = Math.max(3, 'thickness' in object ? object.thickness : 0);
+      size = { width: size.width + border * 2, height: size.height + border * 2 };
+      source = (await worker.export({
+        sources: {}, baseName: 'stamp', strip: true, commands: [], groups: [[0]],
+        initial: [{ id: 'stamp', kind: 'blank', rotation: 0, size, objects: [{ ...object, box: { ...object.box, x: border, y: border } }] }],
+      }, () => {})).blob;
+    }
+    if (!alive.current || generation !== insertGeneration.current) return;
+    setStamp({
+      source, subject, intrinsicSize: size,
+      targetWidth: Math.min(subject === 'Signature' ? 155 : 110, size.width),
+    });
+    setPanel(undefined);
+    viewport.current?.focus();
+  }
+
+  function place(page: PageRef, center: Point, rotation: number) {
+    if (!stamp) return;
+    void perform('Placing item…', async () => {
+      await annotation.stamps.place(stamp, { page, center, rotation, select: true });
+      setStamp(undefined);
+    }, 'Could not place this item. Try another position on the page.');
+  }
+
+  async function addTextAtCenter() {
+    const { annotation: added } = await annotation.create(current, {
+      subtype: 'free-text', rect: { x: 32, y: 32, width: 170, height: 42 },
+    }, undefined, { tool: 'free-text', select: true });
+    annotation.text.begin(added.ref);
+  }
+
+  const selected = selection[0];
+  const allowProperties = !stamp && Boolean(selected || panel || annotation.tools.get(activeTool));
+  const ready = annotationStatus !== 'loading' && formStatus !== 'loading';
+  const outputName = `${documentBaseName(entry)}.pdf`;
+  return <>
+    <header className={styles.header}>
+      <div className={styles.title}><h1>PDF editor</h1><span title={outputName}>{outputName}</span></div>
+      <div className={styles.headerActions}>
+        <Button variant="outline" onClick={() => saveDocument(true)} disabled={Boolean(busy) || !ready}>Done editing</Button>
+        <Popover.Root>
+          <Popover.Trigger asChild>
+            <Button size="icon" variant="ghost" className={styles.iconButton} aria-label="Export options" title="Export options"><Settings2 aria-hidden /></Button>
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content className={styles.menu} sideOffset={6} align="end" aria-label="PDF export options">
+              <div className={styles.exportOptions}>
+                <label className="pdf-checkbox"><input type="checkbox" checked={editable} disabled={Boolean(busy)}
+                  onChange={event => { setEditable(event.target.checked); setOutput(undefined); }} /> Keep annotations editable</label>
+                {fields.length > 0 && <label className="pdf-checkbox"><input type="checkbox" checked={flatten} disabled={Boolean(busy)}
+                  onChange={event => { setFlatten(event.target.checked); setOutput(undefined); }} /> Make fields non-editable</label>}
+                {entry.details?.encrypted && <p>The exported PDF opens without a password.</p>}
+              </div>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+        <Button onClick={() => saveDocument(false)} disabled={Boolean(busy) || !ready}><ArrowDownToLine aria-hidden /> Export PDF</Button>
+      </div>
+    </header>
+    <div className={styles.bar}>
+      <div className={styles.navigation} role="group" aria-label="Page view">
+        <IconButton label="Page thumbnails" icon={PanelLeft} aria-expanded={rail} onClick={() => setRail(!rail)} />
+        <IconButton label="Previous page" icon={ChevronLeft} disabled={current <= 0} onClick={() => stage.previousPage()} />
+        <output className={styles.pageNumber} aria-label="Current page">{Math.max(0, current) + 1} / {pages.length}</output>
+        <IconButton label="Next page" icon={ChevronRight} disabled={current + 1 >= pages.length} onClick={() => stage.nextPage()} />
+        <IconButton label="Zoom out" icon={Minus} onClick={() => stage.zoomOut()} />
+        <Select aria-label="Page zoom" className={styles.zoom}
+          value={zoomMode === 'fit-width' || zoomMode === 'fit-page' ? zoomMode : 'custom'}
+          onChange={event => {
+            const mode = event.target.value;
+            if (mode === 'fit-width') stage.fitWidth();
+            else if (mode === 'fit-page') stage.fitPage();
+            else if (mode !== 'custom') stage.zoomTo(Number(mode));
+          }}>
+          <option value="custom">{Math.round(zoom * 100)}%</option>
+          <option value="fit-width">Fit width</option><option value="fit-page">Fit page</option>
+          {[.5, 1, 1.5, 2, 3].map(level => <option key={level} value={level}>{level * 100}%</option>)}
+        </Select>
+        <IconButton label="Zoom in" icon={Plus} onClick={() => stage.zoomIn()} />
+        <span className={styles.divider} />
+        <IconButton label="Undo" icon={Undo2} disabled={Boolean(busy) || !canUndo} onClick={() => history.undo()} />
+        <IconButton label="Redo" icon={Redo2} disabled={Boolean(busy) || !canRedo} onClick={() => history.redo()} />
+      </div>
+      <EditorToolBar tool={activeTool} panel={panel} disabled={Boolean(busy) || !ready} find={find}
+        activate={activate} search={openSearch} />
+    </div>
+    {find && <form className={styles.search} role="search" onSubmit={event => {
+      event.preventDefault();
+      if (query === searchState.query?.text) search.nextHit();
+      else run(async () => { await search.search({ text: query }); search.revealActiveHit(); }, 'Could not search this PDF.');
+    }}>
+      <input ref={searchInput} aria-label="Search document text" type="search" value={query} onChange={event => setQuery(event.target.value)} />
+      <Button type="submit" variant="outline">Find</Button>
+      <output aria-live="polite">{searchState.status === 'searching' ? 'Searching…' : searchState.query
+        ? `${searchState.hitCount} ${searchState.hitCount === 1 ? 'match' : 'matches'}` : ''}</output>
+      <IconButton label="Previous match" icon={ChevronLeft} disabled={!searchState.hitCount} onClick={() => search.previousHit()} />
+      <IconButton label="Next match" icon={ChevronRight} disabled={!searchState.hitCount} onClick={() => search.nextHit()} />
+      <IconButton label="Close search" icon={X} onClick={() => { setFind(false); search.clear(); viewport.current?.focus(); }} />
+    </form>}
+    <div className={styles.body}>
+      {rail && <ThumbnailRail current={current} jump={index => {
+        stage.goToPage(index, { behavior: 'instant' });
+        if (mobile) setRail(false);
+        viewport.current?.focus();
+      }} />}
+      <div ref={viewport} tabIndex={0} role="region" aria-label="PDF pages" data-tool={activeTool}
+        className={styles.viewport} aria-busy={Boolean(busy)} inert={Boolean(busy)}>
+        <Stage className={styles.stage} overlay={<><Scrollbar axis="y" /><Scrollbar axis="x" /></>}>
+          {page => <EditorPage index={page.pageIndex} place={stamp ? place : undefined} />}
+        </Stage>
+      </div>
+      {allowProperties && <EditorProperties key={panel ?? (selected ? 'selection' : activeTool)} activeTool={activeTool} panel={panel} selected={selected} current={current}
+        prepareImage={prepareImage} insert={insert} pending={pending} fields={fields.length} flatten={flatten}
+        setFlatten={value => { setFlatten(value); setOutput(undefined); }} lock={Boolean(busy)} confirm={() => setConfirm(true)}
+        close={() => activate('pointer')} addText={addTextAtCenter}
+        run={run} update={(patch: AnnotationPatch) => run(() => annotation.selection.update(patch), 'Could not change the selected object.')} />}
+    </div>
+    <footer className={styles.footer}>
+      <p>Editing existing PDF text isn’t supported. Add a text box to place new text.</p>
+      {stamp && <>
+        <span role="status">Click or tap a page to place the item.</span>
+        <Button variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => {
+          const page = editorPages[current];
+          if (page) place(page.ref, { x: page.size.width / 2, y: page.size.height / 2 }, -page.rotation);
+        }}>Place on current page</Button>
+      </>}
+      {busy && <span role="status">{busy}</span>}
+      {saveUrl && <Button asChild variant="secondary"><a href={saveUrl} download={outputName}><Check aria-hidden /> Save to device</a></Button>}
+    </footer>
+    {status && <div className={styles.notice}><Notice variant={status.error ? 'error' : 'info'} onDismiss={() => setStatus(undefined)}>{status.text}</Notice></div>}
+    <Dialog.Root open={confirm} onOpenChange={setConfirm}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="pdf-dialog-overlay" />
+        <Dialog.Content className="pdf-dialog">
+          <Dialog.Title>Apply redactions?</Dialog.Title>
+          <Dialog.Description>This permanently removes content in {pending === 1 ? 'the marked area' : `all ${pending} marked areas`}, including copies of those pages in this document. You can’t undo this in the editor.</Dialog.Description>
+          <div className="pdf-actions">
+            <Dialog.Close asChild><Button variant="outline">Cancel</Button></Dialog.Close>
+            <Button onClick={applyRedactions}>Confirm redactions</Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  </>;
+}

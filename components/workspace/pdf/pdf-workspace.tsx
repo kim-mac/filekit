@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, FilePlus2, FileText, Redo2, Undo2 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditCommand, ToolProgress } from '../../../lib/core/contracts';
 import { isMobileDevice } from '../../../lib/core/device';
@@ -26,9 +27,11 @@ import { PasswordDialog } from './password-dialog';
 import { PdfDetails } from './pdf-details';
 import { PdfFileThumbnail } from './pdf-file-thumbnail';
 import { SinglePage } from './single-page';
-import { usePdfEditor } from './use-pdf-editor';
-import { documentBaseName, documentName, documentPages, usePdfDocuments, type PdfEntry } from './use-pdf-documents';
+import { documentBaseName, documentName, documentPages, documentPrimary, usePdfDocuments, type PdfEntry } from './use-pdf-documents';
 
+const FocusedPdfEditor = dynamic(() => import('./embed-editor').then(module => module.FocusedPdfEditor), {
+  ssr: false, loading: () => <p role="status" className="page-container">Loading PDF editor…</p>,
+});
 const accepted = '.pdf,.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,application/pdf,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif';
 const emptyPages: readonly PageRef[] = [];
 const pageCount = (count: number) => `${count} ${count === 1 ? 'page' : 'pages'}`;
@@ -54,6 +57,7 @@ export function PdfWorkspace() {
   const [editableHighlights, setEditableHighlights] = useState(false);
   const [flattenFields, setFlattenFields] = useState(false);
   const [activeTool, setActiveTool] = useState('organize');
+  const toolCard = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'grid' | 'single'>('grid');
   const [multi, setMulti] = useState(false);
   const [selection, setSelection] = useState<Selection>();
@@ -67,9 +71,11 @@ export function PdfWorkspace() {
   const ready = selected?.status === 'ready';
   const locked = Boolean(exporting);
   const activeId = selected?.id;
-  const openFiles = useMemo(() => entries.filter(entry => entry.status === 'ready').map(entry => ({
-    id: entry.id, name: documentName(entry), image: entry.kind === 'image', primary: entry.primary, pages: documentPages(entry),
-  })), [entries]);
+  const openFiles = useMemo(() => entries.filter(entry => entry.status === 'ready').map(entry => {
+    const pages = documentPages(entry);
+    return { id: entry.id, name: documentName(entry), image: pages.every(page => page.kind === 'image'),
+      primary: documentPrimary(entry), pages };
+  }), [entries]);
   const pages = openFiles.find(file => file.id === activeId)?.pages ?? emptyPages;
   const first = pages[0]?.id;
   const selectionHere = selection?.document === activeId ? selection : undefined;
@@ -78,15 +84,14 @@ export function PdfWorkspace() {
   const pageIndex = Math.max(0, pages.findIndex(page => page.id === (selectionHere?.focus ?? first)));
   const currentView = selectionHere ? view : 'grid';
   const { canRender } = documents;
-  const editing = activeTool === 'edit' && currentView === 'single' && canRender;
-  const editor = usePdfEditor(pages[pageIndex], editing, locked, (operation, message) =>
-    edit(operation, message, activeId, 'edit'), documents.inspectPage, documents.prepareImage);
+  const editing = activeTool === 'edit' && ready;
   const context = ready && activeId
-    ? { activeId, pages, selected: chosenPages, documents: openFiles, mobile, canRender, editor: editing ? editor : undefined } satisfies PdfToolContext : undefined;
+    ? { activeId, pages, selected: chosenPages, documents: openFiles, mobile, canRender } satisfies PdfToolContext : undefined;
   const primarySources = new Set(pages.flatMap(page => page.kind === 'blank' ? [] : [page.source]));
   const containsEncrypted = [...primarySources].some(source => sources.get(source)?.encrypted);
   const containsForms = [...primarySources].some(source => sources.get(source)?.forms);
   const containsHighlights = pages.some(page => page.objects?.some(object => object.kind === 'highlight'));
+  const containsEditorPages = pages.some(page => page.kind === 'pdf' && page.lineage !== undefined);
   const appliedRedactions = pages.some(page => hasRedactions(page.objects));
   const bytes = estimateBytes(pages, sources);
   const large = pages.length >= 200 || bytes >= 64 * 1024 * 1024;
@@ -101,12 +106,8 @@ export function PdfWorkspace() {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || locked || !context || documents.lockedFile || event.altKey ||
+      if (editing || event.defaultPrevented || locked || !context || documents.lockedFile || event.altKey ||
         (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=dialog], [role=menu]'))) return;
-      if (editor.keyboard(event)) {
-        event.preventDefault();
-        return;
-      }
       const key = event.key.toLowerCase();
       if (event.metaKey || event.ctrlKey) {
         const action = key === 'z' ? () => changeHistory(event.shiftKey ? 'redo' : 'undo')
@@ -162,9 +163,8 @@ export function PdfWorkspace() {
   function selectFile(entry: PdfEntry) {
     if (entry.id !== activeId) {
       clearOutput();
-      const next = activeTool === 'edit' && canRender ? documentPages(entry)[0]?.id : undefined;
-      setSelection(next ? { document: entry.id, ids: new Set([next]), anchor: next, focus: next } : undefined);
-      setView(next ? 'single' : 'grid');
+      setSelection(undefined);
+      setView('grid');
     }
     documents.select(entry);
   }
@@ -265,7 +265,8 @@ export function PdfWorkspace() {
     if (entry.status !== 'ready' || exportToken.current) return;
     const final = documentPages(entry);
     const groups = options?.groups ?? [final.map((_, index) => index)];
-    const ids = new Set(entry.primary ? [entry.primary] : []);
+    const primary = documentPrimary(entry);
+    const ids = new Set(primary ? [primary] : []);
     for (const group of groups) {
       for (const index of group) {
         const page = final[index];
@@ -274,19 +275,26 @@ export function PdfWorkspace() {
     }
     const input = Object.fromEntries([...ids].map(id => [id, sources.get(id)!.blob]));
     const token = {};
+    let flattenEngine: ReturnType<typeof import('../../../lib/tools/pdf/embed-engine')['createPdfEditorEngine']> | undefined;
     exportToken.current = token;
     clearOutput();
     setExporting({ id: entry.id, progress: exportStart });
     try {
+      const needsFlatten = !options?.raster && !editableHighlights && final.some(page => page.kind === 'pdf' && page.lineage !== undefined);
       const result = await exporter.export({
         baseName: documentBaseName(entry) + (options?.suffix ?? ''), sources: input,
-        primary: entry.primary, strip, initial: entry.initial, commands: activeCommands(entry.stack), groups,
+        primary, strip, initial: entry.initial, commands: activeCommands(entry.stack), groups,
         editableHighlights, flattenFields, mobile,
         archive: options?.archive,
         raster: options?.raster && { ...options.raster, mobile, pageNumbers: groups.map(([index]) => index + 1) },
       }, progress => {
         if (exportToken.current === token) setExporting({ id: entry.id, progress });
-      });
+      }, needsFlatten ? async blob => {
+        const { createPdfEditorEngine, flattenEditorAnnotations } = await import('../../../lib/tools/pdf/embed-engine');
+        if (exportToken.current !== token) throw new DOMException('Export canceled.', 'AbortError');
+        flattenEngine ??= createPdfEditorEngine();
+        return flattenEditorAnnotations(blob, flattenEngine);
+      } : undefined);
       if (exportToken.current !== token) return;
       setDownload({ ...result, document: entry.id, direct, pdf: !options });
       if (result.limited) setNotice({ type: 'warning', text: mobile
@@ -300,12 +308,27 @@ export function PdfWorkspace() {
         setNotice({ type: 'error', text: message });
       }
     } finally {
+      if (flattenEngine) void flattenEngine.destroy().catch(() => {});
       if (exportToken.current === token) {
         exportToken.current = undefined;
         exporter.stop();
         setExporting(undefined);
       }
     }
+  }
+
+  if (editing && selected) {
+    return <FocusedPdfEditor entry={selected} pages={pages} initialPage={pageIndex} sources={sources}
+      mobile={mobile} prepareImage={documents.prepareImage} onCheckpoint={(blob, forms) => {
+        documents.checkpoint(selected, pages, blob, forms);
+        clearOutput();
+        setAnnouncement('Saved PDF edits.');
+      }} onDone={index => {
+        focusPage(index);
+        setView('grid');
+        setActiveTool('organize');
+        requestAnimationFrame(() => toolCard.current?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
+      }} />;
   }
 
   return (
@@ -368,7 +391,7 @@ export function PdfWorkspace() {
             <Button variant="ghost" size="icon" aria-label="Next page" title="Next page"
               disabled={pageIndex + 1 === pages.length} onClick={() => focusPage(pageIndex + 1)}><ChevronRight aria-hidden /></Button>
           </div>
-          <SinglePage page={pages[pageIndex]} number={pageIndex + 1} render={documents.render} editor={editor} />
+          <SinglePage page={pages[pageIndex]} number={pageIndex + 1} render={documents.render} />
         </>}
         {ready && selected && <div className="preview-footer">
           <div className="preview-facts"><span>{pageCount(pages.length)}</span>{pages[pageIndex] &&
@@ -402,9 +425,10 @@ export function PdfWorkspace() {
             : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
               : entry.status === 'queued' ? 'Queued' : 'Could not open';
           return {
-            id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf', thumbnail: entry.thumbnail,
-            fallbackIcon: entry.kind === 'image' ? undefined : FileText,
-            thumbnailContent: entry.kind !== 'image' && cover && canRender
+            id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf',
+            thumbnail: file?.image ? entry.thumbnail : undefined,
+            fallbackIcon: file?.image ? undefined : FileText,
+            thumbnailContent: !file?.image && cover && canRender
               ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
             selected: entry.id === activeId, status, processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
             onSelect: () => selectFile(entry), onRemove: () => {
@@ -427,14 +451,10 @@ export function PdfWorkspace() {
         })} />
 
       <aside className="workspace-sidebar" aria-label="Editing and export">
-        <Card className="workspace-card settings-panel" role="region" aria-labelledby="tools-title">
+        <Card ref={toolCard} className="workspace-card settings-panel" role="region" aria-labelledby="tools-title">
           <div className="panel-heading"><h2 id="tools-title">Tools</h2></div>
           <ToolPanel registry={pdfTools} disabled={locked} emptyMessage="Add a PDF or image to start." onToolChange={id => {
             setActiveTool(id);
-            if (id === 'edit' && canRender) {
-              if (!selectionHere) focusPage(pageIndex);
-              setView('single');
-            }
           }}
             session={selected && context ? {
               revision: selected.stack, context, initialOptions: {}, onApply: command => { void useTool(command); },
@@ -453,11 +473,11 @@ export function PdfWorkspace() {
                   clearOutput();
                 }} /> Remove PDF metadata
               </label>
-              {containsHighlights && <label className="field pdf-field"><span>PDF annotations</span>
+              {(containsHighlights || containsEditorPages) && <label className="field pdf-field"><span>PDF annotations</span>
                 <Select value={editableHighlights ? 'editable' : 'flatten'} disabled={locked} onChange={event => {
                   setEditableHighlights(event.target.value === 'editable');
                   clearOutput();
-                }}><option value="flatten">Flatten everything</option><option value="editable">Keep highlights editable</option></Select>
+                }}><option value="flatten">Flatten everything</option><option value="editable">Keep annotations editable</option></Select>
               </label>}
               {containsForms && <label className="pdf-checkbox">
                 <input type="checkbox" checked={flattenFields || appliedRedactions} disabled={locked || appliedRedactions} onChange={event => {

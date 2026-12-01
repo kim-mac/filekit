@@ -1,0 +1,196 @@
+import { useAnnotation, useAnnotationProperties, type Annotation, type AnnotationPatch } from '@embedpdf/react/annotation';
+import { Copy, Layers, Settings2, Trash2, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { fontFaces, pathsOverlay, textFonts, type Overlay } from '../../../lib/tools/pdf/overlay';
+import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
+import { Button } from '../../ui/button';
+import { Select } from '../../ui/select';
+import { IconButton, type InsertTool } from './embed-editor-toolbar';
+import { SignatureControls, type Signature } from './pdf-signatures';
+import styles from './embed-editor.module.css';
+
+type Panel = InsertTool | 'forms' | 'redact';
+type Run = (action: () => Promise<unknown>, message: string) => void;
+const palette = [
+  ['Black', '#252525'], ['Gray', '#696969'], ['White', '#ffffff'], ['Blue', '#216795'], ['Gold', '#ffe16a'],
+];
+const labels: Record<string, string> = {
+  'free-text': 'Text', highlight: 'Highlight', underline: 'Underline', strikeout: 'Strikethrough',
+  ink: 'Freehand draw', square: 'Rectangle', circle: 'Ellipse', line: 'Line', arrow: 'Arrow',
+  redact: 'Redactions', forms: 'Forms', image: 'Insert image', signature: 'Signature',
+  check: 'Checkmark stamp', cross: 'X stamp', date: 'Date stamp', stamp: 'Stamp',
+};
+
+function Numeric({ label, value, min, max, step, change }: {
+  label: string; value: number; min?: number; max?: number; step?: number; change: (value: number) => void;
+}) {
+  const formatted = Math.round(value * 100) / 100;
+  return <label className="field"><span>{label}</span><input key={formatted} type="number" step={step ?? 'any'}
+    defaultValue={formatted} min={min} max={max} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+    onBlur={event => {
+      const input = event.currentTarget;
+      if (input.validity.valid && input.value && input.valueAsNumber !== formatted) change(input.valueAsNumber);
+      else input.value = String(formatted);
+    }} /></label>;
+}
+
+function Colors({ label, value, none, change }: {
+  label: string; value: unknown; none?: boolean; change: (value: string | null) => void;
+}) {
+  return <div className={styles.colors} role="group" aria-label={label}>
+    <span>{label}</span>
+    <div>
+      {palette.map(([name, color]) => <button key={color} type="button" aria-label={`${name} ${label.toLowerCase()}`}
+        title={name} aria-pressed={value === color} style={{ background: color }} onClick={() => change(color)} />)}
+      {none && <button type="button" aria-label={`No ${label.toLowerCase()}`} title="None" aria-pressed={value === null}
+        onClick={() => change(null)}>×</button>}
+      <label className={styles.customColor} title={`Custom ${label.toLowerCase()}`}>
+        <input type="color" aria-label={`Custom ${label.toLowerCase()}`}
+          value={typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value : '#252525'}
+          onChange={event => change(event.target.value)} />
+      </label>
+    </div>
+  </div>;
+}
+
+function InsertProperties({ panel, prepareImage, insert, run }: {
+  panel: InsertTool; prepareImage: PdfWorkerApi['prepareImage']; insert: (object: Overlay, subject: string) => Promise<void>; run: Run;
+}) {
+  const [placement, setPlacement] = useState<Signature>();
+  const [busy, setBusy] = useState(false);
+  const [imageError, setImageError] = useState('');
+  if (panel === 'signature') return <SignatureControls editor={{
+    placement, loadImage: prepareImage, setPlacement(value) {
+      setPlacement(value);
+      if (value) run(() => insert(value, 'Signature'), 'Could not prepare this signature. Try another signature.');
+    },
+  }} />;
+  if (panel === 'image') return <label className="field pdf-field"><span>Stamp image</span>
+    <input type="file" accept="image/*" disabled={busy} onChange={event => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      setBusy(true);
+      setImageError('');
+      void (async () => {
+        const result = await prepareImage(file, false);
+        await insert({ id: '', kind: 'image', image: result.image, box: { x: 0, y: 0, ...result.size } }, 'Image');
+      })().catch(() => setImageError('Could not open the stamp image. Try a PNG or JPG.')).finally(() => setBusy(false));
+    }} />
+    {busy && <span role="status">Preparing image…</span>}
+    {imageError && <span role="alert">{imageError}</span>}
+  </label>;
+  const date = panel === 'date';
+  const text = date ? new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date()) : panel === 'check' ? '✓' : '×';
+  const mark = panel === 'check' ? [[{ x: 0, y: 9 }, { x: 8, y: 1 }, { x: 24, y: 20 }]]
+    : [[{ x: 0, y: 0 }, { x: 18, y: 18 }], [{ x: 0, y: 18 }, { x: 18, y: 0 }]];
+  const stamp: Overlay = date ? {
+    id: '', kind: 'text', text, box: { x: 0, y: 0, width: 148, height: 30 },
+    font: 'lato', bold: true, size: 15, align: 'center', color: '#252525',
+  } : pathsOverlay('', 'pen', mark, '#252525', 3);
+  return <>
+    <p className={styles.stampSample}>{text}</p>
+    <Button onClick={() => run(() => insert(stamp, labels[panel]), 'Could not prepare this stamp.')}>Place stamp</Button>
+  </>;
+}
+
+export function EditorProperties({
+  activeTool, panel, selected, current, prepareImage, insert, pending, fields, flatten, setFlatten,
+  lock, confirm, close, addText, run, update,
+}: {
+  activeTool: string; panel?: Panel; selected?: Annotation; current: number;
+  prepareImage: PdfWorkerApi['prepareImage']; insert: (object: Overlay, subject: string) => Promise<void>;
+  pending: number; fields: number; flatten: boolean; setFlatten: (value: boolean) => void;
+  lock: boolean; confirm: () => void; close: () => void; addText: () => Promise<void>; run: Run; update: (value: AnnotationPatch) => void;
+}) {
+  const annotation = useAnnotation();
+  const style = useAnnotationProperties(selected ? undefined : activeTool);
+  const [expanded, setExpanded] = useState(Boolean(panel || selected));
+  const change = (field: string, value: unknown) => {
+    if (selected) update({ [field]: value } as AnnotationPatch);
+    else annotation.tools.updateDefaults(activeTool, { [field]: value });
+  };
+  const title = labels[panel ?? selected?.subtype ?? activeTool] ?? 'Object';
+  let content: ReactNode;
+  if (panel === 'redact') {
+    content = <>
+      <p>Drag over content to mark it for permanent removal.</p>
+      <p role="status">{pending} {pending === 1 ? 'area marked' : 'areas marked'}</p>
+      <Button disabled={!pending || lock} onClick={confirm}>Apply redactions</Button>
+      {selected?.subtype === 'redact' && <Button variant="outline" disabled={lock}
+        onClick={() => run(() => annotation.selection.delete(), 'Could not remove the mark.')}>Remove selected mark</Button>}
+    </>;
+  } else if (panel === 'forms') {
+    content = <>
+      <p>{fields ? `${fields} form ${fields === 1 ? 'field' : 'fields'}. Select a field on the page to fill it.` : 'No fillable fields found.'}</p>
+      {fields > 0 && <label className="pdf-checkbox"><input type="checkbox" checked={flatten} disabled={lock}
+        onChange={event => setFlatten(event.target.checked)} /> Make fields non-editable</label>}
+    </>;
+  } else if (panel) {
+    content = <InsertProperties key={panel} panel={panel} prepareImage={prepareImage} insert={insert} run={run} />;
+  } else {
+    const move = (axis: 'x' | 'y' | 'width' | 'height', value: number) => {
+      if (selected) update({ rect: { ...selected.rect, [axis]: value } });
+    };
+    content = <>
+      {!selected && activeTool === 'free-text' && <>
+        <p>Click or tap a page to add text.</p>
+        <Button variant="outline" onClick={() => run(addText, 'Could not add text to this page.')}>Add text on page {current + 1}</Button>
+      </>}
+      {style.properties.map(property => {
+        const { key } = property;
+        const value = style.values[key];
+        if (property.control === 'color') return <Colors key={key} label={key === 'interiorColor' ? 'Fill' : key === 'fontColor' ? 'Text color' : 'Color'}
+          value={value} none={property.allowsNone} change={next => change(key, next)} />;
+        if (property.control === 'number') {
+          const opacity = key === 'opacity';
+          const label = opacity ? 'Opacity (%)' : key === 'strokeWidth' ? 'Stroke width (pt)' : 'Font size (pt)';
+          return <Numeric key={key} label={label} value={typeof value === 'number' ? value * (opacity ? 100 : 1) : property.min}
+            min={property.min * (opacity ? 100 : 1)} max={property.max * (opacity ? 100 : 1)} step={opacity ? 1 : property.step}
+            change={next => change(key, opacity ? next / 100 : next)} />;
+        }
+        if (key === 'fontFamily') return <label key={key} className="field"><span>Font</span>
+          <Select value={typeof value === 'string' && textFonts.some(font => font === value) ? value : ''}
+            onChange={event => change(key, event.target.value)}>
+            <option value="" disabled>Document font</option>
+            {textFonts.map(font => <option key={font} value={font}>{fontFaces[font].label}</option>)}
+          </Select></label>;
+        if (key === 'textAlign') return <label key={key} className="field"><span>Alignment</span>
+          <Select value={String(value ?? 'left')} onChange={event => change(key, event.target.value)}>
+            <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+          </Select></label>;
+        if (key === 'bold') return <label key={key} className="pdf-checkbox">
+          <input type="checkbox" checked={value === true} onChange={event => change(key, event.target.checked)} /> Bold
+        </label>;
+        return null;
+      })}
+      {selected && <>
+        {annotation.isMovable(selected.ref) && <div className={styles.geometry}>
+          <Numeric label="X (pt)" value={selected.rect.x} change={value => move('x', value)} />
+          <Numeric label="Y (pt)" value={selected.rect.y} change={value => move('y', value)} />
+          <Numeric label="Width (pt)" min={1} value={selected.rect.width} change={value => move('width', value)} />
+          <Numeric label="Height (pt)" min={1} value={selected.rect.height} change={value => move('height', value)} />
+        </div>}
+        <div className={styles.objectActions}>
+          <IconButton label="Duplicate object" icon={Copy} disabled={!annotation.selection.canDuplicate()}
+            onClick={() => run(() => annotation.selection.duplicate(), 'Could not duplicate the selected object.')} />
+          <IconButton label="Bring to front" icon={Layers}
+            onClick={() => run(() => annotation.reorder([selected.ref], 'end'), 'Could not move the selected object forward.')} />
+          <IconButton label="Send to back" icon={Layers}
+            onClick={() => run(() => annotation.reorder([selected.ref], 'start'), 'Could not move the selected object back.')} />
+          <IconButton label="Delete object" icon={Trash2} disabled={!annotation.canDelete(selected.ref)}
+            onClick={() => run(() => annotation.selection.delete(), 'Could not delete the selected object.')} />
+        </div>
+      </>}
+    </>;
+  }
+  return <aside className={styles.properties} aria-label="Object and tool properties" data-expanded={expanded}>
+    <div className={styles.propertiesHeader}>
+      <h2>{title}</h2>
+      <IconButton label={expanded ? 'Collapse properties' : 'Expand properties'} icon={Settings2}
+        className={styles.expandProperties} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
+      <IconButton label="Close properties" icon={X} onClick={close} />
+    </div>
+    <fieldset disabled={lock} className={styles.propertiesContent}>{content}</fieldset>
+  </aside>;
+}

@@ -9,8 +9,13 @@ interface PageBase {
   readonly fields?: Readonly<Record<string, FormValue>>;
 }
 
+export type PageLineage =
+  | { kind: 'pdf'; source: string; index: number }
+  | { kind: 'image'; source: string; layout: ImageLayout }
+  | { kind: 'blank'; id: string };
+
 export type PageRef =
-  | (PageBase & { readonly kind: 'pdf'; readonly source: string; readonly index: number })
+  | (PageBase & { readonly kind: 'pdf'; readonly source: string; readonly index: number; readonly lineage?: PageLineage })
   | (PageBase & { readonly kind: 'image'; readonly source: string; readonly layout: ImageLayout })
   | (PageBase & { readonly kind: 'blank'; readonly size: PageSize });
 
@@ -20,6 +25,7 @@ export type PageOperation =
   | { kind: 'delete'; ids: string[] }
   | { kind: 'duplicate'; ids: string[]; newIds: string[] }
   | { kind: 'insert'; after?: string; pages: PageRef[] }
+  | { kind: 'editor'; source: string; pages: PageRef[] }
   | { kind: 'overlay'; id: string; objects: readonly Overlay[] }
   | { kind: 'form'; id: string; name: string; value: FormValue }
   | { kind: 'layout'; ids: string[]; layout: ImageLayout };
@@ -40,7 +46,20 @@ export function imagePage(source: string): PageRef {
   return { id: `${source}:0`, kind: 'image', source, layout: defaultImageLayout, rotation: 0 };
 }
 
+export function editorPageLineage(page: PageRef): PageLineage {
+  if (page.kind === 'pdf') return page.lineage ?? { kind: 'pdf', source: page.source, index: page.index };
+  if (page.kind === 'image') return { kind: 'image', source: page.source, layout: page.layout };
+  return { kind: 'blank', id: page.id };
+}
+
+export function editorPages(source: string, pages: readonly PageRef[]): PageRef[] {
+  return pages.map((page, index) => ({
+    id: page.id, kind: 'pdf', source, index, rotation: 0, lineage: editorPageLineage(page),
+  }));
+}
+
 export function applyPageOperation(pages: readonly PageRef[], operation: PageOperation): PageRef[] {
+  if (operation.kind === 'editor') return operation.pages;
   if (operation.kind === 'overlay') {
     return pages.map(page => page.id === operation.id ? { ...page, objects: operation.objects } : page);
   }

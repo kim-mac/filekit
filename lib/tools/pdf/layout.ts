@@ -1,3 +1,5 @@
+import type { Box } from './overlay';
+
 export interface PageSize {
   width: number;
   height: number;
@@ -23,6 +25,26 @@ export function imagePlacement(imageWidth: number, imageHeight: number, { size, 
     ? paper : { width: paper.height, height: paper.width };
   const scale = Math.min((width - 2 * margin) / imageWidth, (height - 2 * margin) / imageHeight);
   return { width, height, imageWidth: imageWidth * scale, imageHeight: imageHeight * scale };
+}
+
+export function mapImageMask(mask: Box, size: PageSize, from: ImageLayout, to: ImageLayout): Box | undefined {
+  const area = (layout: ImageLayout) => {
+    const { width, height, imageWidth, imageHeight } = imagePlacement(size.width, size.height, layout);
+    return { x: (width - imageWidth) / 2, y: (height - imageHeight) / 2, width: imageWidth, height: imageHeight };
+  };
+  const source = area(from);
+  const target = area(to);
+  const x = Math.max(source.x, mask.x);
+  const y = Math.max(source.y, mask.y);
+  const right = Math.min(source.x + source.width, mask.x + mask.width);
+  const top = Math.min(source.y + source.height, mask.y + mask.height);
+  if (right <= x || top <= y) return undefined;
+  const scaleX = target.width / source.width;
+  const scaleY = target.height / source.height;
+  return {
+    x: target.x + (x - source.x) * scaleX, y: target.y + (y - source.y) * scaleY,
+    width: (right - x) * scaleX, height: (top - y) * scaleY,
+  };
 }
 
 export function rotatedSize({ width, height }: PageSize, rotation: number): PageSize {
