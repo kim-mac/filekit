@@ -51,6 +51,20 @@ The deployed [licenses page](/about/licenses/) links to the complete license tex
 
 The PDF editor serves [Lato](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/lato), [Crimson Text](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/crimsontext), [IBM Plex Mono](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/ibmplexmono), [Pacifico](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/pacifico), and [Great Vibes](https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/greatvibes) from the same origin. The original TrueType files and [their SIL Open Font License 1.1 notices](licenses/pdf-fonts) are bundled. [@pdf-lib/fontkit 1.1.1](https://github.com/Hopding/fontkit) provides font embedding and subsetting. [MIT license](licenses/pdf/Fontkit-MIT.txt)
 
+## Audio workspace
+
+| Component | License and attribution |
+| --- | --- |
+| Mediabunny 1.66.5 and the AAC and FLAC extensions | [MPL-2.0](licenses/audio/Mediabunny-MPL-2.0.txt), Vanilagy and contributors. [Exact source](https://github.com/Vanilagy/mediabunny/tree/52ca0157194bad6ae3f2a4238cf7cffaa7b8449a). |
+| FFmpeg AAC encoder and audio decoder WASM | [LGPL-2.1-or-later](licenses/audio/FFmpeg-LGPL-2.1.txt), FFmpeg contributors. The decoders and the AAC encoder are separate audio-only builds. [Source and exact build configuration](licenses/audio/NOTICE.md). |
+| libFLAC | [BSD-3-Clause](licenses/audio/libFLAC-BSD-3-Clause.txt), Xiph.Org Foundation and contributors. [Exact source](https://github.com/xiph/flac/tree/3f1ecff843dd1b8c07fbb5f59425a4ec71fe4f6c). |
+| audiojs MP3 encoder 2.0.1 and wasm-media-encoders 0.7.0 | [audiojs MIT](licenses/audio/audiojs-MIT.txt), [wasm-media-encoders MIT](licenses/audio/WasmMediaEncoders-MIT.txt), [SWC helpers Apache-2.0](licenses/audio/SWC-helpers-Apache-2.0.txt). FileKit adapts the MP3 loader to instantiate embedded WASM from bytes. [Sources](licenses/audio/NOTICE.md). |
+| LAME MP3 encoder | [LGPL-2.0-or-later](licenses/audio/LAME-LGPL-2.0.txt), the LAME project. [Attribution](licenses/audio/LAME-attribution.txt), [project](https://lame.sourceforge.io/), [exact source](https://github.com/arseneyr/lame/tree/98db548e8e851defbba3184125ce10725355c332). |
+| libopus-wasm 0.4.1 and libopus 1.6.1 | [libopus-wasm MIT](licenses/audio/libopus-wasm-MIT.txt), OpenClaw contributors. [libopus BSD-3-Clause](licenses/audio/libopus-BSD-3-Clause.txt), Xiph.Org, Skype Limited and contributors. [Sources](licenses/audio/NOTICE.md). |
+| Emscripten runtime and musl | [Emscripten MIT or UIUC](licenses/audio/Emscripten-license.txt), [musl MIT and additional notices](licenses/audio/Emscripten-musl-MIT.txt). |
+
+FileKit serves the codec bundles from its own origin. The waveform uses FileKit's canvas renderer. See the [full source and license notice](licenses/audio/NOTICE.md) and [audio fixture provenance](test/fixtures/audio/SOURCES.md).
+
 ## Interface font
 
 [Inter 4.1](https://github.com/rsms/inter/tree/e3a3d4c57d5ecc01453a575621882a384c1995a3) is copyright The Inter Project Authors and distributed under the SIL Open Font License 1.1. FileKit serves the authors’ variable WOFF2 from its own origin. [License](licenses/inter/Inter-OFL.txt)

@@ -62,9 +62,8 @@ test('the desktop switcher marks Images and keeps upcoming categories disabled',
   const images = nav.getByRole('link', { name: 'Images' });
   await expect(images).toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'PDF' })).toHaveAttribute('href', '/pdf/');
-  for (const category of ['Audio', 'Video']) {
-    await expect(nav.getByRole('button', { name: `${category} Soon` })).toBeDisabled();
-  }
+  await expect(nav.getByRole('link', { name: 'Audio' })).toHaveAttribute('href', '/audio/');
+  await expect(nav.getByRole('button', { name: 'Video Soon' })).toBeDisabled();
   await images.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/images/');
@@ -98,9 +97,8 @@ test('the mobile dropdown fits the logo and privacy badge and supports keyboard 
   const images = menu.getByRole('menuitem', { name: 'Images' });
   await expect(images).toHaveAttribute('aria-current', 'page');
   await expect(menu.getByRole('menuitem', { name: 'PDF' })).toHaveAttribute('href', '/pdf/');
-  for (const category of ['Audio', 'Video']) {
-    await expect(menu.getByRole('menuitem', { name: `${category} Soon` })).toBeDisabled();
-  }
+  await expect(menu.getByRole('menuitem', { name: 'Audio' })).toHaveAttribute('href', '/audio/');
+  await expect(menu.getByRole('menuitem', { name: 'Video Soon' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await page.keyboard.press('ArrowDown');

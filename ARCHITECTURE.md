@@ -1,6 +1,6 @@
 # FileKit architecture
 
-FileKit is a privacy-first browser application for image, PDF, audio, and video tools. Phase 1 ships the image workspace. Phase 1a covers intake, conversion, and export. Phase 1b adds cached previews, crop, rotation, and flips. Phase 1c adds background removal. The image workspace also includes Blur and Upscale.
+FileKit is a privacy-first browser application for image, PDF, audio, and video tools. The image workspace supports intake, conversion, crop, rotation, flips, background removal, Blur, and Upscale. PDF and Audio have their own workspaces with the same file management and editing conventions.
 
 ## Folder structure
 
@@ -8,6 +8,7 @@ FileKit is a privacy-first browser application for image, PDF, audio, and video 
 app/                         App Router layouts and routes
   page.tsx                   Home with Images, PDF, Audio, and Video cards
   images/page.tsx            Image workspace entry point
+  audio/page.tsx             Audio workspace entry point
   globals.css                Tailwind CSS and shared styles
 components/
   workspace/                 File list, preview, toolbar, history, and export
@@ -24,6 +25,7 @@ lib/
     image.worker.ts          Worker entry point and Comlink exposure
     image-client.ts          Typed Comlink proxy and worker lifecycle
     image/                   WASM decoding, pixel rendering, encoding, and ZIP
+    audio/                   Audio codecs, streaming edit replay, and analysis
     bg0/                     Dedicated Comlink matte worker and verified asset transport
 scripts/build-worker.mjs     Static module worker and lazy codec bundles
 test/
@@ -41,7 +43,7 @@ For background removal, capable desktop hardware uses full BiRefNet through bg0 
 
 ## Phase 1 workspace
 
-- The home page links to the Images and PDF workspaces. Audio and Video remain marked **Coming soon**.
+- The home page links to the Images, PDF, and Audio workspaces. Video remains marked **Coming soon**.
 - The interface uses local shadcn/ui source components with Tailwind v4 tokens and monochrome system light/dark color schemes. Inter, icons and component scripts are served from FileKit.
 - Desktop places Files directly below Preview and stacks Tools above Export at the side. Mobile orders Preview, Tools, Files and Export. The empty Preview opens the file picker and accepts drop or paste. After intake, a plus tile opens the picker and the whole workspace accepts drops. The horizontal strip uses bounded worker-generated Blob thumbnails and shows per-file status. Each ready file can download from its own edit history without changing the selection. Thumbnail actions appear on hover, on keyboard focus, and on touch.
 - The Files strip stores order and optional output base names beside the edit stacks. Preview navigation and ZIP export use the same order. The worker adds the resolved format extension and disambiguates ZIP names before writing entries.
@@ -193,6 +195,16 @@ The static build stages Apache-2.0 Tesseract models from pinned upstream revisio
 
 Convert reconstructs reading order and document structure from PDF.js text positions, font metadata, and drawing operations. Plain text and Markdown can preserve page breaks. Word export uses docx for editable text and images, or renders full-page images at up to 300 DPI on desktop and 150 DPI on mobile. Word limits page dimensions to 22 inches. In Exact look mode, optional extracted text follows each full-page image on its own page. Word → PDF is out of scope because in-browser rendering of DOCX does not reliably reproduce its layout.
 
+## Audio workspace
+
+The Audio route shares the workspace shell, tool panel, Files strip, notices, progress, and history. Each entry keeps its original `File` and edit stack. Trim and cut use positions on the current timeline. Merge snapshots the Files order and each input's current edit commands so later moves, changes, and removals leave the merged edit reproducible. The merged result uses the selected file's name. Export audio saves the selected result. Export ZIP packages the current outputs in Files order.
+
+A dedicated Comlink module worker inspects local audio and video, replays the edit commands with the Audio tool registry, and streams planar PCM through trims, fades, gain, speed, channel mixing, and resampling. Trim snaps within 5 ms when enabled. Loudness normalization uses BS.1770 K-weighting and gating. The waveform flags sample peaks above full scale. Pitch-preserving speed uses waveform-similarity overlap-add. Merge buffers only the portions needed for the current crossfade. Length-changing operations use full-resolution sample positions.
+
+The worker uses Mediabunny to read the primary audio track from an audio file or an MP4, MOV, WebM, or MKV video. It prefers WebCodecs and loads the software codecs from same-origin assets when needed. Waveform peaks are computed from chunked PCM and drawn on canvas. For playback the worker creates a local WAV preview for short clips and a compact MP3 preview for longer ones. Mobile uses a lower-rate mono preview for recordings over one minute and shows a notice on files over 15 minutes. Export streams the original through the edits and uses the chosen sample rate and channel layout. Finished bytes accumulate as Blob parts for save-to-device and ZIP downloads. The output has no fixed mobile duration cap.
+
+Convert offers MP3, WAV, AAC in M4A, Opus in Ogg or WebM, and FLAC. The default keeps a matching original audio format when possible and uses WAV for extracted tracks or other input formats. Title, artist, album, and supported cover art are optional on export and stripped by default. Codec versions, licenses, and source links are listed in [Third-party notices](THIRD_PARTY_NOTICES.md).
+
 ## Testing plan
 
 Run `npm ci`, `npx playwright install --with-deps chromium firefox webkit`, and `npm run test:all`. The last command runs Vitest, builds the static export, then serves `out/` locally for Playwright. CI stages the pinned model assets through a keyed dependency cache, sets `FILEKIT_BG_E2E=1`, and runs the same command on every push and pull request.
@@ -205,3 +217,4 @@ Run `npm ci`, `npx playwright install --with-deps chromium firefox webkit`, and 
 | Privacy | Start network observation before page initialization. Block service workers. Fail on any request to an external domain, any request with a body, or any request whose URL contains fixture filenames or file data. Allow same-origin GET requests for bundled JS, WASM, and verified static model assets. Check downloaded files still succeed. |
 | Screenshots | Capture each screen and its key states at mobile and desktop sizes in `test/screenshots`, using stable fixtures, self-hosted Inter, and Playwright screenshot assertions after `document.fonts.ready`. |
 | Performance | Run a 6000 × 4000 image through preview and export on desktop and mobile emulation. Assert a responsive workspace, job completion, and full output dimensions after a format-only edit. Log the first preview, repeated conversion previews, rotated preview, and export timing per project. Enforce the 300 ms repeat-preview target on desktop Chromium and log its export memory high-water marks. |
+| Audio | Generated tone, stereo, spoken, video, and one-hour fixtures cover streaming decode and encode, time and signal accuracy, extraction, metadata, and long recordings. Playwright exercises waveform interaction, playback, edits, downloads, accessibility, and read-only same-origin requests. The desktop Chromium test logs time spent preparing playback, reading and replaying, decoding, and encoding. |

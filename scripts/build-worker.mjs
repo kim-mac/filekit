@@ -17,6 +17,7 @@ await build({
     'background.worker': 'lib/workers/bg0/background.worker.ts',
     'faces.worker': 'lib/workers/image/faces.worker.ts',
     'pdf.worker': 'lib/workers/pdf.worker.ts',
+    'audio.worker': 'lib/workers/audio.worker.ts',
     // AVIF's pthread loader imports this stable sibling URL.
     'avif_enc_mt': require.resolve('@jsquash/avif/codec/enc/avif_enc_mt.js'),
   },
@@ -77,6 +78,7 @@ await build({
 });
 
 await copyFile(require.resolve('@imagemagick/magick-wasm/magick.wasm'), `${outdir}/magick.wasm`);
+await cp(resolve('licenses/audio'), resolve('public/licenses/audio'), { recursive: true });
 
 const pdf = dirname(require.resolve('pdfjs-dist/package.json'));
 const pdfAssets = resolve(outdir, 'pdf');

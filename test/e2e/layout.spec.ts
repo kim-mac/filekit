@@ -7,11 +7,10 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Images/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^PDF/ })).toHaveAttribute('href', '/pdf/');
-  await expect(page.getByText('Coming soon', { exact: true })).toHaveCount(2);
-  for (const category of ['Audio', 'Video']) {
-    await expect(page.getByRole('heading', { name: category, exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: category, exact: true })).toHaveCount(0);
-  }
+  await expect(page.getByRole('link', { name: /^Audio/ })).toHaveAttribute('href', '/audio/');
+  await expect(page.getByText('Coming soon', { exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Video', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Video/ })).toHaveCount(0);
   await waitForFonts(page);
   const home = await page.screenshot({ path: testInfo.outputPath('home.png'), fullPage: true, animations: 'disabled' });
   await testInfo.attach('home', { body: home, contentType: 'image/png' });
