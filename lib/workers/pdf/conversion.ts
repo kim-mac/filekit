@@ -3,12 +3,14 @@ import { bodyFontSize, layoutPage, toMarkdown, toPlainText } from './conversion-
 import { captureConversionImage, readConversionPage } from './conversion-page';
 import type { WordPage } from './conversion-word';
 import type { PdfRenderer } from './render';
+import type { PdfRasterRegion } from './pdfium-raster';
 import type { ReportPdfProgress } from './types';
 
 export interface ConversionResult { blob?: Blob; missingPages: number[]; limited?: boolean }
 
 export async function convertPdf(blob: Blob, pageCount: number, options: ConversionOptions, mobile: boolean,
-  renderer: Pick<PdfRenderer, 'page' | 'discard' | 'raster'>, report: ReportPdfProgress): Promise<ConversionResult> {
+  renderer: Pick<PdfRenderer, 'page' | 'discard' | 'raster' | 'canRender' | 'pdfiumPixels'>,
+  report: ReportPdfProgress): Promise<ConversionResult> {
   const id = crypto.randomUUID();
   const word = options.format === 'docx';
   const exact = word && options.wordMode === 'exact';
@@ -52,14 +54,12 @@ export async function convertPdf(blob: Blob, pageCount: number, options: Convers
         limited ||= result.limited || Math.max(info.width, info.height) > 22 * 72;
       } else if (pageBlocks.some(block => block.kind === 'image')) {
         const page = await renderer.page(id, blob, index, mobile);
+        const fallback = renderer.canRender ? undefined : (region: PdfRasterRegion) =>
+          renderer.pdfiumPixels(id, blob, index, region);
         try {
           for (const block of pageBlocks) {
             if (block.kind !== 'image') continue;
-            if (typeof OffscreenCanvas === 'undefined') {
-              limited = true;
-              break;
-            }
-            const result = await captureConversionImage(page, block.box, mobile);
+            const result = await captureConversionImage(page, block.box, mobile, fallback);
             block.data = result.data;
             limited ||= result.limited;
           }

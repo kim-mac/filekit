@@ -16,9 +16,6 @@ export const ocrTool: PdfTool<OcrOptions> = {
       alsoEnglish: value.alsoEnglish === true, allPages: value.allPages === true,
     };
   },
-  getApplyError(_value, { canRender }) {
-    if (!canRender) return 'Open this PDF in a browser with worker rendering to use OCR.';
-  },
   OptionsPanel({ value, context, onChange }) {
     const quality = ocrQuality(value.quality, context.mobile);
     return <div className="option-fields">
@@ -41,7 +38,6 @@ export const ocrTool: PdfTool<OcrOptions> = {
           onChange={event => onChange({ ...value, allPages: event.target.checked })} /> OCR all pages anyway
       </label>
       <p className="section-note">Adds selectable text to scanned pages and keeps their appearance. Language packs download once to this device.</p>
-      {!context.canRender && <p className="section-note">{ocrTool.getApplyError?.(value, context)}</p>}
     </div>;
   },
   async apply(state, options) { return { ...state, result: { kind: 'ocr', options } }; },
@@ -58,13 +54,7 @@ export const convertPdfTool: PdfTool<ConversionOptions> = {
       exactText: value.exactText === true, allowMissing: value.allowMissing === true,
     };
   },
-  getApplyError({ format, wordMode }, { canRender }) {
-    if (format === 'docx' && wordMode === 'exact' && !canRender) {
-      return 'Open this PDF in a browser with worker rendering to export full-page images.';
-    }
-  },
   OptionsPanel({ value, context, onChange, onApply }) {
-    const message = convertPdfTool.getApplyError?.(value, context);
     const word = value.format === 'docx';
     return <div className="option-fields">
       <label className="field pdf-field"><span>Output format</span>
@@ -91,8 +81,7 @@ export const convertPdfTool: PdfTool<ConversionOptions> = {
               {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>
           </>}
       </>}
-      {message && <p className="section-note">{message}</p>}
-      <Button className="apply" type="button" disabled={Boolean(message)} onClick={() => onApply(value)}>
+      <Button className="apply" type="button" onClick={() => onApply(value)}>
         Export {word ? 'Word' : value.format === 'md' ? 'Markdown' : 'text'}
       </Button>
     </div>;

@@ -3,6 +3,7 @@ import type { TextItem } from 'pdfjs-dist/types/src/display/api.js';
 import { encodeImage } from '../image/codecs';
 import type { Bounds, ImagePlacement, Span } from './conversion-layout';
 import { hasExtractableText } from './ocr-text';
+import type { PdfRasterRegion } from './pdfium-raster';
 
 type Matrix = number[];
 type OperatorList = Awaited<ReturnType<PDFPageProxy['getOperatorList']>>;
@@ -173,23 +174,33 @@ export async function readConversionPage(page: PDFPageProxy, mode: 'text' | 'mar
   return { spans, images, rules: geometry.rules, layoutWidth, width: viewport.width, height: viewport.height, missing };
 }
 
-export async function captureConversionImage(page: PDFPageProxy, box: Bounds, mobile: boolean) {
+export async function captureConversionImage(page: PDFPageProxy, box: Bounds, mobile: boolean,
+  fallback?: (region: PdfRasterRegion) => Promise<ImageData>) {
   const width = box.right - box.left;
   const height = box.bottom - box.top;
   const desiredScale = (mobile ? 150 : 300) / 72;
   const scale = Math.min(desiredScale, 4096 / Math.max(width, height), Math.sqrt(12_000_000 / (width * height)));
-  const canvas = new OffscreenCanvas(Math.max(1, Math.floor(width * scale)), Math.max(1, Math.floor(height * scale)));
+  const viewport = page.getViewport({ scale });
+  const region = {
+    width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)),
+    x: Math.round(box.left * scale), y: Math.round(box.top * scale),
+    pageWidth: Math.round(viewport.width), pageHeight: Math.round(viewport.height),
+  };
+  async function result(frame: ImageData) {
+    const image = await encodeImage(frame, { format: 'png', quality: 100, background: '#ffffff' });
+    return { data: await image.arrayBuffer(), limited: scale < desiredScale };
+  }
+  if (fallback) return result(await fallback(region));
+  const canvas = new OffscreenCanvas(region.width, region.height);
   try {
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('Could not render embedded images on this device.');
     // Render the displayed area, preserving the PDF's clip, opacity, rotation and masks.
     await page.render({
       canvas: null, canvasContext: context as unknown as CanvasRenderingContext2D,
-      viewport: page.getViewport({ scale }), transform: [1, 0, 0, 1, -box.left * scale, -box.top * scale], background: '#ffffff',
+      viewport, transform: [1, 0, 0, 1, -box.left * scale, -box.top * scale], background: '#ffffff',
     }).promise;
-    const frame = context.getImageData(0, 0, canvas.width, canvas.height);
-    const image = await encodeImage(frame, { format: 'png', quality: 100, background: '#ffffff' });
-    return { data: await image.arrayBuffer(), limited: scale < desiredScale };
+    return await result(context.getImageData(0, 0, canvas.width, canvas.height));
   } finally {
     canvas.width = canvas.height = 0;
   }

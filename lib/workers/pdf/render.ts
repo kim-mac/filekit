@@ -8,6 +8,7 @@ import { imagePage, rotationDegrees, type PageRef } from '../../tools/pdf/pages'
 import { decodeImage, encodeImage } from '../image/codecs';
 import { resizePreview } from '../image/pixels';
 import type { IntakeResult, PdfDetails, PreviewResult, RasterOptions, ReportPdfProgress } from './types';
+import type { openPdfiumRaster, PdfRasterRegion } from './pdfium-raster';
 
 const assetRoot = new URL('/workers/pdf/', self.location.origin).href;
 
@@ -94,24 +95,23 @@ const sourceBudget = 48 * 1024 * 1024;
 
 export class PdfRenderer {
   private readonly documents = new Map<string, { blob: Blob; task: ReturnType<typeof load> }>();
+  private readonly fallbackRasters = new Map<string, ReturnType<typeof openPdfiumRaster>>();
   private image?: { id: string; size: PageSize; preview: ImageData };
-  private readonly canRender = hasWorkerCanvas();
+  readonly canRender = hasWorkerCanvas();
 
   async discard(id: string) {
     const document = this.documents.get(id);
     this.documents.delete(id);
-    await document?.task.destroy();
+    const raster = this.fallbackRasters.get(id);
+    this.fallbackRasters.delete(id);
+    await Promise.all([document?.task.destroy(), raster?.then(backend => backend.close(), () => {})]);
   }
 
   async retain(ids: string[]) {
     const retained = new Set(ids);
     if (this.image && !retained.has(this.image.id)) this.image = undefined;
-    for (const [id, { task }] of this.documents) {
-      if (!retained.has(id)) {
-        this.documents.delete(id);
-        await task.destroy();
-      }
-    }
+    const open = new Set([...this.documents.keys(), ...this.fallbackRasters.keys()]);
+    for (const id of open) if (!retained.has(id)) await this.discard(id);
   }
 
   private async remember(id: string, blob: Blob, task: ReturnType<typeof load>) {
@@ -149,17 +149,39 @@ export class PdfRenderer {
     return (await this.document(id, blob, mobile, fontNames)).getPage(index + 1);
   }
 
-  async ocrInput(page: PDFPageProxy) {
+  async pdfiumPixels(id: string, blob: Blob, index: number, region: PdfRasterRegion, quarterTurns = 0) {
+    let backend = this.fallbackRasters.get(id);
+    if (!backend) {
+      backend = import('./pdfium-raster').then(async ({ openPdfiumRaster }) =>
+        openPdfiumRaster(new Uint8Array(await blob.arrayBuffer()), { wasmUrl: `${assetRoot}embedpdf-3.4.0.wasm` }));
+      this.fallbackRasters.set(id, backend);
+    }
+    const pixels = (await backend).render(index, region, quarterTurns);
+    return new ImageData(pixels, region.width, region.height);
+  }
+
+  async ocrInput(id: string, blob: Blob, page: PDFPageProxy) {
     const size = page.getViewport({ scale: 1 });
     // Bound each simultaneous OCR input, including on iOS Safari.
     const dimensions = pixelDimensions(size, 300, true);
     const viewport = page.getViewport({ scale: dimensions.scale });
-    const { canvas } = await pdfSurface(page, dimensions.scale, page.rotate, { ...dimensions, x: 0, y: 0 });
+    const { width, height, limited } = dimensions;
     try {
-      const image = await canvas.convertToBlob({ type: 'image/png' });
-      return { image, viewport, limited: dimensions.limited, width: dimensions.width, height: dimensions.height };
+      if (!this.canRender) {
+        const frame = await this.pdfiumPixels(id, blob, page.pageNumber - 1, {
+          width, height, x: 0, y: 0, pageWidth: width, pageHeight: height,
+        });
+        const image = await encodeImage(frame, { format: 'png', quality: 100, background: '#ffffff' });
+        return { image, viewport, limited, width, height };
+      }
+      const { canvas } = await pdfSurface(page, dimensions.scale, page.rotate, { width, height, x: 0, y: 0 });
+      try {
+        const image = await canvas.convertToBlob({ type: 'image/png' });
+        return { image, viewport, limited, width, height };
+      } finally {
+        canvas.width = canvas.height = 0;
+      }
     } finally {
-      canvas.width = canvas.height = 0;
       page.cleanup();
     }
   }
@@ -257,10 +279,15 @@ export class PdfRenderer {
       const page = await pdf.getPage(ref.index + 1);
       const rotation = rotationDegrees(page.rotate + ref.rotation);
       const size = page.getViewport({ scale: 1, rotation });
-      const dimensions = pixelDimensions(size, dpi, mobile, mobile || masks.length > 0 || options.fitToLimit);
+      const constrained = mobile || !this.canRender;
+      const dimensions = pixelDimensions(size, dpi, constrained, constrained || masks.length > 0 || options.fitToLimit);
       limited = dimensions.limited;
       try {
-        frame = await pdfPixels(page, dimensions, rotation);
+        const { width, height } = dimensions;
+        frame = this.canRender ? await pdfPixels(page, dimensions, rotation)
+          : await this.pdfiumPixels(ref.source, blob!, ref.index, {
+            width, height, x: 0, y: 0, pageWidth: width, pageHeight: height,
+          }, rotationDegrees(ref.rotation) / 90);
         if (masks.length) burnMasks(frame, masks, page.getViewport({ scale: dimensions.scale, rotation }).transform as unknown as Matrix);
       } finally {
         page.cleanup();

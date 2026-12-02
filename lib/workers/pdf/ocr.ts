@@ -68,7 +68,7 @@ export async function ocrPdf(blob: Blob, count: number, options: OcrOptions, mob
         current.set(index, 0);
         progress(index, 'rendering for OCR');
         const page = await renderer.page(id, blob, index, mobile);
-        const { image, viewport, width, height, limited: smaller } = await renderer.ocrInput(page);
+        const { image, viewport, width, height, limited: smaller } = await renderer.ocrInput(id, blob, page);
         limited ||= smaller;
         current.set(index, .15);
         progress(index, 'recognizing text');

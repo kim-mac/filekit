@@ -7,7 +7,6 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import type { ConversionOptions } from '../../lib/tools/pdf/ocr-convert';
 import { convertPdf } from '../../lib/workers/pdf/conversion';
 import { captureConversionImage } from '../../lib/workers/pdf/conversion-page';
-import type { PdfRenderer } from '../../lib/workers/pdf/render';
 import { initializeWasm } from './wasm';
 
 beforeAll(async () => {
@@ -26,6 +25,8 @@ async function convert(name: string, settings: ConversionOptions) {
   const task = getDocument({ data: bytes.slice(), standardFontDataUrl, disableFontFace: true, useSystemFonts: false, fontExtraProperties: true });
   const pdf = await task.promise;
   const renderer = {
+    canRender: true,
+    async pdfiumPixels() { throw new Error('Unexpected PDFium fallback'); },
     page: (_id: string, _blob: Blob, index: number) => pdf.getPage(index + 1),
     discard: async () => {},
     raster: async (ref, _blob, options) => {
@@ -35,7 +36,7 @@ async function convert(name: string, settings: ConversionOptions) {
       const { data, limited } = await captureConversionImage(page, { left: 0, top: 0, right: width, bottom: height }, options.mobile);
       return { blob: new Blob([data]), limited };
     },
-  } satisfies Pick<PdfRenderer, 'page' | 'discard' | 'raster'>;
+  } satisfies Parameters<typeof convertPdf>[4];
   try {
     return await convertPdf(new Blob([bytes]), pdf.numPages, settings, false, renderer, () => {});
   } finally {

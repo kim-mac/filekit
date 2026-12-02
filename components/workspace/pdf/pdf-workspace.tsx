@@ -585,10 +585,10 @@ export function PdfWorkspace() {
               <p>{missingText.pages.length === 1 ? 'Page' : 'Pages'} {missingText.pages.slice(0, 8).join(', ')}
                 {missingText.pages.length > 8 && ` and ${missingText.pages.length - 8} more`}
                 {missingText.pages.length === 1 ? ' has' : ' have'} no extractable text. Run OCR before converting to include their text.</p>
-              {canRender && <Button variant="outline" onClick={() => {
+              <Button variant="outline" onClick={() => {
                 setActiveTool('ocr');
                 requestAnimationFrame(() => toolCard.current?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
-              }}>Set up OCR</Button>}{' '}
+              }}>Set up OCR</Button>{' '}
               <Button variant="outline" onClick={() => void startExport(selected, { text: {
                 kind: 'conversion', options: { ...missingText.options, allowMissing: true },
               } })}>Export without OCR</Button>
