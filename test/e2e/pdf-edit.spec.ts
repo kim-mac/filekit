@@ -123,15 +123,19 @@ test('fills flat form spots, toggles marks, and exports on-page text even with e
   await typeOnForm(page);
   await choose(page, 'Type in box 1');
   const text = page.getByRole('textbox', { name: 'PDF text entry' });
+  async function fillEntry(value: string) {
+    await expect(text).toBeFocused();
+    await text.fill(value);
+    await expect(text).toHaveValue(value);
+  }
   const overflow = 'Too much text\n'.repeat(25).trim();
-  await text.fill(overflow);
+  await fillEntry(overflow);
   await text.press('Escape');
   await expect(page.getByRole('region', { name: 'PDF editor' }).getByRole('alert')).toContainText('This entry is too long for this space.');
   await expect(text).toHaveValue(overflow);
-  await text.fill('Avery Reed');
+  await fillEntry('Avery Reed');
   await text.press('Tab');
-  await expect(text).toBeFocused();
-  await text.fill('Second entry');
+  await fillEntry('Second entry');
   await text.press('Escape');
   await expect(text).toHaveCount(0);
 
@@ -151,10 +155,10 @@ test('fills flat form spots, toggles marks, and exports on-page text even with e
   await expect(radio).toHaveAttribute('aria-pressed', 'true');
 
   await choose(page, 'Type on line 1');
-  await text.fill('Avery R.');
+  await fillEntry('Avery R.');
   await text.press('Escape');
   await gesture(page, surface(page), [[.55, .71]], isMobile, browserName);
-  await text.fill('Free placement');
+  await fillEntry('Free placement');
   await text.press('Enter');
   await text.press('E');
   await text.press('Escape');
