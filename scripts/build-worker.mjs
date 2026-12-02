@@ -116,3 +116,5 @@ await Promise.all([
   ['QPDF-Apache-2.0.txt', resolve('licenses/pdf/QPDF-Apache-2.0.txt')],
   ['QPDF-NOTICE.md', resolve('licenses/pdf/QPDF-NOTICE.md')],
 ].map(([filename, source]) => copyFile(source, resolve(pdfLicenses, filename))));
+
+await import('./ocr-assets.mjs');

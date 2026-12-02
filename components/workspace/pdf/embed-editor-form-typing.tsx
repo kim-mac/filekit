@@ -1,7 +1,7 @@
 import { useAnnotation, useAnnotationEvent } from '@embedpdf/react/annotation';
 import { usePage, type PageRef } from '@embedpdf/react/runtime';
 import { Check, Circle, TextCursorInput } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flatFormSubject, formTextBaselineOffset, formTextPlacement, type FormSpot } from '../../../lib/tools/pdf/form-spots';
 import { fontFaces, textFonts, type Box, type Point } from '../../../lib/tools/pdf/overlay';
 import type { PdfWorkerClient } from '../../../lib/workers/pdf/client';
@@ -302,7 +302,7 @@ export function FormTypingLayer({ typing, spots, place, focusPage }: {
   const draft = typing.draft?.page.objectNumber === page.ref.objectNumber ? typing.draft : undefined;
   const layout = draft && textLayout(draft);
   const input = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (draft?.id !== undefined) input.current?.focus({ preventScroll: true });
   }, [draft?.id]);
   const [, fontsReady] = useState(0);

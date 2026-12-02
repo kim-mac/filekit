@@ -30,6 +30,7 @@ export interface ToolDefinition<Input, Options, Output, Context = undefined> {
 
 export interface ModelDownload {
   readonly id: string;
+  readonly name?: string;
   readonly loaded: number;
   readonly total: number;
   readonly received?: number;
@@ -39,6 +40,7 @@ export interface ToolProgress {
   readonly message: string;
   readonly step: number;
   readonly totalSteps: number;
+  readonly fraction?: number;
   readonly tiles?: { readonly done: number; readonly total: number };
   readonly download?: ModelDownload;
 }

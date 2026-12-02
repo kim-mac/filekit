@@ -237,10 +237,10 @@ export function usePdfDocuments(mobile: boolean) {
       ? { ...entry, stack: recordEdit(entry.stack, { toolId, options: operation }) } : entry));
   }
 
-  function checkpoint(entry: PdfEntry, pages: readonly PageRef[], blob: Blob, forms: boolean) {
+  function checkpoint(entry: PdfEntry, pages: readonly PageRef[], blob: Blob, forms: boolean, tool = 'edit') {
     const source = crypto.randomUUID();
     sources.current.set(source, { blob, size: blob.size, pages: pages.length, forms, encrypted: false });
-    edit(entry.id, { kind: 'editor', source, pages: editorPages(source, pages) }, 'edit');
+    edit(entry.id, { kind: 'editor', source, pages: editorPages(source, pages) }, tool);
   }
 
   function checkpointUnlocked(entry: PdfEntry, pages: readonly PageRef[], blob: Blob) {

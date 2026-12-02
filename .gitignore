@@ -12,6 +12,7 @@
 /.cache/bg-bench/
 
 /.cache/bg0-assets/
+/.cache/ocr/
 /public/bg-models/
 /public/bg-model-source/
 /public/bg-runtime/
