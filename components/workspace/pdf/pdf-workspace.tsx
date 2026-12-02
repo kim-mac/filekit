@@ -17,7 +17,8 @@ import { hasRedactions, redactionWarning } from '../../../lib/tools/pdf/overlay'
 import { pageRenderKey, type PageRef, type PdfPageOperation } from '../../../lib/tools/pdf/pages';
 import type { DraftStamp } from '../../../lib/tools/pdf/stamps';
 import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
-import type { ExportResult, RasterOptions } from '../../../lib/workers/pdf/types';
+import type { ExportRequest, ExportResult, PdfTextOperation, RasterOptions } from '../../../lib/workers/pdf/types';
+import type { ConversionOptions } from '../../../lib/tools/pdf/ocr-convert';
 import { Button } from '../../ui/button';
 import { Select } from '../../ui/select';
 import { Card } from '../../ui/card';
@@ -53,6 +54,7 @@ interface ExportOptions {
   raster?: RasterOptions;
   compression?: CompressionOptions;
   security?: SecurityRequest;
+  text?: PdfTextOperation;
 }
 
 export function PdfWorkspace() {
@@ -62,9 +64,10 @@ export function PdfWorkspace() {
   const documents = usePdfDocuments(mobile);
   const { entries, selected, work, sources } = documents;
   const [exporter] = useState(() => new PdfWorkerClient());
-  const [exporting, setExporting] = useState<{ id: string; progress: ToolProgress }>();
+  const [exporting, setExporting] = useState<{ id: string; progress: ToolProgress; ocr?: boolean }>();
   const exportToken = useRef<object>(undefined);
   const [download, setDownload] = useState<Download>();
+  const [missingText, setMissingText] = useState<{ options: ConversionOptions; pages: number[] }>();
   const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'warning'; text: string }>();
   const [announcement, setAnnouncement] = useState('');
   const [strip, setStrip] = useState(false);
@@ -171,6 +174,7 @@ export function PdfWorkspace() {
   });
 
   function clearOutput() {
+    setMissingText(undefined);
     setDownload(undefined);
     setNotice(undefined);
   }
@@ -292,6 +296,7 @@ export function PdfWorkspace() {
       }
       if (result.kind === 'output') void startExport(selected, result);
       if (result.kind === 'compression') void startExport(selected, { compression: result.options });
+      if (result.kind === 'ocr' || result.kind === 'conversion') void startExport(selected, { text: result });
       if (result.kind === 'security') void startExport(selected, { security: result.request });
     } catch (error) {
       setNotice({ type: 'error', text: error instanceof Error ? error.message : 'This PDF operation failed. Try again.' });
@@ -304,7 +309,9 @@ export function PdfWorkspace() {
     exportToken.current = undefined;
     exporter.stop();
     setExporting(undefined);
-    setNotice({ type: 'info', text: 'Export canceled.' });
+    setNotice({ type: 'info', text: exporting?.ocr ? 'OCR canceled.' : 'Export canceled.' });
+    if (exporting?.ocr) requestAnimationFrame(() =>
+      toolCard.current?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
   }
 
   async function startExport(entry: PdfEntry, options?: ExportOptions, direct = false) {
@@ -331,10 +338,12 @@ export function PdfWorkspace() {
     let flattenEngine: ReturnType<typeof import('../../../lib/tools/pdf/embed-engine')['createPdfEditorEngine']> | undefined;
     exportToken.current = token;
     clearOutput();
-    setExporting({ id: entry.id, progress: exportStart });
+    const text = options?.text;
+    const ocr = text?.kind === 'ocr';
+    setExporting({ id: entry.id, progress: exportStart, ocr });
     try {
       const needsFlatten = !options?.raster && final.some(page => page.kind === 'pdf' && page.lineage !== undefined);
-      const operation = exporter.export({
+      const request: ExportRequest = {
         baseName: documentBaseName(entry) + (options?.suffix ?? ''), sources: input,
         primary, strip, initial: entry.initial, commands, groups, originalPdf,
         editableHighlights, flattenFields, mobile,
@@ -342,14 +351,42 @@ export function PdfWorkspace() {
         compression: options?.compression,
         security: options?.security,
         raster: options?.raster && { ...options.raster, mobile, pageNumbers: groups.map(([index]) => index + 1) },
-      }, progress => {
-        if (exportToken.current === token) setExporting({ id: entry.id, progress });
-      }, needsFlatten ? async blob => {
+      };
+      const report = (progress: ToolProgress) => {
+        if (exportToken.current === token) setExporting({ id: entry.id, progress, ocr });
+      };
+      const flatten = needsFlatten ? async (blob: Blob) => {
         const { createPdfEditorEngine, flattenEditorAnnotations } = await import('../../../lib/tools/pdf/embed-engine');
         if (exportToken.current !== token) throw new DOMException('Export canceled.', 'AbortError');
         flattenEngine ??= createPdfEditorEngine();
         return flattenEditorAnnotations(blob, flattenEngine, editableHighlights);
-      } : undefined);
+      } : undefined;
+      if (text) {
+        const result = await exporter.processText({ ...request,
+          originalPdf: saved.metadata === undefined ? originalPdf : undefined,
+        }, text, report, ocr ? flatten : undefined);
+        if (exportToken.current !== token) return;
+        if (result.kind === 'ocr') {
+          const { blob, recognized, skipped, empty, limited } = result.result;
+          if (recognized) documents.checkpoint(entry, final, blob, containsForms && !appliedRedactions, 'ocr');
+          setNotice({ type: limited ? 'warning' : 'info', text: [
+            recognized ? `Added searchable text to ${pageCount(recognized)}.` : 'No new text was added.',
+            skipped ? `Skipped ${pageCount(skipped)} with existing text.` : '',
+            empty ? `Could not recognize text on ${pageCount(empty)}.` : '',
+            limited ? 'Large pages used a lower recognition resolution.' : '',
+          ].filter(Boolean).join(' ') });
+          setDownload({ blob: result.download ?? blob, name: `${request.baseName}-searchable.pdf`,
+            document: entry.id, direct, pdf: true, originalBytes });
+        } else if (result.blob && text.kind === 'conversion') {
+          setDownload({ blob: result.blob, name: `${request.baseName}.${text.options.format}`,
+            document: entry.id, direct, pdf: false, originalBytes });
+          if (result.limited) setNotice({ type: 'warning', text: 'Some page images were resized to fit Word or this device’s export limits.' });
+        } else if (result.kind === 'conversion' && text.kind === 'conversion') {
+          setMissingText({ pages: result.missingPages, options: text.options });
+        }
+        return;
+      }
+      const operation = exporter.export(request, report, flatten);
       options?.security?.password.fill(0);
       const result = await operation;
       if (exportToken.current !== token) return;
@@ -370,7 +407,8 @@ export function PdfWorkspace() {
     } catch (error) {
       if (exportToken.current === token) {
         const message = isMemoryError(error) ? 'This device ran out of memory. Try fewer pages, a lower DPI, or a desktop.'
-          : error instanceof Error && /too large at the selected DPI|PDF worker stopped|Apply or remove|bundled PDF font|selected PDF font|removal of unused PDF resources|redaction is outside|password|Could not protect|Could not unlock/.test(error.message) ? error.message
+          : error instanceof Error && /too large at the selected DPI|PDF worker stopped|Apply or remove|bundled PDF font|selected PDF font|removal of unused PDF resources|redaction is outside|password|Could not protect|Could not unlock|^Could not download|integrity verification/.test(error.message) ? error.message
+          : ocr ? 'Could not recognize this PDF. Try Fast quality, fewer pages, or another browser.'
           : 'Could not export this PDF. Try fewer pages or open the original in another PDF reader.';
         setNotice({ type: 'error', text: message });
       }
@@ -398,6 +436,11 @@ export function PdfWorkspace() {
         requestAnimationFrame(() => toolCard.current?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
       }} />;
   }
+
+  const jobFeedback = exporting && <>
+    <JobProgress label={exporting.ocr ? 'OCR progress' : 'Export progress'} update={exporting.progress} />
+    <Button variant="outline" onClick={cancelExport}>{exporting.ocr ? 'Cancel OCR' : 'Cancel export'}</Button>
+  </>;
 
   return (
     <WorkspaceShell title="PDF" description="Organize, edit and export PDF pages on your device." icon={FileText}
@@ -490,7 +533,7 @@ export function PdfWorkspace() {
           const cover = file?.pages[0];
           const index = entries.indexOf(entry);
           const processing = exporting?.id === entry.id || work?.id === entry.id;
-          const status = exporting?.id === entry.id ? 'Exporting…' : processing ? 'Opening…'
+          const status = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
             : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
               : entry.status === 'queued' ? 'Queued' : 'Could not open';
           return {
@@ -522,7 +565,7 @@ export function PdfWorkspace() {
       <aside className="workspace-sidebar" aria-label="Editing and export">
         <Card ref={toolCard} className="workspace-card settings-panel pdf-settings" role="region" aria-labelledby="tools-title">
           <div className="panel-heading"><h2 id="tools-title">Tools</h2></div>
-          <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined}
+          <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
             emptyMessage="Add a PDF or image to start." onToolChange={id => {
             setActiveTool(id);
             if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
@@ -536,6 +579,21 @@ export function PdfWorkspace() {
                 'page-numbers': numbering?.options },
               onApply: command => { void useTool(command); },
             } : undefined} />
+          {exporting?.ocr && <div className="tool-feedback option-fields">{jobFeedback}</div>}
+          {missingText && selected && activeTool === 'pdf-convert' && <div className="tool-feedback">
+            <Notice onDismiss={() => setMissingText(undefined)}>
+              <p>{missingText.pages.length === 1 ? 'Page' : 'Pages'} {missingText.pages.slice(0, 8).join(', ')}
+                {missingText.pages.length > 8 && ` and ${missingText.pages.length - 8} more`}
+                {missingText.pages.length === 1 ? ' has' : ' have'} no extractable text. Run OCR before converting to include their text.</p>
+              {canRender && <Button variant="outline" onClick={() => {
+                setActiveTool('ocr');
+                requestAnimationFrame(() => toolCard.current?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
+              }}>Set up OCR</Button>}{' '}
+              <Button variant="outline" onClick={() => void startExport(selected, { text: {
+                kind: 'conversion', options: { ...missingText.options, allowMissing: true },
+              } })}>Export without OCR</Button>
+            </Notice>
+          </div>}
         </Card>
         <Card className="workspace-card export-panel" role="region" aria-labelledby="export-title">
           <div className="panel-heading"><h2 id="export-title">Export</h2></div>
@@ -572,10 +630,7 @@ export function PdfWorkspace() {
               <Button disabled={locked} onClick={() => void startExport(selected)}><ArrowDownToLine aria-hidden /> Export PDF</Button>
             </> : <p className="section-note">Open a file to export it.</p>}
             {work && !documents.lockedFile && !exporting && <JobProgress label="Open progress" update={work.progress} />}
-            {exporting && <>
-              <JobProgress label="Export progress" update={exporting.progress} />
-              <Button variant="outline" onClick={cancelExport}>Cancel export</Button>
-            </>}
+            {exporting && !exporting.ocr && jobFeedback}
             {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}>{notice.text}</Notice>}
             {download?.pdf && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
               {download.compression ? compressionSummary(download.compression.before, download.compression.after)

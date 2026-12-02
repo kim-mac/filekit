@@ -13,6 +13,8 @@ import type { PdfMetadata } from './metadata';
 import type { DraftStamp } from './stamps';
 import { compressTool, metadataTool, protectTool, unlockTool } from './document-tools';
 import { numberTool, watermarkTool } from './stamp-tools';
+import { convertPdfTool, ocrTool } from './text-tools';
+import type { ConversionOptions, OcrOptions } from './ocr-convert';
 
 interface OpenDocument {
   id: string;
@@ -45,6 +47,8 @@ type ToolResult =
   | { kind: 'document'; name: string; pages: readonly PageRef[]; primary?: string }
   | { kind: 'output'; groups: number[][]; archive?: boolean; raster?: RasterOptions; suffix?: string }
   | { kind: 'compression'; options: CompressionOptions }
+  | { kind: 'ocr'; options: OcrOptions }
+  | { kind: 'conversion'; options: ConversionOptions }
   | { kind: 'security'; request: SecurityRequest };
 
 interface PdfToolState extends PdfToolContext { result?: ToolResult }
@@ -300,6 +304,8 @@ pdfTools.register(merge);
 pdfTools.register(split);
 pdfTools.register(images);
 pdfTools.register(raster);
+pdfTools.register(ocrTool);
+pdfTools.register(convertPdfTool);
 pdfTools.register(compressTool);
 pdfTools.register(protectTool);
 pdfTools.register(unlockTool);

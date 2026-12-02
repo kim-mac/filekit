@@ -58,6 +58,38 @@ expose({
   estimateCompression: async (blob, options) => (await import('./pdf/compress')).estimateCompression(blob, options),
   metadata: async blob => (await import('./pdf/metadata')).readPdfMetadata(blob),
   retain: ids => serial(async () => { await (await renderer)?.retain(ids); }),
+  processText: (request, operation, report, processPdf) => reportUntilDone(report, async () => {
+    const commands = request.commands.filter(command => command.toolId !== 'compress');
+    try {
+      const preparation = request.originalPdf ? 0 : .15;
+      const blob = request.originalPdf ?? (await exportPdf({
+        ...request, commands, strip: false, flattenFields: false, editableHighlights: true,
+      }, update => report({ ...update, fraction: preparation * update.step / update.totalSteps }), getRenderer)).blob;
+      const reportText: ReportPdfProgress = update => report({ ...update,
+        fraction: preparation + (1 - preparation) * (update.fraction ?? (update.step - 1) / update.totalSteps),
+      });
+      const count = request.groups[0].length;
+      const render = await getRenderer();
+      const mobile = request.mobile ?? false;
+      if (operation.kind === 'ocr') {
+        const { ocrPdf } = await import('./pdf/ocr');
+        const result = await ocrPdf(blob, count, operation.options, mobile, render, reportText);
+        if (!request.strip && !request.flattenFields && !processPdf) return { kind: 'ocr', result };
+        report({ message: 'Applying PDF export settings', step: count, totalSteps: count, fraction: .98 });
+        const { writePdf } = await import('./pdf/write');
+        const { pdfPages } = await import('../tools/pdf/pages');
+        const id = 'ocr-result';
+        const bytes = await writePdf({ [id]: result.blob }, pdfPages(id, count), id, request.strip,
+          undefined, undefined, { flattenFields: request.flattenFields });
+        const output = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+        return { kind: 'ocr', result, download: processPdf ? await processPdf(output) : output };
+      }
+      const { convertPdf } = await import('./pdf/conversion');
+      return { kind: 'conversion', ...await convertPdf(blob, count, operation.options, mobile, render, reportText) };
+    } finally {
+      (processPdf as typeof processPdf & { [releaseProxy]?: () => void })?.[releaseProxy]?.();
+    }
+  }),
   export: (request, report, processPdf) => reportUntilDone(report, async () => {
     try {
       return await exportPdf(request, report, getRenderer, processPdf);

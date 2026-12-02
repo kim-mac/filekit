@@ -20,7 +20,7 @@ const useVerticalTools = () => useSyncExternalStore(subscribeToToolLayout,
   () => !isMobileDevice() && window.matchMedia(desktopTools).matches, () => false);
 
 export function ToolPanel<State, Context>({
-  registry, session, onBusyChange, onToolChange, disabled, allowedTools, emptyMessage = 'Add an image to start',
+  registry, session, onBusyChange, onToolChange, selectedTool, disabled, allowedTools, emptyMessage = 'Add an image to start',
 }: {
   registry: CategoryRegistry<State, Context>;
   session?: {
@@ -31,6 +31,7 @@ export function ToolPanel<State, Context>({
   };
   onBusyChange?: (busy: boolean) => void;
   onToolChange?: (id: string) => void;
+  selectedTool?: string;
   disabled: boolean;
   allowedTools?: readonly string[];
   emptyMessage?: string;
@@ -38,7 +39,8 @@ export function ToolPanel<State, Context>({
   const revision = session?.revision;
   const vertical = useVerticalTools();
   const tools = registry.list();
-  const [selectedId, setActiveId] = useState(tools[0]?.id);
+  const [localTool, setActiveId] = useState(tools[0]?.id);
+  const selectedId = selectedTool ?? localTool;
   const activeId = allowedTools && !allowedTools.includes(selectedId) ? allowedTools[0] : selectedId;
   const [draft, setDraft] = useState<{ revision: object; options: Readonly<Record<string, unknown>> }>();
   const activeJob = useRef<AbortController>(null);

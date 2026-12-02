@@ -1,7 +1,7 @@
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
 import type { CompressionOptions } from '../../tools/pdf/compression';
 import type { PageRef } from '../../tools/pdf/pages';
-import type { ExportRequest, IntakeResult, PdfWorkerApi, ProcessPdf, ReportPdfProgress } from './types';
+import type { ExportRequest, IntakeResult, PdfTextOperation, PdfTextResult, PdfWorkerApi, ProcessPdf, ReportPdfProgress } from './types';
 
 export class PdfWorkerClient {
   private worker?: Worker;
@@ -75,6 +75,10 @@ export class PdfWorkerClient {
 
   export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf) {
     return this.call(worker => worker.export(request, proxy(report), processPdf && proxy(processPdf)));
+  }
+
+  processText(request: ExportRequest, operation: PdfTextOperation, report: ReportPdfProgress, processPdf?: ProcessPdf) {
+    return this.call<PdfTextResult>(worker => worker.processText(request, operation, proxy(report), processPdf && proxy(processPdf)));
   }
 
   stop(error: Error = new DOMException('PDF processing canceled.', 'AbortError')) {

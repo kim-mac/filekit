@@ -35,11 +35,11 @@ function DownloadProgress({ download, className }: { download: ModelDownload; cl
     : undefined;
   const format = total >= 10 * megabyte ? countFormat : sizeFormat;
   const percent = Math.min(99, Math.floor(100 * loaded / total));
-  const message = `Downloading model… ${format.format(loaded / megabyte)} / ${format.format(total / megabyte)} MB (${percent}%)`;
+  const message = `Downloading ${download.name ?? 'model'}… ${format.format(loaded / megabyte)} / ${format.format(total / megabyte)} MB (${percent}%)`;
 
   return (
     <Notice announce={false}>
-      <p>One-time model download (~{format.format(total / megabyte)} MB). It’s saved on this device, so next time it starts instantly.</p>
+      <p>One-time {download.name ?? 'model'} download (~{format.format(total / megabyte)} MB). It’s saved on this device for future use.</p>
       <ProgressSummary message={message} className={className} />
       <Progress value={percent} aria-label="Model download progress" getValueLabel={() => message} />
       <p>{remaining ? `About ${timeLabel(remaining)} remaining` : 'Estimating time remaining…'}</p>
@@ -59,11 +59,12 @@ export function JobProgress({ update, label, statusClass = 'section-note', file 
     const timer = window.setInterval(() => setElapsed(Math.floor((performance.now() - started) / 1000)), 1000);
     return () => window.clearInterval(timer);
   }, [started]);
-  const { step, totalSteps, tiles, download } = update;
-  const stepValue = (step - 1) / totalSteps;
+  const { step, totalSteps, fraction, tiles, download } = update;
+  const stepValue = fraction ?? (step - 1) / totalSteps;
   const tileValue = tiles ? Math.floor(100 * tiles.done / tiles.total) : 0;
   const value = tiles ? tileValue : Math.floor(100 * (file ? (file.index - 1 + stepValue) / file.total : stepValue));
-  const message = tiles ? `Tile ${tiles.done} of ${tiles.total}, ${tileValue}%` : `Step ${step} of ${totalSteps}: ${update.message}`;
+  const message = tiles ? `Tile ${tiles.done} of ${tiles.total}, ${tileValue}%` : fraction === undefined
+    ? `Step ${step} of ${totalSteps}: ${update.message}` : update.message;
   const summary = file && file.total > 1 ? `File ${file.index} of ${file.total} · ${message}` : message;
   if (download && download.loaded < download.total) {
     return <DownloadProgress key={download.id} download={download} className={statusClass} />;

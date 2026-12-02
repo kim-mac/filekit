@@ -6,7 +6,7 @@ import { useRedaction, useRedactionState } from '@embedpdf/react/redaction';
 import { RenderLayer, usePictureState } from '@embedpdf/react/render';
 import { useCapability, useDocuments, useKernel, usePage, usePageList, type PageRef } from '@embedpdf/react/runtime';
 import { SearchLayer, useSearch, useSearchState } from '@embedpdf/react/search';
-import { SelectionLayer } from '@embedpdf/react/selection';
+import { copySelection, SelectionClipboard, SelectionHandles, SelectionLayer, SelectionMenu, useSelection } from '@embedpdf/react/selection';
 import { Scrollbar, Stage, useStage, useStageState } from '@embedpdf/react/stage';
 import { Dialog, Popover } from 'radix-ui';
 import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, Minus, PanelLeft, Plus, Redo2, Settings2, Undo2, X } from 'lucide-react';
@@ -125,6 +125,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const signatureFields = useCapability(signatureFieldsToken);
   const search = useSearch();
   const searchState = useSearchState();
+  const textSelection = useSelection();
   const [rail, setRail] = useState(!mobile);
   const [panel, setPanel] = useState<EditorPanel>();
   const [find, setFind] = useState(false);
@@ -506,11 +507,24 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       }} />}
       <div ref={viewport} tabIndex={0} role="region" aria-label="PDF pages" data-tool={activeTool}
         className={styles.viewport} aria-busy={Boolean(busy)} inert={Boolean(busy)}>
+        <SelectionClipboard target={viewport}
+          onRefused={() => setStatus({ error: true, text: 'This PDF restricts copying text.' })} />
         <SignField.Provider value={field => {
           activate('pointer', 'signature');
           setSignatureTarget(field);
         }}>
-          <Stage className={styles.stage} overlay={<><Scrollbar axis="y" /><Scrollbar axis="x" /></>}>
+          <Stage className={styles.stage} overlay={<>
+            <Scrollbar axis="y" /><Scrollbar axis="x" />
+            {activeTool === 'pointer' && <>
+              {mobile && <SelectionHandles />}
+              {textSelection.canCopy() && <SelectionMenu>
+                <Button type="button" variant="secondary" onPointerDown={event => event.stopPropagation()}
+                  onClick={() => run(async () => {
+                    if (await copySelection(textSelection)) setStatus({ text: 'Copied selected text.' });
+                  }, 'Could not copy the selected text. Check your clipboard permissions.')}>Copy text</Button>
+              </SelectionMenu>}
+            </>}
+          </>}>
             {page => <EditorPage index={page.pageIndex} place={stamp ? place : undefined}
               type={flat || activeTool === 'free-text' ? placement => typing.place(placement, flat) : undefined}
               typing={typing} spots={flat ? typing.pageSpots[page.pageIndex] ?? [] : []} focusPage={focusPage} />}

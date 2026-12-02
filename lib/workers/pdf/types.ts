@@ -6,6 +6,8 @@ import type { PageSize } from '../../tools/pdf/layout';
 import type { Matrix } from '../../tools/pdf/overlay';
 import type { PageRef } from '../../tools/pdf/pages';
 import type { PdfMetadata } from '../../tools/pdf/metadata';
+import type { ConversionOptions, OcrOptions } from '../../tools/pdf/ocr-convert';
+import type { OcrResult } from './ocr';
 
 export interface PdfDetails {
   count: number;
@@ -57,6 +59,9 @@ export interface ExportResult {
 
 export type ReportPdfProgress = (progress: ToolProgress) => void;
 export type ProcessPdf = (blob: Blob) => Promise<Blob>;
+export type PdfTextOperation = { kind: 'ocr'; options: OcrOptions } | { kind: 'conversion'; options: ConversionOptions };
+export type PdfTextResult = { kind: 'ocr'; result: OcrResult; download?: Blob } |
+  { kind: 'conversion'; blob?: Blob; missingPages: number[]; limited?: boolean };
 
 export interface PdfWorkerApi {
   inspect(id: string, file: File, kind: 'pdf' | 'image', password: string | undefined, mobile: boolean,
@@ -71,4 +76,5 @@ export interface PdfWorkerApi {
   metadata(blob: Blob): Promise<PdfMetadata>;
   retain(ids: string[]): Promise<void>;
   export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<ExportResult>;
+  processText(request: ExportRequest, operation: PdfTextOperation, report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<PdfTextResult>;
 }

@@ -56,7 +56,7 @@ class WorkerFilterFactory {
   destroy() {}
 }
 
-function load(data: ArrayBuffer, mobile: boolean, password?: string) {
+function load(data: ArrayBuffer, mobile: boolean, password?: string, fontNames = false) {
   // Pass the port explicitly because PDF.js's default worker initializer reads window.location.
   const port = new Worker(`${assetRoot}pdf.worker.min.mjs`, { type: 'module' });
   const worker = PDFWorker.create({ port });
@@ -69,6 +69,7 @@ function load(data: ArrayBuffer, mobile: boolean, password?: string) {
   });
   const task = getDocument({
     worker, data: new Uint8Array(data), password, enableXfa: false, disableFontFace: true, useSystemFonts: false,
+    fontExtraProperties: fontNames,
     useWorkerFetch: true, disableWorkerRendering: true, stopAtErrors: true,
     cMapUrl: `${assetRoot}cmaps/`, cMapPacked: true, iccUrl: `${assetRoot}iccs/`,
     standardFontDataUrl: `${assetRoot}standard_fonts/`, wasmUrl: `${assetRoot}wasm/`,
@@ -127,13 +128,13 @@ export class PdfRenderer {
     }
   }
 
-  private async document(id: string, blob: Blob, mobile: boolean) {
+  private async document(id: string, blob: Blob, mobile: boolean, fontNames = false) {
     const hit = this.documents.get(id);
     if (hit) {
       await this.remember(id, hit.blob, hit.task);
       return hit.task.promise;
     }
-    const task = load(await blob.arrayBuffer(), mobile);
+    const task = load(await blob.arrayBuffer(), mobile, undefined, fontNames);
     try {
       const pdf = await task.promise;
       await this.remember(id, blob, task);
@@ -141,6 +142,25 @@ export class PdfRenderer {
     } catch (error) {
       await task.destroy();
       throw error;
+    }
+  }
+
+  async page(id: string, blob: Blob, index: number, mobile: boolean, fontNames = false) {
+    return (await this.document(id, blob, mobile, fontNames)).getPage(index + 1);
+  }
+
+  async ocrInput(page: PDFPageProxy) {
+    const size = page.getViewport({ scale: 1 });
+    // Bound each simultaneous OCR input, including on iOS Safari.
+    const dimensions = pixelDimensions(size, 300, true);
+    const viewport = page.getViewport({ scale: dimensions.scale });
+    const { canvas } = await pdfSurface(page, dimensions.scale, page.rotate, { ...dimensions, x: 0, y: 0 });
+    try {
+      const image = await canvas.convertToBlob({ type: 'image/png' });
+      return { image, viewport, limited: dimensions.limited, width: dimensions.width, height: dimensions.height };
+    } finally {
+      canvas.width = canvas.height = 0;
+      page.cleanup();
     }
   }
 
@@ -228,7 +248,7 @@ export class PdfRenderer {
     return { width, height };
   }
 
-  async raster(ref: PageRef, blob: Blob | undefined, options: RasterOptions & { mobile: boolean }, masks: Box[] = []) {
+  async raster(ref: PageRef, blob: Blob | undefined, options: RasterOptions & { mobile: boolean; fitToLimit?: boolean }, masks: Box[] = []) {
     const { mobile, dpi, format } = options;
     let frame: ImageData;
     let limited: boolean;
@@ -237,7 +257,7 @@ export class PdfRenderer {
       const page = await pdf.getPage(ref.index + 1);
       const rotation = rotationDegrees(page.rotate + ref.rotation);
       const size = page.getViewport({ scale: 1, rotation });
-      const dimensions = pixelDimensions(size, dpi, mobile, mobile || masks.length > 0);
+      const dimensions = pixelDimensions(size, dpi, mobile, mobile || masks.length > 0 || options.fitToLimit);
       limited = dimensions.limited;
       try {
         frame = await pdfPixels(page, dimensions, rotation);

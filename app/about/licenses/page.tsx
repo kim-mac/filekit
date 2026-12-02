@@ -49,6 +49,12 @@ export default function LicensesPage() {
           <li><a href="/licenses/pdf/EmbedPDF-runtime-upstream-NOTICE.txt">EmbedPDF Runtime attribution</a></li>
           <li><a href="/licenses/pdf/EmbedPDF-Noto-Apache-2.0.txt">Noto Hebrew and Arabic fallback fonts · Apache-2.0</a> · <a href="/licenses/pdf/EmbedPDF-Noto-NOTICE.md">Noto attribution</a></li>
           <li><a href="/licenses/pdf/PDF.js-Apache-2.0.txt">PDF.js · Apache-2.0</a></li>
+          <li><a href="/licenses/pdf/Tesseract.js-Apache-2.0.txt">Tesseract.js · Apache-2.0</a></li>
+          <li><a href="/licenses/pdf/Tesseract-core-Apache-2.0.txt">Tesseract.js-core · Apache-2.0</a> · <a href="/licenses/pdf/ocr/NOTICE.md">Native dependencies</a></li>
+          <li><a href="/licenses/pdf/wasm-feature-detect-Apache-2.0.txt">WASM Feature Detect · Apache-2.0</a></li>
+          <li><a href="/licenses/pdf/ocr/tessdata_fast-Apache-2.0.txt">Tesseract Fast and orientation data · Apache-2.0</a></li>
+          <li><a href="/licenses/pdf/ocr/tessdata_best-Apache-2.0.txt">Tesseract Accurate data · Apache-2.0</a></li>
+          <li><a href="/licenses/pdf/docx-MIT.txt">docx · MIT</a></li>
           <li><a href="/licenses/pdf/pdf-lib-MIT.txt">pdf-lib · MIT</a></li>
           <li><a href="/licenses/pdf/pdf-lib-standard-fonts-MIT.txt">pdf-lib standard fonts module · MIT</a></li>
           <li><a href="/licenses/pdf/pdf-lib-upng-MIT.txt">pdf-lib UPNG module · MIT</a></li>
