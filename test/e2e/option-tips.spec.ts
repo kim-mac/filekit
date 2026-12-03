@@ -20,6 +20,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     if (touch) await trigger.tap();
     else await trigger.hover();
     await expect(tip).toBeVisible();
+    await expect(tip).toHaveAttribute('id', (await trigger.getAttribute('aria-describedby'))!);
     await expect(trigger).toHaveAccessibleDescription(/Higher keeps more detail/);
     expect(await slider.boundingBox()).toEqual(before);
 
@@ -85,6 +86,8 @@ test('opens tips for conditional audio options and inside the PDF editor export 
 
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   const properties = page.getByRole('complementary', { name: 'Object and tool properties' });
+  const expand = properties.getByRole('button', { name: 'Expand properties', exact: true });
+  if (await expand.isVisible()) await expand.click();
   const fontSizeTip = properties.getByRole('button', { name: 'About Font size (pt)', exact: true });
   await fontSizeTip.click();
   await expect(tip).toBeVisible();

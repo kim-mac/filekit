@@ -33,8 +33,8 @@ export function OptionTip({ tip: [label, explanation] }: { tip: OptionTipText })
       setMode(undefined);
     }
   }}>
-    {/* Retain the description before focus and after dismissal for assistive technology. */}
-    <span id={id} hidden>{explanation}</span>
+    {/* Keep the same description available before focus and after dismissal. */}
+    {!open && <span id={id} hidden>{explanation}</span>}
     <Popover.Anchor asChild>
       <button ref={trigger} type="button" className="option-tip-button" aria-label={`About ${label}`} aria-describedby={id}
         onPointerEnter={event => {
@@ -55,7 +55,7 @@ export function OptionTip({ tip: [label, explanation] }: { tip: OptionTipText })
       </button>
     </Popover.Anchor>
     <Popover.Portal>
-      <Popover.Content className="option-tip-content" data-option-tip-open role="tooltip" tabIndex={undefined}
+      <Popover.Content id={id} className="option-tip-content" data-option-tip-open role="tooltip" tabIndex={undefined}
         sideOffset={4} align="start" collisionPadding={12}
         onOpenAutoFocus={event => event.preventDefault()}
         onCloseAutoFocus={event => event.preventDefault()}

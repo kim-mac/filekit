@@ -39,17 +39,8 @@ jobs:
         with:
           path: .cache/bg0-assets/
           key: ${{ steps.bg0-cache.outputs.cache-primary-key }}
-      - run: npx playwright install --with-deps chromium
-      - name: Capture Linux baselines for option tips
-        run: >-
-          npx playwright test --no-deps --project=desktop-chromium --project=android-chromium
-          --grep 'option tips work|opens tips for conditional audio|adapt their layout|captures each workspace state|captures the dark navbar|captures dark mode|adjustable regions|upscales after a crop|PDF workspace is accessible|PDF editor is accessible|Type on form markers are accessible|captures the audio workspace'
-          --update-snapshots=changed
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: linux-screenshot-baselines
-          path: test/screenshots/
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:all
       - name: Measure desktop WASM
         if: inputs.measure_wasm
         run: npx playwright test --config playwright.benchmark.config.ts
