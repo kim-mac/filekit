@@ -72,6 +72,21 @@ export default function LicensesPage() {
           <li><a href="/workers/pdf/standard_fonts/LICENSE_LIBERATION">Liberation fonts license</a></li>
           <li><a href="/workers/pdf/iccs/LICENSE">PDF.js ICC profiles license</a></li>
         </ul>
+        <h2>Audio tools</h2>
+        <ul>
+          <li><a href="/licenses/audio/Mediabunny-MPL-2.0.txt">Mediabunny and AAC and FLAC extensions · MPL-2.0</a></li>
+          <li><a href="/licenses/audio/FFmpeg-LGPL-2.1.txt">FFmpeg AAC encoder and audio decoders · LGPL-2.1-or-later</a></li>
+          <li><a href="/licenses/audio/libFLAC-BSD-3-Clause.txt">libFLAC · BSD-3-Clause</a></li>
+          <li><a href="/licenses/audio/audiojs-MIT.txt">audiojs MP3 encoder · MIT</a></li>
+          <li><a href="/licenses/audio/WasmMediaEncoders-MIT.txt">wasm-media-encoders · MIT</a></li>
+          <li><a href="/licenses/audio/SWC-helpers-Apache-2.0.txt">SWC helpers · Apache-2.0</a></li>
+          <li><a href="/licenses/audio/LAME-LGPL-2.0.txt">LAME MP3 encoder · LGPL-2.0-or-later</a></li>
+          <li><a href="/licenses/audio/libopus-wasm-MIT.txt">libopus-wasm · MIT</a></li>
+          <li><a href="/licenses/audio/libopus-BSD-3-Clause.txt">libopus · BSD-3-Clause</a></li>
+          <li><a href="/licenses/audio/Emscripten-license.txt">Emscripten · MIT or UIUC</a></li>
+          <li><a href="/licenses/audio/Emscripten-musl-MIT.txt">musl · MIT and additional notices</a></li>
+          <li><a href="/licenses/audio/NOTICE.md">Audio codec sources and build instructions</a></li>
+        </ul>
         <p><a href="/licenses/THIRD_PARTY_NOTICES.md">Third-party notices and model attribution</a></p>
         <p><a href="/licenses/ONNX-Runtime-ThirdPartyNotices.txt">ONNX Runtime third-party notices</a></p>
         <p><a href="/licenses/FileKit-MIT.txt">FileKit license</a></p>

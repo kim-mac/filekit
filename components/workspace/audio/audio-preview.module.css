@@ -1,0 +1,222 @@
+.preview {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.tools, .transport, .zoom, .utilities, .transportControls, .volume, .scroll {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tools, .transport {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.zoom, .utilities, .transportControls {
+  min-width: 0;
+}
+
+.zoom output {
+  min-width: 2.7em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: var(--text-helper);
+}
+
+.tools [aria-pressed='true'], .transport [aria-pressed='true'] {
+  border-color: var(--control-line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.clock {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.clock span:first-child {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.volume {
+  width: clamp(72px, 18vw, 112px);
+  min-height: 32px;
+}
+
+.volume > svg { flex: none; }
+
+.volume [data-slot='slider'], .scroll [data-slot='slider'] { min-height: 32px; }
+.preview .volume [data-slot='slider-thumb'], .preview .scroll [data-slot='slider-thumb'] {
+  min-width: 16px;
+  min-height: 16px;
+}
+
+.scroll > span {
+  color: var(--muted);
+  font-size: var(--text-helper);
+  white-space: nowrap;
+}
+
+.timeline, .waiting {
+  position: relative;
+  min-width: 0;
+  height: clamp(184px, 32svh, 312px);
+  border-radius: 10px;
+  background: var(--stage);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.waiting {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.timeline {
+  --ruler-height: 32px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.timeline[data-selectable] { cursor: crosshair; }
+
+.waveformTarget {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.ruler, .plot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ruler { border-bottom: 1px solid var(--line); }
+
+.ruler::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--ruler-height) - 1px) 0 auto;
+  border-top: 1px solid var(--line);
+}
+
+.tick {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent calc(var(--ruler-height) - 8px), var(--line) calc(var(--ruler-height) - 8px));
+}
+
+.tick span {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  translate: -50% 0;
+  color: var(--muted);
+  font-size: var(--text-helper);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tick [data-edge='start'] { translate: 5px 0; }
+.tick [data-edge='end'] { translate: calc(-100% - 5px) 0; }
+
+.plot {
+  top: var(--ruler-height);
+  overflow: hidden;
+  border-radius: 0 0 10px 10px;
+}
+
+.centerline {
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--line);
+}
+
+.selectedRegion {
+  position: absolute;
+  inset-block: 0;
+  background: var(--accent-soft);
+}
+
+.plot canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--muted);
+}
+
+.playhead {
+  position: absolute;
+  inset-block: calc(var(--ruler-height) - 4px) 0;
+  z-index: 2;
+  width: 2px;
+  translate: -50% 0;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -4px;
+  border-inline: 5px solid transparent;
+  border-block-start: 6px solid var(--accent);
+}
+
+.handle {
+  position: absolute;
+  z-index: 3;
+  inset-block: var(--ruler-height) 0;
+  width: 44px;
+  min-height: 44px;
+  translate: -50% 0;
+  cursor: ew-resize;
+}
+
+.handle::before, .handle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  background: var(--control-line);
+  pointer-events: none;
+}
+
+.handle::before { inset-block: 0; width: 1px; }
+.handle::after {
+  inset-block-end: 8px;
+  width: 10px;
+  height: 24px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.handle:focus-visible {
+  outline: none;
+}
+
+.handle:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.details { overflow-y: auto; max-height: var(--radix-popover-content-available-height); }
+.cover { width: 72px; height: 72px; object-fit: contain; border-radius: 6px; margin-top: var(--space-2); }
+
+@media (any-pointer: coarse) {
+  .tools button, .transport button { min-width: 44px; min-height: 44px; }
+  .volume [data-slot='slider'], .scroll [data-slot='slider'] { min-height: 44px; }
+}

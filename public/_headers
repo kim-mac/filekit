@@ -24,3 +24,5 @@
   Content-Security-Policy: default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'
 /workers/pdf/ocr/tesseract-worker.js
   Content-Security-Policy: default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'
+/workers/audio.worker.js
+  Content-Security-Policy: default-src 'self'; connect-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:

@@ -1,0 +1,15 @@
+diff --git a/node_modules/@audio/encode-mp3/mp3-encode.js b/node_modules/@audio/encode-mp3/mp3-encode.js
+index b1eebb6..f3972db 100644
+--- a/node_modules/@audio/encode-mp3/mp3-encode.js
++++ b/node_modules/@audio/encode-mp3/mp3-encode.js
+@@ -298,6 +298,10 @@ var D = { mimeType: "audio/ogg", parseParams: function(A) {
+   return new Float32Array(D2.buffer)[0] = Q, D2[1] = g2, D2;
+ } };
+ async function w(A) {
++  // Decode the embedded codec locally to keep all network requests same-origin.
++  if (typeof A === "string" && /^data:application\/(?:wasm|octet-stream);base64,/.test(A)) {
++    A = Uint8Array.from(atob(A.slice(A.indexOf(",") + 1)), (byte) => byte.charCodeAt(0));
++  }
+   let g2 = { wasi_snapshot_preview1: { proc_exit: (A2) => {
+     throw Error("fatal error exit(".concat(A2, ")"));
+   } }, env: { emscripten_notify_memory_growth: () => {

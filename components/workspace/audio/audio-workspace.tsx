@@ -1,0 +1,408 @@
+'use client';
+
+import { Archive, ArrowDownToLine, AudioLines, FileAudio, FileUp, Redo2, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { audioError } from '../../../lib/audio/errors';
+import { audioFormats, defaultAudioConvert, formatTime, outputFormat } from '../../../lib/audio/settings';
+import type { AudioConvert, AudioInfo, AudioPreviewData, AudioSource } from '../../../lib/audio/types';
+import type { EditCommand } from '../../../lib/core/contracts';
+import { isMobileDevice } from '../../../lib/core/device';
+import { activeCommands, createEditStack, recordEdit, redo, undo, type EditStack } from '../../../lib/core/edit-stack';
+import { originalBaseName } from '../../../lib/core/file-name';
+import { audioTools } from '../../../lib/tools/audio';
+import { AudioWorkerClient } from '../../../lib/workers/audio/client';
+import type { AudioExport, AudioExportRequest, AudioProgress } from '../../../lib/workers/audio/protocol';
+import { Button } from '../../ui/button';
+import { Card } from '../../ui/card';
+import { JobProgress } from '../../ui/job-progress';
+import { Notice } from '../../ui/notice';
+import { FilesStrip } from '../files-strip';
+import { ToolPanel } from '../tool-panel';
+import { useObjectUrl } from '../use-object-url';
+import { WorkspaceShell } from '../workspace-shell';
+import { AudioPreview } from './audio-preview';
+import './audio-workspace.css';
+
+const inputFormats = 'audio/*,video/*,.mp3,.wav,.aac,.m4a,.ogg,.opus,.flac,.mp4,.mov,.webm,.mkv';
+
+interface Entry {
+  id: string;
+  baseName: string;
+  stack: EditStack;
+  info?: AudioInfo;
+  error?: string;
+}
+
+interface Preview {
+  id: string;
+  stack: EditStack;
+  original: AudioPreviewData;
+  edited: AudioPreviewData;
+}
+
+function sourceOf({ stack }: Entry): AudioSource {
+  return { file: stack.original, commands: activeCommands(stack) };
+}
+
+function originalExtension(name: string) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot) : '';
+}
+
+function conversionOf(entry: Entry | undefined) {
+  const command = entry && activeCommands(entry.stack).findLast(command => command.toolId === 'convert');
+  return command ? command.options as AudioConvert : {
+    ...defaultAudioConvert, format: entry?.info?.originalFormat ? 'original' as const : 'wav' as const,
+  };
+}
+
+export function AudioWorkspace() {
+  const picker = useRef<HTMLInputElement>(null);
+  const save = useRef<HTMLAnchorElement>(null);
+  const [worker] = useState(() => new AudioWorkerClient());
+  const [intakeWorker] = useState(() => new AudioWorkerClient());
+  const intakeJob = useRef<symbol>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [inspecting, setInspecting] = useState(false);
+  const [intakeProgress, setIntakeProgress] = useState<Parameters<AudioProgress>[0]>();
+  const [preview, setPreview] = useState<Preview>();
+  const rendered = useRef<Preview>(null);
+  const originalCache = useRef<Pick<Preview, 'id' | 'original'>>(null);
+  const [previewProgress, setPreviewProgress] = useState<Parameters<AudioProgress>[0]>();
+  const [previewError, setPreviewError] = useState('');
+  const [pendingEdit, setPendingEdit] = useState<{ id: string; base: EditStack; next: EditStack; resetSelection: boolean }>();
+  const [editError, setEditError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
+  const [selection, setSelection] = useState<readonly [number, number]>();
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState<Parameters<AudioProgress>[0]>();
+  const [download, setDownload] = useState<AudioExport>();
+  const [status, setStatus] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [announcement, setAnnouncement] = useState('');
+
+  const selected = entries.find(entry => entry.id === selectedId);
+  const stack = selected?.stack;
+  const staged = pendingEdit?.id === selectedId && pendingEdit.base === stack ? pendingEdit : undefined;
+  const targetStack = staged?.next ?? stack;
+  const info = selected?.info;
+  const ready = entries.filter(entry => entry.info);
+  const current = preview?.id === selectedId && preview.stack === targetStack;
+  const activePreview = preview?.id === selectedId ? preview : undefined;
+  const previewPending = Boolean(info && !current && !previewError);
+  const locked = inspecting || exporting;
+  const toolsDisabled = locked || !current;
+  const duration = activePreview?.edited.duration ?? info?.duration ?? 0;
+  const range = selection ? [Math.min(selection[0], duration), Math.min(selection[1], duration)] as const : [0, duration] as const;
+  const conversion = conversionOf(selected);
+  const format = outputFormat(conversion.format, info?.originalFormat);
+  const downloadUrl = useObjectUrl(download?.blob);
+
+  useEffect(() => () => {
+    intakeJob.current = null;
+    worker.stop();
+    intakeWorker.stop();
+  }, [worker, intakeWorker]);
+
+  const clearOutput = useCallback(() => {
+    setDownload(undefined);
+    setStatus('');
+    setExportError('');
+  }, []);
+
+  useEffect(() => {
+    if (!targetStack || !info || inspecting || exporting) return;
+    const stackToRender = targetStack;
+    if (rendered.current?.id === selectedId && rendered.current.stack === stackToRender) return;
+    let active = true;
+    let running = true;
+    setPreviewError('');
+    const cached = originalCache.current?.id === selectedId ? originalCache.current.original : undefined;
+    if (!cached) originalCache.current = null;
+    const needsOriginal = !cached && stackToRender.cursor > 0;
+    const starting = { message: 'Preparing playback', step: 1, totalSteps: needsOriginal ? 4 : 2 };
+    setPreviewProgress(starting);
+    async function render() {
+      const file = stackToRender.original;
+      const mobile = isMobileDevice();
+      const progress: AudioProgress = update => {
+        if (active) setPreviewProgress({ ...update, totalSteps: needsOriginal ? 4 : 2 });
+      };
+      try {
+        const original = cached ?? await worker.run((remote, report) => remote.preview({ file, commands: [] }, mobile, report), progress);
+        if (!active) return;
+        originalCache.current = { id: selectedId, original };
+        const edited = stackToRender.cursor ? await worker.run((remote, report) =>
+          remote.preview({ file, commands: activeCommands(stackToRender) }, mobile, report),
+        update => progress({ ...update, step: needsOriginal ? update.step + 2 : update.step })) : original;
+        if (active) {
+          const result = { id: selectedId, stack: stackToRender, original, edited };
+          rendered.current = result;
+          setPreview(result);
+          if (staged) {
+            setEntries(previous => previous.map(entry => entry.id === selectedId ? { ...entry, stack: stackToRender } : entry));
+            setPendingEdit(undefined);
+            if (staged.resetSelection) setSelection(undefined);
+          }
+        }
+      } catch (error) {
+        if (!active) return;
+        if (staged) {
+          setPendingEdit(undefined);
+          setEditError(audioError(error, 'The edit could not be applied. Try different settings.'));
+        } else setPreviewError(audioError(error, 'Playback preparation failed. Try again or undo the last edit.'));
+      } finally {
+        running = false;
+        if (active) setPreviewProgress(undefined);
+      }
+    }
+    void render();
+    return () => {
+      active = false;
+      if (running) worker.stop();
+    };
+  }, [exporting, info, inspecting, retryCount, selectedId, staged, targetStack, worker]);
+
+  const addFiles = useCallback(async (files: File[]) => {
+    if (!files.length || locked || intakeJob.current) return;
+    const job = Symbol();
+    intakeJob.current = job;
+    const active = () => intakeJob.current === job;
+    const items = files.map(file => ({ id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'audio'), stack: createEditStack(file) }));
+    setEntries(previous => [...previous, ...items]);
+    setSelectedId(items[0].id);
+    setSelection(undefined);
+    setPendingEdit(undefined);
+    setEditError('');
+    setPreview(undefined);
+    rendered.current = null;
+    setPreviewError('');
+    setInspecting(true);
+    clearOutput();
+    let firstReady: string | undefined;
+    try {
+      for (const [index, item] of items.entries()) {
+        if (!active()) return;
+        try {
+          setIntakeProgress({ message: 'Reading audio track', step: 1, totalSteps: 1, index: index + 1, count: items.length });
+          const result = await intakeWorker.run((remote, report) => remote.inspect(item.stack.original, report),
+            update => setIntakeProgress({ ...update, index: index + 1, count: items.length }));
+          if (!active()) return;
+          firstReady ??= item.id;
+          setEntries(previous => previous.map(entry => entry.id === item.id ? { ...entry, info: result } : entry));
+        } catch (error) {
+          if (!active()) return;
+          setEntries(previous => previous.map(entry => entry.id === item.id
+            ? { ...entry, error: audioError(error, 'Could not read this audio track. Try a different file.') } : entry));
+        }
+      }
+      if (firstReady) setSelectedId(firstReady);
+    } finally {
+      if (active()) {
+        intakeJob.current = null;
+        setInspecting(false);
+        setIntakeProgress(undefined);
+      }
+    }
+  }, [clearOutput, intakeWorker, locked]);
+
+  useEffect(() => {
+    function paste(event: ClipboardEvent) {
+      const files = Array.from(event.clipboardData?.files ?? []);
+      if (!files.length || locked) return;
+      event.preventDefault();
+      void addFiles(files);
+    }
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  }, [addFiles, locked]);
+
+  function edit(entry: Entry, next: EditStack) {
+    if (entry.stack === next) return;
+    setPreviewError('');
+    setEditError('');
+    clearOutput();
+    setEntries(previous => previous.map(item => item.id === entry.id ? { ...item, stack: next } : item));
+  }
+  useEffect(() => {
+    function history(event: KeyboardEvent) {
+      if ((!event.ctrlKey && !event.metaKey) || event.key.toLowerCase() !== 'z' || locked || staged || !selected ||
+        (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]'))) return;
+      event.preventDefault();
+      edit(selected, event.shiftKey ? redo(selected.stack) : undo(selected.stack));
+    }
+    window.addEventListener('keydown', history);
+    return () => window.removeEventListener('keydown', history);
+  }, [locked, selected, staged]);
+
+  useEffect(() => {
+    if (downloadUrl) save.current?.click();
+  }, [downloadUrl]);
+
+  async function startExport(items: Entry[], zip = false) {
+    if (!items.length || locked || previewPending) return;
+    const requests: AudioExportRequest[] = items.map(entry => ({ ...sourceOf(entry), baseName: entry.baseName }));
+    setExporting(true);
+    clearOutput();
+    setExportProgress({ message: 'Preparing export', step: 1, totalSteps: zip ? 3 : 2 });
+    try {
+      const result = await worker.run((remote, report) => zip ? remote.exportZip(requests, report) : remote.exportAudio(requests[0], report),
+        setExportProgress);
+      setDownload(result);
+      setStatus(zip ? 'ZIP ready to save.' : 'Audio ready to save.');
+      if (result.failures?.length) setExportError(result.failures.join(' · '));
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') setStatus('Export canceled.');
+      else setExportError(audioError(error, 'Audio could not be exported. Try a different format.'));
+    } finally {
+      setExporting(false);
+      setExportProgress(undefined);
+    }
+  }
+
+  function select(id: string) {
+    if (selectedId === id) return;
+    setSelection(undefined);
+    setPendingEdit(undefined);
+    setEditError('');
+    setPreviewError('');
+    clearOutput();
+    setSelectedId(id);
+  }
+
+  function remove(id: string) {
+    const index = entries.findIndex(entry => entry.id === id);
+    const remaining = entries.filter(entry => entry.id !== id);
+    if (selectedId === id) {
+      select(remaining[Math.min(index, remaining.length - 1)]?.id ?? '');
+      setPreview(undefined);
+      rendered.current = null;
+      originalCache.current = null;
+    }
+    setEntries(remaining);
+    clearOutput();
+    setAnnouncement(`Removed ${entries[index].baseName}.`);
+  }
+
+  function move(id: string, index: number) {
+    if (index < 0 || index >= entries.length) return;
+    const from = entries.findIndex(entry => entry.id === id);
+    if (from < 0 || from === index) return;
+    const reordered = [...entries];
+    const [entry] = reordered.splice(from, 1);
+    reordered.splice(index, 0, entry);
+    setEntries(reordered);
+    clearOutput();
+    setAnnouncement(`Moved ${entry.baseName} to position ${index + 1} of ${entries.length}.`);
+  }
+
+  function apply(command: EditCommand) {
+    if (!selected || toolsDisabled) return;
+    setEditError('');
+    clearOutput();
+    setPendingEdit({ id: selected.id, base: selected.stack, next: recordEdit(selected.stack, command),
+      resetSelection: command.toolId === 'trim' || command.toolId === 'merge' });
+  }
+
+  const latest = exportProgress ?? intakeProgress ?? (previewPending ? previewProgress : undefined);
+
+  return <WorkspaceShell title="Audio" description="Edit and export audio on your device." icon={AudioLines} locked={locked}
+    onFiles={files => void addFiles(files)}
+    picker={<input ref={picker} aria-label="Audio and video files" type="file" accept={inputFormats} multiple hidden
+      onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
+    <Card className="workspace-card preview-panel" role="region" aria-labelledby="audio-preview-title">
+      <div className="panel-heading">
+        <h2 id="audio-preview-title">Preview</h2>
+        {stack && info && <div className="preview-controls">
+          <Button variant="outline" size="icon-sm" aria-label="Undo audio edit" title="Undo audio edit"
+            aria-keyshortcuts="Control+Z Meta+Z" disabled={locked || Boolean(staged) || !stack.cursor} onClick={() => selected && edit(selected, undo(stack))}><Undo2 aria-hidden /></Button>
+          <Button variant="outline" size="icon-sm" aria-label="Redo audio edit" title="Redo audio edit"
+            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled={locked || Boolean(staged) || stack.cursor === stack.commands.length}
+            onClick={() => selected && edit(selected, redo(stack))}><Redo2 aria-hidden /></Button>
+        </div>}
+      </div>
+      {!selected && <div className="preview-stage">
+        <button type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
+          <span className="empty-icon"><FileUp size={30} aria-hidden /></span>
+          <strong>Drop audio or video here</strong><span><b>Choose files</b> or paste from the clipboard</span>
+          <small>MP3, WAV, AAC, Opus, FLAC, MP4, MOV, WebM, MKV</small>
+        </button>
+      </div>}
+      {selected?.error && <Notice variant="error">{selected.error}</Notice>}
+      {selected && !info && !selected.error && <p className="section-note">Reading audio track…</p>}
+      {info && <AudioPreview key={selectedId} info={info} original={activePreview?.original}
+        edited={activePreview?.edited} selection={range} onSelection={setSelection} selectionEnabled={current} disabled={toolsDisabled} />}
+      {previewError && <div className="option-fields">
+        <Notice variant="error">{previewError}</Notice>
+        <div className="audio-actions">
+          <Button variant="outline" onClick={() => { setPreviewError(''); setRetryCount(count => count + 1); }}>Retry preview</Button>
+        </div>
+      </div>}
+      {info?.video && <Notice announce={false}>The video’s primary audio track is ready to edit.</Notice>}
+      {info && isMobileDevice() && duration > 900 && <Notice variant="warning" announce={false}>
+        This recording is longer than 15 minutes. Playback uses a smaller mono preview on this device. Export uses the original audio.
+      </Notice>}
+      {info && isMobileDevice() && duration > 60 && duration <= 900 && <p className="section-note">
+        Compact mono playback. Export uses the original audio.
+      </p>}
+    </Card>
+    <FilesStrip tiles={entries.map(entry => {
+      const extension = originalExtension(entry.stack.original.name);
+      const name = entry.baseName + extension;
+      return {
+        id: entry.id, name, baseName: entry.baseName, extension, fallbackIcon: FileAudio,
+        selected: entry.id === selectedId, processing: !entry.info && !entry.error,
+        status: entry.error ? 'Unable to open' : entry.info ? formatTime(entry.info.duration) : 'Reading audio',
+        disabled: locked, ready: Boolean(entry.info && !previewPending),
+        onSelect: () => select(entry.id), onDownload: () => void startExport([entry]), onRemove: () => remove(entry.id),
+        onRename: baseName => {
+          clearOutput();
+          setEntries(previous => previous.map(item => item.id === entry.id ? { ...item, baseName } : item));
+        },
+      };
+    })} locked={locked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files"
+      empty="Added audio and video files will appear here." onMove={move} announcement={announcement} />
+    <aside className="workspace-sidebar">
+      <Card className="workspace-card tools-card" role="region" aria-labelledby="audio-tools-title">
+        <div className="panel-heading"><h2 id="audio-tools-title">Tools</h2></div>
+        <ToolPanel registry={audioTools} disabled={toolsDisabled} emptyMessage="Add an audio or video file to start"
+          session={selected && info ? {
+            context: { info, duration, timelineRate: activePreview?.edited.timelineRate ?? info.sampleRate,
+              timelineChannels: activePreview?.edited.timelineChannels ?? info.channels, selection: range, onSelection: setSelection,
+              otherSources: ready.filter(entry => entry.id !== selectedId).map(sourceOf),
+              position: ready.findIndex(entry => entry.id === selectedId) },
+            initialOptions: { convert: conversion }, revision: selected.stack, onApply: apply,
+          } : undefined} />
+        {editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
+      </Card>
+      <Card className="workspace-card export-panel" role="region" aria-labelledby="audio-export-title">
+        <div className="panel-heading"><h2 id="audio-export-title">Export</h2></div>
+        <div className="option-fields">
+          {info ? <p className="section-note">{audioFormats[format]} · {conversion.keepMetadata ? 'Supported tags kept' : 'Tags stripped'}
+            {current && preview && ` · ${preview.edited.sampleRate.toLocaleString('en-US')} Hz`}</p> :
+            <p className="section-note">Add audio to export it.</p>}
+          <div className="export-buttons">
+            <Button disabled={locked || previewPending || !selected?.info} onClick={() => selected && void startExport([selected])}>
+              <ArrowDownToLine aria-hidden /> Export audio
+            </Button>
+            <Button variant="outline" disabled={locked || previewPending || ready.length < 2} onClick={() => void startExport(ready, true)}>
+              <Archive aria-hidden /> Export ZIP
+            </Button>
+          </div>
+          {latest && <JobProgress update={{ ...latest, fraction: latest.fraction === undefined ? undefined :
+            (latest.step - 1 + latest.fraction) / latest.totalSteps }}
+            label={exporting ? 'Export progress' : inspecting ? 'File progress' : 'Preview progress'}
+            file={latest.index && latest.count ? { index: latest.index, total: latest.count } : undefined} />}
+          {exporting && <Button variant="outline" onClick={() => worker.stop()}>Cancel export</Button>}
+          {!locked && previewPending && <Button variant="outline" onClick={() => worker.stop()}>Cancel preview</Button>}
+          {status && <p className="section-note" role="status">{status}</p>}
+          {exportError && <Notice variant="error" onDismiss={() => setExportError('')}>{exportError}</Notice>}
+          {download && downloadUrl && <Button asChild variant="secondary">
+            <a ref={save} href={downloadUrl} download={download.name}>Save to device</a>
+          </Button>}
+        </div>
+      </Card>
+    </aside>
+  </WorkspaceShell>;
+}
