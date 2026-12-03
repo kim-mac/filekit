@@ -312,8 +312,11 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   const canvas = surface(page);
   await gesture(page, canvas, [[.28, .16]], isMobile, browserName);
   const text = page.getByRole('textbox', { name: 'PDF text entry' });
-  await text.fill('Private note');
-  await text.blur();
+  await expect(text).toBeFocused();
+  await text.pressSequentially('Private note');
+  await expect(text).toHaveValue('Private note');
+  await text.press('Escape');
+  await expect(button(page, 'Undo')).toBeEnabled({ timeout: 30_000 });
   const x = page.getByLabel('X (pt)', { exact: true });
   await expect(x).toBeVisible();
   const initial = Number(await x.inputValue());
