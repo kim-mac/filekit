@@ -108,7 +108,20 @@ jobs:
           fi
           pactl load-module module-null-sink sink_name=filekit_ci
           pactl set-default-sink filekit_ci
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --reporter=list,blob
+      - name: Run each browser profile on this shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          # Sharding all projects together groups slow WebKit tests at the end.
+          # Rotate each profile's slice so slow spec groups also land on different jobs.
+          failed=0
+          slice="$SHARD"
+          for project in desktop-chromium desktop-firefox android-chromium desktop-webkit iphone-webkit; do
+            PLAYWRIGHT_BLOB_OUTPUT_DIR="blob-report/$project" \
+              npm run test:e2e -- --project="$project" --shard="$slice/6" --reporter=list,blob || failed=1
+            slice=$((slice % 6 + 1))
+          done
+          exit "$failed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
@@ -146,6 +159,7 @@ jobs:
           merge-multiple: true
       - name: Merge Playwright reports
         run: |
+          find playwright-blobs -mindepth 2 -type f -name '*.zip' -exec mv -t playwright-blobs {} +
           npm exec --yes --package="@playwright/test@$(node -p 'require("./package-lock.json").packages["node_modules/@playwright/test"].version')" -- playwright merge-reports --reporter=html playwright-blobs/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -153,7 +167,7 @@ jobs:
           path: playwright-report/
           if-no-files-found: error
           overwrite: true
-      - name: Require the full suite and all six reports
+      - name: Require the full suite and every browser report
         if: ${{ always() }}
         env:
           UNIT_RESULT: ${{ needs.unit.result }}
@@ -162,4 +176,4 @@ jobs:
           echo "Unit and golden tests: $UNIT_RESULT, Playwright shards: $E2E_RESULT"
           test "$UNIT_RESULT" = success
           test "$E2E_RESULT" = success
-          test "$(find playwright-blobs -name '*.zip' | wc -l)" -eq 6
+          test "$(find playwright-blobs -name '*.zip' | wc -l)" -eq 30
