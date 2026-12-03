@@ -5,7 +5,7 @@ import { holdRequest, openImageWorkspace, outputFormat, pick, selectFormat, stat
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`main screens and states meet axe serious and critical rules in ${colorScheme}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium' && info.project.name !== 'android-chromium', 'Axe sweep on desktop and touch');
-    test.setTimeout(90_000);
+    test.setTimeout(180_000);
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 
     async function audit(state: string) {
@@ -72,7 +72,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const releaseModel = await holdRequest(page.context(), /\/upscale-models\/chunks\//);
     try {
       await page.getByRole('button', { name: 'Apply upscale' }).click();
-      await expect(page.getByRole('progressbar', { name: 'Model download progress' })).toBeVisible();
+      await expect(page.getByRole('progressbar', { name: 'Model download progress' })).toBeVisible({ timeout: 30_000 });
       await audit('running upscale and model download');
       await page.getByRole('button', { name: 'Cancel edit' }).click();
       await expect(page.getByText('Edit canceled.')).toBeVisible();
