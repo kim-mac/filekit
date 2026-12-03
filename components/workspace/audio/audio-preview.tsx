@@ -1,23 +1,25 @@
-import { Info, Maximize, Minus, Pause, Play, Plus, Repeat, Volume2, VolumeX } from 'lucide-react';
+import { Info, Maximize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { formatAudioSize, formatTime } from '../../../lib/audio/settings';
 import type { AudioInfo, AudioPreviewData } from '../../../lib/audio/types';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { Slider } from '../../ui/slider';
 import { Toggle } from '../../ui/toggle';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import { useObjectUrl } from '../use-object-url';
 import { limit, zoomTimeline, type AudioSelection, type AudioTimeline } from './preview-view';
 import { usePreviewVolume } from './use-preview-volume';
 import { WaveformTimeline } from './waveform-timeline';
 import styles from './audio-preview.module.css';
 
-export function AudioPreview({ info, original, edited, selection, onSelection, selectionEnabled, disabled }: {
+export function AudioPreview({ info, original, edited, selection, showSelection, onSelection, selectionEnabled, disabled }: {
   info: AudioInfo;
   original?: AudioPreviewData;
   edited?: AudioPreviewData;
   selection: AudioSelection;
+  showSelection: boolean;
   onSelection: (range: AudioSelection) => void;
   selectionEnabled: boolean;
   disabled: boolean;
@@ -73,6 +75,16 @@ export function AudioPreview({ info, original, edited, selection, onSelection, s
     play(element);
   }, [loopEnd, loopStart, play, seek, unavailable]);
 
+  const skip = useCallback((seconds: number) => {
+    const element = audio.current;
+    if (!element || unavailable) return;
+    const next = limit(element.currentTime + seconds, 0, duration);
+    seek(next);
+    if (next < view.start || next > view.start + view.length) {
+      setView({ ...view, start: limit(next - view.length / 2, 0, duration - view.length) });
+    }
+  }, [duration, seek, setView, unavailable, view]);
+
   useEffect(() => {
     if (disabled) audio.current?.pause();
   }, [disabled]);
@@ -90,6 +102,15 @@ export function AudioPreview({ info, original, edited, selection, onSelection, s
     window.addEventListener('keydown', space);
     return () => window.removeEventListener('keydown', space);
   }, [togglePlay, unavailable]);
+
+  function seekShortcut(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || unavailable) return;
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'j' && key !== 'l') return;
+    event.preventDefault();
+    skip(key === 'j' ? -5 : 5);
+  }
 
   const updateClock = useCallback(() => {
     const element = audio.current;
@@ -125,7 +146,7 @@ export function AudioPreview({ info, original, edited, selection, onSelection, s
     setView(zoomTimeline(view, duration, scale, anchor >= 0 && anchor <= 1 ? anchor : .5));
   }
 
-  return <div className={styles.preview}>
+  return <div className={styles.preview} onKeyDown={seekShortcut}>
     <audio ref={audio} src={url} preload="metadata"
       onLoadedMetadata={event => {
         const element = event.currentTarget;
@@ -164,7 +185,7 @@ export function AudioPreview({ info, original, edited, selection, onSelection, s
     </div>
     {current && duration > 0 ? <WaveformTimeline peaks={current.peaks} duration={duration} sampleRate={current.timelineRate}
       view={view} onView={setView} time={now} onSeek={seek} selection={selection} onSelection={onSelection}
-      selectable={canSelect} disabled={unavailable} />
+      showSelection={!showOriginal && showSelection} selectable={canSelect} disabled={unavailable} />
       : <div className={styles.waiting} role="status">Preparing waveform…</div>}
     {view.length < duration && <div className={styles.scroll}>
       <span>Timeline position</span>
@@ -173,10 +194,12 @@ export function AudioPreview({ info, original, edited, selection, onSelection, s
     </div>}
     <div className={styles.transport}>
       <div className={styles.transportControls}>
-        <Button type="button" size="sm" title={playing ? 'Pause (Space)' : 'Play (Space)'}
+        <Button type="button" size="sm" className={styles.playButton} title={playing ? 'Pause (Space)' : 'Play (Space)'}
           aria-keyshortcuts="Space" onClick={togglePlay} disabled={unavailable}>
           {playing ? <Pause aria-hidden /> : <Play aria-hidden />}{playing ? 'Pause' : 'Play'}
         </Button>
+        <SkipButton direction="back" disabled={unavailable} onClick={() => skip(-5)} />
+        <SkipButton direction="forward" disabled={unavailable} onClick={() => skip(5)} />
         <p className={styles.clock}>
           <span aria-hidden="true">{formatTime(now, 1)}</span><span aria-hidden="true"> / {formatTime(duration, 1)}</span>
           <span className="sr-only">Playback position {formatTime(now, 1)} of {formatTime(duration, 1)}</span>
@@ -194,6 +217,22 @@ export function AudioPreview({ info, original, edited, selection, onSelection, s
     {error && <Notice variant="error" onDismiss={() => setError(false)}>The preview couldn’t play. Try playing it again.</Notice>}
     {current?.clipping && <Notice variant="warning">This edit may clip. Lower the gain or choose a lower normalization target.</Notice>}
   </div>;
+}
+
+function SkipButton({ direction, disabled, onClick }: { direction: 'back' | 'forward'; disabled: boolean; onClick: () => void }) {
+  const back = direction === 'back';
+  const Icon = back ? RotateCcw : RotateCw;
+  const label = `Skip ${direction} 5 seconds`;
+  const shortcut = back ? 'J' : 'L';
+  return <Tooltip>
+    <TooltipTrigger asChild>
+      <Button type="button" variant="ghost" size="icon-sm" className={styles.skipButton}
+        aria-label={label} aria-keyshortcuts={shortcut} disabled={disabled} onClick={onClick}>
+        <Icon aria-hidden /><span aria-hidden="true">5</span>
+      </Button>
+    </TooltipTrigger>
+    <TooltipContent sideOffset={4}>{label} ({shortcut})</TooltipContent>
+  </Tooltip>;
 }
 
 function AudioDetails({ info }: { info: AudioInfo }) {
@@ -215,7 +254,7 @@ function AudioDetails({ info }: { info: AudioInfo }) {
       <Button type="button" variant="outline" size="sm"><Info aria-hidden /> Details</Button>
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content className={`image-details ${styles.details}`} aria-label="Original audio details" align="end" sideOffset={8} collisionPadding={12}>
+      <Popover.Content className={`image-details ${styles.details}`} data-accent="green" aria-label="Original audio details" align="end" sideOffset={8} collisionPadding={12}>
         <dl>{data.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         {cover && <img className={styles.cover} src={cover} alt="Cover art" />}
       </Popover.Content>

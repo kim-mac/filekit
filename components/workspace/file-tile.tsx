@@ -13,6 +13,7 @@ export interface FileTileProps {
   extension: string;
   thumbnail?: Blob;
   thumbnailContent?: ReactNode;
+  preview?: ReactNode;
   fallbackIcon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
   selected: boolean;
   status: string;
@@ -28,6 +29,8 @@ export interface FileTileProps {
   onDownload: () => void;
   onCopy?: () => void;
   copyLabel?: string;
+  menuOnly?: boolean;
+  accent?: 'green';
   onRemove: () => void;
   onRename: (name: string) => void;
   onMove: (direction: -1 | 1) => void;
@@ -36,7 +39,8 @@ export interface FileTileProps {
 }
 
 export function FileTile({
-  id, name, baseName, extension, thumbnail, thumbnailContent, fallbackIcon: Icon = Image, selected, status, processing, error, disabled, ready,
+  id, name, baseName, extension, thumbnail, thumbnailContent, preview, fallbackIcon: Icon = Image, selected, status, processing, error, disabled, ready,
+  menuOnly, accent,
   canMoveLeft, canMoveRight, dragSource, dropTarget, onSelect, onDownload, onCopy, copyLabel, onRemove, onRename, onMove, onDrag, onDragEnd,
 }: FileTileProps) {
   const url = useObjectUrl(thumbnail);
@@ -63,6 +67,13 @@ export function FileTile({
     setInvalid(false);
   }
 
+  function restoreRenameFocus(node: HTMLButtonElement | null) {
+    if (node && focusAfterRename.current) {
+      focusAfterRename.current = false;
+      node.focus();
+    }
+  }
+
   function endDrag(event: PointerEvent, commit: boolean) {
     const start = pointer.current;
     if (event.pointerId !== start?.id) return;
@@ -76,7 +87,7 @@ export function FileTile({
 
   return (
     <li className="file-tile" data-file-id={id} data-drag-source={dragSource || undefined} data-drop-target={dropTarget || undefined}>
-      <div className="file-row" data-menu-open={menuOpen || undefined} data-selected={selected || undefined}>
+      <div className="file-row" data-menu-open={menuOpen || undefined} data-menu-only={menuOnly || undefined} data-selected={selected || undefined}>
         {draft === undefined ? (
           <>
             <button type="button" className="select-file" aria-current={selected}
@@ -120,36 +131,39 @@ export function FileTile({
                 {processing && <LoaderCircle size={12} className="file-spinner" aria-hidden />}
                 {status}
               </small>
+              {preview}
             </button>
             <div className="file-actions">
-              <Button aria-label={`Download ${name}`} title="Download with edits" type="button" size="icon-sm"
-                variant="secondary" disabled={disabled || !ready} onClick={onDownload}><Download aria-hidden /></Button>
-              <Button ref={node => {
-                if (node && focusAfterRename.current) {
-                  focusAfterRename.current = false;
-                  node.focus();
-                }
-              }} aria-label={`Rename ${name}`} title="Rename file" type="button" size="icon-sm"
-                variant="secondary" disabled={disabled} onClick={() => setDraft(baseName)}><Pencil aria-hidden /></Button>
+              {!menuOnly && <>
+                <Button aria-label={`Download ${name}`} title="Download with edits" type="button" size="icon-sm"
+                  variant="secondary" disabled={disabled || !ready} onClick={onDownload}><Download aria-hidden /></Button>
+                <Button ref={restoreRenameFocus} aria-label={`Rename ${name}`} title="Rename file" type="button" size="icon-sm"
+                  variant="secondary" disabled={disabled} onClick={() => setDraft(baseName)}><Pencil aria-hidden /></Button>
+              </>}
               <DropdownMenu.Root open={menuOpen} onOpenChange={open => {
                 if (!open || !disabled) setMenuOpen(open);
               }} modal={false}>
                 <DropdownMenu.Trigger asChild>
-                  <Button aria-label={`Actions for ${name}`} title="File actions" type="button" size="icon-sm"
-                    variant="secondary" aria-disabled={disabled || undefined} disabled={!ready && !canMoveLeft && !canMoveRight}>
+                  <Button ref={menuOnly ? restoreRenameFocus : undefined} aria-label={`Actions for ${name}`} title="File actions" type="button" size="icon-sm"
+                    variant="secondary" aria-disabled={disabled || undefined} disabled={!menuOnly && !ready && !canMoveLeft && !canMoveRight}>
                     <Ellipsis aria-hidden />
                   </Button>
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.Content className="file-menu" sideOffset={4} align="start">
+                  <DropdownMenu.Content className="file-menu" data-accent={accent} sideOffset={4} align={menuOnly ? 'end' : 'start'}>
+                    {menuOnly && <>
+                      <DropdownMenu.Item onSelect={() => setDraft(baseName)}><Pencil size={16} aria-hidden /> Rename</DropdownMenu.Item>
+                      <DropdownMenu.Item disabled={!ready} onSelect={onDownload}><Download size={16} aria-hidden /> Download</DropdownMenu.Item>
+                    </>}
                     {copyLabel && <DropdownMenu.Item disabled={!onCopy} onSelect={onCopy}><Copy size={16} aria-hidden /> {copyLabel}</DropdownMenu.Item>}
                     <DropdownMenu.Item disabled={!canMoveLeft} onSelect={() => onMove(-1)}><ArrowLeft size={16} aria-hidden /> Move left</DropdownMenu.Item>
                     <DropdownMenu.Item disabled={!canMoveRight} onSelect={() => onMove(1)}><ArrowRight size={16} aria-hidden /> Move right</DropdownMenu.Item>
+                    {menuOnly && <DropdownMenu.Item onSelect={onRemove}><X size={16} aria-hidden /> Remove</DropdownMenu.Item>}
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
-              <Button aria-label={`Remove ${name}`} title="Remove file" type="button" size="icon-sm"
-                variant="secondary" disabled={disabled} onClick={onRemove}><X aria-hidden /></Button>
+              {!menuOnly && <Button aria-label={`Remove ${name}`} title="Remove file" type="button" size="icon-sm"
+                variant="secondary" disabled={disabled} onClick={onRemove}><X aria-hidden /></Button>}
             </div>
           </>
         ) : (

@@ -21,6 +21,7 @@ function parse(value: unknown): AudioConvert {
 
 export const audioConvertTool: ToolDefinition<AudioState, AudioConvert, AudioState, AudioToolContext> = {
   id: 'convert', name: 'Convert', category: 'audio', icon: Repeat2, defaultOptions: defaultAudioConvert,
+  description: 'Change the audio format and quality.',
   parseOptions: parse,
   async apply(state, options) { return { ...state, convert: options }; },
   OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.ConvertPanel }))),

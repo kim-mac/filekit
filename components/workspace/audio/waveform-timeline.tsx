@@ -21,7 +21,7 @@ function distanceBetween(a: Point, b: Point) {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-export function WaveformTimeline({ peaks, duration, sampleRate, view, onView, time, onSeek, selection, onSelection, selectable, disabled }: {
+export function WaveformTimeline({ peaks, duration, sampleRate, view, onView, time, onSeek, selection, onSelection, showSelection, selectable, disabled }: {
   peaks: Float32Array;
   duration: number;
   sampleRate: number;
@@ -31,6 +31,7 @@ export function WaveformTimeline({ peaks, duration, sampleRate, view, onView, ti
   onSeek: (time: number) => void;
   selection: AudioSelection;
   onSelection: (selection: AudioSelection) => void;
+  showSelection: boolean;
   selectable: boolean;
   disabled: boolean;
 }) {
@@ -46,6 +47,7 @@ export function WaveformTimeline({ peaks, duration, sampleRate, view, onView, ti
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [draft, setDraft] = useState<AudioSelection>();
   const shown = draft ?? selection;
+  const region = (showSelection || draft) && shown[1] > shown[0] ? shown : undefined;
 
   useEffect(() => {
     const element = canvas.current;
@@ -59,11 +61,11 @@ export function WaveformTimeline({ peaks, duration, sampleRate, view, onView, ti
     const element = canvas.current;
     if (!element || !width || !height) return;
     const theme = window.matchMedia('(prefers-color-scheme: dark)');
-    const draw = () => paintWaveform(element, width, height, peaks, view, duration);
+    const draw = () => paintWaveform(element, width, height, peaks, view, duration, region);
     theme.addEventListener('change', draw);
     draw();
     return () => theme.removeEventListener('change', draw);
-  }, [duration, height, peaks, view, width]);
+  }, [duration, height, peaks, region, view, width]);
 
   useEffect(() => {
     const element = timeline.current;
@@ -200,7 +202,7 @@ export function WaveformTimeline({ peaks, duration, sampleRate, view, onView, ti
   const percent = (seconds: number) => (seconds - view.start) / view.length * 100;
   const at = (seconds: number): CSSProperties => ({ left: `${limit(percent(seconds), 0, 100)}%` });
   const digits = view.length < 1 ? 3 : view.length < 6 ? 1 : 0;
-  const regionVisible = selectable && shown[1] > shown[0] && percent(shown[1]) >= 0 && percent(shown[0]) <= 100;
+  const regionVisible = region && percent(shown[1]) >= 0 && percent(shown[0]) <= 100;
 
   return <div ref={timeline} className={styles.timeline} data-selectable={selectable || undefined}
     onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={event => pointerEnd(event, true)}
@@ -217,35 +219,37 @@ export function WaveformTimeline({ peaks, duration, sampleRate, view, onView, ti
     </div>
     <div className={styles.plot} aria-hidden="true">
       <div className={styles.centerline} />
-      {regionVisible && <div className={styles.selectedRegion} style={{ ...at(shown[0]), right: `${100 - limit(percent(shown[1]), 0, 100)}%` }} />}
+      {regionVisible && <div className={styles.selectedRegion} data-selection-region style={{ ...at(shown[0]), right: `${100 - limit(percent(shown[1]), 0, 100)}%` }} />}
       <canvas ref={canvas} />
     </div>
-    {percent(time) >= 0 && percent(time) <= 100 && <div className={styles.playhead} style={at(time)} aria-hidden="true" />}
+    {percent(time) >= 0 && percent(time) <= 100 && <div className={styles.playhead} data-playhead-marker style={at(time)} aria-hidden="true" />}
     {regionVisible && ([0, 1] as const).map(edge => {
       const position = percent(shown[edge]);
       if (position < 0 || position > 100) return null;
       const label = edge === 0 ? 'Start of selection' : 'End of selection';
-      return <div key={edge} className={styles.handle} style={at(shown[edge])} title={label} data-selection-edge={edge}
-        role="slider" tabIndex={disabled ? -1 : 0} aria-label={label} aria-disabled={disabled || undefined}
+      return <div key={edge} className={styles.handle} style={at(shown[edge])} title={label} data-selection-edge={selectable ? edge : undefined}
+        role="slider" tabIndex={disabled || !selectable ? -1 : 0} aria-label={label} aria-disabled={disabled || !selectable || undefined}
         aria-valuemin={edge === 0 ? 0 : shown[0]} aria-valuemax={edge === 0 ? shown[1] : duration}
         aria-valuenow={shown[edge]} aria-valuetext={formatTime(shown[edge], 6)} onKeyDown={event => edgeKey(event, edge)} />;
     })}
   </div>;
 }
 
-function paintWaveform(canvas: HTMLCanvasElement, width: number, height: number, peaks: Float32Array, view: AudioTimeline, duration: number) {
+function paintWaveform(canvas: HTMLCanvasElement, width: number, height: number, peaks: Float32Array, view: AudioTimeline, duration: number, selection?: AudioSelection) {
   const ratio = Math.min(window.devicePixelRatio, 2);
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
   const context = canvas.getContext('2d');
   if (!context || !peaks.length) return;
   context.scale(canvas.width / width, canvas.height / height);
-  context.fillStyle = getComputedStyle(canvas).color;
+  const colors = getComputedStyle(canvas);
+  const selectedColor = colors.getPropertyValue('--audio-waveform-selected');
   const bins = Math.floor(peaks.length / 2);
   const center = height / 2;
   const amplitude = center * .84;
   const step = width < 420 ? 2 : 3;
   const bucket = (x: number) => (view.start + x / width * view.length) / duration * bins;
+  const [left, right] = selection?.map(time => (time - view.start) / view.length * width) ?? [0, 0];
   for (let x = 0; x < width; x += step) {
     const from = limit(Math.floor(bucket(x)), 0, bins - 1);
     const to = limit(Math.ceil(bucket(x + step)), from + 1, bins);
@@ -257,6 +261,14 @@ function paintWaveform(canvas: HTMLCanvasElement, width: number, height: number,
     }
     const top = center - limit(max, -1, 1) * amplitude;
     const bottom = center - limit(min, -1, 1) * amplitude;
-    context.fillRect(x, top, step - 1, Math.max(1, bottom - top));
+    const barHeight = Math.max(1, bottom - top);
+    context.fillStyle = colors.color;
+    context.fillRect(x, top, step - 1, barHeight);
+    const start = Math.max(x, left);
+    const end = Math.min(x + step - 1, right);
+    if (end > start) {
+      context.fillStyle = selectedColor;
+      context.fillRect(start, top, end - start, barHeight);
+    }
   }
 }

@@ -7,11 +7,12 @@ import { FileTile, type FileTileProps } from './file-tile';
 
 type Tile = Omit<FileTileProps, 'canMoveLeft' | 'canMoveRight' | 'dragSource' | 'dropTarget' | 'onDrag' | 'onDragEnd' | 'onMove'>;
 
-export function FilesStrip({ tiles, locked, onAdd, addLabel, empty, onMove, announcement, externalTarget, listRef }: {
+export function FilesStrip({ tiles, locked, onAdd, addLabel, addText, empty, onMove, announcement, externalTarget, listRef }: {
   tiles: readonly Tile[];
   locked: boolean;
   onAdd: () => void;
   addLabel: string;
+  addText?: string;
   empty: string;
   onMove: (id: string, index: number) => void;
   announcement: string;
@@ -69,7 +70,9 @@ export function FilesStrip({ tiles, locked, onAdd, addLabel, empty, onMove, anno
             onDrag={(x, y) => moveDrag(tile.id, x, y)} onDragEnd={endDrag}
             onMove={direction => onMove(tile.id, index + direction)} />)}
           <li className="add-tile">
-            <Button variant="outline" aria-label={addLabel} title={addLabel} disabled={locked} onClick={onAdd}><Plus aria-hidden /></Button>
+            <Button variant="outline" aria-label={addText ? undefined : addLabel} title={addLabel} disabled={locked} onClick={onAdd}>
+              <Plus aria-hidden />{addText}
+            </Button>
           </li>
         </ul>
       </>}

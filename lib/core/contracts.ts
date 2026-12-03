@@ -10,6 +10,7 @@ export interface EditCommand {
 export interface ToolDefinition<Input, Options, Output, Context = undefined> {
   readonly id: string;
   readonly name: string;
+  readonly description?: string;
   readonly category: Category;
   readonly icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
   readonly OptionsPanel: ComponentType<{
