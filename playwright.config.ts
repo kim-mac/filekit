@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 process.env.PLAYWRIGHT_FIREFOX_LEGACY_DOWNLOADS ??= '1';
 
 const baseURL = 'http://127.0.0.1:4173';
+// Give Windows WebKit extra time for cold starts and software rendering.
+const webkitProject = { workers: 1, timeout: process.platform === 'win32' ? 90_000 : 30_000 };
 
 export default defineConfig({
   testDir: './test/e2e',
@@ -23,8 +25,8 @@ export default defineConfig({
     { name: 'desktop-firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'android-chromium', use: { ...devices['Pixel 7'] } },
     // Software rendering makes WebKit actionability checks stall under concurrent rendering.
-    { name: 'desktop-webkit', workers: 1, use: devices['Desktop Safari'] },
-    { name: 'iphone-webkit', workers: 1, use: devices['iPhone 15'] },
+    { name: 'desktop-webkit', ...webkitProject, use: devices['Desktop Safari'] },
+    { name: 'iphone-webkit', ...webkitProject, use: devices['iPhone 15'] },
   ],
   webServer: {
     command: process.env.FILEKIT_E2E_PREBUILT === '1' ? 'npm run preview' : 'npm run build && npm run preview',

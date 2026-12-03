@@ -135,6 +135,7 @@ test('edits, compares, merges and exports recordings', async ({ page, isMobile }
 });
 
 test('extracts the primary track with same-origin read-only network traffic', async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000);
   const disallowed: string[] = [];
   const origin = new URL(baseURL!).origin;
   const requests: string[] = [];
@@ -162,7 +163,7 @@ test('extracts the primary track with same-origin read-only network traffic', as
     files.items.add(new File([Uint8Array.from(bytes)], 'private-audio-fixture.mp4', { type: 'video/mp4' }));
     document.querySelector('main')!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: files }));
   }, [...await fixtureBytes('audio/video.mp4')]);
-  await expect(page.getByText('The video’s primary audio track is ready to edit.')).toBeVisible();
+  await expect(page.getByText('The video’s primary audio track is ready to edit.')).toBeVisible({ timeout: 30_000 });
   await waitForPlayback(page);
   await expect(page.getByLabel('Output format', { exact: true }).locator('option:checked')).toHaveText('WAV');
   const file = await exportFile(page, 'Export audio');
@@ -175,7 +176,7 @@ test('extracts the primary track with same-origin read-only network traffic', as
 });
 
 test('exports all audio containers and imports their decoded results', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   await page.goto('/audio/');
   await pickAudio(page, 'stereo.wav');
   const formats = [
