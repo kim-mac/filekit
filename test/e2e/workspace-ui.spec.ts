@@ -81,7 +81,7 @@ test('selects the HEIC fallback and exports new formats through the same-origin 
   expect(codecRequests).toBe(1);
   await selectFormat(page, 'ICO');
   const controls = page.getByRole('region', { name: 'Tools' });
-  await expect(controls.getByLabel('Fill transparent areas with')).toHaveCount(0);
+  await expect(controls.getByLabel('Fill transparent areas with', { exact: true })).toHaveCount(0);
   await controls.getByRole('button', { name: '16 px', exact: true }).click();
   await controls.getByRole('button', { name: 'Apply convert' }).click();
   const ico = await downloadResult(page, 'Export image');
@@ -153,7 +153,7 @@ test('compares an edited image with matching framing and captures each workspace
   await waitForImage(page, 'transparent.png');
   await imageReady(page, 'Preview of transparent.png');
   await selectFormat(page, 'JPG');
-  await expect(page.getByRole('region', { name: 'Tools' }).getByLabel('Fill transparent areas with')).toHaveValue('#ffffff');
+  await expect(page.getByRole('region', { name: 'Tools' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#ffffff');
   await capture('convert');
   await toolTab(page, 'Remove background').click();
   await expect(page.getByRole('radio', { name: 'Blur background (portrait effect)' })).toHaveAccessibleDescription('Keep the subject sharp. Blur the rest.');

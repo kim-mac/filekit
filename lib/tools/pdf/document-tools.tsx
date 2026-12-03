@@ -2,6 +2,7 @@ import { FileArchive, Info, LockKeyhole, LockKeyholeOpen, Trash2 } from 'lucide-
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Notice } from '../../../components/ui/notice';
+import { OptionField } from '../../../components/ui/option-tip';
 import { PdfWorkerClient } from '../../workers/pdf/client';
 import { formatBytes } from '../image/size-estimate';
 import { compressionPresets, defaultCompressionOptions, parseCompressionOptions, type CompressionOptions } from './compression';
@@ -10,6 +11,7 @@ import type { PdfTool } from './index';
 import { emptyPdfMetadata, PDF_METADATA_FIELDS, validatePdfMetadata, type PdfMetadata } from './metadata';
 import { Checkbox, Choice, Field, Numeric } from './optimize-fields';
 import { pdfPasswordMaxBytes, type PdfPermissions } from './security';
+import { pdfOptionTips } from './option-tips';
 
 const presets = { light: 'Light · Best quality', balanced: 'Balanced · Recommended', strong: 'Strong · Smallest', custom: 'Custom' };
 
@@ -47,19 +49,19 @@ export const compressTool: PdfTool<CompressionOptions> = {
     const before = context.originalBytes;
     const current = estimate?.value === value && estimate?.source === source ? estimate : undefined;
     return <div className="option-fields">
-      <Choice label="Compression preset" choices={presets} value={value.preset}
+      <Choice tip={pdfOptionTips.compress.preset} choices={presets} value={value.preset}
         onChange={selection => {
           const preset = selection as CompressionOptions['preset'];
           onChange(preset === 'custom' ? { ...value, preset } : { ...value, ...compressionPresets[preset], preset, grayscale: false });
         }} />
       {value.preset === 'custom' && <>
         <div className="pdf-field-pair">
-          <Numeric label="Image DPI cap" value={value.dpi} min={72} max={300} onChange={dpi => onChange({ ...value, dpi })} />
-          <Numeric label="JPEG quality" value={value.quality} min={1} max={100} onChange={quality => onChange({ ...value, quality })} />
+          <Numeric tip={pdfOptionTips.compress.dpi} value={value.dpi} min={72} max={300} onChange={dpi => onChange({ ...value, dpi })} />
+          <Numeric tip={pdfOptionTips.compress.quality} value={value.quality} min={1} max={100} onChange={quality => onChange({ ...value, quality })} />
         </div>
-        <Checkbox label="Grayscale images" checked={value.grayscale} onChange={grayscale => onChange({ ...value, grayscale })} />
+        <Checkbox tip={pdfOptionTips.compress.grayscale} checked={value.grayscale} onChange={grayscale => onChange({ ...value, grayscale })} />
       </>}
-      <Checkbox label="Fast web view" checked={value.linearize} onChange={linearize => onChange({ ...value, linearize })} />
+      <Checkbox tip={pdfOptionTips.compress.linearize} checked={value.linearize} onChange={linearize => onChange({ ...value, linearize })} />
       {context.mobile && <p className="section-note">Images above 16 MP keep their original encoding on mobile.</p>}
       <p className="section-note pdf-size-result" role="status">{before !== undefined && `${formatBytes(before)} → `}
         {current?.bytes !== undefined && source && before !== undefined
@@ -104,7 +106,7 @@ function PasswordFields({ protect, onPassword }: { protect?: boolean; onPassword
   }
 
   return <>
-    <label className="field pdf-field"><span>{protect ? 'Open password' : 'PDF password'}</span>
+    <OptionField className="field pdf-field" tip={protect ? pdfOptionTips.protect.password : pdfOptionTips.unlock.password}>
       <input ref={control} type="password" autoComplete="off" aria-describedby={protect ? id : undefined}
         aria-invalid={Boolean(problem) || undefined} onChange={event => {
           setProblem('');
@@ -116,7 +118,7 @@ function PasswordFields({ protect, onPassword }: { protect?: boolean; onPassword
             submit();
           }
         }} />
-    </label>
+    </OptionField>
     {protect && <p className="section-note" id={id} aria-live="polite">
       {hint ? `Password strength · ${hint}` : 'Use a long passphrase for stronger protection.'}
     </p>}
@@ -142,8 +144,8 @@ export const protectTool: PdfTool<ProtectOptions> = {
       <Notice variant="warning" announce={false}>Save your password in a safe place. A forgotten password can’t be recovered.</Notice>
       <fieldset className="option-fields">
         <legend>Permissions in compatible readers</legend>
-        {([['print', 'Allow printing'], ['copy', 'Allow copying'], ['edit', 'Allow editing']] as const).map(([permission, label]) =>
-          <Checkbox key={permission} label={label} checked={value.permissions[permission]}
+        {(['print', 'copy', 'edit'] as const).map(permission =>
+          <Checkbox key={permission} tip={pdfOptionTips.protect[permission]} checked={value.permissions[permission]}
             onChange={checked => onChange({ permissions: { ...value.permissions, [permission]: checked } })} />)}
       </fieldset>
       <PasswordFields protect onPassword={password => onApply({ permissions: value.permissions, password })} />
@@ -194,7 +196,7 @@ export const metadataTool: PdfTool<MetadataOptions> = {
       <Notice announce={false}>Microsoft Print to PDF and other tools can put your name in the Author field.</Notice>
       {context.metadata === undefined ? (context.metadataError ? <Notice variant="error">{context.metadataError}</Notice>
         : <p className="section-note" role="status">Reading PDF metadata…</p>) :
-        PDF_METADATA_FIELDS.map(({ key, label }) => <Field key={key} label={label} value={fields[key]}
+        PDF_METADATA_FIELDS.map(({ key }) => <Field key={key} tip={pdfOptionTips.metadata[key]} value={fields[key]}
           placeholder={key.endsWith('Date') ? 'YYYY-MM-DD' : undefined}
           onChange={event => onChange({ value: { ...fields, [key]: event.target.value } })} />)}
       {problem && <Notice variant="warning">{problem}</Notice>}

@@ -10,3 +10,4 @@ Follow these rules for every task in this repository.
 6. Write or update tests for the task and run `npm run test:all` locally. A task is only done when the PR's GitHub Actions checks are green. After pushing, wait for CI, read failing logs, fix, and repeat. Never report a task complete with failing or pending CI. Show the command's actual test output in the handoff.
 
 7. Follow the [UI guidelines](docs/ui-guidelines.md) for layout, controls, accessibility, and notices.
+8. Ship every new option with the shared info tip and keep its text in the category’s `option-tips.ts`. In one or two plain-language sentences, explain what the option does and when to change it or which setting to use.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Notice } from '../../../components/ui/notice';
+import { OptionLabel } from '../../../components/ui/option-tip';
 import { isMobileDevice } from '../../core/device';
 import { Select } from '../../../components/ui/select';
 import { ColorField } from '../../../components/ui/color-field';
@@ -7,6 +8,7 @@ import { RadioGroup, RadioGroupItem } from '../../../components/ui/radio-group';
 import { backgroundModel, isBackgroundModel, rememberBackgroundModel } from './background-model';
 import type { BackgroundOptions } from './background-options';
 import type { ImageToolContext } from './context';
+import { imageOptionTips } from './option-tips';
 
 const backgroundModes = [
   { value: 'transparent', label: 'Transparent', detail: 'Leave the area behind the subject clear.' },
@@ -41,7 +43,7 @@ export default function RemoveBackgroundOptionsPanel({ value, onChange, context 
   return (
     <div className="option-fields">
       <div className="option-fields field">
-        <label htmlFor="background-model">Model</label>
+        <OptionLabel htmlFor="background-model" tip={imageOptionTips['remove-background'].model} />
         <Select id="background-model" value={model} disabled={context.disabled} onChange={event => {
           const next = event.currentTarget.value;
           if (!isBackgroundModel(next)) return;
@@ -63,7 +65,7 @@ export default function RemoveBackgroundOptionsPanel({ value, onChange, context 
       {value.mask && <p className="section-note">Model used: {value.mask.tier === 'Full' ? 'Best quality (BiRefNet)' : value.mask.outputMaxEdge ? 'Fast (quantized BiRefNet Lite)' : 'Fast (BiRefNet Lite)'} · {value.mask.provider === 'webgpu' ? 'WebGPU' : 'WASM'}</p>}
       {value.mask?.outputMaxEdge && !context.upscale && <Notice variant="warning" announce={false}>The longest side of the exported image is limited to {value.mask.outputMaxEdge.toLocaleString('en-US')} px on this device.</Notice>}
       <fieldset className="option-fields field">
-        <legend id="background-mode-label">Background after removal</legend>
+        <legend><OptionLabel id="background-mode-label" tip={imageOptionTips['remove-background'].mode} /></legend>
         <RadioGroup aria-labelledby="background-mode-label" value={value.mode} disabled={context.disabled}
           onValueChange={mode => onChange({ ...value, mode: mode as BackgroundOptions['mode'] })}>
           {backgroundModes.map(({ value: mode, label, detail }) => (
@@ -78,7 +80,7 @@ export default function RemoveBackgroundOptionsPanel({ value, onChange, context 
         </RadioGroup>
       </fieldset>
       {value.mode === 'solid' && (
-        <ColorField label="Background color" value={value.color} disabled={context.disabled}
+        <ColorField tip={imageOptionTips['remove-background'].color} value={value.color} disabled={context.disabled}
           onChange={color => onChange({ ...value, color })} />
       )}
     </div>

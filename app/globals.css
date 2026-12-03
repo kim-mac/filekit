@@ -338,6 +338,27 @@ button, a, label { touch-action: manipulation; }
 .tool-bar [data-slot="tabs-trigger"]:focus-visible { outline-offset: -2px; }
 .tool-controls { padding-top: var(--space-1); min-width: 0; }
 .option-fields { display: grid; gap: var(--space-3); font-size: var(--text-body); }
+.option-label, .option-checkbox {
+  display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0;
+}
+.option-label { font-size: var(--text-body); }
+.option-fields :is(.field, .quality-field) .option-label { font-weight: 690; }
+.option-tip-button {
+  display: inline-grid; flex: none; place-items: center; width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: 50%; color: var(--muted); background: transparent; cursor: pointer;
+}
+.option-tip-button:is(:hover, :focus-visible) { color: var(--ink); background: var(--accent-soft); }
+.option-tip-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.option-tip-content {
+  z-index: 100; width: max-content;
+  max-width: min(18rem, var(--radix-popover-content-available-width, calc(100vw - 24px)));
+  padding: var(--space-2) var(--space-3); border-radius: 6px;
+  background: var(--ink); color: var(--ground);
+  font-size: var(--text-helper); line-height: 1.5; text-align: start;
+}
+@media (any-pointer: coarse) {
+  .option-tip-button { width: 44px; height: 44px; }
+}
 .option-fields legend, .quality-field > span, .field > label { font-size: var(--text-body); font-weight: 690; margin-bottom: var(--space-1); }
 .field { gap: var(--space-1); }
 .field > label { margin: 0; }
@@ -353,7 +374,7 @@ button, a, label { touch-action: manipulation; }
 .original-format { color: var(--muted); }
 .original-format strong { color: var(--ink); }
 .quality-field { display: grid; }
-.quality-field > span { display: flex; justify-content: space-between; gap: var(--space-2); margin: 0; }
+.option-value-label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; }
 .preview-dimensions, .preview-navigation { font-variant-numeric: tabular-nums; }
 .quality-field output { color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .choice-group[data-slot="radio-group"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); }
@@ -384,6 +405,9 @@ button, a, label { touch-action: manipulation; }
   border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums;
 }
 .color-value input { display: block; width: 28px; height: 32px; padding: 3px; cursor: pointer; }
+@media (max-width: 480px) {
+  .color-field { display: grid; justify-content: start; justify-items: start; }
+}
 .icon-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
 .icon-sizes [data-state="on"] { color: var(--accent-text); border-color: var(--accent); }
 .apply { margin-top: 12px; width: 100%; }

@@ -14,3 +14,10 @@
 - Use an info notice for temporary context, a warning for output changes or device limits, and an error for a failed action. State what happened, what to expect, or what to try in plain language. Show progress for running work. Keep one notice per issue and offer dismissal when the information remains available elsewhere.
 - Report model downloads with bytes, percentage, and an estimated time remaining. Show tile counts or named steps for processing and keep elapsed time out of the live announcement.
 - Check 360, 768, 1024, 1280, and 1440 px in both themes. Include empty, loaded, busy, and error states when a layout or control changes.
+
+## Option info tips
+
+- Ship every new option with the shared info tip beside its label. For related choices like radio buttons or icon sizes, use one tip beside the group label and explain the significant choices within it.
+- Write one or two short sentences in plain language. Explain what the option does, then tell the user when to change it or give a recommended setting. Define unfamiliar terms in everyday words. Keep the wording in the category’s `option-tips.ts` file.
+- Use the small monochrome info icon with a visible focus outline and a 44 px touch target. Keep it separate from the control’s label so tapping it leaves the setting alone. Give it an accessible name such as “About Sample rate” and associate the explanation with the button through `aria-describedby`.
+- Show the tip on mouse hover, keyboard focus, and touch tap. Let users move the pointer onto the explanation, dismiss it with Escape, and tap outside to close it. Position it above the surrounding interface so opening it leaves the controls in place.

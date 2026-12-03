@@ -20,6 +20,8 @@ import type { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { Select } from '../../ui/select';
+import { OptionCheckbox } from '../../ui/option-tip';
+import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import { useObjectUrl } from '../use-object-url';
 import { thumbnailsToken, type EditorProps } from './embed-editor';
 import { EditorToolBar, IconButton, type EditorPanel } from './embed-editor-toolbar';
@@ -225,6 +227,8 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
     function onKey(event: KeyboardEvent) {
       if (event.defaultPrevented || job.current || event.altKey || confirm) return;
       const key = event.key.toLowerCase();
+      // The tip's dismiss handler runs on document capture, after this listener.
+      if (key === 'escape' && document.querySelector('[data-option-tip-open]')) return;
       const shortcut = event.ctrlKey || event.metaKey;
       if (shortcut && key === 'f') {
         event.preventDefault();
@@ -445,12 +449,13 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
             <Button size="icon" variant="ghost" className={styles.iconButton} aria-label="Export options" title="Export options"><Settings2 aria-hidden /></Button>
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Content className={styles.menu} sideOffset={6} align="end" aria-label="PDF export options">
+            <Popover.Content className={styles.menu} sideOffset={6} align="end" collisionPadding={12} aria-label="PDF export options">
               <div className={styles.exportOptions}>
-                <label className="pdf-checkbox"><input type="checkbox" checked={editable} disabled={Boolean(busy)}
-                  onChange={event => { setEditable(event.target.checked); setOutput(undefined); }} /> Keep annotations editable</label>
-                {fields.length > 0 && <label className="pdf-checkbox"><input type="checkbox" checked={flatten} disabled={Boolean(busy)}
-                  onChange={event => { setFlatten(event.target.checked); setOutput(undefined); }} /> Make fields non-editable</label>}
+                <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.editable} checked={editable} disabled={Boolean(busy)}
+                  onChange={event => { setEditable(event.target.checked); setOutput(undefined); }} />
+                {fields.length > 0 && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
+                  checked={flatten} disabled={Boolean(busy)}
+                  onChange={event => { setFlatten(event.target.checked); setOutput(undefined); }} />}
                 {entry.details?.encrypted && <p>The exported PDF opens without a password.</p>}
               </div>
             </Popover.Content>

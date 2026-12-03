@@ -6,6 +6,8 @@ import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { Select } from '../../ui/select';
+import { OptionCheckbox, OptionField, OptionLabel, type OptionTipText } from '../../ui/option-tip';
+import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import type { FormTyping } from './embed-editor-form-typing';
 import { IconButton, type EditorPanel, type InsertTool } from './embed-editor-toolbar';
 import { SignatureControls, type Signature } from './pdf-signatures';
@@ -22,25 +24,27 @@ const labels: Record<string, string> = {
   redact: 'Redactions', forms: 'Forms', 'type-on-form': 'Type on form', image: 'Insert image', signature: 'Signature',
   check: 'Checkmark stamp', cross: 'X stamp', date: 'Date stamp', stamp: 'Stamp',
 };
+const tips = pdfOptionTips.edit;
 
-function Numeric({ label, value, min, max, step, change }: {
-  label: string; value: number; min?: number; max?: number; step?: number; change: (value: number) => void;
+function Numeric({ tip, value, min, max, step, change }: {
+  tip: OptionTipText; value: number; min?: number; max?: number; step?: number; change: (value: number) => void;
 }) {
   const formatted = Math.round(value * 100) / 100;
-  return <label className="field"><span>{label}</span><input key={formatted} type="number" step={step ?? 'any'}
+  return <OptionField tip={tip}><input key={formatted} type="number" step={step ?? 'any'}
     defaultValue={formatted} min={min} max={max} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
     onBlur={event => {
       const input = event.currentTarget;
       if (input.validity.valid && input.value && input.valueAsNumber !== formatted) change(input.valueAsNumber);
       else input.value = String(formatted);
-    }} /></label>;
+    }} /></OptionField>;
 }
 
-function Colors({ label, value, none, change }: {
-  label: string; value: unknown; none?: boolean; change: (value: string | null) => void;
+function Colors({ tip, value, none, change }: {
+  tip: OptionTipText; value: unknown; none?: boolean; change: (value: string | null) => void;
 }) {
+  const [label] = tip;
   return <div className={styles.colors} role="group" aria-label={label}>
-    <span>{label}</span>
+    <OptionLabel tip={tip} />
     <div>
       {palette.map(([name, color]) => <button key={color} type="button" aria-label={`${name} ${label.toLowerCase()}`}
         title={name} aria-pressed={value === color} style={{ background: color }} onClick={() => change(color)} />)}
@@ -67,21 +71,23 @@ function InsertProperties({ panel, prepareImage, insert, run }: {
       if (value) run(() => insert(value, 'Signature'), 'Could not prepare this signature. Try another signature.');
     },
   }} />;
-  if (panel === 'image') return <label className="field pdf-field"><span>Stamp image</span>
-    <input type="file" accept="image/*" disabled={busy} onChange={event => {
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (!file) return;
-      setBusy(true);
-      setImageError('');
-      void (async () => {
-        const result = await prepareImage(file, false);
-        await insert({ id: '', kind: 'image', image: result.image, box: { x: 0, y: 0, ...result.size } }, 'Image');
-      })().catch(() => setImageError('Could not open the stamp image. Try a PNG or JPG.')).finally(() => setBusy(false));
-    }} />
+  if (panel === 'image') return <>
+    <OptionField className="field pdf-field" tip={tips.stampImage}>
+      <input type="file" accept="image/*" disabled={busy} onChange={event => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+        setBusy(true);
+        setImageError('');
+        void (async () => {
+          const result = await prepareImage(file, false);
+          await insert({ id: '', kind: 'image', image: result.image, box: { x: 0, y: 0, ...result.size } }, 'Image');
+        })().catch(() => setImageError('Could not open the stamp image. Try a PNG or JPG.')).finally(() => setBusy(false));
+      }} />
+    </OptionField>
     {busy && <span role="status">Preparing image…</span>}
     {imageError && <span role="alert">{imageError}</span>}
-  </label>;
+  </>;
   const date = panel === 'date';
   const text = date ? new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date()) : panel === 'check' ? '✓' : '×';
   const mark = panel === 'check' ? [[{ x: 0, y: 9 }, { x: 8, y: 1 }, { x: 24, y: 20 }]]
@@ -130,21 +136,24 @@ export function EditorProperties({
         <Notice>{xfa ? "This form uses Adobe XFA, which browsers can't fill. Use 'Type on form' to add text instead." :
           'This PDF has no fillable fields. You can still type on it.'}</Notice>}
       <Button variant={fields ? 'outline' : 'default'} onClick={typeOnForm}>Type on form</Button>
-      {fields > 0 && <label className="pdf-checkbox"><input type="checkbox" checked={flatten} disabled={lock}
-        onChange={event => setFlatten(event.target.checked)} /> Make fields non-editable</label>}
+      {fields > 0 && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten} checked={flatten} disabled={lock}
+        onChange={event => setFlatten(event.target.checked)} />}
     </>;
   } else if (panel === 'type-on-form') {
     content = <>
-      <label className="field"><span>Font</span>
+      <OptionField tip={tips.formFont}>
         <Select value={typing.font} onChange={event => typing.setFont(event.target.value as FormTyping['font'])}>
           {textFonts.map(font => <option key={font} value={font}>{fontFaces[font].label}</option>)}
         </Select>
-      </label>
-      <div className={styles.formOptions} role="group" aria-label="Form entry type">
-        {([['text', 'Text'], ['check', 'Checkmark'], ['cross', 'X'], ['date', 'Date']] as const).map(([mark, label]) =>
-          <Button key={mark} type="button" size="sm" variant="outline" aria-pressed={typing.mark === mark}
-            onClick={() => typing.setMark(mark)}>{label}</Button>)}
-      </div>
+      </OptionField>
+      <fieldset>
+        <legend><OptionLabel tip={tips.formEntry} /></legend>
+        <div className={styles.formOptions}>
+          {([['text', 'Text'], ['check', 'Checkmark'], ['cross', 'X'], ['date', 'Date']] as const).map(([mark, label]) =>
+            <Button key={mark} type="button" size="sm" variant="outline" aria-pressed={typing.mark === mark}
+              onClick={() => typing.setMark(mark)}>{label}</Button>)}
+        </div>
+      </fieldset>
       <Button variant="outline" onClick={() => run(addText, 'Could not place an entry on this page.')}>Place on page {current + 1}</Button>
     </>;
   } else if (panel) {
@@ -161,36 +170,35 @@ export function EditorProperties({
       {style.properties.map(property => {
         const { key } = property;
         const value = style.values[key];
-        if (property.control === 'color') return <Colors key={key} label={key === 'interiorColor' ? 'Fill' : key === 'fontColor' ? 'Text color' : 'Color'}
+        if (property.control === 'color') return <Colors key={key} tip={key === 'interiorColor' ? tips.fill : key === 'fontColor' ? tips.textColor : tips.color}
           value={value} none={property.allowsNone} change={next => change(key, next)} />;
         if (property.control === 'number') {
           const opacity = key === 'opacity';
-          const label = opacity ? 'Opacity (%)' : key === 'strokeWidth' ? 'Stroke width (pt)' : 'Font size (pt)';
-          return <Numeric key={key} label={label} value={typeof value === 'number' ? value * (opacity ? 100 : 1) : property.min}
+          const tip = opacity ? tips.opacity : key === 'strokeWidth' ? tips.stroke : tips.fontSize;
+          return <Numeric key={key} tip={tip} value={typeof value === 'number' ? value * (opacity ? 100 : 1) : property.min}
             min={property.min * (opacity ? 100 : 1)} max={property.max * (opacity ? 100 : 1)} step={opacity ? 1 : property.step}
             change={next => change(key, opacity ? next / 100 : next)} />;
         }
-        if (key === 'fontFamily') return <label key={key} className="field"><span>Font</span>
+        if (key === 'fontFamily') return <OptionField key={key} tip={tips.font}>
           <Select value={typeof value === 'string' && textFonts.some(font => font === value) ? value : ''}
             onChange={event => change(key, event.target.value)}>
             <option value="" disabled>Document font</option>
             {textFonts.map(font => <option key={font} value={font}>{fontFaces[font].label}</option>)}
-          </Select></label>;
-        if (key === 'textAlign') return <label key={key} className="field"><span>Alignment</span>
+          </Select></OptionField>;
+        if (key === 'textAlign') return <OptionField key={key} tip={tips.alignment}>
           <Select value={String(value ?? 'left')} onChange={event => change(key, event.target.value)}>
             <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
-          </Select></label>;
-        if (key === 'bold') return <label key={key} className="pdf-checkbox">
-          <input type="checkbox" checked={value === true} onChange={event => change(key, event.target.checked)} /> Bold
-        </label>;
+          </Select></OptionField>;
+        if (key === 'bold') return <OptionCheckbox key={key} className="pdf-checkbox" tip={tips.bold}
+          checked={value === true} onChange={event => change(key, event.target.checked)} />;
         return null;
       })}
       {selected && <>
         {annotation.isMovable(selected.ref) && <div className={styles.geometry}>
-          <Numeric label="X (pt)" value={selected.rect.x} change={value => move('x', value)} />
-          <Numeric label="Y (pt)" value={selected.rect.y} change={value => move('y', value)} />
-          <Numeric label="Width (pt)" min={1} value={selected.rect.width} change={value => move('width', value)} />
-          <Numeric label="Height (pt)" min={1} value={selected.rect.height} change={value => move('height', value)} />
+          <Numeric tip={tips.x} value={selected.rect.x} change={value => move('x', value)} />
+          <Numeric tip={tips.y} value={selected.rect.y} change={value => move('y', value)} />
+          <Numeric tip={tips.width} min={1} value={selected.rect.width} change={value => move('width', value)} />
+          <Numeric tip={tips.height} min={1} value={selected.rect.height} change={value => move('height', value)} />
         </div>}
         <div className={styles.objectActions}>
           <IconButton label="Duplicate object" icon={Copy} disabled={!annotation.selection.canDuplicate()}

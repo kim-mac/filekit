@@ -4,6 +4,8 @@ import type { ToolProgress } from '../../../lib/core/contracts';
 import { Button } from '../../ui/button';
 import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
+import { OptionField } from '../../ui/option-tip';
+import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 
 export function PasswordDialog({ name, error, unlocking, progress, onClose, onUnlock }: {
   name?: string;
@@ -34,10 +36,10 @@ export function PasswordDialog({ name, error, unlocking, progress, onClose, onUn
           control.value = '';
           onUnlock(password);
         }}>
-          <label className="field pdf-field"><span>Password</span>
+          <OptionField className="field pdf-field" tip={pdfOptionTips.unlock.dialogPassword}>
             <input ref={input} type="password" autoComplete="off" required disabled={unlocking}
               aria-invalid={Boolean(error) || undefined} />
-          </label>
+          </OptionField>
           {error && <Notice variant="error">{error}</Notice>}
           {unlocking && progress && <JobProgress update={progress} label="Unlock progress" />}
           <div className="pdf-actions">

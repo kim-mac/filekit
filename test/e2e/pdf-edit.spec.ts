@@ -243,8 +243,8 @@ test('fills mixed AcroForms, shows signature targets, and flattens appearances',
   await page.getByRole('combobox', { name: 'Plot', exact: true }).selectOption({ label: 'South' });
   await expect(page.getByRole('listbox', { name: 'Days', exact: true })).toBeVisible();
   await choose(page, 'Sign here: Approval');
-  await page.getByLabel('Signature method').selectOption('type');
-  await page.getByLabel('Signature text').fill('Avery Reed');
+  await page.getByLabel('Signature method', { exact: true }).selectOption('type');
+  await page.getByLabel('Signature text', { exact: true }).fill('Avery Reed');
   await choose(page, 'Use signature');
   await expect(page.getByText('Signature placed in the field.')).toBeVisible();
   await choose(page, 'Next page');
@@ -338,9 +338,9 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   await gesture(page, canvas, [[.21, .60]], isMobile, browserName);
   await expect(page.getByText('Click or tap a page to place the item.')).toBeHidden();
   await tool(page, 'Insert', 'Signature');
-  await page.getByLabel('Signature method').selectOption('type');
+  await page.getByLabel('Signature method', { exact: true }).selectOption('type');
   await page.getByLabel('Signature text', { exact: true }).fill('Jane Tester');
-  await page.getByLabel('Script font').selectOption('vibes');
+  await page.getByLabel('Script font', { exact: true }).selectOption('vibes');
   await choose(page, 'Save signature');
   await expect(page.getByText('Saved only in this browser.')).toBeVisible();
   await choose(page, 'Use saved signature 1');
@@ -361,7 +361,7 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   await tool(page, 'Shapes', 'Arrow');
   await gesture(page, canvas, [[.52, .72], [.73, .80]], isMobile, browserName);
   await tool(page, 'Insert', 'Image');
-  await page.getByLabel('Stamp image').setInputFiles(fixturePath('transparent.png'));
+  await page.getByLabel('Stamp image', { exact: true }).setInputFiles(fixturePath('transparent.png'));
   await expect(page.getByText('Click or tap a page to place the item.')).toBeVisible();
   await gesture(page, canvas, [[.68, .54]], isMobile, browserName);
   await expect(page.getByText('Click or tap a page to place the item.')).toBeHidden();
@@ -372,7 +372,7 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   await expect(page.getByText('Click or tap a page to place the item.')).toBeHidden();
 
   await choose(page, 'Export options');
-  await page.getByLabel('Keep annotations editable').check();
+  await page.getByLabel('Keep annotations editable', { exact: true }).check();
   await page.keyboard.press('Escape');
   const bytes = await exportPdf(page);
   const [first] = await inspect(bytes);
@@ -429,7 +429,7 @@ test('fills on-page AcroForm fields and downloads them with and without flatteni
   expect(interactive.getCheckBox('Yes').isChecked()).toBe(true);
   expect(interactive.getRadioGroup('Direction').getSelected()).toBe('South');
   expect(interactive.getDropdown('Level').getSelected()).toEqual(['Two']);
-  await page.getByLabel('Make fields non-editable').check();
+  await page.getByLabel('Make fields non-editable', { exact: true }).check();
   const bytes = await exportPdf(page);
   expect((await PDFDocument.load(bytes)).getForm().getFields()).toHaveLength(0);
   expect((await inspect(bytes))[0].text).toContain('On-device form');

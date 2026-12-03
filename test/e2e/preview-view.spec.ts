@@ -14,7 +14,7 @@ test('updates estimates as lossy quality and output format change', async ({ pag
   const tools = page.getByRole('region', { name: 'Tools' });
   const estimate = tools.locator('.output-estimate strong');
   const slider = tools.getByRole('slider', { name: 'Quality' });
-  await expect(slider).toHaveAccessibleDescription('Higher = better look, bigger file');
+  await expect(slider).toHaveAccessibleDescription(/Higher keeps more detail/);
   await expect(estimate).toHaveText(/^≈ /, { timeout: 15_000 });
   const at85 = await estimate.textContent();
   await setSlider(slider, 15);

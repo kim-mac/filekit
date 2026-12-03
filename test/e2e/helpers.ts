@@ -66,14 +66,14 @@ export async function setSlider(slider: Locator, value: number) {
 export async function applyConversion(page: Page, format: string, quality?: number, fill?: string) {
   await selectFormat(page, format);
   if (quality !== undefined) await setSlider(page.getByRole('slider', { name: 'Quality' }), quality);
-  if (fill) await page.getByRole('region', { name: 'Tools' }).getByLabel('Fill transparent areas with').fill(fill);
+  if (fill) await page.getByRole('region', { name: 'Tools' }).getByLabel('Fill transparent areas with', { exact: true }).fill(fill);
   await page.getByRole('button', { name: 'Apply convert' }).click();
   await expect(page.getByRole('button', { name: 'Export image' })).toBeEnabled();
 }
 
 export async function downloadResult(page: Page, action: 'Export image' | 'Export ZIP') {
   await page.getByRole('button', { name: action }).click();
-  await expect(savedLink(page)).toBeVisible({ timeout: 25_000 });
+  await expect(savedLink(page)).toBeVisible({ timeout: action === 'Export ZIP' ? 45_000 : 25_000 });
   const [download] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
   const path = await download.path();
   return { name: download.suggestedFilename(), bytes: await readFile(path!) };

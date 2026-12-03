@@ -1,3 +1,5 @@
+import { OptionLabel } from '../../../components/ui/option-tip';
+import { imageOptionTips } from './option-tips';
 import { Notice } from '../../../components/ui/notice';
 import { OutputEstimate } from '../../../components/workspace/output-estimate';
 import { RadioGroup, RadioGroupItem } from '../../../components/ui/radio-group';
@@ -17,13 +19,13 @@ export default function UpscaleOptionsPanel({ value: options, context, onChange 
   return (
     <div className="option-fields">
       <fieldset>
-        <legend>Scale</legend>
+        <legend><OptionLabel tip={imageOptionTips.upscale.scale} /></legend>
         <ChoiceGroup label="Scale" items={[{ value: '2', label: '2×' }, { value: '4', label: '4×' }]}
           value={options.scale === 2 ? '2' : '4'} disabled={context.disabled}
           onChange={scale => onChange({ ...options, scale: scale === '2' ? 2 : 4 })} />
       </fieldset>
       <fieldset>
-        <legend>Image mode</legend>
+        <legend><OptionLabel tip={imageOptionTips.upscale.mode} /></legend>
         <RadioGroup aria-label="Image mode" value={options.mode} disabled={context.disabled}
           onValueChange={mode => onChange({ ...options, mode: mode === 'photo' ? 'photo' : 'art' })}>
           {([
