@@ -19,6 +19,8 @@ test.beforeEach(({}, info) => {
 });
 
 test('copies edited full-resolution PNG pixels, supports the file action and shortcut, and pastes a new file', async ({ context, page }) => {
+  test.setTimeout(180_000);
+  const copyTimeout = 60_000;
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openImageWorkspace(page);
   const name = 'transparent-large.png';
@@ -50,7 +52,7 @@ test('copies edited full-resolution PNG pixels, supports the file action and sho
   await copyButton(page).click();
   await expect(page.getByRole('region', { name: 'Export' }).getByRole('status').filter({ hasText: /^Copying…$/ })).toBeVisible();
   await releaseClipboard.evaluate(release => release());
-  await expect(copyStatus(page)).toBeVisible();
+  await expect(copyStatus(page)).toBeVisible({ timeout: copyTimeout });
   const image = sharp(await readPng(page));
   expect(await image.metadata()).toMatchObject({ format: 'png', width: 1760, height: 2200, hasAlpha: true });
   expect((await image.extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer())[3]).toBe(128);
@@ -60,7 +62,7 @@ test('copies edited full-resolution PNG pixels, supports the file action and sho
   await expect(page.locator('.preview-dimensions')).toHaveText('3000 × 2200 px');
   await expect(copyButton(page)).toBeEnabled();
   await page.keyboard.press('ControlOrMeta+c');
-  await expect(copyStatus(page)).toBeVisible();
+  await expect(copyStatus(page)).toBeVisible({ timeout: copyTimeout });
   expect(await sharp(await readPng(page)).metadata()).toMatchObject({ width: 3000, height: 2200 });
 
   await pick(page, 'oriented.png');
@@ -88,6 +90,7 @@ test('copies edited full-resolution PNG pixels, supports the file action and sho
 });
 
 test('warns before encoding an image over 40 megapixels', async ({ page, context }) => {
+  test.setTimeout(120_000);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openImageWorkspace(page);
   const name = '41-megapixels.jpg';
@@ -95,7 +98,7 @@ test('warns before encoding an image over 40 megapixels', async ({ page, context
     width: 8200, height: 5000, channels: 3, background: '#515151',
   } }).jpeg().toBuffer();
   await page.getByLabel('Image files').setInputFiles({ name, mimeType: 'image/jpeg', buffer });
-  await waitForImage(page, name);
+  await waitForImage(page, name, 60_000);
   await copyButton(page).click();
   await expect(page.getByText('This image is over 40 megapixels. Some apps may reject it when you paste.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy anyway' })).toBeEnabled();

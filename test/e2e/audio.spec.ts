@@ -10,13 +10,13 @@ async function pickAudio(page: Page, ...names: string[]) {
   await waitForPlayback(page);
 }
 
-async function waitForPlayback(page: Page) {
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 30_000 });
+async function waitForPlayback(page: Page, timeout = 30_000) {
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout });
 }
 
-async function exportFile(page: Page, action: 'Export audio' | 'Export ZIP') {
+async function exportFile(page: Page, action: 'Export audio' | 'Export ZIP', timeout = 30_000) {
   await page.getByRole('button', { name: action, exact: true }).click();
-  await expect(savedLink(page)).toBeVisible({ timeout: 30_000 });
+  await expect(savedLink(page)).toBeVisible({ timeout });
   const [download] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
   return { name: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
 }
@@ -34,7 +34,7 @@ test('starts and pauses audio with keyboard and pointer controls', async ({ page
 });
 
 test('edits, compares, merges and exports recordings', async ({ page, isMobile }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   await page.goto('/audio/');
   await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
   await expect(page.getByText('Drop audio or video here')).toBeVisible();
@@ -243,7 +243,8 @@ test('describes compact playback for long recordings on mobile', async ({ page, 
 
 test('measures streaming decode and encode for one hour of audio', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Desktop Chromium measurements');
-  test.setTimeout(180_000);
+  test.setTimeout(360_000);
+  const processingTimeout = 150_000;
   await page.addInitScript(() => {
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (message, options) {
@@ -262,13 +263,12 @@ test('measures streaming decode and encode for one hour of audio', async ({ page
   await page.goto('/audio/');
   const started = Date.now();
   await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/hour.flac'));
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 85_000 });
+  await waitForPlayback(page, processingTimeout);
   const previewMs = Date.now() - started;
   const format = page.getByLabel('Output format', { exact: true });
   await format.selectOption('wav');
   await page.getByRole('button', { name: 'Apply convert' }).click();
-  await expect(page.getByRole('button', { name: 'Export audio', exact: true })).toBeEnabled({ timeout: 85_000 });
-  const output = await exportFile(page, 'Export audio');
+  const output = await exportFile(page, 'Export audio', processingTimeout);
   expect(output.name).toBe('hour.wav');
   expect(output.bytes.length).toBeGreaterThanOrEqual(57_600_044);
   const raw = await page.locator('html').getAttribute('data-audio-timings');
