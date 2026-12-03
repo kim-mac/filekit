@@ -1,9 +1,9 @@
 'use client';
 
-import { Archive, ArrowDownToLine, AudioLines, FileAudio, FileUp, Redo2, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Archive, ArrowDownToLine, AudioLines, FileUp, Music, Redo2, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { audioError } from '../../../lib/audio/errors';
-import { audioFormats, defaultAudioConvert, formatTime, outputFormat } from '../../../lib/audio/settings';
+import { audioFormats, defaultAudioConvert, formatAudioSize, formatRate, formatTime, outputFormat } from '../../../lib/audio/settings';
 import type { AudioConvert, AudioInfo, AudioPreviewData, AudioSource } from '../../../lib/audio/types';
 import type { EditCommand } from '../../../lib/core/contracts';
 import { isMobileDevice } from '../../../lib/core/device';
@@ -21,6 +21,7 @@ import { ToolPanel } from '../tool-panel';
 import { useObjectUrl } from '../use-object-url';
 import { WorkspaceShell } from '../workspace-shell';
 import { AudioPreview } from './audio-preview';
+import { MiniWaveform } from './mini-waveform';
 import './audio-workspace.css';
 
 const inputFormats = 'audio/*,video/*,.mp3,.wav,.aac,.m4a,.ogg,.opus,.flac,.mp4,.mov,.webm,.mkv';
@@ -30,6 +31,7 @@ interface Entry {
   baseName: string;
   stack: EditStack;
   info?: AudioInfo;
+  peaks?: Float32Array | null;
   error?: string;
 }
 
@@ -59,8 +61,12 @@ function conversionOf(entry: Entry | undefined) {
 export function AudioWorkspace() {
   const picker = useRef<HTMLInputElement>(null);
   const save = useRef<HTMLAnchorElement>(null);
+  const emptyPicker = useRef<HTMLButtonElement>(null);
+  const filesList = useRef<HTMLUListElement>(null);
+  const fileFocus = useRef<{ id?: string }>(null);
   const [worker] = useState(() => new AudioWorkerClient());
   const [intakeWorker] = useState(() => new AudioWorkerClient());
+  const [thumbnailWorker] = useState(() => new AudioWorkerClient());
   const intakeJob = useRef<symbol>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selectedId, setSelectedId] = useState('');
@@ -97,13 +103,39 @@ export function AudioWorkspace() {
   const range = selection ? [Math.min(selection[0], duration), Math.min(selection[1], duration)] as const : [0, duration] as const;
   const conversion = conversionOf(selected);
   const format = outputFormat(conversion.format, info?.originalFormat);
+  const rate = info && formatRate(format, conversion.sampleRate || activePreview?.edited.timelineRate || info.sampleRate);
   const downloadUrl = useObjectUrl(download?.blob);
 
   useEffect(() => () => {
     intakeJob.current = null;
     worker.stop();
     intakeWorker.stop();
-  }, [worker, intakeWorker]);
+    thumbnailWorker.stop();
+  }, [worker, intakeWorker, thumbnailWorker]);
+
+  const thumbnailEntry = locked || previewPending ? undefined : entries.find(entry =>
+    entry.id !== selectedId && entry.info && entry.peaks === undefined);
+  useEffect(() => {
+    if (!thumbnailEntry) {
+      thumbnailWorker.stop();
+      return;
+    }
+    const { id, stack: { original } } = thumbnailEntry;
+    let active = true;
+    let running = true;
+    void thumbnailWorker.run((remote, report) => remote.thumbnail(original, report), () => {}).then(
+      peaks => finish(peaks),
+      () => finish(null),
+    );
+    function finish(peaks: Float32Array | null) {
+      running = false;
+      if (active) setEntries(previous => previous.map(entry => entry.id === id ? { ...entry, peaks } : entry));
+    }
+    return () => {
+      active = false;
+      if (running) thumbnailWorker.stop();
+    };
+  }, [thumbnailEntry, thumbnailWorker]);
 
   const clearOutput = useCallback(() => {
     setDownload(undefined);
@@ -140,8 +172,9 @@ export function AudioWorkspace() {
           const result = { id: selectedId, stack: stackToRender, original, edited };
           rendered.current = result;
           setPreview(result);
+          setEntries(previous => previous.map(entry => entry.id === selectedId
+            ? { ...entry, peaks: entry.peaks ?? original.thumbnail, stack: staged ? stackToRender : entry.stack } : entry));
           if (staged) {
-            setEntries(previous => previous.map(entry => entry.id === selectedId ? { ...entry, stack: stackToRender } : entry));
             setPendingEdit(undefined);
             if (staged.resetSelection) setSelection(undefined);
           }
@@ -240,6 +273,14 @@ export function AudioWorkspace() {
     if (downloadUrl) save.current?.click();
   }, [downloadUrl]);
 
+  useLayoutEffect(() => {
+    const focus = fileFocus.current;
+    if (!focus) return;
+    fileFocus.current = null;
+    const tile = filesList.current?.querySelector(`[data-file-id="${focus.id}"] .select-file`);
+    (tile instanceof HTMLButtonElement ? tile : emptyPicker.current)?.focus();
+  }, [entries]);
+
   async function startExport(items: Entry[], zip = false) {
     if (!items.length || locked || previewPending) return;
     const requests: AudioExportRequest[] = items.map(entry => ({ ...sourceOf(entry), baseName: entry.baseName }));
@@ -274,8 +315,10 @@ export function AudioWorkspace() {
   function remove(id: string) {
     const index = entries.findIndex(entry => entry.id === id);
     const remaining = entries.filter(entry => entry.id !== id);
+    const next = remaining[Math.min(index, remaining.length - 1)];
+    fileFocus.current = { id: next?.id };
     if (selectedId === id) {
-      select(remaining[Math.min(index, remaining.length - 1)]?.id ?? '');
+      select(next?.id ?? '');
       setPreview(undefined);
       rendered.current = null;
       originalCache.current = null;
@@ -297,6 +340,19 @@ export function AudioWorkspace() {
     setAnnouncement(`Moved ${entry.baseName} to position ${index + 1} of ${entries.length}.`);
   }
 
+  function copy(entry: Entry) {
+    const extension = originalExtension(entry.stack.original.name);
+    const names = new Set(entries.map(item => (item.baseName + originalExtension(item.stack.original.name)).toLowerCase()));
+    const prefix = `${entry.baseName} copy`;
+    let baseName = prefix;
+    for (let index = 2; names.has((baseName + extension).toLowerCase()); index++) baseName = `${prefix} ${index}`;
+    const duplicate = { ...entry, id: crypto.randomUUID(), baseName, stack: { ...entry.stack } };
+    const index = entries.indexOf(entry);
+    setEntries([...entries.slice(0, index + 1), duplicate, ...entries.slice(index + 1)]);
+    clearOutput();
+    setAnnouncement(`Added ${baseName}${extension}.`);
+  }
+
   function apply(command: EditCommand) {
     if (!selected || toolsDisabled) return;
     setEditError('');
@@ -307,7 +363,7 @@ export function AudioWorkspace() {
 
   const latest = exportProgress ?? intakeProgress ?? (previewPending ? previewProgress : undefined);
 
-  return <WorkspaceShell title="Audio" description="Edit and export audio on your device." icon={AudioLines} locked={locked}
+  return <WorkspaceShell title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={locked}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Audio and video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
@@ -323,7 +379,7 @@ export function AudioWorkspace() {
         </div>}
       </div>
       {!selected && <div className="preview-stage">
-        <button type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
+        <button ref={emptyPicker} type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
           <span className="empty-icon"><FileUp size={30} aria-hidden /></span>
           <strong>Drop audio or video here</strong><span><b>Choose files</b> or paste from the clipboard</span>
           <small>MP3, WAV, AAC, Opus, FLAC, MP4, MOV, WebM, MKV</small>
@@ -332,7 +388,8 @@ export function AudioWorkspace() {
       {selected?.error && <Notice variant="error">{selected.error}</Notice>}
       {selected && !info && !selected.error && <p className="section-note">Reading audio track…</p>}
       {info && <AudioPreview key={selectedId} info={info} original={activePreview?.original}
-        edited={activePreview?.edited} selection={range} onSelection={setSelection} selectionEnabled={current} disabled={toolsDisabled} />}
+        edited={activePreview?.edited} selection={range} showSelection={Boolean(selection)} onSelection={setSelection}
+        selectionEnabled={current} disabled={toolsDisabled} />}
       {previewError && <div className="option-fields">
         <Notice variant="error">{previewError}</Notice>
         <div className="audio-actions">
@@ -351,22 +408,27 @@ export function AudioWorkspace() {
       const extension = originalExtension(entry.stack.original.name);
       const name = entry.baseName + extension;
       return {
-        id: entry.id, name, baseName: entry.baseName, extension, fallbackIcon: FileAudio,
+        id: entry.id, name, baseName: entry.baseName, extension, fallbackIcon: Music,
+        menuOnly: true, accent: 'green' as const, preview: entry.peaks && <MiniWaveform peaks={entry.peaks} selected={entry.id === selectedId} />,
         selected: entry.id === selectedId, processing: !entry.info && !entry.error,
-        status: entry.error ? 'Unable to open' : entry.info ? formatTime(entry.info.duration) : 'Reading audio',
+        status: entry.error ? 'Unable to open' : entry.info
+          ? `${entry.info.originalFormat ? audioFormats[entry.info.originalFormat] : entry.info.format} · ${formatTime(entry.info.duration, 1)} · ${formatAudioSize(entry.info.size)}`
+          : 'Reading audio',
         disabled: locked, ready: Boolean(entry.info && !previewPending),
         onSelect: () => select(entry.id), onDownload: () => void startExport([entry]), onRemove: () => remove(entry.id),
+        copyLabel: 'Copy file', onCopy: entry.info ? () => copy(entry) : undefined,
         onRename: baseName => {
           clearOutput();
           setEntries(previous => previous.map(item => item.id === entry.id ? { ...item, baseName } : item));
         },
       };
-    })} locked={locked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files"
-      empty="Added audio and video files will appear here." onMove={move} announcement={announcement} />
+    })} locked={locked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files" addText="Add file"
+      empty="Added audio and video files will appear here." onMove={move} announcement={announcement} listRef={filesList} />
     <aside className="workspace-sidebar">
       <Card className="workspace-card tools-card" role="region" aria-labelledby="audio-tools-title">
         <div className="panel-heading"><h2 id="audio-tools-title">Tools</h2></div>
         <ToolPanel registry={audioTools} disabled={toolsDisabled} emptyMessage="Add an audio or video file to start"
+          verticalLayout="(width > 1280px) and (not (any-pointer: coarse))"
           session={selected && info ? {
             context: { info, duration, timelineRate: activePreview?.edited.timelineRate ?? info.sampleRate,
               timelineChannels: activePreview?.edited.timelineChannels ?? info.channels, selection: range, onSelection: setSelection,
@@ -379,8 +441,9 @@ export function AudioWorkspace() {
       <Card className="workspace-card export-panel" role="region" aria-labelledby="audio-export-title">
         <div className="panel-heading"><h2 id="audio-export-title">Export</h2></div>
         <div className="option-fields">
-          {info ? <p className="section-note">{audioFormats[format]} · {conversion.keepMetadata ? 'Supported tags kept' : 'Tags stripped'}
-            {current && preview && ` · ${preview.edited.sampleRate.toLocaleString('en-US')} Hz`}</p> :
+          {info && rate ? <p className="section-note">
+            {`${audioFormats[format]} · ${ready.length} ${ready.length === 1 ? 'file' : 'files'} · ${rate.toLocaleString('en-US')} Hz`}
+          </p> :
             <p className="section-note">Add audio to export it.</p>}
           <div className="export-buttons">
             <Button disabled={locked || previewPending || !selected?.info} onClick={() => selected && void startExport([selected])}>

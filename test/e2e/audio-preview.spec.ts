@@ -45,6 +45,45 @@ async function waveformGesture(target: Locator, steps: number[][], mobile: boole
 
 const time = async (slider: Locator) => Number(await slider.getAttribute('aria-valuenow'));
 
+test('skips five seconds with transport buttons and J and L, clamping to the timeline', async ({ page }) => {
+  await page.goto('/audio/');
+  // Twelve seconds of 8 kHz mono PCM gives both an interior seek and an end boundary.
+  const pcmBytes = 12 * 8_000 * 2;
+  const wav = Buffer.alloc(44 + pcmBytes);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8_000, 24);
+  wav.writeUInt32LE(16_000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(pcmBytes, 40);
+  await page.getByLabel('Audio and video files').setInputFiles({ name: 'silence.wav', mimeType: 'audio/wav', buffer: wav });
+  const waveform = page.getByRole('slider', { name: 'Waveform playhead' });
+  await expect(waveform).toBeEnabled({ timeout: 30_000 });
+  const duration = Number(await waveform.getAttribute('aria-valuemax'));
+  const forward = page.getByRole('button', { name: 'Skip forward 5 seconds' });
+  const back = page.getByRole('button', { name: 'Skip back 5 seconds' });
+  await forward.click();
+  await expect.poll(() => time(waveform)).toBeCloseTo(5, 2);
+  await back.click();
+  await expect.poll(() => time(waveform)).toBe(0);
+  await page.getByRole('tab', { name: 'Convert' }).press('l');
+  expect(await time(waveform)).toBe(0);
+  await waveform.press('l');
+  await waveform.press('l');
+  await expect.poll(() => time(waveform)).toBeCloseTo(10, 2);
+  await waveform.press('j');
+  await expect.poll(() => time(waveform)).toBeCloseTo(5, 2);
+  await forward.click();
+  await forward.click();
+  await expect.poll(() => time(waveform)).toBeCloseTo(duration, 2);
+});
+
 test('seeks, zooms, and selects a waveform region with pointer and keyboard controls', async ({ page, isMobile, browserName }) => {
   await page.goto('/audio/');
   await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/tone.wav'));

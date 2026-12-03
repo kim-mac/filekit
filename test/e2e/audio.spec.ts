@@ -14,6 +14,69 @@ async function waitForPlayback(page: Page, timeout = 30_000) {
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout });
 }
 
+async function fileAction(page: Page, file: string, action: string) {
+  await fileRow(page, file).getByRole('button', { name: `Actions for ${file}` }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
+function luminance(color: string) {
+  const value = color.trim();
+  const hex = value.slice(1);
+  const channels = value.startsWith('#')
+    ? (hex.length === 3 ? [...hex].map(channel => channel.repeat(2)) : hex.match(/../g)!).map(channel => Number.parseInt(channel, 16))
+    : value.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  const [red, green, blue] = channels.map(value => {
+    const srgb = value / 255;
+    return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4;
+  });
+  return red * .2126 + green * .7152 + blue * .0722;
+}
+
+async function checkAccentContrast(page: Page) {
+  await page.getByRole('button', { name: 'Loop selection' }).press('Tab');
+  await expect(page.getByRole('slider', { name: 'Volume', exact: true })).toBeFocused();
+  await expect(page.getByRole('slider', { name: 'Volume', exact: true })).toHaveCSS('outline-style', 'solid');
+  const colors = await page.evaluate(() => {
+    const style = (selector: string, pseudo?: string) => getComputedStyle(document.querySelector(selector)!, pseudo);
+    const primary = style('.preview-panel [data-variant="default"]');
+    const region = style('[data-selection-region]');
+    const marker = style('[data-playhead-marker]');
+    const activeTool = style('.tool-bar [data-state="active"]');
+    const activeCategory = style('.site-header nav [aria-current="page"], .category-dropdown > button');
+    const selected = style('.file-row[data-selected]');
+    const check = style('.audio-check input:checked');
+    const checkmark = style('.audio-check input:checked', '::after');
+    const volume = style('[data-slot="slider-thumb"]');
+    const accent = primary.getPropertyValue('--accent');
+    const surface = primary.getPropertyValue('--surface');
+    const stage = primary.getPropertyValue('--stage');
+    return {
+      'Primary button': [primary.color, accent, 4.5],
+      'Primary button hover': [primary.color, primary.getPropertyValue('--accent-hover'), 4.5],
+      'Primary button boundary': [accent, surface, 3],
+      'Active tool': [activeTool.color, activeTool.backgroundColor, 4.5],
+      'Active category': [activeCategory.color, activeCategory.backgroundColor, 4.5],
+      'Selected file border': [selected.borderColor, selected.backgroundColor, 3],
+      'Selected file waveform': [style('.file-row[data-selected] canvas').color, selected.backgroundColor, 3],
+      'Playhead on selection': [marker.backgroundColor, region.backgroundColor, 3],
+      'Playhead on unselected timeline': [marker.backgroundColor, stage, 3],
+      'Selected waveform': [region.getPropertyValue('--audio-waveform-selected'), region.backgroundColor, 3],
+      'Selection handle': [style('[data-selection-edge]', '::before').backgroundColor, region.backgroundColor, 3],
+      'Loop toggle': [style('button[aria-label="Loop selection"]').color, style('button[aria-label="Loop selection"]').backgroundColor, 4.5],
+      'Slider range': [style('[data-slot="slider-range"]').backgroundColor, style('[data-slot="slider-track"]').backgroundColor, 3],
+      'Slider thumb': [volume.backgroundColor, volume.borderColor, 3],
+      'Focus on the slider': [volume.outlineColor, surface, 3],
+      'Focus on tinted surfaces': [volume.outlineColor, region.backgroundColor, 3],
+      'Checkbox checkmark': [checkmark.borderBottomColor, check.backgroundColor, 3],
+      'Checked checkbox boundary': [check.backgroundColor, surface, 3],
+    } satisfies Record<string, [string, string, number]>;
+  });
+  for (const [name, [foreground, background, minimum]] of Object.entries(colors)) {
+    const [low, high] = [luminance(foreground), luminance(background)].sort((a, b) => a - b);
+    expect((high + .05) / (low + .05), name).toBeGreaterThanOrEqual(minimum);
+  }
+}
+
 async function exportFile(page: Page, action: 'Export audio' | 'Export ZIP', timeout = 30_000) {
   await page.getByRole('button', { name: action, exact: true }).click();
   await expect(savedLink(page)).toBeVisible({ timeout });
@@ -33,7 +96,7 @@ test('starts and pauses audio with keyboard and pointer controls', async ({ page
   await waitForPlayback(page);
 });
 
-test('edits, compares, merges and exports recordings', async ({ page, isMobile }) => {
+test('edits, compares, merges and exports recordings', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/audio/');
   await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
@@ -93,10 +156,7 @@ test('edits, compares, merges and exports recordings', async ({ page, isMobile }
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.0/)).toBeAttached();
 
-  const tone = fileRow(page, 'tone.wav');
-  if (!isMobile) await tone.hover();
-  await tone.getByRole('button', { name: 'Actions for tone.wav' }).click();
-  await page.getByRole('menuitem', { name: 'Move right' }).click();
+  await fileAction(page, 'tone.wav', 'Move right');
   await expect(page.getByRole('list', { name: 'Added files' }).getByRole('listitem').first()).toContainText('stereo.wav');
   await toolTab(page, 'Merge').click();
   await page.getByLabel('Crossfade (seconds)', { exact: true }).fill('0.1');
@@ -104,8 +164,7 @@ test('edits, compares, merges and exports recordings', async ({ page, isMobile }
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:02.9/)).toBeAttached();
 
-  if (!isMobile) await tone.hover();
-  await tone.getByRole('button', { name: 'Rename tone.wav' }).click();
+  await fileAction(page, 'tone.wav', 'Rename');
   await page.getByRole('textbox', { name: 'File name' }).fill('joined');
   await page.getByRole('button', { name: 'Save file name' }).click();
   await toolTab(page, 'Convert').click();
@@ -125,13 +184,55 @@ test('edits, compares, merges and exports recordings', async ({ page, isMobile }
   expect(Object.keys(unzipSync(zip.bytes))).toEqual(['stereo.wav', 'joined.mp3']);
 
   const stereo = fileRow(page, 'stereo.wav');
-  if (!isMobile) await stereo.hover();
-  await stereo.getByRole('button', { name: 'Download stereo.wav' }).click();
+  await fileAction(page, 'stereo.wav', 'Download');
   await expect(savedLink(page)).toHaveAttribute('download', 'stereo.wav');
   await expect(fileRow(page, 'joined.wav').locator('[aria-current="true"]')).toBeVisible();
-  if (!isMobile) await stereo.hover();
-  await stereo.getByRole('button', { name: 'Remove stereo.wav' }).click();
+  await fileAction(page, 'stereo.wav', 'Remove');
   await expect(stereo).toHaveCount(0);
+  await expect(fileRow(page, 'joined.wav').locator('.select-file')).toBeFocused();
+});
+
+test('renders file waveforms before selection and copies files for independent edits', async ({ page }) => {
+  await page.goto('/audio/');
+  await pickAudio(page, 'speech.mp3', 'stereo.wav');
+  for (const file of ['speech.mp3', 'stereo.wav']) {
+    await expect(fileRow(page, file).locator('canvas')).toBeVisible();
+    await expect.poll(() => fileRow(page, file).locator('canvas').evaluate(canvas => {
+      const waveform = canvas as HTMLCanvasElement;
+      const pixels = waveform.getContext('2d')!.getImageData(0, 0, waveform.width, waveform.height).data;
+      return pixels.some((alpha, index) => index % 4 === 3 && alpha > 0);
+    })).toBe(true);
+  }
+  const sampleRate = page.getByRole('combobox', { name: 'Sample rate' });
+  await sampleRate.selectOption('44100');
+  await fileAction(page, 'speech.mp3', 'Copy file');
+  await expect(fileRow(page, 'speech copy.mp3').locator('canvas')).toBeVisible();
+  await fileRow(page, 'speech copy.mp3').locator('.select-file').click();
+  await waitForPlayback(page);
+  await expect(sampleRate).toHaveValue('0');
+  await fileAction(page, 'speech copy.mp3', 'Move left');
+  await expect(page.getByRole('list', { name: 'Added files' }).getByRole('listitem').first()).toContainText('speech copy.mp3');
+  await fileAction(page, 'speech copy.mp3', 'Rename');
+  await page.getByRole('textbox', { name: 'File name' }).fill('voice');
+  await page.getByRole('button', { name: 'Save file name' }).click();
+  await expect(page.getByRole('button', { name: 'Actions for voice.mp3' })).toBeFocused();
+  await expect(fileRow(page, 'speech.mp3')).toBeVisible();
+});
+
+test('places Audio tools beside the panel at 1440 and above it at smaller widths', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop layout');
+  await page.goto('/audio/');
+  await pickAudio(page, 'speech.mp3');
+  for (const width of [1440, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 1080 });
+    const tools = page.getByRole('tablist', { name: 'Available tools' });
+    const panel = page.getByRole('tabpanel', { name: 'Convert' });
+    await expect(tools).toHaveAttribute('aria-orientation', width === 1440 ? 'vertical' : 'horizontal');
+    const list = (await tools.boundingBox())!;
+    const content = (await panel.boundingBox())!;
+    if (width === 1440) expect(content.x).toBeGreaterThanOrEqual(list.x + list.width);
+    else expect(content.y).toBeGreaterThanOrEqual(list.y + list.height);
+  }
 });
 
 test('extracts the primary track with same-origin read-only network traffic', async ({ page, context, baseURL }) => {
@@ -220,10 +321,33 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await audit();
     await pickAudio(page, 'speech.mp3', 'stereo.wav');
+    await expect(fileRow(page, 'stereo.wav').locator('canvas')).toBeVisible();
     await waitForFonts(page);
-    await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, {
-      fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
-    });
+    const waveform = page.getByRole('slider', { name: 'Waveform playhead' });
+    await waveform.press('Home');
+    for (let i = 0; i < 4; i++) await waveform.press('ArrowRight');
+    for (let i = 0; i < 9; i++) await waveform.press('Shift+ArrowRight');
+    await expect(page.getByRole('slider', { name: 'End of selection' })).toBeVisible();
+    for (let i = 0; i < 4; i++) await waveform.press('ArrowLeft');
+    await page.getByRole('checkbox', { name: 'Preserve metadata' }).check();
+    await page.getByRole('button', { name: 'Loop selection' }).click();
+    if (info.project.name === 'desktop-chromium') {
+      for (const width of [1440, 1280]) {
+        await page.setViewportSize({ width, height: 1080 });
+        await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}-${width}.png`, {
+          fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
+        });
+      }
+    } else {
+      const regions = ['Preview', 'Tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));
+      const positions = await Promise.all(regions.map(async region => (await region.boundingBox())!.y));
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
+      await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, {
+        fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
+      });
+    }
+    await audit();
+    await checkAccentContrast(page);
     await page.getByRole('button', { name: 'Details' }).click();
     await audit();
     await page.keyboard.press('Escape');

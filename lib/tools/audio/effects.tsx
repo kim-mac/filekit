@@ -7,6 +7,7 @@ import { numberOption, optionRecord, type AudioState, type AudioToolContext } fr
 
 export const audioFadeTool: ToolDefinition<AudioState, AudioFade, AudioState, AudioToolContext> = {
   id: 'fade', name: 'Fade', category: 'audio', icon: AudioWaveform, defaultOptions: { fadeIn: .25, fadeOut: .25, curve: 'linear' },
+  description: 'Gradually raise the volume at the start or lower it at the end.',
   parseOptions(value) {
     const input = optionRecord(value);
     return { fadeIn: numberOption(input.fadeIn, 0, 3600), fadeOut: numberOption(input.fadeOut, 0, 3600),
@@ -18,6 +19,7 @@ export const audioFadeTool: ToolDefinition<AudioState, AudioFade, AudioState, Au
 
 export const audioVolumeTool: ToolDefinition<AudioState, AudioVolume, AudioState, AudioToolContext> = {
   id: 'volume', name: 'Volume', category: 'audio', icon: Volume2,
+  description: 'Adjust the volume or normalize it to a target level.',
   defaultOptions: { mode: 'gain', gain: 0, peak: -1, loudness: -14 },
   parseOptions(value) {
     const input = optionRecord(value);
@@ -35,6 +37,7 @@ export const audioVolumeTool: ToolDefinition<AudioState, AudioVolume, AudioState
 
 export const audioSpeedTool: ToolDefinition<AudioState, AudioSpeed, AudioState, AudioToolContext> = {
   id: 'speed', name: 'Speed & pitch', category: 'audio', icon: Gauge,
+  description: 'Speed up or slow down the recording, with the option to keep its pitch.',
   defaultOptions: { speed: 1.25, keepPitch: true },
   parseOptions(value) {
     const input = optionRecord(value);

@@ -7,7 +7,7 @@ import { categories } from '../lib/core/categories';
 import type { Category } from '../lib/core/contracts';
 import { Button } from './ui/button';
 
-function CategorySwitcher({ current }: { current: Category }) {
+function CategorySwitcher({ current, accent }: { current: Category; accent?: 'green' }) {
   const currentName = categories.find(({ id }) => id === current)?.name;
 
   return (
@@ -27,7 +27,7 @@ function CategorySwitcher({ current }: { current: Category }) {
             </Button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content className="category-menu" align="start" sideOffset={8}>
+            <DropdownMenu.Content className="category-menu" data-accent={accent} align="start" sideOffset={8}>
               {categories.map(({ id, name, href }) => href ? (
                 <DropdownMenu.Item key={id} asChild>
                   <Link href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}>{name}</Link>
@@ -43,14 +43,14 @@ function CategorySwitcher({ current }: { current: Category }) {
   );
 }
 
-export function SiteHeader({ current }: { current?: Category }) {
+export function SiteHeader({ current, accent }: { current?: Category; accent?: 'green' }) {
   return (
-    <header className="site-header page-container">
+    <header className="site-header page-container" data-accent={accent}>
       <div className="site-brand">
         <Link href="/" prefetch={false} className="wordmark" aria-label="FileKit home" aria-current={current ? undefined : 'page'}>
           <Layers size={20} aria-hidden /> FileKit
         </Link>
-        {current && <CategorySwitcher current={current} />}
+        {current && <CategorySwitcher current={current} accent={accent} />}
       </div>
       <span className="privacy privacy-long"><ShieldCheck size={16} aria-hidden /> Files stay on this device</span>
       <div className="privacy-compact">

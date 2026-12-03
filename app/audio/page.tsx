@@ -5,5 +5,8 @@ import { AudioWorkspace } from '../../components/workspace/audio/audio-workspace
 export const metadata: Metadata = { title: 'Audio · FileKit' };
 
 export default function AudioPage() {
-  return <><SiteHeader current="audio" /><AudioWorkspace /></>;
+  return <div className="audio-page">
+    <SiteHeader current="audio" accent="green" />
+    <div data-accent="green"><AudioWorkspace /></div>
+  </div>;
 }

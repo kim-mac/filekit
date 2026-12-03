@@ -7,6 +7,7 @@ import { numberOption, optionRecord, type AudioState, type AudioToolContext } fr
 
 export const audioMergeTool: ToolDefinition<AudioState, AudioMerge, AudioState, AudioToolContext> = {
   id: 'merge', name: 'Merge', category: 'audio', icon: Combine, actionLabel: false,
+  description: 'Join the recordings in the order shown in Files.',
   defaultOptions: { crossfade: 0, sources: [], position: 0 },
   parseOptions(value) {
     const input = optionRecord(value);

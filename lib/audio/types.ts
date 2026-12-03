@@ -72,6 +72,7 @@ export interface AudioMerge {
 export interface AudioPreviewData {
   blob: Blob;
   peaks: Float32Array;
+  thumbnail?: Float32Array;
   duration: number;
   clipping: boolean;
   sampleRate: number;

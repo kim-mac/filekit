@@ -18,6 +18,32 @@ export async function inspect(file: File, report: AudioProgress) {
   return input.info;
 }
 
+const thumbnailBins = 160;
+
+export async function thumbnail(file: File, report: AudioProgress) {
+  report({ message: 'Reading file waveform', step: 1, totalSteps: 1 });
+  const input = await openAudio(file);
+  const { stream } = input;
+  try {
+    const bins = Math.min(thumbnailBins, stream.frames);
+    const peaks = new Float32Array(bins * 2);
+    let offset = 0;
+    for await (const chunk of stream.chunks()) {
+      for (const channel of chunk) {
+        for (let frame = 0; frame < channel.length; frame++) {
+          const bin = Math.min(bins - 1, Math.floor((offset + frame) * bins / stream.frames)) * 2;
+          peaks[bin] = Math.min(peaks[bin], channel[frame]);
+          peaks[bin + 1] = Math.max(peaks[bin + 1], channel[frame]);
+        }
+      }
+      offset += chunk[0].length;
+    }
+    return peaks;
+  } finally {
+    input.dispose();
+  }
+}
+
 async function withAudio<Result>(source: AudioSource, report: AudioProgress, execute: (
   stream: AudioStream, format: AudioFormat, options: AudioState['convert'], input: OpenAudio, timeline: AudioStream,
 ) => Promise<Result>) {
@@ -69,6 +95,18 @@ function traceStream(stream: AudioStream, onChunk: (chunk: AudioChunk) => void):
   } };
 }
 
+function compactPeaks(peaks: Float32Array) {
+  const sourceBins = peaks.length / 2;
+  const bins = Math.min(thumbnailBins, sourceBins);
+  const compact = new Float32Array(bins * 2);
+  for (let i = 0; i < sourceBins; i++) {
+    const bin = Math.floor(i * bins / sourceBins) * 2;
+    compact[bin] = Math.min(compact[bin], peaks[2 * i]);
+    compact[bin + 1] = Math.max(compact[bin + 1], peaks[2 * i + 1]);
+  }
+  return compact;
+}
+
 export function preview(source: AudioSource, mobile: boolean, report: AudioProgress) {
   return withAudio(source, report, async (stream, _format, _options, _input, timeline) => {
     const duration = stream.frames / stream.sampleRate;
@@ -104,7 +142,8 @@ export function preview(source: AudioSource, mobile: boolean, report: AudioProgr
     for (let i = 0; i < peaks.length; i++) {
       if (!Number.isFinite(peaks[i])) peaks[i] = 0;
     }
-    return { blob, peaks, duration, clipping, sampleRate: stream.sampleRate, timelineRate: timeline.sampleRate,
+    return { blob, peaks, thumbnail: source.commands.length ? undefined : compactPeaks(peaks),
+      duration, clipping, sampleRate: stream.sampleRate, timelineRate: timeline.sampleRate,
       timelineChannels: timeline.channels, channels: stream.channels };
   });
 }

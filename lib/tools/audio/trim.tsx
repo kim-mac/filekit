@@ -7,6 +7,7 @@ import { numberOption, optionRecord, type AudioState, type AudioToolContext } fr
 
 export const audioTrimTool: ToolDefinition<AudioState, AudioTrim, AudioState, AudioToolContext> = {
   id: 'trim', name: 'Trim & cut', category: 'audio', icon: Scissors, actionLabel: false,
+  description: 'Keep or remove the selected part of the recording.',
   defaultOptions: { start: 0, end: 0, mode: 'keep', snap: true },
   parseOptions(value) {
     const input = optionRecord(value);

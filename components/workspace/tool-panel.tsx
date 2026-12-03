@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isMobileDevice } from '../../lib/core/device';
 import { processingMessage } from '../../lib/core/processing-error';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
@@ -10,17 +10,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 
 const desktopTools = '(min-width: 840px) and (not (any-pointer: coarse))';
 
-function subscribeToToolLayout(update: () => void) {
-  const media = window.matchMedia(desktopTools);
-  media.addEventListener('change', update);
-  return () => media.removeEventListener('change', update);
+function useVerticalTools(query: string) {
+  const subscribe = useCallback((update: () => void) => {
+    const media = window.matchMedia(query);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+  return useSyncExternalStore(subscribe, () => !isMobileDevice() && window.matchMedia(query).matches, () => false);
 }
-
-const useVerticalTools = () => useSyncExternalStore(subscribeToToolLayout,
-  () => !isMobileDevice() && window.matchMedia(desktopTools).matches, () => false);
 
 export function ToolPanel<State, Context>({
   registry, session, onBusyChange, onToolChange, selectedTool, disabled, allowedTools, emptyMessage = 'Add an image to start',
+  verticalLayout = desktopTools,
 }: {
   registry: CategoryRegistry<State, Context>;
   session?: {
@@ -35,9 +36,10 @@ export function ToolPanel<State, Context>({
   disabled: boolean;
   allowedTools?: readonly string[];
   emptyMessage?: string;
+  verticalLayout?: string;
 }) {
   const revision = session?.revision;
-  const vertical = useVerticalTools();
+  const vertical = useVerticalTools(verticalLayout);
   const tools = registry.list();
   const [localTool, setActiveId] = useState(tools[0]?.id);
   const selectedId = selectedTool ?? localTool;
@@ -104,6 +106,9 @@ export function ToolPanel<State, Context>({
         ))}
       </TabsList>
       <TabsContent value={activeId}>
+        {session && tool.description && <div className="tool-description">
+          <h3>{tool.name}</h3><p>{tool.description}</p>
+        </div>}
         {!session ? <p className="section-note">{emptyMessage}</p> : <form onSubmit={(event) => {
           event.preventDefault();
           if (tool.actionLabel !== false) void submit(options);
