@@ -1,9 +1,11 @@
 import { FileOutput, ScanText } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Notice } from '../../../components/ui/notice';
+import { OptionCheckbox, OptionField } from '../../../components/ui/option-tip';
 import { Select } from '../../../components/ui/select';
 import type { PdfTool } from '.';
 import { ocrLanguages, ocrQuality, type ConversionOptions, type OcrOptions } from './ocr-convert';
+import { pdfOptionTips } from './option-tips';
 
 export const ocrTool: PdfTool<OcrOptions> = {
   id: 'ocr', name: 'OCR', category: 'pdf', icon: ScanText, actionLabel: 'Make searchable',
@@ -19,24 +21,20 @@ export const ocrTool: PdfTool<OcrOptions> = {
   OptionsPanel({ value, context, onChange }) {
     const quality = ocrQuality(value.quality, context.mobile);
     return <div className="option-fields">
-      <label className="field pdf-field"><span>OCR language</span>
+      <OptionField className="field pdf-field" tip={pdfOptionTips.ocr.language}>
         <Select value={value.language} onChange={event => onChange({ ...value, language: event.target.value as OcrOptions['language'] })}>
           {Object.entries(ocrLanguages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
         </Select>
-      </label>
-      {value.language !== 'eng' && <label className="pdf-checkbox">
-        <input type="checkbox" checked={value.alsoEnglish}
-          onChange={event => onChange({ ...value, alsoEnglish: event.target.checked })} /> Also recognize English
-      </label>}
-      <label className="field pdf-field"><span>OCR quality</span>
+      </OptionField>
+      {value.language !== 'eng' && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.ocr.english} checked={value.alsoEnglish}
+        onChange={event => onChange({ ...value, alsoEnglish: event.target.checked })} />}
+      <OptionField className="field pdf-field" tip={pdfOptionTips.ocr.quality}>
         <Select value={quality} onChange={event => onChange({ ...value, quality: event.target.value as OcrOptions['quality'] })}>
           <option value="fast">Fast</option><option value="accurate">Accurate</option>
         </Select>
-      </label>
-      <label className="pdf-checkbox">
-        <input type="checkbox" checked={value.allPages}
-          onChange={event => onChange({ ...value, allPages: event.target.checked })} /> OCR all pages anyway
-      </label>
+      </OptionField>
+      <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.ocr.all} checked={value.allPages}
+        onChange={event => onChange({ ...value, allPages: event.target.checked })} />
       <p className="section-note">Adds selectable text to scanned pages and keeps their appearance. Language packs download once to this device.</p>
     </div>;
   },
@@ -57,26 +55,24 @@ export const convertPdfTool: PdfTool<ConversionOptions> = {
   OptionsPanel({ value, context, onChange, onApply }) {
     const word = value.format === 'docx';
     return <div className="option-fields">
-      <label className="field pdf-field"><span>Output format</span>
+      <OptionField className="field pdf-field" tip={pdfOptionTips['pdf-convert'].format}>
         <Select value={value.format} onChange={event => onChange({ ...value, format: event.target.value as ConversionOptions['format'] })}>
           <option value="txt">Plain text (.txt)</option><option value="md">Markdown (.md)</option><option value="docx">Word (.docx)</option>
         </Select>
-      </label>
-      {!word && <label className="pdf-checkbox">
-        <input type="checkbox" checked={value.pageBreaks}
-          onChange={event => onChange({ ...value, pageBreaks: event.target.checked })} /> Include page breaks
-      </label>}
+      </OptionField>
+      {!word && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].breaks} checked={value.pageBreaks}
+        onChange={event => onChange({ ...value, pageBreaks: event.target.checked })} />}
       {word && <>
-        <label className="field pdf-field"><span>Word layout</span>
+        <OptionField className="field pdf-field" tip={pdfOptionTips['pdf-convert'].layout}>
           <Select value={value.wordMode} onChange={event => onChange({ ...value, wordMode: event.target.value as ConversionOptions['wordMode'] })}>
             <option value="editable">Editable</option><option value="exact">Exact look</option>
           </Select>
-        </label>
+        </OptionField>
         {value.wordMode === 'editable'
           ? <Notice announce={false}>Best for text documents. Complex layouts (columns, forms, designed pages) may not convert perfectly.</Notice>
           : <>
-            <label className="pdf-checkbox"><input type="checkbox" checked={value.exactText}
-              onChange={event => onChange({ ...value, exactText: event.target.checked })} /> Include text below each page image</label>
+            <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].exactText} checked={value.exactText}
+              onChange={event => onChange({ ...value, exactText: event.target.checked })} />
             <p className="section-note">Each PDF page becomes a full-page image.
               {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>
           </>}

@@ -1,0 +1,33 @@
+import type { OptionTipText } from '../../../components/ui/option-tip';
+
+const transparencyFill = ['Fill transparent areas with', 'Replaces see-through parts with a solid color in JPG or BMP. Use white for a plain background, or match the color where you’ll place the image.'] as const;
+
+export const imageOptionTips = {
+  convert: {
+    format: ['Output format', 'Chooses the type of image file you save. Keep the original for everyday edits, use JPG for photos you want to share widely, or PNG when you need a transparent background.'],
+    quality: ['Quality', 'Higher keeps more detail but makes the file bigger. Start at 85 for photos and lower it if you need a smaller file.'],
+    fill: transparencyFill,
+    sizes: ['Icon sizes', 'Saves several square sizes in one Windows icon file so the system can pick a good fit. Keep all sizes for general use, or select just the sizes your app asks for.'],
+  },
+  crop: {
+    ratio: ['Crop ratio', 'Locks the shape of the crop box without setting its final size. Use Free for any shape, 1:1 for a square, 4:5 for a portrait post, 16:9 for a wide screen, or 9:16 for a phone story.'],
+  },
+  blur: {
+    region: ['Region tool', 'Chooses how you mark the area to hide. Paint with the brush, fix the selection with the eraser, or use a rectangle or ellipse for a clean outline.'],
+    brushSize: ['Brush size', 'Sets the width of the brush and eraser as a percentage of the image’s shorter side. Use a small brush near edges and a large one to cover broad areas faster.'],
+    effect: ['Effect', 'Gaussian blur softens detail and Pixelate replaces it with square blocks. Use blur for a soft look or pixelation when you want the covered area to stand out.'],
+    strength: ['Strength', 'Controls how much fine detail the blur softens. Increase it until the detail you want to hide is unreadable in the preview.'],
+    blockSize: ['Block size', 'Controls the size of the squares in the pixelated area. Increase it until you can no longer read or recognize the detail you want to hide.'],
+    invert: ['Invert selected regions', 'Applies the effect outside the regions you drew and keeps the inside clear. Turn it on to blur the surroundings while keeping a subject sharp.'],
+  },
+  'remove-background': {
+    model: ['Model', 'Controls how the app finds the edges of the subject. Start with Auto, try Best quality for hair or fine edges, or choose Fast when speed matters.'],
+    mode: ['Background after removal', 'Chooses what appears behind the subject. Use Transparent for layering elsewhere, Color for a clean backdrop, or Blur background to soften the surroundings.'],
+    color: ['Background color', 'Fills the area behind the subject with a solid color. Start with white for product photos or match the color of your design.'],
+  },
+  upscale: {
+    scale: ['Scale', 'Doubles or quadruples both the width and the height. Start at 2×, or use 4× when you need a much larger result and can wait longer.'],
+    mode: ['Image mode', 'Uses a different method to add detail when enlarging the image. Pick Photo for camera images or Graphics for logos, illustrations, screenshots, and text.'],
+  },
+  export: { fill: transparencyFill },
+} as const satisfies Record<string, Record<string, OptionTipText>>;

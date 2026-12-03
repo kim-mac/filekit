@@ -69,7 +69,7 @@ for (const [label, format, extension] of [
     if (quality) await expect(page.getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', String(quality));
     if (label === 'JPG') {
       await expect(page.getByText('JPG (JPEG) · Quality 60%')).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with')).toHaveValue('#000000');
+      await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#000000');
     }
     const result = await downloadResult(page, 'Export image');
     expect(result.name).toBe(`transparent.${extension}`);

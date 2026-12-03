@@ -5,6 +5,8 @@ import {
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { Select } from '../../ui/select';
+import { OptionField } from '../../ui/option-tip';
+import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
 
 export type Signature = (Extract<Overlay, { paths: Point[][] }> & { kind: 'drawn-signature' }) |
@@ -120,14 +122,14 @@ export function SignatureControls({ editor }: { editor: {
 
   const ready = signature();
   return <div className="option-fields">
-    <label className="field pdf-field"><span>Signature method</span>
+    <OptionField className="field pdf-field" tip={pdfOptionTips.edit.signatureMethod}>
       <Select value={method} onChange={event => {
         setMethod(event.target.value as typeof method);
         editor.setPlacement(undefined);
       }}>
         <option value="draw">Draw</option><option value="type">Type</option><option value="image">Choose image</option>
       </Select>
-    </label>
+    </OptionField>
     {method === 'draw' && <>
       <svg className="pdf-signature-pad" viewBox={`0 0 ${pad.width} ${pad.height}`} preserveAspectRatio="none"
         role="img" aria-label="Signature drawing pad" onPointerDown={event => {
@@ -160,21 +162,20 @@ export function SignatureControls({ editor }: { editor: {
       }}>Clear drawing</Button>
     </>}
     {method === 'type' && <>
-      <label className="field pdf-field"><span>Signature text</span><input maxLength={80} value={text}
-        style={{ fontFamily: fontFaces[font].label }} onChange={event => { setText(event.target.value); editor.setPlacement(undefined); }} /></label>
-      <label className="field pdf-field"><span>Script font</span><Select value={font} onChange={event => {
+      <OptionField className="field pdf-field" tip={pdfOptionTips.edit.signatureText}><input maxLength={80} value={text}
+        style={{ fontFamily: fontFaces[font].label }} onChange={event => { setText(event.target.value); editor.setPlacement(undefined); }} /></OptionField>
+      <OptionField className="field pdf-field" tip={pdfOptionTips.edit.signatureFont}><Select value={font} onChange={event => {
         setFont(event.target.value as Font);
         editor.setPlacement(undefined);
-      }}>{signatureFonts.map(face => <option key={face} value={face}>{fontFaces[face].label}</option>)}</Select></label>
+      }}>{signatureFonts.map(face => <option key={face} value={face}>{fontFaces[face].label}</option>)}</Select></OptionField>
     </>}
-    {method === 'image' && <label className="field pdf-field"><span>Signature image</span>
+    {method === 'image' && <OptionField className="field pdf-field" tip={pdfOptionTips.edit.signatureImage}>
       <input type="file" accept="image/*" onChange={event => {
         const file = event.target.files?.[0];
         if (file) void chooseFile(file);
         event.target.value = '';
       }} />
-      <span className="section-note">Light paper backgrounds are removed automatically.</span>
-    </label>}
+    </OptionField>}
     {busy && <p role="status">Preparing signature image…</p>}
     <div className="pdf-actions">
       <Button type="button" disabled={!ready || busy} onClick={() => editor.setPlacement(ready)}>Use signature</Button>

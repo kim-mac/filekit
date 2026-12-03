@@ -1,3 +1,4 @@
+import { pdfOptionTips } from './option-tips';
 import { Hash, Stamp as StampIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Notice } from '../../../components/ui/notice';
@@ -63,13 +64,13 @@ function WatermarkPanel({ value, context, onChange }: {
   }
 
   return <div className="option-fields">
-    <Choice label="Watermark type" choices={{ text: 'Text', image: 'Image' }} value={value.mode}
+    <Choice tip={pdfOptionTips.watermark.type} choices={{ text: 'Text', image: 'Image' }} value={value.mode}
       onChange={mode => onChange({ ...value, mode: mode as WatermarkOptions['mode'] })} />
     {value.mode === 'text' ? <>
-      <Field label="Watermark text" value={value.text} maxLength={160} onChange={event => onChange({ ...value, text: event.target.value })} />
-      <Choice label="Font" value={value.font} choices={fonts} onChange={font => onChange({ ...value, font: font as WatermarkOptions['font'] })} />
+      <Field tip={pdfOptionTips.watermark.text} value={value.text} maxLength={160} onChange={event => onChange({ ...value, text: event.target.value })} />
+      <Choice tip={pdfOptionTips.watermark.font} value={value.font} choices={fonts} onChange={font => onChange({ ...value, font: font as WatermarkOptions['font'] })} />
     </> : <>
-      <Field label="Watermark image" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif"
+      <Field tip={pdfOptionTips.watermark.image} type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif"
         onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
@@ -80,21 +81,21 @@ function WatermarkPanel({ value, context, onChange }: {
       {error && <Notice variant="error">{error}</Notice>}
     </>}
     <div className="pdf-field-pair">
-      <Numeric label={value.mode === 'text' ? 'Size (pt)' : 'Width (pt)'} value={value.size} min={6} max={240}
+      <Numeric tip={value.mode === 'text' ? pdfOptionTips.watermark.size : pdfOptionTips.watermark.width} value={value.size} min={6} max={240}
         onChange={size => onChange({ ...value, size })} />
-      <Numeric label="Rotation (°)" value={value.rotation} min={-180} max={180}
+      <Numeric tip={pdfOptionTips.watermark.rotation} value={value.rotation} min={-180} max={180}
         onChange={rotation => onChange({ ...value, rotation })} />
     </div>
     <div className="pdf-field-pair">
-      <Numeric label="Opacity (%)" value={value.opacity} min={1} max={100} onChange={opacity => onChange({ ...value, opacity })} />
-      {value.mode === 'text' && <Field label="Color" type="color" value={value.color}
+      <Numeric tip={pdfOptionTips.watermark.opacity} value={value.opacity} min={1} max={100} onChange={opacity => onChange({ ...value, opacity })} />
+      {value.mode === 'text' && <Field tip={pdfOptionTips.watermark.color} type="color" value={value.color}
         onChange={event => onChange({ ...value, color: event.target.value })} />}
     </div>
-    <Choice label="Position" value={value.position} choices={watermarkPositions}
+    <Choice tip={pdfOptionTips.watermark.position} value={value.position} choices={watermarkPositions}
       onChange={position => onChange({ ...value, position: position as WatermarkOptions['position'] })} />
-    <Choice label="Apply to" value={value.scope} choices={pageScopes}
+    <Choice tip={pdfOptionTips.watermark.scope} value={value.scope} choices={pageScopes}
       onChange={scope => onChange({ ...value, scope: scope as WatermarkOptions['scope'] })} />
-    {value.scope === 'range' && <Field label="Page range" value={value.range} placeholder="1–3, 5"
+    {value.scope === 'range' && <Field tip={pdfOptionTips.watermark.range} value={value.range} placeholder="1–3, 5"
       onChange={event => onChange({ ...value, range: event.target.value })} />}
     {problem && !(loading && value.mode === 'image') && <p className="section-note">{problem}</p>}
   </div>;
@@ -115,16 +116,16 @@ export const numberTool: PdfTool<NumberingOptions> = {
   OptionsPanel({ value, context, onChange }) {
     useStampPreview(value, context, numberStamps, true);
     return <div className="option-fields">
-      <Choice label="Position" value={value.position} choices={positions}
+      <Choice tip={pdfOptionTips['page-numbers'].position} value={value.position} choices={positions}
         onChange={position => onChange({ ...value, position: position as NumberingOptions['position'] })} />
-      <Choice label="Number format" value={value.format} choices={numberFormats}
+      <Choice tip={pdfOptionTips['page-numbers'].format} value={value.format} choices={numberFormats}
         onChange={format => onChange({ ...value, format: format as NumberingOptions['format'] })} />
-      <Numeric label="Start number" value={value.start} min={0} max={999999} onChange={start => onChange({ ...value, start })} />
-      <Checkbox label="Skip first page" checked={value.skipFirst} onChange={skipFirst => onChange({ ...value, skipFirst })} />
-      <Choice label="Font" value={value.font} choices={fonts} onChange={font => onChange({ ...value, font: font as NumberingOptions['font'] })} />
+      <Numeric tip={pdfOptionTips['page-numbers'].start} value={value.start} min={0} max={999999} onChange={start => onChange({ ...value, start })} />
+      <Checkbox tip={pdfOptionTips['page-numbers'].skip} checked={value.skipFirst} onChange={skipFirst => onChange({ ...value, skipFirst })} />
+      <Choice tip={pdfOptionTips['page-numbers'].font} value={value.font} choices={fonts} onChange={font => onChange({ ...value, font: font as NumberingOptions['font'] })} />
       <div className="pdf-field-pair">
-        <Numeric label="Size (pt)" value={value.size} min={6} max={72} onChange={size => onChange({ ...value, size })} />
-        <Numeric label="Margin (pt)" value={value.margin} min={0} max={144} onChange={margin => onChange({ ...value, margin })} />
+        <Numeric tip={pdfOptionTips['page-numbers'].size} value={value.size} min={6} max={72} onChange={size => onChange({ ...value, size })} />
+        <Numeric tip={pdfOptionTips['page-numbers'].margin} value={value.margin} min={0} max={144} onChange={margin => onChange({ ...value, margin })} />
       </div>
       {value.skipFirst && context.pages.length < 2 && <p className="section-note">There are no pages left to number.</p>}
     </div>;

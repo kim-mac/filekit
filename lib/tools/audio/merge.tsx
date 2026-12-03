@@ -1,9 +1,8 @@
 import { Combine } from 'lucide-react';
-import { Button } from '../../../components/ui/button';
+import { lazy } from 'react';
 import type { AudioMerge, AudioSource } from '../../audio/types';
 import type { ToolDefinition } from '../../core/contracts';
 import { merge, resample } from '../../workers/audio/dsp';
-import { AudioNumber } from './fields';
 import { numberOption, optionRecord, type AudioState, type AudioToolContext } from './state';
 
 export const audioMergeTool: ToolDefinition<AudioState, AudioMerge, AudioState, AudioToolContext> = {
@@ -28,18 +27,5 @@ export const audioMergeTool: ToolDefinition<AudioState, AudioMerge, AudioState, 
     streams.splice(position, 0, state.stream);
     return { ...state, stream: merge(streams.map(stream => resample(stream, rate, channels)), crossfade) };
   },
-  OptionsPanel({ value, context, onChange, onApply }) {
-    const count = context.otherSources.length + 1;
-    return <div className="option-fields">
-      <p className="section-note">{count < 2 ? 'Add another audio or video file to merge.' :
-        `Join ${count} files in Files order. The result uses the selected file’s name.`}</p>
-      <AudioNumber label="Crossfade (seconds)" min={0} max={10} step={.01} value={value.crossfade}
-        onChange={crossfade => onChange({ ...value, crossfade })} />
-      <Button type="button" disabled={count < 2} onClick={event => {
-        if (event.currentTarget.form?.reportValidity()) {
-          onApply({ ...value, sources: context.otherSources, position: context.position });
-        }
-      }}>Merge files</Button>
-    </div>;
-  },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.MergePanel }))),
 };

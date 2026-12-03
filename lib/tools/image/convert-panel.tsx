@@ -1,11 +1,13 @@
 import { Notice } from '../../../components/ui/notice';
 import { OutputEstimate } from '../../../components/workspace/output-estimate';
 import { ColorField } from '../../../components/ui/color-field';
+import { OptionLabel } from '../../../components/ui/option-tip';
 import { Select } from '../../../components/ui/select';
 import { Slider } from '../../../components/ui/slider';
 import { Toggle } from '../../../components/ui/toggle';
 import type { ImageToolContext } from './context';
 import { formatIconDimensions } from './size-estimate';
+import { imageOptionTips } from './option-tips';
 import { iconSizes, outputFormats, transparencyWarning, resolveOutput, type ConvertOptions, type OutputSelection } from './formats';
 
 export default function ConvertOptionsPanel({ value, onChange, context }: {
@@ -18,11 +20,12 @@ export default function ConvertOptionsPanel({ value, onChange, context }: {
   const { format } = resolved;
   const output = outputFormats[format];
   const sizes = value.iconSizes ?? iconSizes;
+  const tips = imageOptionTips.convert;
   return (
     <div className="option-fields">
       <p className="original-format">Original format: <strong>{originalFormat === 'heic' ? 'HEIC' : outputFormats[originalFormat].label}</strong></p>
       <div className="option-fields field">
-        <label htmlFor="output-format">Output format</label>
+        <OptionLabel htmlFor="output-format" tip={tips.format} />
         <Select id="output-format" value={value.format} disabled={disabled}
           onChange={event => onChange({ ...value, format: event.currentTarget.value as OutputSelection })}>
           <option value="original">Keep original format</option>
@@ -33,14 +36,13 @@ export default function ConvertOptionsPanel({ value, onChange, context }: {
       </div>
       {output.lossy && (
         <div className="quality-field">
-          <span>Quality <output>{value.quality}%</output></span>
+          <div className="option-value-label"><OptionLabel tip={tips.quality} /><output>{value.quality}%</output></div>
           <Slider className="h-9" aria-label="Quality" min={1} max={100} value={[value.quality]}
-            aria-describedby="convert-quality-help" onValueChange={([quality]) => onChange({ ...value, quality })} disabled={disabled} />
-          <p className="section-note" id="convert-quality-help">Higher = better look, bigger file</p>
+            onValueChange={([quality]) => onChange({ ...value, quality })} disabled={disabled} />
         </div>
       )}
       {hasAlpha && !output.alpha && (
-        <ColorField label="Fill transparent areas with" value={value.background} disabled={disabled}
+        <ColorField tip={tips.fill} value={value.background} disabled={disabled}
           onChange={background => onChange({ ...value, background })} />
       )}
       {context.hasAlpha && !outputFormats[format].alpha &&
@@ -49,7 +51,7 @@ export default function ConvertOptionsPanel({ value, onChange, context }: {
         )}
       {format === 'ico' && (
         <fieldset className="option-fields field">
-          <legend>Icon sizes</legend>
+          <legend><OptionLabel tip={tips.sizes} /></legend>
           <div className="icon-sizes">
             {iconSizes.map(size => (
               <Toggle key={size} variant="outline" pressed={sizes.includes(size)} disabled={disabled}

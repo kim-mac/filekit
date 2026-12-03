@@ -1,3 +1,5 @@
+import { OptionLabel } from '../../../components/ui/option-tip';
+import { imageOptionTips } from './option-tips';
 import { OutputEstimate } from '../../../components/workspace/output-estimate';
 import { Button } from '../../../components/ui/button';
 import { ChoiceGroup } from '../../../components/ui/choice-group';
@@ -214,7 +216,7 @@ export default function CropOptionsPanel({ value, context, onChange }: PanelProp
     <div className="option-fields">
       {context.previewTarget && createPortal(<CropEditor context={context} value={value} onChange={onChange} />, context.previewTarget)}
       <fieldset>
-        <legend>Crop ratio</legend>
+        <legend><OptionLabel tip={imageOptionTips.crop.ratio} /></legend>
         <ChoiceGroup label="Crop ratio" className="crop-ratios"
           items={(Object.keys(cropPresets) as CropPreset[]).map(name => ({ value: name, label: name }))}
           value={preset} disabled={context.disabled} onChange={name => {

@@ -126,7 +126,7 @@ test('Lite removal cancels, retries, caches weights, and replays background, cro
   const firstDownloadCount = chunks;
   await toolTab(page, 'Remove background').click();
   await page.getByRole('radio', { name: 'Color', exact: true }).check();
-  await page.getByLabel('Background color').fill('#104e32');
+  await page.getByLabel('Background color', { exact: true }).fill('#104e32');
   await button('Apply remove background').click();
   const colored = await downloadResult(page, 'Export image');
   expect(await calls()).toBe(2);
@@ -195,7 +195,7 @@ test('iPhone WebKit uses the quantized Lite worker and shows its output cap', as
   await expect(page.getByText(/FileKit switched to Fast/)).toBeVisible();
   await expect(select).toHaveValue('full');
   await expect(page.getByText('The longest side of the exported image is limited to 1,280 px on this device.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with')).toHaveValue('#ffffff');
+  await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#ffffff');
   await toolTab(page, 'Convert').tap();
   await selectFormat(page, 'PNG');
   await page.getByRole('button', { name: 'Apply convert' }).tap();

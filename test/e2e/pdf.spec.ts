@@ -135,8 +135,8 @@ test('uses keyboard shortcuts to edit pages and preserves native shortcuts in te
   await expect(page.getByText('3 selected', { exact: true })).toBeVisible();
 
   await selectTool(page, 'Split / extract');
-  await page.getByLabel('Split method').selectOption('extract-ranges');
-  const ranges = page.getByLabel('Page ranges');
+  await page.getByLabel('Split method', { exact: true }).selectOption('extract-ranges');
+  const ranges = page.getByLabel('Page ranges', { exact: true });
   await ranges.fill('1-3');
   await ranges.press('ControlOrMeta+a');
   await ranges.press('Backspace');
@@ -227,13 +227,13 @@ test('merges in Files order and extracts a range', async ({ page }) => {
   await page.getByRole('button', { name: 'Merge PDFs', exact: true }).click();
   await expect(pageButton(page, 5)).toBeVisible();
   await selectTool(page, 'Split / extract');
-  await page.getByLabel('Split method').selectOption('extract-ranges');
-  await page.getByLabel('Page ranges').fill('1-2, 5');
+  await page.getByLabel('Split method', { exact: true }).selectOption('extract-ranges');
+  await page.getByLabel('Page ranges', { exact: true }).fill('1-2, 5');
   const result = await download(page, 'Export split or extract');
   expect(result.name).toBe('Merged-extracted.pdf');
   const pdf = await PDFDocument.load(result.bytes);
   expect(pdf.getPages().map(item => item.getWidth())).toEqual([480, 300, 300]);
-  await page.getByLabel('Split method').selectOption('each');
+  await page.getByLabel('Split method', { exact: true }).selectOption('each');
   const zip = await download(page, 'Export split or extract');
   expect(Object.keys(unzipSync(zip.bytes))).toHaveLength(5);
 });
@@ -242,16 +242,16 @@ test('creates PDF pages from images and exports at the selected DPI', async ({ p
   await open(page, 'oriented.png', 'reference.heic');
   await expect(files(page).getByRole('button', { name: /^reference\.heic/ })).toContainText('1 page');
   await selectTool(page, 'Images to PDF');
-  await page.getByLabel('Paper size').selectOption('letter');
-  await page.getByLabel('Orientation').selectOption('landscape');
-  await page.getByLabel('Margins (pt)').fill('24');
+  await page.getByLabel('Paper size', { exact: true }).selectOption('letter');
+  await page.getByLabel('Orientation', { exact: true }).selectOption('landscape');
+  await page.getByLabel('Margins (pt)', { exact: true }).fill('24');
   await page.getByRole('button', { name: 'Apply image layout' }).click();
   const output = await download(page, 'Export PDF');
   const pdf = await PDFDocument.load(output.bytes);
   expect(pdf.getPages().map(item => item.getSize())).toEqual([{ width: 792, height: 612 }, { width: 792, height: 612 }]);
   await pageButton(page, 1).click();
   await selectTool(page, 'PDF to images');
-  await page.getByLabel('Resolution (DPI)').selectOption('150');
+  await page.getByLabel('Resolution (DPI)', { exact: true }).selectOption('150');
   const png = await download(page, 'Export page images');
   expect(png.bytes.subarray(1, 4).toString()).toBe('PNG');
   expect([png.bytes.readUInt32BE(16), png.bytes.readUInt32BE(20)]).toEqual([1650, 1275]);
@@ -305,7 +305,7 @@ test('requests only static same-origin assets when loading, unlocking and raster
   await files(page).getByRole('button', { name: /^mixed\.pdf/ }).click();
   await expect(pageButton(page, 1)).toBeVisible();
   await selectTool(page, 'PDF to images');
-  await page.getByLabel('Resolution (DPI)').selectOption('72');
+  await page.getByLabel('Resolution (DPI)', { exact: true }).selectOption('72');
   const image = await download(page, 'Export page images');
   expect([image.bytes.readUInt32BE(16), image.bytes.readUInt32BE(20)]).toEqual([300, 400]);
   const { data } = await sharp(image.bytes).removeAlpha().raw().toBuffer({ resolveWithObject: true });

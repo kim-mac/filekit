@@ -17,6 +17,7 @@ import type { ImageExport, ImageInfo, ImageProgress, PreviewResult } from '../..
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { ColorField } from '../ui/color-field';
+import { imageOptionTips } from '../../lib/tools/image/option-tips';
 import { JobProgress } from '../ui/job-progress';
 import { Notice } from '../ui/notice';
 import { Toggle } from '../ui/toggle';
@@ -655,7 +656,7 @@ export function ImageWorkspace() {
                   size={selectedInfo} paused={!previewIsCurrent || jobsLocked} />
               </>}
               {selected && selectedInfo?.hasAlpha && !outputFormats[selectedInfo.output.format].alpha && (
-                <ColorField label="Fill transparent areas with" value={selectedInfo.output.background} disabled={toolsDisabled}
+                <ColorField tip={imageOptionTips.export.fill} value={selectedInfo.output.background} disabled={toolsDisabled}
                   onChange={background => edit(selected, recordEdit(selected.stack, {
                     toolId: 'convert', options: { ...selectedInfo.conversion, background },
                   }))} />

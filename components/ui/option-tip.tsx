@@ -1,0 +1,97 @@
+'use client';
+
+import { Info } from 'lucide-react';
+import { Popover } from 'radix-ui';
+import { cloneElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactElement } from 'react';
+
+export type OptionTipText = readonly [label: string, explanation: string];
+
+export function OptionTip({ tip: [label, explanation] }: { tip: OptionTipText }) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [mode, setMode] = useState<'hover' | 'focus' | 'pinned'>();
+  const open = mode !== undefined;
+
+  function cancelLeave() {
+    clearTimeout(leaveTimer.current);
+  }
+
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
+
+  function leaveSoon() {
+    cancelLeave();
+    // Allow the pointer to cross the gap from the icon to the text.
+    leaveTimer.current = setTimeout(() => {
+      setMode(current => current === 'hover' ? undefined : current);
+    }, 200);
+  }
+
+  return <Popover.Root open={open} onOpenChange={next => {
+    if (!next) {
+      cancelLeave();
+      setMode(undefined);
+    }
+  }}>
+    {/* Retain the description before focus and after dismissal for assistive technology. */}
+    <span id={id} hidden>{explanation}</span>
+    <Popover.Anchor asChild>
+      <button ref={trigger} type="button" className="option-tip-button" aria-label={`About ${label}`} aria-describedby={id}
+        onPointerEnter={event => {
+          if (event.pointerType !== 'mouse') return;
+          cancelLeave();
+          setMode(current => current ?? 'hover');
+        }}
+        onPointerLeave={event => { if (event.pointerType === 'mouse') leaveSoon(); }}
+        onFocus={event => {
+          if (event.currentTarget.matches(':focus-visible')) setMode(current => current === 'pinned' ? current : 'focus');
+        }}
+        onBlur={() => setMode(current => current === 'focus' ? undefined : current)}
+        onClick={() => {
+          cancelLeave();
+          setMode(current => current === 'pinned' ? undefined : 'pinned');
+        }}>
+        <Info size={14} aria-hidden />
+      </button>
+    </Popover.Anchor>
+    <Popover.Portal>
+      <Popover.Content className="option-tip-content" data-option-tip-open role="tooltip" tabIndex={undefined}
+        sideOffset={4} align="start" collisionPadding={12}
+        onOpenAutoFocus={event => event.preventDefault()}
+        onCloseAutoFocus={event => event.preventDefault()}
+        onInteractOutside={event => {
+          if (event.target instanceof Node && trigger.current?.contains(event.target)) event.preventDefault();
+        }}
+        onPointerEnter={cancelLeave} onPointerLeave={leaveSoon}>
+        {explanation}
+      </Popover.Content>
+    </Popover.Portal>
+  </Popover.Root>;
+}
+
+export function OptionLabel({ tip, htmlFor, id }: { tip: OptionTipText; htmlFor?: string; id?: string }) {
+  return <span className="option-label">
+    {htmlFor ? <label htmlFor={htmlFor} id={id}>{tip[0]}</label> : <span id={id}>{tip[0]}</span>}
+    <OptionTip tip={tip} />
+  </span>;
+}
+
+export function OptionField({ tip, className = 'field', children }: {
+  tip: OptionTipText; className?: string; children: ReactElement<{ id?: string }>;
+}) {
+  const generatedId = useId();
+  const id = children.props.id ?? generatedId;
+  return <div className={className}>
+    <OptionLabel tip={tip} htmlFor={id} />
+    {cloneElement(children, { id })}
+  </div>;
+}
+
+export function OptionCheckbox({ tip, className, ...props }: Omit<ComponentProps<'input'>, 'type'> & {
+  tip: OptionTipText;
+}) {
+  return <span className="option-checkbox">
+    <label className={className}><input {...props} type="checkbox" /> {tip[0]}</label>
+    <OptionTip tip={tip} />
+  </span>;
+}

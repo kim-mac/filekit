@@ -21,6 +21,8 @@ import type { ExportRequest, ExportResult, PdfTextOperation, RasterOptions } fro
 import type { ConversionOptions } from '../../../lib/tools/pdf/ocr-convert';
 import { Button } from '../../ui/button';
 import { Select } from '../../ui/select';
+import { OptionCheckbox, OptionField } from '../../ui/option-tip';
+import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import { Card } from '../../ui/card';
 import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
@@ -604,24 +606,22 @@ export function PdfWorkspace() {
                 {!(download?.pdf && download.document === activeId) &&
                   ` · ${protectedPdf ? formatBytes(protectedPdf.size) : `≈ ${formatBytes(bytes)} estimated`}`}
               </p>
-              <label className="pdf-checkbox">
-                <input type="checkbox" checked={strip} disabled={locked || encrypted} onChange={event => {
+              <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata}
+                checked={strip} disabled={locked || encrypted} onChange={event => {
                   setStrip(event.target.checked);
                   clearOutput();
-                }} /> Remove PDF metadata
-              </label>
-              {(containsHighlights || containsEditorPages) && <label className="field pdf-field"><span>PDF annotations</span>
+                }} />
+              {(containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
                 <Select value={editableHighlights ? 'editable' : 'flatten'} disabled={locked || encrypted} onChange={event => {
                   setEditableHighlights(event.target.value === 'editable');
                   clearOutput();
                 }}><option value="flatten">Flatten everything</option><option value="editable">Keep annotations editable</option></Select>
-              </label>}
-              {containsForms && <label className="pdf-checkbox">
-                <input type="checkbox" checked={flattenFields || appliedRedactions} disabled={locked || encrypted || appliedRedactions} onChange={event => {
+              </OptionField>}
+              {containsForms && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
+                checked={flattenFields || appliedRedactions} disabled={locked || encrypted || appliedRedactions} onChange={event => {
                   setFlattenFields(event.target.checked);
                   clearOutput();
-                }} /> Make fields non-editable
-              </label>}
+                }} />}
               {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
               {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
               {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}

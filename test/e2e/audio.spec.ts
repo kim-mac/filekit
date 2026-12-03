@@ -33,12 +33,12 @@ test('plays, edits, compares, merges and exports recordings', async ({ page, isM
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await toolTab(page, 'Trim & cut').click();
-  await page.getByLabel('Start time').fill('0.000001');
-  await page.getByLabel('End time').fill('0.000002');
+  await page.getByLabel('Start time', { exact: true }).fill('0.000001');
+  await page.getByLabel('End time', { exact: true }).fill('0.000002');
   await expect(page.getByRole('button', { name: 'Keep selection' })).toBeDisabled();
-  await page.getByLabel('Start time').fill('0.25');
-  await page.getByLabel('End time').fill('1.75');
-  await page.getByLabel('Snap to zero crossings').uncheck();
+  await page.getByLabel('Start time', { exact: true }).fill('0.25');
+  await page.getByLabel('End time', { exact: true }).fill('1.75');
+  await page.getByLabel('Snap to zero crossings', { exact: true }).uncheck();
   await page.getByRole('button', { name: 'Keep selection' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.5/)).toBeAttached();
@@ -47,8 +47,8 @@ test('plays, edits, compares, merges and exports recordings', async ({ page, isM
   await expect(page.getByText(/Playback position .* of 0:02.0/)).toBeAttached();
   await page.getByRole('button', { name: 'Play original' }).click();
 
-  await page.getByLabel('Start time').fill('0.1');
-  await page.getByLabel('End time').fill('0.4');
+  await page.getByLabel('Start time', { exact: true }).fill('0.1');
+  await page.getByLabel('End time', { exact: true }).fill('0.4');
   await page.getByRole('button', { name: 'Remove selection' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.2/)).toBeAttached();
@@ -61,25 +61,25 @@ test('plays, edits, compares, merges and exports recordings', async ({ page, isM
 
   await toolTab(page, 'Fade').click();
   await page.getByLabel('Fade in (seconds)', { exact: true }).fill('0.1');
-  await page.getByLabel('Fade curve').selectOption('smooth');
+  await page.getByLabel('Fade curve', { exact: true }).selectOption('smooth');
   await page.getByRole('button', { name: 'Apply fade' }).click();
   await waitForPlayback(page);
   await expect(page.getByLabel('Fade in (seconds)', { exact: true })).toHaveValue('0.25');
   await toolTab(page, 'Volume').click();
-  await page.getByLabel('Gain (dB)').fill('30');
+  await page.getByLabel('Gain (dB)', { exact: true }).fill('30');
   await page.getByRole('button', { name: 'Apply volume' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/This edit may clip/)).toBeVisible();
   await page.getByRole('button', { name: 'Undo audio edit' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/This edit may clip/)).toBeHidden();
-  await page.getByLabel('Volume adjustment').selectOption('loudness');
-  await page.getByLabel('Loudness target').selectOption('-16');
+  await page.getByLabel('Volume adjustment', { exact: true }).selectOption('loudness');
+  await page.getByLabel('Loudness target', { exact: true }).selectOption('-16');
   await page.getByRole('button', { name: 'Apply volume' }).click();
   await waitForPlayback(page);
   await toolTab(page, 'Speed & pitch').click();
   await page.getByLabel('Speed (×)', { exact: true }).fill('1.25');
-  await expect(page.getByLabel('Keep pitch')).toBeChecked();
+  await expect(page.getByLabel('Keep pitch', { exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Apply speed & pitch' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.0/)).toBeAttached();
@@ -90,7 +90,7 @@ test('plays, edits, compares, merges and exports recordings', async ({ page, isM
   await page.getByRole('menuitem', { name: 'Move right' }).click();
   await expect(page.getByRole('list', { name: 'Added files' }).getByRole('listitem').first()).toContainText('stereo.wav');
   await toolTab(page, 'Merge').click();
-  await page.getByLabel('Crossfade (seconds)').fill('0.1');
+  await page.getByLabel('Crossfade (seconds)', { exact: true }).fill('0.1');
   await page.getByRole('button', { name: 'Merge files' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:02.9/)).toBeAttached();
@@ -100,9 +100,9 @@ test('plays, edits, compares, merges and exports recordings', async ({ page, isM
   await page.getByRole('textbox', { name: 'File name' }).fill('joined');
   await page.getByRole('button', { name: 'Save file name' }).click();
   await toolTab(page, 'Convert').click();
-  await page.getByLabel('Output format').selectOption('mp3');
+  await page.getByLabel('Output format', { exact: true }).selectOption('mp3');
   await page.getByLabel('Bitrate', { exact: true }).selectOption('128');
-  await page.getByLabel('Variable bitrate').check();
+  await page.getByLabel('Variable bitrate', { exact: true }).check();
   await page.getByLabel('Sample rate', { exact: true }).selectOption('44100');
   await page.getByLabel('Channels', { exact: true }).selectOption('1');
   await expect(page.getByText('Estimated size', { exact: false })).toBeVisible();
@@ -155,7 +155,7 @@ test('extracts the primary track with same-origin read-only network traffic', as
   }, [...await fixtureBytes('audio/video.mp4')]);
   await expect(page.getByText('The video’s primary audio track is ready to edit.')).toBeVisible();
   await waitForPlayback(page);
-  await expect(page.getByLabel('Output format').locator('option:checked')).toHaveText('WAV');
+  await expect(page.getByLabel('Output format', { exact: true }).locator('option:checked')).toHaveText('WAV');
   const file = await exportFile(page, 'Export audio');
   expect(file.name).toBe('private-audio-fixture.wav');
   expect(file.bytes.toString('ascii', 0, 4)).toBe('RIFF');
@@ -175,7 +175,7 @@ test('exports all audio containers and imports their decoded results', async ({ 
   ];
   const outputs = [];
   for (const [format, , mimeType] of formats) {
-    await page.getByLabel('Output format').selectOption(format);
+    await page.getByLabel('Output format', { exact: true }).selectOption(format);
     await page.getByRole('button', { name: 'Apply convert' }).click();
     await waitForPlayback(page);
     const output = await exportFile(page, 'Export audio');
@@ -255,7 +255,7 @@ test('measures streaming decode and encode for one hour of audio', async ({ page
   await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/hour.flac'));
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 85_000 });
   const previewMs = Date.now() - started;
-  const format = page.getByLabel('Output format');
+  const format = page.getByLabel('Output format', { exact: true });
   await format.selectOption('wav');
   await page.getByRole('button', { name: 'Apply convert' }).click();
   await expect(page.getByRole('button', { name: 'Export audio', exact: true })).toBeEnabled({ timeout: 85_000 });
