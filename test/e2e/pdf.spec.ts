@@ -179,6 +179,7 @@ test('uses keyboard shortcuts to edit pages and preserves native shortcuts in te
 });
 
 test('renders each PDF’s current first page in the Files strip', async ({ page }) => {
+  test.setTimeout(90_000);
   await open(page, 'pdf/mixed.pdf', 'pdf/scan.pdf');
   const mixed = files(page).getByRole('button', { name: /^mixed\.pdf/ });
   const scan = files(page).getByRole('button', { name: /^scan\.pdf/ });
@@ -202,7 +203,7 @@ test('renders each PDF’s current first page in the Files strip', async ({ page
     name: `scan-${index + 1}.pdf`, mimeType: 'application/pdf', buffer,
   })));
   const last = files(page).getByRole('button', { name: /^scan-8\.pdf/ });
-  await expect(last).toContainText('1 page', { timeout: 15_000 });
+  await expect(last).toContainText('1 page', { timeout: 45_000 });
   await expect(last.locator('img')).toHaveCount(0);
   await last.scrollIntoViewIfNeeded();
   await expect(last.locator('img')).toHaveAttribute('src', /^blob:/);

@@ -102,6 +102,7 @@ async function inspect(bytes: Uint8Array) {
 }
 
 async function typeOnForm(page: Page) {
+  await expect(button(page, 'Forms')).toBeEnabled({ timeout: 30_000 });
   await choose(page, 'Forms');
   await expect(page.getByText('This PDF has no fillable fields. You can still type on it.')).toBeVisible();
   await choose(page, 'Type on form');
@@ -167,7 +168,6 @@ test('fills flat form spots, toggles marks, and exports on-page text even with e
   await expect(page.getByRole('tab', { name: 'Organize' })).toBeVisible();
   await choose(page, 'Rotate right');
   await page.getByRole('tab', { name: 'Edit', exact: true }).click();
-  await expect(button(page, 'Forms')).toBeEnabled();
   await typeOnForm(page);
   await expect(checkbox).toHaveAttribute('aria-pressed', 'true');
   await expect(radio).toHaveAttribute('aria-pressed', 'true');

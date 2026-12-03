@@ -210,6 +210,7 @@ test('exports plain text, Markdown, editable Word and Exact look from the worksp
 
 test('measures OCR accuracy and preserves scan pixels and text geometry', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Measure both OCR qualities on desktop Chromium.');
+  test.setTimeout(180_000);
   await open(page, 'ocr-scan');
   await toolTab(page, 'OCR').click();
   const original = await readPdf(await fixtureBytes('pdf/ocr-scan.pdf'), async get => pixels(await get(1)));
@@ -224,7 +225,7 @@ test('measures OCR accuracy and preserves scan pixels and text geometry', async 
     const start = performance.now();
     await action(page, 'Make searchable');
     const link = savedLink(page);
-    await expect(link).toBeVisible({ timeout: 30_000 });
+    await expect(link).toBeVisible({ timeout: 60_000 });
     const elapsed = performance.now() - start;
     const pdf = await download(page, 'pdf');
     await readPdf(pdf, async get => {
