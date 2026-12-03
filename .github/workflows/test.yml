@@ -67,9 +67,19 @@ jobs:
           Acquire::https::Timeout "15";
           Acquire::Retries "2";
           Acquire::Languages "none";
+          DPkg::Lock::Timeout "20";
           APT
-          timeout --kill-after=10s 100s npx playwright install-deps chromium firefox webkit ||
-            timeout --kill-after=10s 100s npx playwright install-deps chromium firefox webkit
+          install_deps() {
+            sudo timeout --kill-after=10s 150s "$(command -v node)" node_modules/@playwright/test/cli.js \
+              install-deps chromium firefox webkit
+          }
+          if ! install_deps; then
+            sudo timeout --kill-after=10s 60s dpkg --configure -a
+            if [[ -f /etc/apt/apt-mirrors.txt ]]; then
+              sudo sed -i 's|^http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|' /etc/apt/apt-mirrors.txt
+            fi
+            install_deps
+          fi
       - if: steps.browser-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium firefox webkit
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -113,7 +123,7 @@ jobs:
       - name: Provide audio output for browser tests
         run: |
           if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
-            timeout --kill-after=10s 90s sudo apt-get install -y pulseaudio pulseaudio-utils
+            sudo timeout --kill-after=10s 90s apt-get install -y pulseaudio pulseaudio-utils
           fi
           if ! pactl info >/dev/null 2>&1; then
             pulseaudio --start --exit-idle-time=-1
