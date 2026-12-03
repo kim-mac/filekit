@@ -1,18 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-test('the static export serves the FileKit home page', async ({ page }) => {
-  const response = await page.goto('/');
-
-  expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { name: 'FileKit', level: 1 })).toBeVisible();
-});
-
 test('the static export omits the background model benchmark', async ({ page }) => {
   const response = await page.goto('/dev/bg-bench');
 
   expect(response?.status()).toBe(404);
 });
-
 
 test('the static export serves the background model license notices', async ({ page }) => {
   await page.goto('/about/licenses');
@@ -26,6 +18,8 @@ test('the static export serves the background model license notices', async ({ p
 test('static pages and same-origin assets support shared WASM memory', async ({ page, request }) => {
   for (const path of ['/', '/images/', '/about/licenses/']) {
     const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    if (path === '/') await expect(page.getByRole('heading', { name: 'FileKit', level: 1 })).toBeVisible();
     expect(response?.headers()).toMatchObject({
       'cross-origin-opener-policy': 'same-origin',
       'cross-origin-embedder-policy': 'require-corp',

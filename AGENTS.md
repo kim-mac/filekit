@@ -11,3 +11,11 @@ Follow these rules for every task in this repository.
 
 7. Follow the [UI guidelines](docs/ui-guidelines.md) for layout, controls, accessibility, and notices.
 8. Ship every new option with the shared info tip and keep its text in the category’s `option-tips.ts`. In one or two plain-language sentences, explain what the option does and when to change it or which setting to use.
+
+## Testing
+
+- Use `npm run test:quick` while iterating. It runs all unit and golden tests, then desktop Chromium tests for the committed and uncommitted changes relative to `origin/main`. Shared or unrecognized code changes run the full desktop Chromium suite. To focus explicitly, pass one or more areas, for example `npm run test:quick -- pdf audio`.
+- Run `npm run test:all` before handoff. It runs unit and golden tests plus the full Playwright browser matrix. The CI workflow stages the real background models, runs six Playwright shards, and publishes a merged report under the existing `Tests / test` check.
+- Playwright WebKit on Windows skips audible playback and the 24 MP Gaussian stress case. The Windows run still exercises audio editing, PDF previews through the canvas fallback, and full-resolution Gaussian output in the golden suite.
+- Wait for observable state in browser tests. Log performance measurements as metrics and use timeouts to bound waits for functional results.
+- On Windows, never run bare `python` or any other interactive command. Give environment checks a hard timeout, including checks such as `wsl --list`. Stop any command and its child processes after 10 minutes without output.

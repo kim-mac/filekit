@@ -1,7 +1,9 @@
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
 import type { CompressionOptions } from '../../tools/pdf/compression';
-import type { PageRef } from '../../tools/pdf/pages';
-import type { ExportRequest, IntakeResult, PdfTextOperation, PdfTextResult, PdfWorkerApi, ProcessPdf, ReportPdfProgress } from './types';
+import { imagePage, type PageRef } from '../../tools/pdf/pages';
+import type {
+  ExportRequest, IntakeResult, PdfTextOperation, PdfTextResult, PdfWorkerApi, PreviewResult, ProcessPdf, ReportPdfProgress, WorkerPreview,
+} from './types';
 
 export class PdfWorkerClient {
   private worker?: Worker;
@@ -32,13 +34,36 @@ export class PdfWorkerClient {
     }
   }
 
-  inspect(id: string, file: File, kind: 'pdf' | 'image', password: string | undefined, mobile: boolean,
+  async inspect(id: string, file: File, kind: 'pdf' | 'image', password: string | undefined, mobile: boolean,
     report: ReportPdfProgress) {
-    return this.call<IntakeResult>(worker => worker.inspect(id, file, kind, password, mobile, proxy(report)));
+    const result = await this.call<IntakeResult>(worker => worker.inspect(id, file, kind, password, mobile, proxy(report)));
+    if (result.kind === 'password' || result.canRender || !document.createElement('canvas').getContext('2d')) return result;
+    if (result.kind === 'pdf') return { ...result, canRender: true };
+    const thumbnail = await this.preview(imagePage(id), file, 160, mobile).then(value => value.blob, () => undefined);
+    return { ...result, thumbnail, canRender: true };
   }
 
-  preview(page: PageRef, source: Blob | undefined, edge: number, mobile: boolean, showStamps?: boolean) {
-    return this.call(worker => worker.preview(page, source, edge, mobile, showStamps));
+  async preview(page: PageRef, source: Blob | undefined, edge: number, mobile: boolean, showStamps?: boolean): Promise<PreviewResult> {
+    const result = await this.call<WorkerPreview>(worker => worker.preview(page, source, edge, mobile, showStamps));
+    if (!('pixels' in result)) return result;
+
+    // PDFium draws the bounded preview in the worker. Older Safari needs a
+    // regular canvas to turn those pixels into a preview URL on the page.
+    const { pixels, width, height, size, transform } = result;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('This browser could not create a PDF preview surface.');
+      context.putImageData(new ImageData(pixels, width, height), 0, 0);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create the PDF preview.')));
+      });
+      return { blob, size, transform };
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
   }
 
   size(page: PageRef, source: Blob | undefined, mobile: boolean) {

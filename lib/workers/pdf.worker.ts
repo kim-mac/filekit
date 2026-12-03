@@ -1,4 +1,4 @@
-import { expose, releaseProxy } from 'comlink';
+import { expose, releaseProxy, transfer } from 'comlink';
 import { exportPdf } from './pdf/export';
 import type { PdfWorkerApi, ReportPdfProgress } from './pdf/types';
 
@@ -29,19 +29,10 @@ expose({
   })),
   preview: (page, source, edge, mobile, showStamps) => serial(async () => {
     const render = await getRenderer();
-    if (showStamps && page.stamps?.length) {
-      const { writePdf } = await import('./pdf/write');
-      const id = crypto.randomUUID();
-      const sources = source && page.kind !== 'blank' ? { [page.source]: source } : {};
-      const bytes = await writePdf(sources, [page], undefined, false, undefined, undefined, { rasterSource: true });
-      const preview = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
-      try {
-        return await render.preview({ kind: 'pdf', id, source: id, index: 0, rotation: 0 }, preview, edge, mobile);
-      } finally {
-        await render.discard(id);
-      }
-    }
-    return render.preview(page, source, edge, mobile);
+    const result = showStamps && page.stamps?.length
+      ? await render.withSinglePagePdf(page, source, (ref, blob) => render.preview(ref, blob, edge, mobile))
+      : await render.preview(page, source, edge, mobile);
+    return 'pixels' in result ? transfer(result, [result.pixels.buffer]) : result;
   }),
   size: (page, source, mobile) => serial(async () => (await getRenderer()).size(page, source, mobile)),
   prepareImage: (blob, removeBackground) => serial(async () => (await import('./pdf/editor-image')).prepareImage(blob, removeBackground)),

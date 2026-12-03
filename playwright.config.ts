@@ -5,43 +5,33 @@ import { defineConfig, devices } from '@playwright/test';
 process.env.PLAYWRIGHT_FIREFOX_LEGACY_DOWNLOADS ??= '1';
 
 const baseURL = 'http://127.0.0.1:4173';
-const desktopChrome = devices['Desktop Chrome'];
-const performanceSpec = '**/performance.spec.ts';
+const windows = process.platform === 'win32';
 
 export default defineConfig({
   testDir: './test/e2e',
   snapshotPathTemplate: '{testDir}/../screenshots/{projectName}/{arg}{ext}',
   reporter: 'list',
   forbidOnly: Boolean(process.env.CI),
-  // Limit rendering contention while allowing independent browser workflows to overlap.
+  fullyParallel: Boolean(process.env.CI),
+  globalTimeout: process.env.CI ? 20 * 60_000 : undefined,
+  // Cold browser and WASM starts on Windows can take longer than Playwright's defaults.
+  timeout: windows ? 90_000 : 30_000,
+  expect: { timeout: windows ? 15_000 : 5_000 },
   workers: 2,
   use: {
     baseURL,
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop-chromium', testIgnore: performanceSpec, use: desktopChrome },
+    { name: 'desktop-chromium', use: devices['Desktop Chrome'] },
     { name: 'desktop-firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'android-chromium', use: { ...devices['Pixel 7'] } },
-    // Run the 300 ms Chromium timing assertion on an idle host. Use --no-deps to run this project alone.
-    {
-      name: 'desktop-chromium-timing',
-      dependencies: ['desktop-chromium', 'desktop-firefox', 'android-chromium'],
-      testMatch: performanceSpec,
-      workers: 1,
-      use: desktopChrome,
-    },
-    // WebKit renders in software on Linux. Run both profiles in exclusive phases to keep frame timings stable.
-    {
-      name: 'desktop-webkit',
-      dependencies: ['desktop-chromium-timing'],
-      workers: 1,
-      use: { ...devices['Desktop Safari'] },
-    },
-    { name: 'iphone-webkit', dependencies: ['desktop-webkit'], workers: 1, use: { ...devices['iPhone 15'] } },
+    // Software rendering makes WebKit actionability checks stall under concurrent rendering.
+    { name: 'desktop-webkit', workers: 1, use: devices['Desktop Safari'] },
+    { name: 'iphone-webkit', workers: 1, use: devices['iPhone 15'] },
   ],
   webServer: {
-    command: 'npm run build && npm run preview',
+    command: process.env.FILEKIT_E2E_PREBUILT === '1' ? 'npm run preview' : 'npm run build && npm run preview',
     env: { NO_UPDATE_CHECK: '1' },
     url: baseURL,
     timeout: 120_000,

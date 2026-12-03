@@ -102,6 +102,7 @@ async function inspect(bytes: Uint8Array) {
 }
 
 async function typeOnForm(page: Page) {
+  await expect(button(page, 'Forms')).toBeEnabled({ timeout: 30_000 });
   await choose(page, 'Forms');
   await expect(page.getByText('This PDF has no fillable fields. You can still type on it.')).toBeVisible();
   await choose(page, 'Type on form');
@@ -167,7 +168,6 @@ test('fills flat form spots, toggles marks, and exports on-page text even with e
   await expect(page.getByRole('tab', { name: 'Organize' })).toBeVisible();
   await choose(page, 'Rotate right');
   await page.getByRole('tab', { name: 'Edit', exact: true }).click();
-  await expect(button(page, 'Forms')).toBeEnabled();
   await typeOnForm(page);
   await expect(checkbox).toHaveAttribute('aria-pressed', 'true');
   await expect(radio).toHaveAttribute('aria-pressed', 'true');
@@ -211,10 +211,10 @@ test('grows new text boxes and matches the navbar and workspace edges', async ({
   await box.fill('Hi');
   const small = (await box.boundingBox())!;
   await box.fill('This entry grows with its content');
-  expect((await box.boundingBox())!.width).toBeGreaterThan(small.width * 2);
+  await expect.poll(async () => (await box.boundingBox())?.width ?? 0).toBeGreaterThan(small.width * 2);
   await box.fill('An entry wraps onto the next line when it reaches the page margin. '.repeat(5));
+  await expect.poll(async () => (await box.boundingBox())?.height ?? 0).toBeGreaterThan(small.height * 2);
   const large = (await box.boundingBox())!;
-  expect(large.height).toBeGreaterThan(small.height * 2);
   const paper = (await surface(page).boundingBox())!;
   expect(large.x + large.width).toBeLessThan(paper.x + paper.width);
   await box.press('Escape');
@@ -312,8 +312,11 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   const canvas = surface(page);
   await gesture(page, canvas, [[.28, .16]], isMobile, browserName);
   const text = page.getByRole('textbox', { name: 'PDF text entry' });
-  await text.fill('Private note');
-  await text.blur();
+  await expect(text).toBeFocused();
+  await text.pressSequentially('Private note');
+  await expect(text).toHaveValue('Private note');
+  await text.press('Escape');
+  await expect(button(page, 'Undo')).toBeEnabled({ timeout: 30_000 });
   const x = page.getByLabel('X (pt)', { exact: true });
   await expect(x).toBeVisible();
   const initial = Number(await x.inputValue());
@@ -537,7 +540,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-type-on-form-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    await page.screenshot({ path: info.outputPath(screenshot), ...capture });
     if (process.platform === 'linux') await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
   });
 
@@ -566,7 +568,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-edit-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    await page.screenshot({ path: info.outputPath(screenshot), ...capture });
     if (process.platform === 'linux') await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
   });
 }

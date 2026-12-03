@@ -10,28 +10,37 @@ async function pickAudio(page: Page, ...names: string[]) {
   await waitForPlayback(page);
 }
 
-async function waitForPlayback(page: Page) {
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 30_000 });
+async function waitForPlayback(page: Page, timeout = 30_000) {
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout });
 }
 
-async function exportFile(page: Page, action: 'Export audio' | 'Export ZIP') {
+async function exportFile(page: Page, action: 'Export audio' | 'Export ZIP', timeout = 30_000) {
   await page.getByRole('button', { name: action, exact: true }).click();
-  await expect(savedLink(page)).toBeVisible({ timeout: 30_000 });
+  await expect(savedLink(page)).toBeVisible({ timeout });
   const [download] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
   return { name: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
 }
 
-test('plays, edits, compares, merges and exports recordings', async ({ page, isMobile }) => {
-  test.setTimeout(90_000);
+test('starts and pauses audio with keyboard and pointer controls', async ({ page, browserName }) => {
+  test.skip(process.platform === 'win32' && browserName === 'webkit',
+    'Playwright WebKit on Windows cannot start audio output in the test environment.');
+  await page.goto('/audio/');
+  await pickAudio(page, 'tone.wav');
+  await page.getByRole('slider', { name: 'Waveform playhead' }).press('Space');
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  await expect(pause).toBeVisible();
+  await pause.click();
+  await waitForPlayback(page);
+});
+
+test('edits, compares, merges and exports recordings', async ({ page, isMobile }) => {
+  test.setTimeout(180_000);
   await page.goto('/audio/');
   await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
   await expect(page.getByText('Drop audio or video here')).toBeVisible();
   await pickAudio(page, 'tone.wav', 'stereo.wav');
   await expect(page.getByRole('combobox', { name: 'Output format' }).locator('option:checked')).toHaveText('Keep original format (WAV)');
 
-  await page.getByRole('slider', { name: 'Waveform playhead' }).press('Space');
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await toolTab(page, 'Trim & cut').click();
   await page.getByLabel('Start time', { exact: true }).fill('0.000001');
   await page.getByLabel('End time', { exact: true }).fill('0.000002');
@@ -126,6 +135,7 @@ test('plays, edits, compares, merges and exports recordings', async ({ page, isM
 });
 
 test('extracts the primary track with same-origin read-only network traffic', async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000);
   const disallowed: string[] = [];
   const origin = new URL(baseURL!).origin;
   const requests: string[] = [];
@@ -153,7 +163,7 @@ test('extracts the primary track with same-origin read-only network traffic', as
     files.items.add(new File([Uint8Array.from(bytes)], 'private-audio-fixture.mp4', { type: 'video/mp4' }));
     document.querySelector('main')!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: files }));
   }, [...await fixtureBytes('audio/video.mp4')]);
-  await expect(page.getByText('The video’s primary audio track is ready to edit.')).toBeVisible();
+  await expect(page.getByText('The video’s primary audio track is ready to edit.')).toBeVisible({ timeout: 30_000 });
   await waitForPlayback(page);
   await expect(page.getByLabel('Output format', { exact: true }).locator('option:checked')).toHaveText('WAV');
   const file = await exportFile(page, 'Export audio');
@@ -166,7 +176,7 @@ test('extracts the primary track with same-origin read-only network traffic', as
 });
 
 test('exports all audio containers and imports their decoded results', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   await page.goto('/audio/');
   await pickAudio(page, 'stereo.wav');
   const formats = [
@@ -211,10 +221,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await audit();
     await pickAudio(page, 'speech.mp3', 'stereo.wav');
     await waitForFonts(page);
-    await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, { fullPage: true, maxDiffPixelRatio: .018 });
-    const screenshot = await page.screenshot({ path: info.outputPath(`audio-workspace-${colorScheme}.png`),
-      fullPage: true, animations: 'disabled' });
-    await info.attach(`Audio workspace (${colorScheme})`, { body: screenshot, contentType: 'image/png' });
+    await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, {
+      fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
+    });
     await page.getByRole('button', { name: 'Details' }).click();
     await audit();
     await page.keyboard.press('Escape');
@@ -234,7 +243,8 @@ test('describes compact playback for long recordings on mobile', async ({ page, 
 
 test('measures streaming decode and encode for one hour of audio', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Desktop Chromium measurements');
-  test.setTimeout(180_000);
+  test.setTimeout(360_000);
+  const processingTimeout = 150_000;
   await page.addInitScript(() => {
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (message, options) {
@@ -253,13 +263,12 @@ test('measures streaming decode and encode for one hour of audio', async ({ page
   await page.goto('/audio/');
   const started = Date.now();
   await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/hour.flac'));
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 85_000 });
+  await waitForPlayback(page, processingTimeout);
   const previewMs = Date.now() - started;
   const format = page.getByLabel('Output format', { exact: true });
   await format.selectOption('wav');
   await page.getByRole('button', { name: 'Apply convert' }).click();
-  await expect(page.getByRole('button', { name: 'Export audio', exact: true })).toBeEnabled({ timeout: 85_000 });
-  const output = await exportFile(page, 'Export audio');
+  const output = await exportFile(page, 'Export audio', processingTimeout);
   expect(output.name).toBe('hour.wav');
   expect(output.bytes.length).toBeGreaterThanOrEqual(57_600_044);
   const raw = await page.locator('html').getAttribute('data-audio-timings');

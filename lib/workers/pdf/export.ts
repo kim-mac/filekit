@@ -72,13 +72,17 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
       let page = group[0];
       let source = page.kind === 'blank' ? undefined : sources[page.source];
       const masks = page.objects?.filter(isAppliedRedaction).map(object => object.box);
+      let temporaryId: string | undefined;
       if (page.objects?.length || page.fields || page.stamps?.length) {
         const bytes = await writer!.writePdf(sources, [page], page.kind === 'pdf' ? page.source : undefined, true, undefined, undefined,
           { flattenFields: true, rasterSource: true });
         source = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
-        page = pdfPages(`raster:${index}`, 1)[0];
+        temporaryId = crypto.randomUUID();
+        page = pdfPages(temporaryId, 1)[0];
       }
-      const result = await rasterizer.raster(page, source, raster, masks);
+      const result = await rasterizer.raster(page, source, raster, masks).finally(async () => {
+        if (temporaryId) await rasterizer.discard(temporaryId);
+      });
       blob = result.blob;
       limited ||= result.limited;
     } else if (original) {

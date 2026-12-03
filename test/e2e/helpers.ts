@@ -37,9 +37,9 @@ export async function sendFiles(page: Page, method: 'drop' | 'paste', names: str
   }, { method, payload });
 }
 
-export async function waitForImage(page: Page, name: string) {
-  await expect(page.getByRole('img', { name: `Preview of ${name}` })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Export image' })).toBeEnabled();
+export async function waitForImage(page: Page, name: string, timeout = 15_000) {
+  await expect(page.getByRole('img', { name: `Preview of ${name}` })).toBeVisible({ timeout });
+  await expect(page.getByRole('button', { name: 'Export image' })).toBeEnabled({ timeout });
 }
 
 export async function selectFormat(page: Page, label: string) {

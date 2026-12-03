@@ -30,6 +30,12 @@ export interface PreviewResult {
   transform: Matrix;
 }
 
+export type WorkerPreview = PreviewResult | (Omit<PreviewResult, 'blob'> & {
+  pixels: Uint8ClampedArray<ArrayBuffer>;
+  width: number;
+  height: number;
+});
+
 export interface PdfEditExportOptions { editableHighlights?: boolean; flattenFields?: boolean; mobile?: boolean }
 
 export type RasterOptions = { format: 'png' | 'jpeg' | 'webp'; dpi: 72 | 150 | 300 };
@@ -66,7 +72,7 @@ export type PdfTextResult = { kind: 'ocr'; result: OcrResult; download?: Blob } 
 export interface PdfWorkerApi {
   inspect(id: string, file: File, kind: 'pdf' | 'image', password: string | undefined, mobile: boolean,
     report: ReportPdfProgress): Promise<IntakeResult>;
-  preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean, showStamps?: boolean): Promise<PreviewResult>;
+  preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean, showStamps?: boolean): Promise<WorkerPreview>;
   size(ref: PageRef, blob: Blob | undefined, mobile: boolean): Promise<PageSize>;
   prepareImage(blob: Blob, removeBackground: boolean): Promise<{ image: Blob; size: PageSize }>;
   sanitizeEditorPdf(blob: Blob, pages: readonly number[]): Promise<Blob>;

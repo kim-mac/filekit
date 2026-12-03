@@ -29,6 +29,37 @@ async function download(page: Page, action: string) {
   return { name: result.suggestedFilename(), bytes: await readFile((await result.path())!) };
 }
 
+test('previews and exports PDF pages when the worker lacks OffscreenCanvas', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Simulate missing worker canvas once using Chromium request interception.');
+  let workerPatched = false;
+  await page.route('**/workers/pdf.worker.js', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `self.OffscreenCanvas = undefined;\n${await response.text()}` });
+    workerPatched = true;
+  });
+
+  await open(page, 'pdf/mixed.pdf');
+  expect(workerPatched).toBe(true);
+  const singlePage = page.getByRole('button', { name: 'Single page' });
+  await expect(singlePage).toBeEnabled();
+  await singlePage.click();
+  const preview = page.getByRole('img', { name: 'Preview of page 1' });
+  await expect(preview).toBeVisible();
+  await preview.evaluate((image: HTMLImageElement) => image.decode());
+  const before = await preview.getAttribute('src');
+  await organize(page, 'Rotate right').click();
+  await expect(preview).not.toHaveAttribute('src', before!);
+  await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth > image.naturalHeight)).toBe(true);
+
+  await page.getByRole('button', { name: 'Page grid' }).click();
+  await selectTool(page, 'PDF to images');
+  await page.getByLabel('Resolution (DPI)', { exact: true }).selectOption('72');
+  const output = await download(page, 'Export page images');
+  const image = sharp(output.bytes);
+  expect(await image.metadata()).toMatchObject({ width: 400, height: 300 });
+  expect((await image.stats()).channels[0].min).toBeLessThan(128);
+});
+
 test('organizes, previews and exports edited pages', async ({ page }) => {
   await open(page, 'pdf/mixed.pdf');
   await expect(pageButton(page, 1)).toBeVisible();
@@ -148,33 +179,44 @@ test('uses keyboard shortcuts to edit pages and preserves native shortcuts in te
 });
 
 test('renders each PDF’s current first page in the Files strip', async ({ page }) => {
+  test.setTimeout(120_000);
+  const renderTimeout = 30_000;
   await open(page, 'pdf/mixed.pdf', 'pdf/scan.pdf');
   const mixed = files(page).getByRole('button', { name: /^mixed\.pdf/ });
   const scan = files(page).getByRole('button', { name: /^scan\.pdf/ });
   for (const [tile, count] of [[mixed, '4 pages'], [scan, '1 page']] as const) {
-    await tile.scrollIntoViewIfNeeded();
-    await expect(tile).toContainText(count);
-    await expect(tile.locator('img')).toBeVisible();
-    await expect.poll(() => tile.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    await expect(tile.locator('img')).toHaveAttribute('src', /^blob:/);
+    await expect(tile).toContainText(count, { timeout: renderTimeout });
+    const cover = tile.locator('.pdf-file-thumbnail');
+    await cover.scrollIntoViewIfNeeded();
+    await expect(cover).toBeInViewport();
+    const image = cover.locator('img');
+    await expect(image).toHaveAttribute('src', /^blob:/, { timeout: renderTimeout });
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   }
   await mixed.scrollIntoViewIfNeeded();
   const first = await mixed.locator('img').getAttribute('src');
   await organize(page, 'Delete').click();
   await expect(mixed).toContainText('3 pages');
-  await expect(mixed.locator('img')).not.toHaveAttribute('src', first!);
+  await expect(mixed.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: renderTimeout });
+  await expect(mixed.locator('img')).not.toHaveAttribute('src', first!, { timeout: renderTimeout });
   await history(page, 'Undo');
   await expect(mixed).toContainText('4 pages');
 
-  const buffer = await readFile(fixturePath('pdf/scan.pdf'));
-  await page.getByLabel('PDF and image files').setInputFiles(Array.from({ length: 8 }, (_, index) => ({
-    name: `scan-${index + 1}.pdf`, mimeType: 'application/pdf', buffer,
-  })));
-  const last = files(page).getByRole('button', { name: /^scan-8\.pdf/ });
-  await expect(last).toContainText('1 page', { timeout: 15_000 });
-  await expect(last.locator('img')).toHaveCount(0);
-  await last.scrollIntoViewIfNeeded();
-  await expect(last.locator('img')).toHaveAttribute('src', /^blob:/);
+  // At this width the third file starts outside the scrolling strip.
+  await page.setViewportSize({ width: 320, height: page.viewportSize()!.height });
+  await page.getByLabel('PDF and image files').setInputFiles({
+    name: 'offscreen-scan.pdf', mimeType: 'application/pdf', buffer: await readFile(fixturePath('pdf/scan.pdf')),
+  });
+  const last = files(page).getByRole('button', { name: /^offscreen-scan\.pdf/ });
+  await expect(last).toContainText('1 page', { timeout: 45_000 });
+  const cover = last.locator('.pdf-file-thumbnail');
+  await expect(cover).toBeAttached();
+  await expect(cover).not.toBeInViewport();
+  await expect(cover.locator('img')).toHaveCount(0);
+  await cover.scrollIntoViewIfNeeded();
+  await expect(cover).toBeInViewport();
+  await expect(cover.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: renderTimeout });
 });
 
 test('drags pages with a mouse or touch and copies pages between desktop files', async ({ page, isMobile, browserName }) => {
@@ -360,7 +402,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-workspace-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    await page.screenshot({ path: info.outputPath(screenshot), ...capture });
     if (process.platform === 'linux') {
       await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .01 });
     }

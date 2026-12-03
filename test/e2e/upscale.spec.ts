@@ -25,6 +25,7 @@ async function pickGenerated(page: Page, width: number, height: number) {
 }
 
 test('upscales after a crop, replays history, and exports exact dimensions', async ({ page, context }, testInfo) => {
+  test.setTimeout(120_000);
   const desktop = testInfo.project.name === 'desktop-chromium';
   const weightsRequests: string[] = [];
   const noticeCount = desktop ? await countDownloadNotices(page) : undefined;
@@ -55,7 +56,7 @@ test('upscales after a crop, replays history, and exports exact dimensions', asy
   } finally {
     await gate?.();
   }
-  await expect(dimensions(page)).toHaveText(result, { timeout: 20_000 });
+  await expect(dimensions(page)).toHaveText(result, { timeout: 60_000 });
   await expect(page.getByText(desktop ? /Applied with Real-ESRGAN General · (WASM|WebGPU)/ : /Applied with Real-ESRGAN Anime · (WASM|WebGPU)/)).toBeVisible();
   expect(weightsRequests).toHaveLength(1);
 
@@ -68,11 +69,10 @@ test('upscales after a crop, replays history, and exports exact dimensions', asy
   expect(weightsRequests).toHaveLength(1);
   if (noticeCount) expect(await noticeCount()).toBe(1);
 
-  const tools = page.getByRole('region', { name: 'Tools' });
-  await waitForFonts(page);
-  await waitForEstimates(page);
-  await testInfo.attach('upscale-controls', { body: await tools.screenshot(), contentType: 'image/png' });
   if (['desktop-chromium', 'android-chromium'].includes(testInfo.project.name)) {
+    const tools = page.getByRole('region', { name: 'Tools' });
+    await waitForFonts(page);
+    await waitForEstimates(page);
     await expect(tools).toHaveScreenshot('upscale-controls.png', { maxDiffPixelRatio: 0.04 });
   }
 });

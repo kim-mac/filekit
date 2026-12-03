@@ -12,8 +12,6 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   await expect(page.getByRole('heading', { name: 'Video', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Video/ })).toHaveCount(0);
   await waitForFonts(page);
-  const home = await page.screenshot({ path: testInfo.outputPath('home.png'), fullPage: true, animations: 'disabled' });
-  await testInfo.attach('home', { body: home, contentType: 'image/png' });
   const usesSnapshots = ['desktop-chromium', 'android-chromium'].includes(testInfo.project.name);
   if (usesSnapshots) await expect(page).toHaveScreenshot('home.png', { fullPage: true, maxDiffPixelRatio: 0.04 });
 
@@ -58,12 +56,8 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
 
   await waitForFonts(page);
   await waitForEstimates(page);
-  const workspace = await page.screenshot({ path: testInfo.outputPath('workspace.png'), fullPage: true, animations: 'disabled' });
-  await testInfo.attach('workspace', { body: workspace, contentType: 'image/png' });
-
   if (usesSnapshots) {
-    // Mobile hosts can wrap text below the fold differently. Keep the
-    // full-page capture above and compare a fixed viewport for the baseline.
+    // Mobile hosts can wrap text below the fold differently.
     await expect(page).toHaveScreenshot(isMobile ? 'workspace-viewport.png' : 'workspace.png', {
       fullPage: !isMobile,
       maxDiffPixelRatio: 0.04,
@@ -78,8 +72,6 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   await page.evaluate(() => scrollTo(0, 0));
   await waitForFonts(page);
   await waitForEstimates(page);
-  const crop = await page.screenshot({ path: testInfo.outputPath('crop.png'), fullPage: true, animations: 'disabled' });
-  await testInfo.attach('crop', { body: crop, contentType: 'image/png' });
   if (usesSnapshots) {
     await expect(isMobile ? page.getByRole('region', { name: 'Preview' }) : page).toHaveScreenshot('crop.png', {
       fullPage: !isMobile, animations: 'disabled', maxDiffPixelRatio: 0.04,
@@ -100,7 +92,6 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
     await page.mouse.move(0, 0);
   }
   await waitForFonts(page);
-  await testInfo.attach('background-controls', { body: await removal.screenshot(), contentType: 'image/png' });
   if (usesSnapshots) await expect(removal).toHaveScreenshot('background-controls.png', { maxDiffPixelRatio: 0.04 });
 
   const lightBackground = await page.locator('body').evaluate(body => getComputedStyle(body).backgroundColor);
