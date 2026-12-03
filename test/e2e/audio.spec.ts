@@ -21,7 +21,19 @@ async function exportFile(page: Page, action: 'Export audio' | 'Export ZIP') {
   return { name: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
 }
 
-test('plays, edits, compares, merges and exports recordings', async ({ page, isMobile }) => {
+test('starts and pauses audio with keyboard and pointer controls', async ({ page, browserName }) => {
+  test.skip(process.platform === 'win32' && browserName === 'webkit',
+    'Playwright WebKit on Windows cannot start audio output in the test environment.');
+  await page.goto('/audio/');
+  await pickAudio(page, 'tone.wav');
+  await page.getByRole('slider', { name: 'Waveform playhead' }).press('Space');
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  await expect(pause).toBeVisible();
+  await pause.click();
+  await waitForPlayback(page);
+});
+
+test('edits, compares, merges and exports recordings', async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   await page.goto('/audio/');
   await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
@@ -29,9 +41,6 @@ test('plays, edits, compares, merges and exports recordings', async ({ page, isM
   await pickAudio(page, 'tone.wav', 'stereo.wav');
   await expect(page.getByRole('combobox', { name: 'Output format' }).locator('option:checked')).toHaveText('Keep original format (WAV)');
 
-  await page.getByRole('slider', { name: 'Waveform playhead' }).press('Space');
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await toolTab(page, 'Trim & cut').click();
   await page.getByLabel('Start time', { exact: true }).fill('0.000001');
   await page.getByLabel('End time', { exact: true }).fill('0.000002');
@@ -211,10 +220,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await audit();
     await pickAudio(page, 'speech.mp3', 'stereo.wav');
     await waitForFonts(page);
-    await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, { fullPage: true, maxDiffPixelRatio: .018 });
-    const screenshot = await page.screenshot({ path: info.outputPath(`audio-workspace-${colorScheme}.png`),
-      fullPage: true, animations: 'disabled' });
-    await info.attach(`Audio workspace (${colorScheme})`, { body: screenshot, contentType: 'image/png' });
+    await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, {
+      fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
+    });
     await page.getByRole('button', { name: 'Details' }).click();
     await audit();
     await page.keyboard.press('Escape');

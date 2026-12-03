@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -13,14 +14,15 @@ on:
 permissions:
   contents: read
 
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
-  test:
+  unit:
+    name: Unit and golden tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    env:
-      NEXT_TELEMETRY_DISABLED: '1'
-      ONNXRUNTIME_NODE_INSTALL: skip
-      FILEKIT_BG_E2E: '1'
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -28,18 +30,74 @@ jobs:
           node-version: '24.22.3'
           cache: npm
       - run: npm ci
-      - id: bg0-cache
+      - run: npm run test:unit
+
+  e2e:
+    name: Playwright (${{ matrix.shard }}/6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      FILEKIT_BG_E2E: '1'
+      FILEKIT_E2E_PREBUILT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - run: npm ci
+      - id: playwright
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - id: browser-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: .cache/bg0-assets/
-          key: bg0-verified-models-${{ hashFiles('scripts/bg-assets.mjs', 'vendor/bg0-browser-0.1.2.tgz') }}
-      - run: npm run bg:assets
+          path: ~/.cache/ms-playwright/
+          key: playwright-ubuntu-24.04-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - run: npx playwright install-deps chromium firefox webkit
+      - if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium firefox webkit
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        if: steps.bg0-cache.outputs.cache-hit != 'true'
+        if: matrix.shard == 1 && steps.browser-cache.outputs.cache-hit != 'true'
         with:
-          path: .cache/bg0-assets/
-          key: ${{ steps.bg0-cache.outputs.cache-primary-key }}
-      - run: npx playwright install --with-deps chromium firefox webkit
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
+      - id: model-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .cache/bg0-assets/
+            .cache/ocr/
+          key: filekit-test-models-${{ hashFiles('scripts/bg-assets.mjs', 'scripts/ocr-models.json', 'vendor/bg0-browser-0.1.2.tgz') }}
+      - id: worker-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            public/workers/
+            public/licenses/
+          key: filekit-test-workers-${{ hashFiles('package-lock.json', 'scripts/build-worker.mjs', 'scripts/bg-assets.mjs', 'scripts/ocr-*', 'lib/**', 'licenses/**', 'patches/**', 'vendor/**', 'LICENSE', 'THIRD_PARTY_NOTICES.md') }}
+      - if: steps.worker-cache.outputs.cache-hit != 'true'
+        run: npm run build:worker
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.shard == 1 && steps.worker-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            public/workers/
+            public/licenses/
+          key: ${{ steps.worker-cache.outputs.cache-primary-key }}
+      - name: Stage verified background models and WASM runtime
+        run: npm run bg:assets -- lite ios
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.shard == 1 && steps.model-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .cache/bg0-assets/
+            .cache/ocr/
+          key: ${{ steps.model-cache.outputs.cache-primary-key }}
+      - run: npx next build
       - name: Provide audio output for browser tests
         run: |
           if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
@@ -50,13 +108,58 @@ jobs:
           fi
           pactl load-module module-null-sink sink_name=filekit_ci
           pactl set-default-sink filekit_ci
-      - run: npm run test:all
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --reporter=list,blob
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-blob-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 3
+          overwrite: true
       - name: Measure desktop WASM
-        if: inputs.measure_wasm
+        if: matrix.shard == 1 && inputs.measure_wasm
         run: npx playwright test --config playwright.benchmark.config.ts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+        if: ${{ !cancelled() && matrix.shard == 1 && inputs.measure_wasm }}
         with:
-          name: playwright-results
-          path: test-results/
-          if-no-files-found: ignore
+          name: wasm-benchmark
+          path: test-results/wasm-benchmark/
+          overwrite: true
+
+  test:
+    # Preserve the existing Tests / test status context for branch protection.
+    name: test
+    needs: [unit, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: playwright-blob-*
+          path: playwright-blobs/
+          merge-multiple: true
+      - name: Merge Playwright reports
+        run: |
+          npm exec --yes --package="@playwright/test@$(node -p 'require("./package-lock.json").packages["node_modules/@playwright/test"].version')" -- playwright merge-reports --reporter=html playwright-blobs/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: error
+          overwrite: true
+      - name: Require the full suite and all six reports
+        if: ${{ always() }}
+        env:
+          UNIT_RESULT: ${{ needs.unit.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          echo "Unit and golden tests: $UNIT_RESULT, Playwright shards: $E2E_RESULT"
+          test "$UNIT_RESULT" = success
+          test "$E2E_RESULT" = success
+          test "$(find playwright-blobs -name '*.zip' | wc -l)" -eq 6

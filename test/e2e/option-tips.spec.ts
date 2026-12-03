@@ -30,7 +30,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
       await page.evaluate(() => document.fonts.ready);
       const name = `option-tip-${colorScheme}.png`;
-      await page.screenshot({ path: info.outputPath(name), animations: 'disabled' });
       if (process.platform === 'linux') await expect(page).toHaveScreenshot(name, { animations: 'disabled', maxDiffPixelRatio: .015 });
     }
 

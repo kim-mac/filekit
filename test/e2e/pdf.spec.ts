@@ -29,6 +29,37 @@ async function download(page: Page, action: string) {
   return { name: result.suggestedFilename(), bytes: await readFile((await result.path())!) };
 }
 
+test('previews and exports PDF pages when the worker lacks OffscreenCanvas', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Simulate missing worker canvas once using Chromium request interception.');
+  let workerPatched = false;
+  await page.route('**/workers/pdf.worker.js', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `self.OffscreenCanvas = undefined;\n${await response.text()}` });
+    workerPatched = true;
+  });
+
+  await open(page, 'pdf/mixed.pdf');
+  expect(workerPatched).toBe(true);
+  const singlePage = page.getByRole('button', { name: 'Single page' });
+  await expect(singlePage).toBeEnabled();
+  await singlePage.click();
+  const preview = page.getByRole('img', { name: 'Preview of page 1' });
+  await expect(preview).toBeVisible();
+  await preview.evaluate((image: HTMLImageElement) => image.decode());
+  const before = await preview.getAttribute('src');
+  await organize(page, 'Rotate right').click();
+  await expect(preview).not.toHaveAttribute('src', before!);
+  await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth > image.naturalHeight)).toBe(true);
+
+  await page.getByRole('button', { name: 'Page grid' }).click();
+  await selectTool(page, 'PDF to images');
+  await page.getByLabel('Resolution (DPI)', { exact: true }).selectOption('72');
+  const output = await download(page, 'Export page images');
+  const image = sharp(output.bytes);
+  expect(await image.metadata()).toMatchObject({ width: 400, height: 300 });
+  expect((await image.stats()).channels[0].min).toBeLessThan(128);
+});
+
 test('organizes, previews and exports edited pages', async ({ page }) => {
   await open(page, 'pdf/mixed.pdf');
   await expect(pageButton(page, 1)).toBeVisible();
@@ -360,7 +391,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-workspace-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    await page.screenshot({ path: info.outputPath(screenshot), ...capture });
     if (process.platform === 'linux') {
       await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .01 });
     }

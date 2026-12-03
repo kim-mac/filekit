@@ -63,15 +63,13 @@ function characterError(actual: string, reference: string) {
   return row[target.length] / target.length;
 }
 
-async function capture(page: Page, info: TestInfo, name: string) {
+async function auditThemes(page: Page, info: TestInfo) {
   if (!['desktop-chromium', 'android-chromium'].includes(info.project.name)) return;
   await waitForFonts(page);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: info.outputPath(`pdf-${name}-${colorScheme}.png`), fullPage: true, animations: 'disabled' });
   }
 }
 
@@ -100,7 +98,7 @@ test('offers OCR for missing pages and adds text the editor can find', async ({ 
   await action(page, 'Set up OCR');
   await expect(page.getByLabel('OCR quality', { exact: true })).toHaveValue(info.project.name.match(/android|iphone/) ? 'fast' : 'accurate');
   await page.getByLabel('OCR quality', { exact: true }).selectOption('fast');
-  await capture(page, info, 'ocr');
+  await auditThemes(page, info);
   await page.getByLabel('Remove PDF metadata', { exact: true }).check();
   await action(page, 'Make searchable');
   await expect(button(page, 'Cancel OCR')).toBeVisible();
@@ -157,7 +155,7 @@ test('downloads a second OCR language on demand and cancels without saving', asy
     await action(page, 'Make searchable');
     await expect(page.getByText(/One-time Spanish OCR language pack download/)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('progressbar', { name: 'Model download progress' })).toBeVisible();
-    await capture(page, info, 'ocr-download');
+    await auditThemes(page, info);
     await action(page, 'Cancel OCR');
   } finally {
     releaseDownload();
@@ -196,7 +194,7 @@ test('exports plain text, Markdown, editable Word and Exact look from the worksp
   expect(markdown).toMatch(/# Field Survey/);
   expect(markdown).toContain('| Site | Depth |');
   await format.selectOption('docx');
-  await capture(page, info, 'convert');
+  await auditThemes(page, info);
   await action(page, 'Export Word');
   const word = unzipSync(await download(page, 'docx'));
   const xml = new TextDecoder().decode(word['word/document.xml']);

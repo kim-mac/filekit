@@ -211,10 +211,10 @@ test('grows new text boxes and matches the navbar and workspace edges', async ({
   await box.fill('Hi');
   const small = (await box.boundingBox())!;
   await box.fill('This entry grows with its content');
-  expect((await box.boundingBox())!.width).toBeGreaterThan(small.width * 2);
+  await expect.poll(async () => (await box.boundingBox())?.width ?? 0).toBeGreaterThan(small.width * 2);
   await box.fill('An entry wraps onto the next line when it reaches the page margin. '.repeat(5));
+  await expect.poll(async () => (await box.boundingBox())?.height ?? 0).toBeGreaterThan(small.height * 2);
   const large = (await box.boundingBox())!;
-  expect(large.height).toBeGreaterThan(small.height * 2);
   const paper = (await surface(page).boundingBox())!;
   expect(large.x + large.width).toBeLessThan(paper.x + paper.width);
   await box.press('Escape');
@@ -537,7 +537,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-type-on-form-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    await page.screenshot({ path: info.outputPath(screenshot), ...capture });
     if (process.platform === 'linux') await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
   });
 
@@ -566,7 +565,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-edit-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    await page.screenshot({ path: info.outputPath(screenshot), ...capture });
     if (process.platform === 'linux') await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
   });
 }

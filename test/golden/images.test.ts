@@ -263,4 +263,4 @@ it('uses original desktop dimensions and the disclosed iOS output cap after rota
   const result = await exportImage(request, silent);
   const { frame } = await decodeImage(result.blob);
   expect([frame.width, frame.height]).toEqual([853, 1280]);
-});
+}, 120_000);

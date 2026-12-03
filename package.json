@@ -11,6 +11,7 @@
     "preview": "serve --listen tcp://127.0.0.1:4173 --no-port-switching --no-etag --config ../serve.json out",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
+    "test:quick": "node scripts/test-quick.mjs",
     "test:all": "npm run test:unit && npm run test:e2e",
     "build:worker": "node scripts/build-worker.mjs && node scripts/bg-assets.mjs --runtime-only",
     "bg:prepare": "node scripts/bg-bench/prepare.mjs",

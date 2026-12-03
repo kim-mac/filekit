@@ -7,7 +7,7 @@ import { boxBetween, pageTransform, pdfToView, type Box, type Matrix } from '../
 import { imagePage, rotationDegrees, type PageRef } from '../../tools/pdf/pages';
 import { decodeImage, encodeImage } from '../image/codecs';
 import { resizePreview } from '../image/pixels';
-import type { IntakeResult, PdfDetails, PreviewResult, RasterOptions, ReportPdfProgress } from './types';
+import type { IntakeResult, PdfDetails, RasterOptions, ReportPdfProgress, WorkerPreview } from './types';
 import type { openPdfiumRaster, PdfRasterRegion } from './pdfium-raster';
 
 const assetRoot = new URL('/workers/pdf/', self.location.origin).href;
@@ -24,7 +24,7 @@ function surface(width: number, height: number): Surface {
 
 function hasWorkerCanvas() {
   try {
-    return Boolean(surface(1, 1));
+    return typeof surface(1, 1).canvas.convertToBlob === 'function';
   } catch {
     return false;
   }
@@ -122,9 +122,8 @@ export class PdfRenderer {
     let bytes = [...this.documents.values()].reduce((sum, document) => sum + document.blob.size, 0);
     for (const [key, document] of this.documents) {
       if (key === id || (this.documents.size <= 2 && bytes <= sourceBudget)) break;
-      this.documents.delete(key);
       bytes -= document.blob.size;
-      await document.task.destroy();
+      await this.discard(key);
     }
   }
 
@@ -193,7 +192,8 @@ export class PdfRenderer {
       await this.imagePreview(id, file);
       report({ message: 'Drawing image preview', step: 3, totalSteps: 3 });
       const thumbnail = this.canRender
-        ? await this.preview(imagePage(id), file, 160, mobile).then(value => value.blob).catch(() => undefined) : undefined;
+        ? await this.preview(imagePage(id), file, 160, mobile)
+          .then(value => 'blob' in value ? value.blob : undefined, () => undefined) : undefined;
       return { kind: 'image', thumbnail, canRender: this.canRender };
     }
     let task: ReturnType<typeof load> | undefined;
@@ -240,10 +240,42 @@ export class PdfRenderer {
     return this.image;
   }
 
-  async preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean): Promise<PreviewResult> {
+  async withSinglePagePdf<T>(ref: PageRef, blob: Blob | undefined,
+    run: (page: Extract<PageRef, { kind: 'pdf' }>, source: Blob) => Promise<T>): Promise<T> {
+    const { writePdf } = await import('./write');
+    const sources = blob && ref.kind !== 'blank' ? { [ref.source]: blob } : {};
+    const bytes = await writePdf(sources, [ref], undefined, false, undefined, undefined, { rasterSource: true });
+    const source = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+    const id = crypto.randomUUID();
+    try {
+      return await run({ kind: 'pdf', id, source: id, index: 0, rotation: 0 }, source);
+    } finally {
+      await this.discard(id);
+    }
+  }
+
+  async preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean): Promise<WorkerPreview> {
     if (ref.kind === 'pdf') {
-      const pdf = await this.document(ref.source, blob!, mobile);
-      return pdfPreview(await pdf.getPage(ref.index + 1), ref.rotation, edge);
+      const page = await this.page(ref.source, blob!, ref.index, mobile);
+      if (this.canRender) return pdfPreview(page, ref.rotation, edge);
+
+      const { width, height, transform } = page.getViewport({ scale: 1, rotation: rotationDegrees(page.rotate + ref.rotation) });
+      const size = { width, height };
+      // A square 4,000 px preview fits the 16 MP mobile canvas cap.
+      const dimensions = previewDimensions(size, Math.min(edge, 4000));
+      try {
+        const frame = await this.pdfiumPixels(ref.source, blob!, ref.index, {
+          width: dimensions.width, height: dimensions.height, x: 0, y: 0,
+          pageWidth: dimensions.width, pageHeight: dimensions.height,
+        }, rotationDegrees(ref.rotation) / 90);
+        return { size, transform: transform as unknown as Matrix, pixels: frame.data, width: frame.width, height: frame.height };
+      } finally {
+        page.cleanup();
+      }
+    }
+    if (!this.canRender) {
+      const base = { ...ref, objects: undefined, fields: undefined, stamps: undefined };
+      return this.withSinglePagePdf(base, blob, (page, source) => this.preview(page, source, edge, mobile));
     }
     if (ref.kind === 'blank') {
       const size = rotatedSize(ref.size, ref.rotation);
@@ -270,7 +302,11 @@ export class PdfRenderer {
     return { width, height };
   }
 
-  async raster(ref: PageRef, blob: Blob | undefined, options: RasterOptions & { mobile: boolean; fitToLimit?: boolean }, masks: Box[] = []) {
+  async raster(ref: PageRef, blob: Blob | undefined, options: RasterOptions & { mobile: boolean; fitToLimit?: boolean },
+    masks: Box[] = []): Promise<{ limited: boolean; blob: Blob }> {
+    if (!this.canRender && ref.kind !== 'pdf') {
+      return this.withSinglePagePdf(ref, blob, (page, source) => this.raster(page, source, options, masks));
+    }
     const { mobile, dpi, format } = options;
     let frame: ImageData;
     let limited: boolean;
@@ -279,15 +315,14 @@ export class PdfRenderer {
       const page = await pdf.getPage(ref.index + 1);
       const rotation = rotationDegrees(page.rotate + ref.rotation);
       const size = page.getViewport({ scale: 1, rotation });
-      const constrained = mobile || !this.canRender;
-      const dimensions = pixelDimensions(size, dpi, constrained, constrained || masks.length > 0 || options.fitToLimit);
+      const dimensions = pixelDimensions(size, dpi, mobile, mobile || masks.length > 0 || options.fitToLimit);
       limited = dimensions.limited;
       try {
         const { width, height } = dimensions;
         frame = this.canRender ? await pdfPixels(page, dimensions, rotation)
-          : await this.pdfiumPixels(ref.source, blob!, ref.index, {
-            width, height, x: 0, y: 0, pageWidth: width, pageHeight: height,
-          }, rotationDegrees(ref.rotation) / 90);
+          : await collectPixels(dimensions, (w, h, x, y) => this.pdfiumPixels(ref.source, blob!, ref.index, {
+            width: w, height: h, x, y, pageWidth: width, pageHeight: height,
+          }, rotationDegrees(ref.rotation) / 90));
         if (masks.length) burnMasks(frame, masks, page.getViewport({ scale: dimensions.scale, rotation }).transform as unknown as Matrix);
       } finally {
         page.cleanup();
@@ -303,7 +338,7 @@ export class PdfRenderer {
       try {
         if (source) bitmap = await createImageBitmap(source.frame);
         frame = await collectPixels(dimensions, (width, height, x, y) =>
-          Promise.resolve(simplePage({ ...dimensions, tile: { width, height, x, y } }, paper, ref.rotation, bitmap, placement)));
+          Promise.resolve(readSurface(simplePage({ ...dimensions, tile: { width, height, x, y } }, paper, ref.rotation, bitmap, placement))));
       } finally {
         bitmap?.close();
       }
@@ -406,33 +441,30 @@ async function imagePreview(ref: Extract<PageRef, { kind: 'image' }>, original: 
 }
 
 function pdfPixels(page: PDFPageProxy, dimensions: Dimensions, rotation: number) {
-  return collectPixels(dimensions, (width, height, x, y) => pdfSurface(page, dimensions.scale, rotation, { width, height, x, y }));
+  return collectPixels(dimensions, (width, height, x, y) =>
+    pdfSurface(page, dimensions.scale, rotation, { width, height, x, y }).then(readSurface));
 }
 
-async function collectPixels({ width, height }: PageSize, render: (w: number, h: number, x: number, y: number) => Promise<Surface>) {
-  // PDF.js uses a canvas drawing target. Read each tile into one full-resolution pixel buffer for the WASM encoder.
-  if (width * height <= 8_000_000 && Math.max(width, height) <= 4096) {
-    const { canvas, context } = await render(width, height, 0, 0);
-    try {
-      return context.getImageData(0, 0, width, height);
-    } finally {
-      canvas.width = canvas.height = 0;
-    }
+function readSurface({ canvas, context }: Surface) {
+  try {
+    return context.getImageData(0, 0, canvas.width, canvas.height);
+  } finally {
+    canvas.width = canvas.height = 0;
   }
+}
+
+async function collectPixels({ width, height }: PageSize, render: (w: number, h: number, x: number, y: number) => Promise<ImageData>) {
+  // Read bounded tiles into one full-resolution buffer for the WASM encoder.
+  if (width * height <= 8_000_000 && Math.max(width, height) <= 4096) return render(width, height, 0, 0);
   const result = new ImageData(width, height);
   const edge = 2048;
   for (let y = 0; y < height; y += edge) {
     for (let x = 0; x < width; x += edge) {
       const w = Math.min(edge, width - x);
       const h = Math.min(edge, height - y);
-      const { canvas, context } = await render(w, h, x, y);
-      try {
-        const tile = context.getImageData(0, 0, w, h);
-        for (let row = 0; row < h; row++) {
-          result.data.set(tile.data.subarray(row * w * 4, (row + 1) * w * 4), ((y + row) * width + x) * 4);
-        }
-      } finally {
-        canvas.width = canvas.height = 0;
+      const tile = await render(w, h, x, y);
+      for (let row = 0; row < h; row++) {
+        result.data.set(tile.data.subarray(row * w * 4, (row + 1) * w * 4), ((y + row) * width + x) * 4);
       }
     }
   }

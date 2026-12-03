@@ -39,15 +39,13 @@ async function exportPdf(page: Page, name: string) {
   return readFile((await download.path())!);
 }
 
-async function capture(page: Page, info: TestInfo, name: string) {
+async function auditThemes(page: Page, info: TestInfo) {
   if (!['desktop-chromium', 'android-chromium'].includes(info.project.name)) return;
   await waitForFonts(page);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: info.outputPath(`pdf-${name}-${colorScheme}.png`), fullPage: true, animations: 'disabled' });
   }
 }
 
@@ -65,7 +63,7 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   expect(bytes.subarray(0, 1000).includes('/Linearized')).toBe(true);
   await expect(sizeResult(page)).toHaveText(/MB → .+% smaller/);
   await expect(sizeResult(page)).not.toContainText('100% smaller');
-  await capture(page, info, 'compress');
+  await auditThemes(page, info);
   await action(page, 'Undo');
   await expect(saveLink(page)).toHaveCount(0);
 });
@@ -94,7 +92,7 @@ test('Protect and Unlock use a local password and keep protected exports encrypt
   await expect(page.getByText('Password strength · Strong')).toBeVisible();
   await page.getByLabel('Allow copying', { exact: true }).uncheck();
   expect(assets.has('/workers/pdf/qpdf.wasm')).toBe(false);
-  await capture(page, info, 'protect');
+  await auditThemes(page, info);
   const protectedBytes = await exportPdf(page, 'Protect PDF');
   expect((await PDFDocument.load(protectedBytes, { ignoreEncryption: true })).isEncrypted).toBe(true);
   expect(assets.has('/workers/pdf/qpdf.wasm')).toBe(true);
@@ -110,7 +108,7 @@ test('Protect and Unlock use a local password and keep protected exports encrypt
   await action(page, 'Unlock PDF');
   await expect(page.getByRole('region', { name: 'Export' }).getByRole('alert')).toContainText('The password is incorrect.');
   await expect(page.getByLabel('PDF password', { exact: true })).toHaveValue('');
-  await capture(page, info, 'unlock');
+  await auditThemes(page, info);
   await page.getByLabel('PDF password', { exact: true }).fill(password);
   const unlocked = await exportPdf(page, 'Unlock PDF');
   const unlockedDoc = await PDFDocument.load(unlocked, { updateMetadata: false });
@@ -132,7 +130,7 @@ test('Watermark previews the current page and applies a page range', async ({ pa
   await page.getByLabel('Apply to', { exact: true }).selectOption('range');
   await page.getByLabel('Page range', { exact: true }).fill('1, 3');
   if (original) await expect(preview).not.toHaveAttribute('src', original);
-  await capture(page, info, 'watermark');
+  await auditThemes(page, info);
   await action(page, 'Apply watermark');
   const output = await exportPdf(page, 'Export PDF');
   const doc = await PDFDocument.load(output);
@@ -150,7 +148,7 @@ test('Page numbers update the preview and export with the original page count', 
   await page.getByLabel('Number format', { exact: true }).selectOption('page-total');
   await page.getByLabel('Start number', { exact: true }).fill('7');
   if (original) await expect(preview).not.toHaveAttribute('src', original);
-  await capture(page, info, 'page-numbers');
+  await auditThemes(page, info);
   await action(page, 'Apply page numbers');
   const output = await exportPdf(page, 'Export PDF');
   expect((await PDFDocument.load(output)).getPageCount()).toBe(4);
@@ -163,7 +161,7 @@ test('Metadata reads, edits and removes document details through export', async 
   await expect(page.getByLabel('Author', { exact: true })).toHaveValue('FileKit');
   await page.getByLabel('Author', { exact: true }).fill('Fixture editor');
   await page.getByLabel('Creation date', { exact: true }).fill('2026-12-01');
-  await capture(page, info, 'metadata');
+  await auditThemes(page, info);
   await action(page, 'Apply metadata');
   let output = await exportPdf(page, 'Export PDF');
   let doc = await PDFDocument.load(output, { updateMetadata: false });

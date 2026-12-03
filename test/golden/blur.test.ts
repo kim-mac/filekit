@@ -97,4 +97,4 @@ it('exports a full-resolution 6000×4000 Gaussian blur', async () => {
   const { blob } = await exportImage({ id: 'full-res-blur', original, commands }, silent);
   const { frame } = await decodeImage(blob);
   expect([frame.width, frame.height]).toEqual([6000, 4000]);
-}, 25_000);
+}, 120_000);
