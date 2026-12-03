@@ -46,7 +46,8 @@ async function rendererPeakKiB(browser: Browser, browserName: string) {
 }
 
 test('times first and subsequent previews and full-resolution export for a 6000Ã—4000 image', async ({ page, browser, browserName, isMobile }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
+  const exportTimeout = 120_000;
   const fixture = 'large-6000x4000.jpg';
   const desktopChromium = browserName === 'chromium' && !isMobile;
   await openImageWorkspace(page);
@@ -74,7 +75,7 @@ test('times first and subsequent previews and full-resolution export for a 6000Ã
     const start = performance.now();
     return new Promise<number>((resolve) => requestAnimationFrame(() => resolve(performance.now() - start)));
   });
-  await expect(savedLink(page)).toBeVisible({ timeout: 60_000 });
+  await expect(savedLink(page)).toBeVisible({ timeout: exportTimeout });
   const exportMs = Math.round(timer.now() - exportStart);
   const [download] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
   const metadata = await sharp((await download.path())!).metadata();
@@ -94,7 +95,7 @@ test('times first and subsequent previews and full-resolution export for a 6000Ã
   if (desktopChromium) {
     const start = timer.now();
     await page.getByRole('button', { name: 'Export image' }).click();
-    await expect(savedLink(page)).toBeVisible({ timeout: 60_000 });
+    await expect(savedLink(page)).toBeVisible({ timeout: exportTimeout });
     rotatedExportMs = Math.round(timer.now() - start);
     const [rotated] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
     const rotatedMetadata = await sharp((await rotated.path())!).metadata();

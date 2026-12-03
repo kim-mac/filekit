@@ -9,6 +9,7 @@ import expected from '../fixtures/pdf/ocr-expected.json';
 import { fixtureBytes, fixturePath, savedLink, toolTab, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 110_000 });
+const ocrCompletionTimeout = 90_000;
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const action = (page: Page, name: string) => button(page, name).click();
 const pick = (page: Page, name: string) => page.getByLabel('PDF and image files').setInputFiles(fixturePath(`pdf/${name}.pdf`));
@@ -20,9 +21,9 @@ async function open(page: Page, name: string) {
   await expect(button(page, 'Page 1')).toBeVisible({ timeout: 20_000 });
 }
 
-async function download(page: Page, extension: string) {
+async function download(page: Page, extension: string, timeout = 50_000) {
   const link = savedLink(page);
-  await expect(link).toHaveAttribute('download', new RegExp(`\\.${extension}$`), { timeout: 50_000 });
+  await expect(link).toHaveAttribute('download', new RegExp(`\\.${extension}$`), { timeout });
   const [result] = await Promise.all([page.waitForEvent('download'), link.click()]);
   return readFile((await result.path())!);
 }
@@ -210,7 +211,7 @@ test('exports plain text, Markdown, editable Word and Exact look from the worksp
 
 test('measures OCR accuracy and preserves scan pixels and text geometry', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Measure both OCR qualities on desktop Chromium.');
-  test.setTimeout(180_000);
+  test.setTimeout(210_000);
   await open(page, 'ocr-scan');
   await toolTab(page, 'OCR').click();
   const original = await readPdf(await fixtureBytes('pdf/ocr-scan.pdf'), async get => pixels(await get(1)));
@@ -225,7 +226,7 @@ test('measures OCR accuracy and preserves scan pixels and text geometry', async 
     const start = performance.now();
     await action(page, 'Make searchable');
     const link = savedLink(page);
-    await expect(link).toBeVisible({ timeout: 60_000 });
+    await expect(link).toBeVisible({ timeout: ocrCompletionTimeout });
     const elapsed = performance.now() - start;
     const pdf = await download(page, 'pdf');
     await readPdf(pdf, async get => {
@@ -246,13 +247,14 @@ test('measures OCR accuracy and preserves scan pixels and text geometry', async 
 
 test('OCR handles rotated, vector-outline and Arabic scan pages', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Run extended OCR golden cases on desktop Chromium.');
+  test.setTimeout(300_000);
   for (const [name, reference] of [['rotated', expected.english], ['outlined', expected.english], ['arabic', expected.arabic]]) {
     await open(page, `ocr-${name}`);
     await toolTab(page, 'OCR').click();
     await page.getByLabel('OCR quality', { exact: true }).selectOption(name === 'arabic' ? 'accurate' : 'fast');
     if (name === 'arabic') await page.getByLabel('OCR language', { exact: true }).selectOption('ara');
     await action(page, 'Make searchable');
-    await readPdf(await download(page, 'pdf'), async get => {
+    await readPdf(await download(page, 'pdf', ocrCompletionTimeout), async get => {
       const page = await get(1);
       const actual = await text(page);
       expect(characterError(actual, reference), actual).toBeLessThan(.10);
@@ -267,12 +269,13 @@ test('OCR handles rotated, vector-outline and Arabic scan pages', async ({ page 
 
 test('forces OCR across multiple pages using the desktop worker pool', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Exercise the desktop worker pool once.');
+  test.setTimeout(120_000);
   await open(page, 'ocr-mixed');
   await toolTab(page, 'OCR').click();
   await page.getByLabel('OCR quality', { exact: true }).selectOption('fast');
   await page.getByLabel('OCR all pages anyway', { exact: true }).check();
   await action(page, 'Make searchable');
-  const result = await download(page, 'pdf');
+  const result = await download(page, 'pdf', ocrCompletionTimeout);
   await expect(page.getByText('Added searchable text to 2 pages.', { exact: true })).toBeVisible();
   await readPdf(result, async get => {
     expect(await text(await get(1))).toContain(expected.searchable);

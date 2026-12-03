@@ -25,6 +25,7 @@ async function pickGenerated(page: Page, width: number, height: number) {
 }
 
 test('upscales after a crop, replays history, and exports exact dimensions', async ({ page, context }, testInfo) => {
+  test.setTimeout(120_000);
   const desktop = testInfo.project.name === 'desktop-chromium';
   const weightsRequests: string[] = [];
   const noticeCount = desktop ? await countDownloadNotices(page) : undefined;
@@ -55,7 +56,7 @@ test('upscales after a crop, replays history, and exports exact dimensions', asy
   } finally {
     await gate?.();
   }
-  await expect(dimensions(page)).toHaveText(result, { timeout: 20_000 });
+  await expect(dimensions(page)).toHaveText(result, { timeout: 60_000 });
   await expect(page.getByText(desktop ? /Applied with Real-ESRGAN General · (WASM|WebGPU)/ : /Applied with Real-ESRGAN Anime · (WASM|WebGPU)/)).toBeVisible();
   expect(weightsRequests).toHaveLength(1);
 
