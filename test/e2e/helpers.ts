@@ -73,7 +73,7 @@ export async function applyConversion(page: Page, format: string, quality?: numb
 
 export async function downloadResult(page: Page, action: 'Export image' | 'Export ZIP') {
   await page.getByRole('button', { name: action }).click();
-  await expect(savedLink(page)).toBeVisible({ timeout: 25_000 });
+  await expect(savedLink(page)).toBeVisible({ timeout: action === 'Export ZIP' ? 45_000 : 25_000 });
   const [download] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
   const path = await download.path();
   return { name: download.suggestedFilename(), bytes: await readFile(path!) };

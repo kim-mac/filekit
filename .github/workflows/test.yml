@@ -40,6 +40,16 @@ jobs:
           path: .cache/bg0-assets/
           key: ${{ steps.bg0-cache.outputs.cache-primary-key }}
       - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Provide audio output for browser tests
+        run: |
+          if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
+            sudo apt-get install -y pulseaudio pulseaudio-utils
+          fi
+          if ! pactl info >/dev/null 2>&1; then
+            pulseaudio --start --exit-idle-time=-1
+          fi
+          pactl load-module module-null-sink sink_name=filekit_ci
+          pactl set-default-sink filekit_ci
       - run: npm run test:all
       - name: Measure desktop WASM
         if: inputs.measure_wasm
