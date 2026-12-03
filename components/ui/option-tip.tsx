@@ -6,8 +6,11 @@ import { cloneElement, useEffect, useId, useRef, useState, type ComponentProps, 
 
 export type OptionTipText = readonly [label: string, explanation: string];
 
-export function OptionTip({ tip: [label, explanation] }: { tip: OptionTipText }) {
-  const id = useId();
+export function OptionTip({ tip: [label, explanation], descriptionId }: {
+  tip: OptionTipText; descriptionId?: string;
+}) {
+  const generatedId = useId();
+  const id = descriptionId ?? generatedId;
   const trigger = useRef<HTMLButtonElement>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [mode, setMode] = useState<'hover' | 'focus' | 'pinned'>();
@@ -69,10 +72,12 @@ export function OptionTip({ tip: [label, explanation] }: { tip: OptionTipText })
   </Popover.Root>;
 }
 
-export function OptionLabel({ tip, htmlFor, id }: { tip: OptionTipText; htmlFor?: string; id?: string }) {
+export function OptionLabel({ tip, htmlFor, id, descriptionId }: {
+  tip: OptionTipText; htmlFor?: string; id?: string; descriptionId?: string;
+}) {
   return <span className="option-label">
     {htmlFor ? <label htmlFor={htmlFor} id={id}>{tip[0]}</label> : <span id={id}>{tip[0]}</span>}
-    <OptionTip tip={tip} />
+    <OptionTip tip={tip} descriptionId={descriptionId} />
   </span>;
 }
 

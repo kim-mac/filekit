@@ -405,6 +405,9 @@ button, a, label { touch-action: manipulation; }
   border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums;
 }
 .color-value input { display: block; width: 28px; height: 32px; padding: 3px; cursor: pointer; }
+@media (max-width: 480px) {
+  .color-field { display: grid; justify-content: start; justify-items: start; }
+}
 .icon-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
 .icon-sizes [data-state="on"] { color: var(--accent-text); border-color: var(--accent); }
 .apply { margin-top: 12px; width: 100%; }
