@@ -57,7 +57,19 @@ jobs:
         with:
           path: ~/.cache/ms-playwright/
           key: playwright-ubuntu-24.04-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      - run: npx playwright install-deps chromium firefox webkit
+      - name: Ensure Playwright system dependencies
+        run: |
+          if npx playwright install-deps --dry-run chromium firefox webkit; then
+            exit 0
+          fi
+          sudo tee /etc/apt/apt.conf.d/99-filekit-ci >/dev/null <<'APT'
+          Acquire::http::Timeout "15";
+          Acquire::https::Timeout "15";
+          Acquire::Retries "2";
+          Acquire::Languages "none";
+          APT
+          timeout --kill-after=10s 100s npx playwright install-deps chromium firefox webkit ||
+            timeout --kill-after=10s 100s npx playwright install-deps chromium firefox webkit
       - if: steps.browser-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium firefox webkit
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -101,7 +113,7 @@ jobs:
       - name: Provide audio output for browser tests
         run: |
           if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
-            sudo apt-get install -y pulseaudio pulseaudio-utils
+            timeout --kill-after=10s 90s sudo apt-get install -y pulseaudio pulseaudio-utils
           fi
           if ! pactl info >/dev/null 2>&1; then
             pulseaudio --start --exit-idle-time=-1
