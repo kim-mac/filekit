@@ -49,6 +49,12 @@ export function resolveOutput(format: InputFormat, options: ConvertOptions): Res
   return { ...options, format: options.format === 'original' ? (format === 'heic' ? 'jpeg' : format) : options.format };
 }
 
+export function canKeepOriginal(format: InputFormat, output: ResolvedOutput, edited: boolean) {
+  return !edited && format === output.format && (
+    !outputFormats[output.format].lossy || output.quality === keepOriginalOptions.quality
+  );
+}
+
 export function outputName(input: string, format: OutputFormat, baseName?: string): string {
   const stem = (baseName && sanitizeBaseName(baseName)) || originalBaseName(input);
   return `${stem}.${outputFormats[format].extension}`;

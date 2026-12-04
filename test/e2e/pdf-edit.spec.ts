@@ -28,12 +28,19 @@ test('opens a focused editor and virtualizes a 320-page document', async ({ page
   await expect(page.getByRole('tab', { name: 'Organize' })).toBeVisible();
 });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const choose = (page: Page, name: string) => button(page, name).click();
+const choose = async (page: Page, name: string) => {
+  if (name === 'Redact' && await button(page, 'More').isVisible()) {
+    await button(page, 'More').click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+  } else await button(page, name).click();
+};
 const surface = (page: Page, number = 1) => page.locator(`[data-editor-page="${number}"]`);
 const properties = (page: Page) => page.getByRole('complementary', { name: 'Object and tool properties' });
 
 async function tool(page: Page, group: string, name: string) {
-  await choose(page, `${group} tools`);
+  const trigger = button(page, `${group} tools`);
+  if (await trigger.isVisible()) await trigger.click();
+  else await choose(page, 'More');
   await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
@@ -79,10 +86,9 @@ async function gesture(page: Page, target: Locator, points: [number, number][], 
 }
 
 async function exportPdf(page: Page) {
-  await choose(page, 'Export PDF');
-  const link = page.getByRole('link', { name: 'Save to device' });
-  await expect(link).toBeVisible({ timeout: 45_000 });
-  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 45_000 }), choose(page, 'Export PDF'),
+  ]);
   return new Uint8Array(await readFile((await download.path())!));
 }
 
@@ -194,16 +200,16 @@ test('fills flat form spots, toggles marks, and exports on-page text even with e
   expect([...violations]).toEqual([]);
 });
 
-test('grows new text boxes and matches the navbar and workspace edges', async ({ page, isMobile }) => {
+test('grows new text boxes and restores the floating navbar on exit', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop viewport widths');
   await open(page, fixturePath('pdf/flat-vector.pdf'));
   const editor = page.getByRole('region', { name: 'PDF editor' });
   for (const width of [1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const nav = (await page.locator('.site-header').boundingBox())!;
+    await expect(page.locator('.site-header')).toHaveCount(0);
     const panel = (await editor.boundingBox())!;
-    expect(Math.abs(nav.x - panel.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(nav.x + nav.width - panel.x - panel.width)).toBeLessThanOrEqual(1);
+    expect(panel.x).toBeLessThanOrEqual(8);
+    expect(panel.x + panel.width).toBeGreaterThanOrEqual(width - 8);
   }
   await choose(page, 'Text');
   await surface(page).click({ position: { x: 90, y: 76 } });
@@ -316,7 +322,11 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   await text.pressSequentially('Private note');
   await expect(text).toHaveValue('Private note');
   await text.press('Escape');
-  await expect(button(page, 'Undo')).toBeEnabled({ timeout: 30_000 });
+  if (isMobile) {
+    await choose(page, 'More');
+    await expect(page.getByRole('menuitem', { name: 'Undo', exact: true })).toBeEnabled({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
+  } else await expect(button(page, 'Undo')).toBeEnabled({ timeout: 30_000 });
   const x = page.getByLabel('X (pt)', { exact: true });
   await expect(x).toBeVisible();
   const initial = Number(await x.inputValue());
@@ -540,7 +550,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-type-on-form-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    if (process.platform === 'linux') await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
+    if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
+      await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
+    }
   });
 
   test(`PDF editor is accessible in ${colorScheme} mode`, async ({ page }, info) => {
@@ -568,6 +580,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-edit-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    if (process.platform === 'linux') await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
+    if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
+      await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
+    }
   });
 }

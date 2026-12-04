@@ -119,7 +119,6 @@
   .editor-page .workspace-sidebar { gap: 20px; }
 }
 
-.images-page .site-header .category-segments { border: 0; background: none; }
 @media (width >= 840px) {
   .images-page .preview-stage { height: clamp(270px, calc(100dvh - 560px), 620px); }
 }

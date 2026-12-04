@@ -9,8 +9,9 @@ import { SearchLayer, useSearch, useSearchState } from '@embedpdf/react/search';
 import { copySelection, SelectionClipboard, SelectionHandles, SelectionLayer, SelectionMenu, useSelection } from '@embedpdf/react/selection';
 import { Scrollbar, Stage, useStage, useStageState } from '@embedpdf/react/stage';
 import { Dialog, Popover } from 'radix-ui';
-import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, Minus, PanelLeft, Plus, Redo2, Settings2, Undo2, X } from 'lucide-react';
+import { ArrowDownToLine, ChevronLeft, ChevronRight, FileText, LayoutGrid, List, Minus, PanelLeft, Plus, Redo2, ScanLine, Settings2, Square, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { formatBytes } from '../../../lib/tools/image/size-estimate';
 import { editorPageLineage, imagePage } from '../../../lib/tools/pdf/pages';
 import { flattenEditorAnnotations } from '../../../lib/tools/pdf/embed-engine';
 import type { FormSpot } from '../../../lib/tools/pdf/form-spots';
@@ -88,18 +89,30 @@ function EditorPage({ index, place, type, typing, spots, focusPage }: {
   </div>;
 }
 
-function ThumbnailRail({ current, jump }: { current: number; jump: (index: number) => void }) {
+function ThumbnailRail({ count, current, jump }: { count: number; current: number; jump: (index: number) => void }) {
   const rail = useStage(thumbnailsToken);
+  const [view, setView] = useState<'grid' | 'list'>('grid');
+  const listPage = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!rail.isPageVisible(current)) rail.goToPage(current, { behavior: 'instant' });
-  }, [current, rail]);
+    if (view === 'grid' && !rail.isPageVisible(current)) rail.goToPage(current, { behavior: 'instant' });
+    if (view === 'list') listPage.current?.scrollIntoView({ block: 'nearest' });
+  }, [current, rail, view]);
   return <nav aria-label="Page thumbnails" className={styles.thumbnails}>
-    <Stage token={thumbnailsToken} className={styles.thumbStage}
+    <div className={styles.thumbHeader}><h2>Pages</h2>
+      <IconButton label="Thumbnail grid" icon={LayoutGrid} aria-pressed={view === 'grid'} onClick={() => setView('grid')} />
+      <IconButton label="Page list" icon={List} aria-pressed={view === 'list'} onClick={() => setView('list')} />
+    </div>
+    {view === 'grid' ? <Stage token={thumbnailsToken} className={styles.thumbStage}
       pageChrome={page => <button type="button" className={styles.thumbButton}
         aria-label={`Go to page ${page.pageIndex + 1}`} aria-current={current === page.pageIndex ? 'page' : undefined}
         onClick={() => jump(page.pageIndex)}><span>{page.pageIndex + 1}</span></button>}>
       {() => <RenderLayer thumbnail />}
-    </Stage>
+    </Stage> : <ol className={styles.thumbList}>
+      {Array.from({ length: count }, (_, index) => <li key={index}>
+        <Button ref={current === index ? listPage : undefined} variant="ghost" aria-current={current === index ? 'page' : undefined}
+          aria-label={`Go to page ${index + 1}`} onClick={() => jump(index)}>Page {index + 1}</Button>
+      </li>)}
+    </ol>}
   </nav>;
 }
 
@@ -145,6 +158,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const repaired = useRef(false);
   const needsRepair = !repaired.current && fields.some(field => field.origin === 'recovered');
   const saveUrl = useObjectUrl(output);
+  const saveLink = useRef<HTMLAnchorElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const dirty = useRef(false);
@@ -155,6 +169,10 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const alive = useRef(true);
   const insertGeneration = useRef(0);
   const typing = useEditorFormTyping(spotSource, worker, panel === 'type-on-form', current, run);
+
+  useEffect(() => {
+    if (saveUrl) saveLink.current?.click();
+  }, [saveUrl]);
 
   useEffect(() => {
     alive.current = true;
@@ -439,9 +457,21 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const allowProperties = !stamp && Boolean(selected || panel || annotation.tools.get(activeTool));
   const ready = annotationStatus !== 'loading' && formStatus !== 'loading' && !needsRepair && !repairing;
   const outputName = `${documentBaseName(entry)}.pdf`;
+  const facts = `${pages.length} ${pages.length === 1 ? 'page' : 'pages'} · ${formatBytes(source.size)}`;
+  const compactViewActions = [
+    { label: 'Fit page', icon: Square, run: () => stage.fitPage() },
+    { label: 'Fit width', icon: ScanLine, run: () => stage.fitWidth() },
+    { label: 'Zoom out', icon: Minus, run: () => stage.zoomOut() },
+    { label: 'Zoom in', icon: Plus, run: () => stage.zoomIn() },
+    { label: 'Undo', icon: Undo2, disabled: !canUndo, run: () => history.undo() },
+    { label: 'Redo', icon: Redo2, disabled: !canRedo, run: () => history.redo() },
+  ];
   return <>
     <header className={styles.header}>
-      <div className={styles.title}><h1>PDF editor</h1><span title={outputName}>{outputName}</span></div>
+      <div className={styles.title}>
+        <FileText size={22} aria-hidden /><h1>PDF Editor</h1>
+        <div><span title={outputName}>{outputName}</span><small>{facts}</small></div>
+      </div>
       <div className={styles.headerActions}>
         <Button variant="outline" onClick={() => saveDocument(true)} disabled={Boolean(busy) || !ready}>Done editing</Button>
         <Popover.Root>
@@ -449,7 +479,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
             <Button size="icon" variant="ghost" className={styles.iconButton} aria-label="Export options" title="Export options"><Settings2 aria-hidden /></Button>
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Content className={styles.menu} sideOffset={6} align="end" collisionPadding={12} aria-label="PDF export options">
+            <Popover.Content className={styles.menu} data-accent="green" sideOffset={6} align="end" collisionPadding={12} aria-label="PDF export options">
               <div className={styles.exportOptions}>
                 <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.editable} checked={editable} disabled={Boolean(busy)}
                   onChange={event => { setEditable(event.target.checked); setOutput(undefined); }} />
@@ -470,6 +500,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         <IconButton label="Previous page" icon={ChevronLeft} disabled={current <= 0} onClick={() => stage.previousPage()} />
         <output className={styles.pageNumber} aria-label="Current page">{Math.max(0, current) + 1} / {pages.length}</output>
         <IconButton label="Next page" icon={ChevronRight} disabled={current + 1 >= pages.length} onClick={() => stage.nextPage()} />
+        <div className={styles.expandedView}>
         <IconButton label="Zoom out" icon={Minus} onClick={() => stage.zoomOut()} />
         <Select aria-label="Page zoom" className={styles.zoom}
           value={zoomMode === 'fit-width' || zoomMode === 'fit-page' ? zoomMode : 'custom'}
@@ -487,9 +518,10 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         <span className={styles.divider} />
         <IconButton label="Undo" icon={Undo2} disabled={Boolean(busy) || !canUndo} onClick={() => history.undo()} />
         <IconButton label="Redo" icon={Redo2} disabled={Boolean(busy) || !canRedo} onClick={() => history.redo()} />
+        </div>
       </div>
       <EditorToolBar tool={activeTool} panel={panel} disabled={Boolean(busy) || !ready} find={find}
-        activate={activate} search={openSearch} />
+        activate={activate} search={openSearch} compactViewActions={compactViewActions} />
     </div>
     {find && <form className={styles.search} role="search" onSubmit={event => {
       event.preventDefault();
@@ -505,7 +537,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       <IconButton label="Close search" icon={X} onClick={() => { setFind(false); search.clear(); viewport.current?.focus(); }} />
     </form>}
     <div className={styles.body} data-forms-panel={panel === 'forms' && fillable > 0}>
-      {rail && <ThumbnailRail current={current} jump={index => {
+      {rail && <ThumbnailRail count={pages.length} current={current} jump={index => {
         stage.goToPage(index, { behavior: 'instant' });
         if (mobile) setRail(false);
         viewport.current?.focus();
@@ -539,7 +571,10 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       {allowProperties && <EditorProperties key={panel ?? (selected ? 'selection' : activeTool)} activeTool={activeTool} panel={panel} selected={selected} current={current}
         prepareImage={prepareImage} insert={insert} pending={pending} fields={fillable} xfa={formKind === 'xfa'} flatten={flatten}
         setFlatten={value => { setFlatten(value); setOutput(undefined); }} lock={Boolean(busy)} confirm={() => setConfirm(true)}
-        close={() => activate('pointer')} addText={addTextAtCenter} typeOnForm={() => activate('pointer', 'type-on-form')} typing={typing}
+        close={() => activate('pointer')} addText={addTextAtCenter} typeOnForm={mark => {
+          typing.setMark(mark ?? 'text');
+          activate('pointer', 'type-on-form');
+        }} typing={typing}
         run={run} update={(patch: AnnotationPatch) => run(() => annotation.selection.update(patch), 'Could not change the selected object.')} />}
     </div>
     <footer className={styles.footer}>
@@ -556,13 +591,14 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         }}>Place on current page</Button>
       </>}
       {busy && <span role="status">{busy}</span>}
-      {saveUrl && <Button asChild variant="secondary"><a href={saveUrl} download={outputName}><Check aria-hidden /> Save to device</a></Button>}
+      <span className={styles.statusFacts}>{facts}</span>
+      {saveUrl && <a hidden ref={saveLink} href={saveUrl} download={outputName} />}
     </footer>
     {status && <div className={styles.notice}><Notice variant={status.error ? 'error' : 'info'} onDismiss={() => setStatus(undefined)}>{status.text}</Notice></div>}
     <Dialog.Root open={confirm} onOpenChange={setConfirm}>
       <Dialog.Portal>
         <Dialog.Overlay className="pdf-dialog-overlay" />
-        <Dialog.Content className="pdf-dialog">
+        <Dialog.Content className="pdf-dialog" data-accent="green">
           <Dialog.Title>Apply redactions?</Dialog.Title>
           <Dialog.Description>This permanently removes content in {pending === 1 ? 'the marked area' : `all ${pending} marked areas`}, including copies of those pages in this document. You can’t undo this in the editor.</Dialog.Description>
           <div className="pdf-actions">

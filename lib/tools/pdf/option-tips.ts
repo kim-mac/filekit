@@ -1,7 +1,10 @@
 import type { OptionTipText } from '../../../components/ui/option-tip';
 
 export const pdfOptionTips = {
-  organize: {},
+  organize: {
+    thumbnailSize: ['Thumbnail size', 'Changes how large the page previews appear in the grid. Use smaller previews to see more pages at once.'],
+    zoom: ['Page zoom', 'Changes the on-screen page size. Fit page shows the whole page, and 100% shows the preview at its actual pixel size.'],
+  },
   edit: {
     stampImage: ['Stamp image', 'Places an image on the page as a movable stamp. Choose a transparent PNG for a logo or graphic without a solid background.'],
     signatureMethod: ['Signature method', 'Chooses how to make a signature. Draw with a finger or mouse, type your name for a quick signature, or choose an image of a signature you already have.'],
@@ -9,7 +12,8 @@ export const pdfOptionTips = {
     signatureFont: ['Script font', 'Changes the handwriting style of a typed signature. Pick the one that makes your name easy to read.'],
     signatureImage: ['Signature image', 'Uses a picture of your signature and removes light paper from the background. Choose a clear, tightly cropped photo or scan for the best result.'],
     formFont: ['Font', 'Changes the typeface for text you place over a form. Choose one that matches the form’s existing labels.'],
-    formEntry: ['Form entry type', 'Chooses what to place on a flat form. Use Text for answers, Checkmark or X for boxes, and Date to insert today’s date.'],
+    formEntry: ['Form entry type', 'Chooses what to place on a flat form. Use Text for answers, Checkmark or X for boxes, Dot for circles, and Date to insert today’s date.'],
+    formQuickActions: ['Quick actions', 'Starts placing text, a mark, or today’s date on the page. Pick an action, then click or tap where it belongs.'],
     fill: ['Fill', 'Colors the inside of a shape. Choose no fill if the content underneath should stay visible.'],
     textColor: ['Text color', 'Changes the color of the letters. Use a color that’s easy to read against the page.'],
     color: ['Color', 'Changes the color of the mark or outline. Use a contrasting color to make the edit easy to find.'],

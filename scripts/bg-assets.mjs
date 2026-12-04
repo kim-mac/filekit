@@ -31,6 +31,7 @@ await copy('licenses/inter/Inter-OFL.txt', join(publicRoot, 'licenses/Inter-OFL.
 await copy('licenses/shadcn/MIT.txt', join(publicRoot, 'licenses/shadcn-MIT.txt'));
 await copy('licenses/magick-wasm/LICENSE', join(publicRoot, 'licenses/Magick-WASM-Apache-2.0.txt'));
 await copy('licenses/magick-wasm/NOTICE', join(publicRoot, 'licenses/Magick-WASM-NOTICE.txt'));
+await copy(require.resolve('@jsquash/oxipng/LICENSE'), join(publicRoot, 'licenses/jSquash-Oxipng-Apache-2.0.txt'));
 await copy('THIRD_PARTY_NOTICES.md', join(publicRoot, 'licenses/THIRD_PARTY_NOTICES.md'));
 await copy('LICENSE', join(publicRoot, 'licenses/FileKit-MIT.txt'));
 

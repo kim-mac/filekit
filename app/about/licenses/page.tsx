@@ -41,6 +41,7 @@ export default function LicensesPage() {
           <li><a href="/licenses/shadcn-MIT.txt">shadcn/ui · MIT</a></li>
           <li><a href="/licenses/Magick-WASM-Apache-2.0.txt">ImageMagick WASM · Apache-2.0</a></li>
           <li><a href="/licenses/Magick-WASM-NOTICE.txt">ImageMagick bundled library notices</a></li>
+          <li><a href="/licenses/jSquash-Oxipng-Apache-2.0.txt">jSquash Oxipng · Apache-2.0</a></li>
         </ul>
         <h2>PDF tools</h2>
         <ul>

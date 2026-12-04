@@ -91,3 +91,10 @@ export async function encodeImage(frame: ImageData, options: ResolvedOutput): Pr
   }
   return new Blob([bytes], { type: outputFormats[format].mime });
 }
+
+export async function encodeOptimizedPng(frame: ImageData): Promise<Blob> {
+  const { default: init, optimise_raw } = await import('@jsquash/oxipng/codec/pkg/squoosh_oxipng.js');
+  await init();
+  const bytes = optimise_raw(frame.data, frame.width, frame.height, 1, false, false);
+  return new Blob([bytes.buffer as ArrayBuffer], { type: outputFormats.png.mime });
+}

@@ -29,7 +29,7 @@ export function ImageDetails({ info, compact = false }: { info: ImageInfo; compa
           <dl>
             {data.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
-          {details?.hasLocation && <p className="section-note">Contains location data — removed on export.</p>}
+          {details?.hasLocation && <p className="section-note">Contains location data. Original file downloads keep it.</p>}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

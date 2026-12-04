@@ -1,17 +1,22 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Download, type Page, type TestInfo } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument } from 'pdf-lib';
 import expected from '../fixtures/pdf/ocr-expected.json';
-import { fixtureBytes, fixturePath, savedLink, toolTab, waitForFonts } from './helpers';
+import { fixtureBytes, fixturePath, toolTab, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 110_000 });
 const ocrCompletionTimeout = 90_000;
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const action = (page: Page, name: string) => button(page, name).click();
+const action = async (page: Page, name: string) => {
+  if (name === 'Search' && await button(page, 'More').isVisible()) {
+    await button(page, 'More').click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+  } else await button(page, name).click();
+};
 const pick = (page: Page, name: string) => page.getByLabel('PDF and image files').setInputFiles(fixturePath(`pdf/${name}.pdf`));
 
 async function open(page: Page, name: string) {
@@ -21,11 +26,14 @@ async function open(page: Page, name: string) {
   await expect(button(page, 'Page 1')).toBeVisible({ timeout: 20_000 });
 }
 
-async function download(page: Page, extension: string, timeout = 50_000) {
-  const link = savedLink(page);
-  await expect(link).toHaveAttribute('download', new RegExp(`\\.${extension}$`), { timeout });
-  const [result] = await Promise.all([page.waitForEvent('download'), link.click()]);
+async function downloadedBytes(result: Download, extension: string) {
+  expect(result.suggestedFilename()).toMatch(new RegExp(`\\.${extension}$`));
   return readFile((await result.path())!);
+}
+
+async function download(page: Page, actionName: string, extension: string, timeout = 50_000) {
+  const [result] = await Promise.all([page.waitForEvent('download', { timeout }), action(page, actionName)]);
+  return downloadedBytes(result, extension);
 }
 
 async function readPdf<T>(bytes: Uint8Array, run: (getPage: (number: number) => Promise<PDFPageProxy>) => Promise<T>) {
@@ -101,10 +109,11 @@ test('offers OCR for missing pages and adds text the editor can find', async ({ 
   await page.getByLabel('OCR quality', { exact: true }).selectOption('fast');
   await auditThemes(page, info);
   await page.getByLabel('Remove PDF metadata', { exact: true }).check();
+  const pdfDownload = page.waitForEvent('download', { timeout: ocrCompletionTimeout });
   await action(page, 'Make searchable');
   await expect(button(page, 'Cancel OCR')).toBeVisible();
   await expect(page.getByText('Page 2 of 2 — recognizing text', { exact: true })).toBeVisible({ timeout: 35_000 });
-  const pdf = await download(page, 'pdf');
+  const pdf = await downloadedBytes(await pdfDownload, 'pdf');
   expect((await PDFDocument.load(pdf, { updateMetadata: false })).getTitle()).toBeUndefined();
   await expect(page.getByText(/Skipped 1 page with existing text/)).toBeVisible();
   await readPdf(pdf, async get => {
@@ -132,8 +141,7 @@ test('offers OCR for missing pages and adds text the editor can find', async ({ 
   }
   await action(page, 'Done editing');
   await toolTab(page, 'Convert').click();
-  await action(page, 'Export text');
-  expect((await download(page, 'txt')).toString()).toMatch(/Already searchable text stays in place\.\s+Riverside Field Notes/);
+  expect((await download(page, 'Export text', 'txt')).toString()).toMatch(/Already searchable text stays in place\.\s+Riverside Field Notes/);
 });
 
 test('downloads a second OCR language on demand and cancels without saving', async ({ page, context }, info) => {
@@ -162,12 +170,11 @@ test('downloads a second OCR language on demand and cancels without saving', asy
     releaseDownload();
   }
   await expect(page.getByText('OCR canceled.', { exact: true })).toBeVisible();
-  await expect(savedLink(page)).toHaveCount(0);
+  await expect(page.getByLabel('PDF size result')).toHaveCount(0);
   const languageRequest = page.waitForRequest('**/spa.traineddata');
-  await action(page, 'Make searchable');
   const [request, downloaded] = await Promise.all([
     languageRequest,
-    download(page, 'pdf'),
+    download(page, 'Make searchable', 'pdf'),
   ]);
   expect(request.method()).toBe('GET');
   const pdf = await readPdf(downloaded, async get => text(await get(1)));
@@ -186,24 +193,20 @@ test('downloads a second OCR language on demand and cancels without saving', asy
 test('exports plain text, Markdown, editable Word and Exact look from the workspace', async ({ page }, info) => {
   await open(page, 'convert-structured');
   await toolTab(page, 'Convert').click();
-  await action(page, 'Export text');
-  expect((await download(page, 'txt')).toString()).toMatch(/Field Survey[\s\S]+End of survey\.\n\f\nAppendix/);
+  expect((await download(page, 'Export text', 'txt')).toString()).toMatch(/Field Survey[\s\S]+End of survey\.\n\f\nAppendix/);
   const format = page.getByLabel('Output format', { exact: true });
   await format.selectOption('md');
-  await action(page, 'Export Markdown');
-  const markdown = (await download(page, 'md')).toString();
+  const markdown = (await download(page, 'Export Markdown', 'md')).toString();
   expect(markdown).toMatch(/# Field Survey/);
   expect(markdown).toContain('| Site | Depth |');
   await format.selectOption('docx');
   await auditThemes(page, info);
-  await action(page, 'Export Word');
-  const word = unzipSync(await download(page, 'docx'));
+  const word = unzipSync(await download(page, 'Export Word', 'docx'));
   const xml = new TextDecoder().decode(word['word/document.xml']);
   for (const element of ['w:pStyle', 'w:tbl', 'w:numPr', 'w:drawing', 'w:b', 'w:i']) expect(xml).toContain(`<${element}`);
   await page.getByLabel('Word layout', { exact: true }).selectOption('exact');
   await page.getByLabel('Include text below each page image', { exact: true }).check();
-  await action(page, 'Export Word');
-  const exact = unzipSync(await download(page, 'docx'));
+  const exact = unzipSync(await download(page, 'Export Word', 'docx'));
   const exactXml = new TextDecoder().decode(exact['word/document.xml']);
   expect((exactXml.match(/<w:drawing>/g) ?? []).length).toBe(2);
   expect(exactXml).toContain('Field Survey');
@@ -224,11 +227,8 @@ test('measures OCR accuracy and preserves scan pixels and text geometry', async 
       await page.getByLabel('OCR quality', { exact: true }).selectOption('fast');
     }
     const start = performance.now();
-    await action(page, 'Make searchable');
-    const link = savedLink(page);
-    await expect(link).toBeVisible({ timeout: ocrCompletionTimeout });
+    const pdf = await download(page, 'Make searchable', 'pdf', ocrCompletionTimeout);
     const elapsed = performance.now() - start;
-    const pdf = await download(page, 'pdf');
     await readPdf(pdf, async get => {
       const first = await get(1);
       const actual = await text(first);
@@ -253,8 +253,7 @@ test('OCR handles rotated, vector-outline and Arabic scan pages', async ({ page 
     await toolTab(page, 'OCR').click();
     await page.getByLabel('OCR quality', { exact: true }).selectOption(name === 'arabic' ? 'accurate' : 'fast');
     if (name === 'arabic') await page.getByLabel('OCR language', { exact: true }).selectOption('ara');
-    await action(page, 'Make searchable');
-    await readPdf(await download(page, 'pdf', ocrCompletionTimeout), async get => {
+    await readPdf(await download(page, 'Make searchable', 'pdf', ocrCompletionTimeout), async get => {
       const page = await get(1);
       const actual = await text(page);
       expect(characterError(actual, reference), actual).toBeLessThan(.10);
@@ -274,8 +273,7 @@ test('forces OCR across multiple pages using the desktop worker pool', async ({ 
   await toolTab(page, 'OCR').click();
   await page.getByLabel('OCR quality', { exact: true }).selectOption('fast');
   await page.getByLabel('OCR all pages anyway', { exact: true }).check();
-  await action(page, 'Make searchable');
-  const result = await download(page, 'pdf', ocrCompletionTimeout);
+  const result = await download(page, 'Make searchable', 'pdf', ocrCompletionTimeout);
   await expect(page.getByText('Added searchable text to 2 pages.', { exact: true })).toBeVisible();
   await readPdf(result, async get => {
     expect(await text(await get(1))).toContain(expected.searchable);

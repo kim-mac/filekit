@@ -1,0 +1,128 @@
+.pdf-workspace .workspace-grid {
+  grid-template-areas: 'tools' 'preview' 'sheet-trigger' 'context' 'files';
+  gap: 16px;
+}
+
+.pdf-workspace .pdf-tools { grid-area: tools; align-self: start; overflow: hidden; }
+.pdf-workspace .pdf-preview { grid-area: preview; align-self: start; }
+.pdf-workspace .file-panel { grid-area: files; }
+.pdf-workspace .pdf-context { grid-area: context; }
+.pdf-workspace .workspace-card[data-slot="card"] { padding: 16px; }
+.pdf-workspace .workspace-title { padding-inline: 0; }
+.pdf-workspace .pdf-tools .panel-heading { min-height: 44px; }
+.pdf-tools .tool-bar[data-slot="tabs-list"] {
+  display: flex; width: max-content; min-width: 100%; height: auto; align-items: stretch; justify-content: flex-start;
+}
+.pdf-tool-list { min-width: 0; overflow: auto; }
+.pdf-tools .tool-group { display: flex; align-items: center; gap: 4px; }
+.pdf-tools .tool-group + .tool-group { margin-inline-start: 8px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.pdf-tools .tool-group > span { padding-inline: 8px; color: var(--muted); font-size: var(--text-helper); font-weight: 650; }
+.pdf-tools .tool-bar [role="tab"] { flex: none; justify-content: flex-start; min-height: 44px; height: auto; color: var(--ink); }
+.pdf-tools .tool-bar [role="tab"][aria-selected="true"] {
+  color: var(--accent); background: var(--accent-subtle); border-color: var(--accent);
+}
+.pdf-rail-toggle[data-slot="button"] { display: none; }
+
+.pdf-document-title { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.pdf-document-heading { flex-wrap: wrap; }
+.pdf-document-heading > .workspace-preview-toolbar:empty { display: none; }
+.pdf-document-title > div { min-width: 0; }
+.pdf-document-title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-document-icon {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 10px;
+  color: var(--accent); background: var(--accent-subtle);
+}
+.pdf-preview .preview-footer { flex-wrap: wrap; min-height: 44px; }
+.pdf-preview .preview-facts { flex-wrap: wrap; }
+.pdf-preview .preview-controls { width: 100%; }
+.pdf-preview .preview-controls > div:empty { display: none; }
+.pdf-local {
+  display: inline-flex; align-items: center; gap: 5px; color: var(--accent); border-radius: 6px;
+  background: var(--accent-subtle); padding: 4px 6px;
+}
+.pdf-preview .pdf-single { height: clamp(320px, 55svh, 680px); }
+.pdf-zoom-field { display: flex; flex-direction: row-reverse; align-items: center; }
+.pdf-zoom-field .option-label label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.pdf-zoom-field select { min-height: 44px; }
+.pdf-page-navigation { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.pdf-thumbnail-size { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.pdf-thumbnail-size .option-label { font-size: var(--text-helper); }
+.pdf-thumbnail-size [data-slot="slider"] { width: 84px; min-height: 44px; }
+.pdf-grid-hint { border-bottom: 1px solid var(--line); padding-block-end: 8px; }
+.pdf-page-checkbox { position: absolute; top: 0; inset-inline-start: 0; display: grid; place-items: center; width: 44px; height: 44px; }
+.pdf-page-checkbox input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.pdf-cell { user-select: none; }
+.pdf-cell .pdf-page-toolbar { display: block; inset: 0; }
+.pdf-page-toolbar .pdf-drag-page { position: absolute; top: 0; inset-inline-end: 0; width: 44px; }
+.pdf-page-toolbar .pdf-quick-action { position: absolute; bottom: 0; inset-inline-start: 0; width: 44px; }
+.pdf-page-toolbar .pdf-quick-action:last-child { inset-inline: auto 0; }
+.pdf-workspace .pdf-thumbnail { position: relative; }
+.pdf-workspace .pdf-thumbnail img {
+  position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); max-height: none;
+  box-shadow: none; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .18));
+}
+.pdf-marquee {
+  position: absolute; z-index: 2; pointer-events: none; border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.pdf-context {
+  position: relative; display: flex; flex-direction: column; gap: 16px; min-width: 0;
+  padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+}
+.pdf-context .tool-panel[data-slot="tabs"] { display: block; min-width: 0; }
+.pdf-context .tool-panel[data-orientation] [data-slot="tabs-content"] { border: 0; padding: 0; }
+.pdf-context .tool-description { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.pdf-context .tool-description h3 { display: flex; align-items: center; gap: 8px; }
+.pdf-context .tool-description h3 svg { color: var(--accent); width: 20px; height: 20px; }
+.pdf-context .tool-description p { margin: 4px 0 0; }
+.pdf-context .pdf-organize-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pdf-context .pdf-organize-actions button { white-space: normal; }
+.pdf-context .pdf-organize-actions button:last-child { grid-column: 1 / -1; }
+.pdf-context .pdf-delete-action[data-slot="button"] { color: var(--error); }
+.pdf-context .export-panel[data-slot="card"] {
+  padding: 16px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; margin-block-start: auto;
+}
+.pdf-context .export-content > button { min-height: 44px; }
+.pdf-context .export-content > [data-variant="default"] { width: 100%; }
+.pdf-context :is(input[type="checkbox"], .pdf-checkbox input) { accent-color: var(--accent); }
+.pdf-sheet-trigger { grid-area: sheet-trigger; }
+.pdf-sheet-trigger button, .pdf-sheet-close[data-slot="button"] { min-height: 44px; }
+.pdf-sheet-close[data-slot="button"] { position: absolute; top: 12px; right: 12px; width: 44px; }
+
+@media (width < 840px) {
+  .pdf-context[data-sheet-open="true"] {
+    position: fixed; z-index: 40; inset: auto 0 0; max-height: min(72dvh, 640px); overflow: auto;
+    padding-block-end: max(16px, env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgb(0 0 0 / .24);
+  }
+  .pdf-context[data-sheet-open="true"] .tool-description { padding-inline-end: 44px; }
+}
+
+@media (width >= 840px) {
+  .pdf-workspace .workspace-grid {
+    grid-template-columns: 176px minmax(0, 1fr) minmax(284px, 25%);
+    grid-template-areas: 'tools preview context' 'files files files';
+    align-items: stretch;
+  }
+  .pdf-tools .tool-bar[data-slot="tabs-list"], .pdf-tools .tool-group { flex-direction: column; align-items: stretch; width: 100%; }
+  .pdf-tools .tool-bar [role="tab"] { width: 100%; padding-inline: 8px; white-space: normal; text-align: start; }
+  .pdf-tools .tool-group + .tool-group {
+    margin: 4px 0 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--line);
+  }
+  .pdf-tools .tool-group > span { min-height: 20px; }
+  .pdf-sheet-trigger, .pdf-sheet-close[data-slot="button"] { display: none; }
+}
+
+@media (width >= 840px) and (pointer: fine) {
+  .pdf-tools .tool-bar [role="tab"] { min-height: 36px; }
+}
+
+@media (840px <= width <= 1280px) {
+  .pdf-workspace[data-rail-expanded="false"] .workspace-grid { grid-template-columns: 64px minmax(0, 1fr) minmax(284px, 25%); }
+  .pdf-workspace[data-rail-expanded="false"] .pdf-tools[data-slot="card"] { padding: 8px; gap: 4px; }
+  .pdf-workspace[data-rail-expanded="false"] .pdf-tools h2,
+  .pdf-workspace[data-rail-expanded="false"] .pdf-tools .tool-group > span,
+  .pdf-workspace[data-rail-expanded="false"] .pdf-tools [role="tab"] > span { display: none; }
+  .pdf-workspace[data-rail-expanded="false"] .pdf-tools [role="tab"] { justify-content: center; }
+  .pdf-rail-toggle[data-slot="button"] { display: inline-flex; width: 44px; height: 44px; }
+}

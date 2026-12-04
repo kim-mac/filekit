@@ -4,14 +4,14 @@ import type { EditCommand } from '../../core/contracts';
 import { sameBackground, type BackgroundOptions } from '../../tools/image/background-options';
 import { compositeBackground } from './background';
 import { imageTools } from '../../tools/image';
-import { defaultConvertOptions, keepOriginalOptions, outputFormats, outputName, resolveOutput, type ImageState } from '../../tools/image/formats';
+import { canKeepOriginal, defaultConvertOptions, keepOriginalOptions, outputFormats, outputName, resolveOutput, type ImageState, type ResolvedOutput } from '../../tools/image/formats';
 import { fitWithinEdge, fullGeometry, geometrySize, sameGeometry, scaleGeometry, type ImageGeometry, type Size } from '../../tools/image/geometry';
 import { parseUpscale, type UpscaleQuality } from '../../tools/image/upscale-options';
 import { upscaleCacheBudget } from '../upscale/cache-budget';
 import models from '../upscale/models.json';
 import { mapSource, projectMatte, sourceMapping, type SourceMapping } from '../upscale/matte';
 import { applyRegionBlur } from './blur';
-import { decodeImage, encodeImage } from './codecs';
+import { decodeImage, encodeImage, encodeOptimizedPng } from './codecs';
 import { hasTransparency, previewMaxEdge, renderGeometry, resizePreview, resizeRaster } from './pixels';
 import type {
   ComparisonRequest, FileFailure, ImageExport, ImageExportRequest, ImageProgress, ImageRequest, ImageStage,
@@ -353,7 +353,9 @@ async function renderCheckpointPreview(request: PreviewRequest, program: RasterP
   };
 }
 
-async function prepareExport(request: ImageExportRequest, report: ReportStage) {
+async function prepareExport(request: ImageExportRequest, report: ReportStage): Promise<
+  { output: ResolvedOutput } & ({ frame: ImageData; original?: never } | { original: File; frame?: never })
+> {
   const program = rasterProgram(request.commands);
   if (program) {
     const raster = await renderCheckpoint(request, program, report);
@@ -370,6 +372,9 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage) {
   }, request.commands);
   const { geometry, output: conversion, backgroundEdit, blurEdits } = state;
   const output = exportOutput(format, conversion, request);
+  if (!request.format && canKeepOriginal(format, output, request.commands.some(command => command.toolId !== 'convert'))) {
+    return { output, original: request.original };
+  }
   // The AVIF wrapper reads the entire backing buffer, so crops need a dense raster.
   const mode = output.format === 'avif' ? 'orient' : 'compact';
   report('Applying edits');
@@ -382,10 +387,13 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage) {
 }
 
 async function encodeRequest(request: ImageExportRequest, report: ReportStage): Promise<ImageExport> {
-  const { frame, output } = await prepareExport(request, report);
+  const prepared = await prepareExport(request, report);
+  const { output } = prepared;
   report('Encoding');
   try {
-    return { blob: await encodeImage(frame, output), name: outputName(request.original.name, output.format, request.baseName) };
+    const blob = prepared.original ? prepared.original.slice(0, prepared.original.size, outputFormats[output.format].mime)
+      : output.format === 'png' ? await encodeOptimizedPng(prepared.frame) : await encodeImage(prepared.frame, output);
+    return { blob, name: outputName(request.original.name, output.format, request.baseName) };
   } catch (error) {
     if (isMemoryError(error)) throw new Error(memoryRecovery);
     throw new Error('This image could not be encoded. Try a different output format and export again.', { cause: error });

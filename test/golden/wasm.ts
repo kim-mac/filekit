@@ -31,6 +31,8 @@ export async function initializeWasm() {
     })),
     import('@jsquash/png/decode.js').then(async ({ init }) => init(await readWasm('@jsquash/png/codec/pkg/squoosh_png_bg.wasm'))),
     import('@jsquash/png/encode.js').then(async ({ init }) => init(await readWasm('@jsquash/png/codec/pkg/squoosh_png_bg.wasm'))),
+    import('@jsquash/oxipng/codec/pkg/squoosh_oxipng.js').then(async ({ default: init }) =>
+      init(await readWasm('@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm'))),
     import('@jsquash/webp/decode.js').then(async ({ init }) => init({
       wasmBinary: await readWasm('@jsquash/webp/codec/dec/webp_dec.wasm'),
     })),

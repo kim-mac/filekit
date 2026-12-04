@@ -46,7 +46,8 @@ export function PdfDetails({ entry, count, page, bytes, getSize }: {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild><Button type="button" variant="outline" size="sm"><Info aria-hidden /> Details</Button></Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="image-details" aria-label="PDF document details" align="start" sideOffset={8} collisionPadding={12}>
+        <Popover.Content className="image-details" data-accent="green" aria-label="PDF document details"
+          align="start" sideOffset={8} collisionPadding={12}>
           <dl>{data.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         </Popover.Content>
       </Popover.Portal>

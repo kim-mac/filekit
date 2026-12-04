@@ -1,18 +1,23 @@
 import { Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { pageRenderKey, type PageRef } from '../../../lib/tools/pdf/pages';
 import type { DraftStamp } from '../../../lib/tools/pdf/stamps';
 import type { PreviewResult } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
+import { Select } from '../../ui/select';
+import { OptionField } from '../../ui/option-tip';
+import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import { useObjectUrl } from '../use-object-url';
 import { usePreviewView } from '../use-preview-view';
 
-export function SinglePage({ page, number, render, draft }: {
+export function SinglePage({ page, number, render, draft, controls }: {
   page: PageRef;
   number: number;
   render: (page: PageRef, edge: number, showStamps?: boolean) => Promise<PreviewResult>;
   draft?: DraftStamp;
+  controls: HTMLElement | null;
 }) {
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const [preview, setPreview] = useState<{ key: string; value?: PreviewResult }>();
@@ -51,12 +56,20 @@ export function SinglePage({ page, number, render, draft }: {
       {!current && <p className="section-note" role="status">Rendering page {number}…</p>}
       {current && !value && <Notice variant="error">This page preview is unavailable. Try another page or export the PDF.</Notice>}
     </div>
-    {url && <div className="zoom-controls" role="group" aria-label="Preview zoom">
+    {url && controls && createPortal(<div className="zoom-controls" role="group" aria-label="Preview zoom">
       <Button type="button" size="icon" variant="ghost" aria-label="Zoom out" title="Zoom out" onClick={() => viewport.zoom(.8)}><Minus aria-hidden /></Button>
-      <output aria-label="Zoom percentage">{viewport.percent}%</output>
+      <OptionField tip={pdfOptionTips.organize.zoom} className="pdf-zoom-field">
+        <Select value={viewport.atFit ? 'fit' : viewport.atActualSize ? '100' : 'custom'}
+          onChange={event => {
+            if (event.target.value === 'fit') viewport.reset();
+            else if (event.target.value === '100') viewport.actual();
+          }}>
+          <option value="fit">Fit page</option>
+          <option value="100">100%</option>
+          {!viewport.atFit && !viewport.atActualSize && <option value="custom">{viewport.percent}%</option>}
+        </Select>
+      </OptionField>
       <Button type="button" size="icon" variant="ghost" aria-label="Zoom in" title="Zoom in" onClick={() => viewport.zoom(1.25)}><Plus aria-hidden /></Button>
-      <Button type="button" size="sm" variant="outline" aria-pressed={viewport.atFit} onClick={viewport.reset}>Fit</Button>
-      <Button type="button" size="sm" variant="outline" aria-pressed={viewport.atActualSize} onClick={viewport.actual}>100%</Button>
-    </div>}
+    </div>, controls)}
   </>;
 }

@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { isMobileDevice } from '../../lib/core/device';
 import { processingMessage } from '../../lib/core/processing-error';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
@@ -7,6 +8,7 @@ import { Button } from '../ui/button';
 import { JobProgress } from '../ui/job-progress';
 import { Notice } from '../ui/notice';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 const desktopTools = '(min-width: 840px) and (not (any-pointer: coarse))';
 
@@ -21,7 +23,7 @@ function useVerticalTools(query: string) {
 
 export function ToolPanel<State, Context>({
   registry, session, onBusyChange, onToolChange, selectedTool, disabled, allowedTools, emptyMessage = 'Add an image to start',
-  verticalLayout = desktopTools,
+  verticalLayout = desktopTools, navigation,
 }: {
   registry: CategoryRegistry<State, Context>;
   session?: {
@@ -37,6 +39,11 @@ export function ToolPanel<State, Context>({
   allowedTools?: readonly string[];
   emptyMessage?: string;
   verticalLayout?: string;
+  navigation?: {
+    container: HTMLElement | null;
+    groups: readonly { label: string; ids: readonly string[] }[];
+    label: string;
+  };
 }) {
   const revision = session?.revision;
   const vertical = useVerticalTools(verticalLayout);
@@ -94,20 +101,30 @@ export function ToolPanel<State, Context>({
     }
   }
 
+  const trigger = ({ id, name, icon: Icon }: typeof tool) => {
+    const button = <TabsTrigger key={id} value={id} aria-label={navigation ? name : undefined}
+      disabled={!session || disabled || busy || Boolean(allowedTools && !allowedTools.includes(id))}>
+      <Icon aria-hidden /> {navigation ? <span>{name}</span> : name}
+    </TabsTrigger>;
+    return navigation ? <Tooltip key={id}>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent side={vertical ? 'right' : 'bottom'}>{name}</TooltipContent>
+    </Tooltip> : button;
+  };
+  const list = <TabsList className="tool-bar" aria-label={navigation?.label ?? 'Available tools'}
+    {...(!vertical && (!session || disabled || busy) ? { tabIndex: 0 } : {})}>
+    {navigation ? navigation.groups.map(({ label, ids }) => <div className="tool-group" role="presentation" key={label}>
+      <span aria-hidden>{label}</span>{ids.map(id => trigger(registry.get(id)))}
+    </div>) : tools.map(trigger)}
+  </TabsList>;
+
   return (
     <Tabs className="tool-panel" value={activeId} activationMode="manual" orientation={vertical ? 'vertical' : 'horizontal'}
       onValueChange={id => { setActiveId(id); setStatus(undefined); onToolChange?.(id); }}>
-      <TabsList className="tool-bar" aria-label="Available tools"
-        {...(!vertical && (!session || disabled || busy) ? { tabIndex: 0 } : {})}>
-        {tools.map(({ id, name, icon: Icon }) => (
-          <TabsTrigger key={id} value={id} disabled={!session || disabled || busy || Boolean(allowedTools && !allowedTools.includes(id))}>
-            <Icon aria-hidden /> {name}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      {navigation ? navigation.container && createPortal(list, navigation.container) : list}
       <TabsContent value={activeId}>
-        {session && tool.description && <div className="tool-description">
-          <h3>{tool.name}</h3><p>{tool.description}</p>
+        {(navigation || session && tool.description) && <div className="tool-description">
+          <h3>{navigation && <tool.icon aria-hidden />}{tool.name}</h3>{tool.description && <p>{tool.description}</p>}
         </div>}
         {!session ? <p className="section-note">{emptyMessage}</p> : <form onSubmit={(event) => {
           event.preventDefault();
@@ -127,7 +144,7 @@ export function ToolPanel<State, Context>({
             <div className="tool-feedback"><Notice announce={false}>This may take a minute on this device.</Notice></div>
           )}
           {tool.actionLabel !== false && (
-            <Button className="apply" type="submit" aria-disabled={applyDisabled}>{tool.actionLabel ?? `Apply ${tool.name.toLowerCase()}`}</Button>
+            <Button className="apply" variant={navigation ? 'outline' : 'default'} type="submit" aria-disabled={applyDisabled}>{tool.actionLabel ?? `Apply ${tool.name.toLowerCase()}`}</Button>
           )}
           {progress && (
             <div className="tool-feedback option-fields">

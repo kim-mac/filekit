@@ -1,6 +1,29 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
-import { downloadResult, expectContrast, fileRow, imageFileAction, openImageWorkspace, pick, selectFormat, toolTab, waitForEstimates, waitForFonts, waitForImage } from './helpers';
+import { downloadResult, expectContrast, fileRow, fixtureBytes, imageFileAction, openImageWorkspace, pick, selectFormat, sha256, toolTab, waitForEstimates, waitForFonts, waitForImage } from './helpers';
+
+test('keeps unchanged PNG bytes and measures the optimized edited output', async ({ page }) => {
+  const original = await fixtureBytes('transparent.png');
+  await openImageWorkspace(page);
+  await pick(page, 'transparent.png');
+  await waitForImage(page, 'transparent.png');
+  const estimate = page.locator('.image-export-settings .output-estimate strong');
+  await expect(estimate).toHaveText(`${original.length} B`);
+  const untouched = await downloadResult(page, 'Export image');
+  expect(sha256(untouched.bytes)).toBe(sha256(original));
+
+  await toolTab(page, 'Crop').click();
+  await page.getByRole('button', { name: 'Rotate right', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply crop' }).click();
+  await expect(page.locator('.preview-dimensions')).toHaveText('64 × 96 px');
+  await expect(estimate).toHaveText(/^\d+ B$/);
+  const measured = await estimate.textContent();
+  const edited = await downloadResult(page, 'Export image');
+  expect(sha256(edited.bytes)).not.toBe(sha256(original));
+  expect(edited.bytes.length).toBeLessThan(original.length * 1.5);
+  expect(measured).toBe(`${edited.bytes.length} B`);
+  expect(await sharp(edited.bytes).metadata()).toMatchObject({ width: 64, height: 96, hasAlpha: true });
+});
 
 test('resizes with locked and independent dimensions, presets, and history', async ({ page }, info) => {
   test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Desktop and touch resize controls');

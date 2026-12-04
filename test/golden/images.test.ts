@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defaultConvertOptions, outputFormats, type OutputFormat } from '../../lib/tools/image/formats';
@@ -28,6 +29,15 @@ function near(actual: number[], expected: number[], tolerance: number) {
 }
 
 beforeAll(initializeWasm, 30_000);
+
+it('keeps the original PNG bytes when the format and image are unchanged', async () => {
+  const original = await fixture('oriented.png');
+  const hash = async (blob: Blob) => createHash('sha256').update(new Uint8Array(await blob.arrayBuffer())).digest('hex');
+  for (const commands of [[], [convert('png')]]) {
+    const result = await exportImage({ id: 'original-png', original, commands }, silent);
+    expect(await hash(result.blob)).toBe(await hash(original));
+  }
+});
 
 describe('WASM input goldens', () => {
   it.each([
@@ -170,7 +180,7 @@ describe('WASM export goldens', () => {
     await renderPreview({ ...second, cache: false }, progress);
     await exportImage(first, progress);
     await renderPreview({ ...first, maxEdge: 70, commands: [convert('avif')] }, progress);
-    expect(stages.splice(0)).toEqual(['Decoding', 'Rendering preview', 'Decoding', 'Applying edits', 'Encoding', 'Rendering preview']);
+    expect(stages.splice(0)).toEqual(['Decoding', 'Rendering preview', 'Decoding', 'Encoding', 'Rendering preview']);
 
     await renderPreview(second, progress);
     await renderPreview(first, progress);
@@ -193,7 +203,7 @@ describe('WASM export goldens', () => {
     expect(Object.keys(entries)).toEqual(['transparent.png', 'transparent (2).png']);
     expect(detectFormat(new Uint8Array(entries['transparent.png']).buffer)).toBe('png');
     expect(entries['transparent.png']).toEqual(entries['transparent (2).png']);
-    expect(stages).toEqual(['first Decoding', 'first Applying edits', 'first Encoding', 'first Packaging', 'bad Decoding', 'second Decoding', 'second Applying edits', 'second Encoding', 'second Packaging']);
+    expect(stages).toEqual(['first Decoding', 'first Encoding', 'first Packaging', 'bad Decoding', 'second Decoding', 'second Encoding', 'second Packaging']);
   });
 });
 

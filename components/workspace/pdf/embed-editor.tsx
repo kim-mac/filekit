@@ -104,14 +104,14 @@ export function FocusedPdfEditor(props: EditorProps) {
   const loading = <div className={styles.loading} role="status">Opening PDFium and document pages…</div>;
   const failed = <div className={styles.loading}><Notice variant="error">Could not open this PDF for editing. Try reopening it from the workspace.</Notice></div>;
   const back = <Button variant="outline" onClick={() => props.onDone(initial.initialPage)}>Done editing</Button>;
-  return <main className={`page-container ${styles.editorMain}`}>
+  return <main className={styles.editorMain} data-accent="green">
     <section aria-label="PDF editor" className={styles.editor}>
       <TooltipProvider delayDuration={350}>
         {!blob && <>
           <header className={styles.header}><h1>PDF editor</h1>{back}</header>
           {failure ? failed : <div className={styles.loading}><JobProgress label="Editor progress" update={progress} /></div>}
         </>}
-        {blob && <Viewer engine={createPdfEditorEngine} plugins={plugins} accent="#216795"
+        {blob && <Viewer engine={createPdfEditorEngine} plugins={plugins} accent="var(--accent)"
           fetch={() => Promise.reject(new Error('Open PDFs from this device.'))}
           initialDocuments={[{
             name: documentBaseName(initial.entry),

@@ -22,10 +22,10 @@ async function open(page: Page, ...names: string[]) {
 }
 
 async function download(page: Page, action: string) {
-  await page.getByRole('button', { name: action, exact: true }).click();
-  const link = page.getByRole('link', { name: 'Save to device' });
-  await expect(link).toBeVisible({ timeout: 25_000 });
-  const [result] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  const [result] = await Promise.all([
+    page.waitForEvent('download', { timeout: 25_000 }),
+    page.getByRole('button', { name: action, exact: true }).click(),
+  ]);
   return { name: result.suggestedFilename(), bytes: await readFile((await result.path())!) };
 }
 
@@ -198,6 +198,7 @@ test('renders each PDF’s current first page in the Files strip', async ({ page
   const first = await mixed.locator('img').getAttribute('src');
   await organize(page, 'Delete').click();
   await expect(mixed).toContainText('3 pages');
+  await mixed.scrollIntoViewIfNeeded();
   await expect(mixed.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: renderTimeout });
   await expect(mixed.locator('img')).not.toHaveAttribute('src', first!, { timeout: renderTimeout });
   await history(page, 'Undo');
@@ -402,7 +403,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const screenshot = `pdf-workspace-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    if (process.platform === 'linux') {
+    if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
       await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .01 });
     }
   });

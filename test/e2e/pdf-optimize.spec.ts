@@ -8,7 +8,6 @@ test.describe.configure({ timeout: 90_000 });
 const select = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const sizeResult = (page: Page) => page.getByLabel('PDF size result');
-const saveLink = (page: Page) => page.getByRole('link', { name: 'Save to device' });
 
 async function open(page: Page, file: string) {
   await page.goto('/pdf/');
@@ -31,11 +30,9 @@ async function exportPdf(page: Page, name: string) {
     });
     observer.observe(document.body, { childList: true, subtree: true });
   });
-  await action(page, name);
-  await expect(saveLink(page)).toBeVisible({ timeout: 25_000 });
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 25_000 }), action(page, name)]);
   await expect(page.locator('body')).toHaveAttribute('data-pdf-export-progress', 'shown');
   await expect(sizeResult(page)).toHaveText(/\d.+ → \d/);
-  const [download] = await Promise.all([page.waitForEvent('download'), saveLink(page).click()]);
   return readFile((await download.path())!);
 }
 
@@ -65,7 +62,7 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   await expect(sizeResult(page)).not.toContainText('100% smaller');
   await auditThemes(page, info);
   await action(page, 'Undo');
-  await expect(saveLink(page)).toHaveCount(0);
+  await expect(sizeResult(page)).toHaveCount(0);
 });
 
 test('Protect and Unlock use a local password and keep protected exports encrypted', async ({ page, context, baseURL }, info) => {

@@ -103,6 +103,7 @@ function WatermarkPanel({ value, context, onChange }: {
 
 export const watermarkTool: PdfTool<WatermarkOptions> = {
   id: 'watermark', name: 'Watermark', category: 'pdf', icon: StampIcon, defaultOptions: defaultWatermark,
+  description: 'Place a text or image watermark on PDF pages.',
   parseOptions: parseWatermark, getApplyError: validateWatermark, OptionsPanel: WatermarkPanel,
   async apply(state, options) {
     return { ...state, result: { kind: 'edit', operation: watermarkStamps(state.pages, options), message: 'Applied watermark.' } };
@@ -111,6 +112,7 @@ export const watermarkTool: PdfTool<WatermarkOptions> = {
 
 export const numberTool: PdfTool<NumberingOptions> = {
   id: 'page-numbers', name: 'Page numbers', category: 'pdf', icon: Hash, defaultOptions: defaultNumbering,
+  description: 'Add page numbers to the current document.',
   parseOptions: parseNumbering,
   getApplyError: (options, { pages }) => options.skipFirst && pages.length < 2 ? 'There are no pages left to number.' : undefined,
   OptionsPanel({ value, context, onChange }) {

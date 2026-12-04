@@ -1,10 +1,10 @@
 import {
-  ArrowUpRight, Ban, Check, ChevronDown, Circle, Hand, Highlighter, ImagePlus, Minus, MousePointer2,
+  ArrowUpRight, Ban, Check, ChevronDown, Circle, Ellipsis, Hand, Highlighter, ImagePlus, Minus, MousePointer2,
   PenLine, Search, Signature, Square, Stamp, Strikethrough, TextCursorInput, Type, Underline, X,
   type LucideIcon,
 } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { useState, type ComponentProps } from 'react';
+import { useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { Button } from '../../ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import styles from './embed-editor.module.css';
@@ -44,26 +44,30 @@ const inserts: Choice[] = [
   { id: 'pointer', panel: 'check', label: 'Checkmark stamp', icon: Check }, { id: 'pointer', panel: 'cross', label: 'X stamp', icon: X },
   { id: 'pointer', panel: 'date', label: 'Date stamp', icon: Stamp },
 ];
+const compactQuery = '(max-width: 839px), (pointer: coarse)';
+function subscribeToCompactView(update: () => void) {
+  const query = window.matchMedia(compactQuery);
+  query.addEventListener('change', update);
+  return () => query.removeEventListener('change', update);
+}
 
-function ToolGroup({ label, choices, tool, panel, disabled, activate, className = '' }: {
+function ToolGroup({ label, choices, tool, panel, disabled, activate }: {
   label: string; choices: Choice[]; tool: string; panel?: Panel; disabled: boolean;
-  activate: (id: string, panel?: Panel) => void; className?: string;
+  activate: (id: string, panel?: Panel) => void;
 }) {
   const [last, setLast] = useState(choices[0]);
   const selected = choices.find(choice => choice.panel ? choice.panel === panel : choice.id === tool && !panel);
-  const MobileIcon = selected?.icon ?? last.icon;
-  return <div className={`${styles.toolGroup} ${className}`} data-active={Boolean(selected)}>
+  return <div className={styles.toolGroup} data-active={Boolean(selected)}>
     <IconButton label={label} showLabel icon={last.icon} className={styles.groupPrimary} aria-description={`${last.label}, last used`}
       disabled={disabled} aria-pressed={Boolean(selected)} onClick={() => activate(last.id, last.panel)} />
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <Button type="button" variant="ghost" size="sm" className={styles.toolMenu} aria-label={`${label} tools`} disabled={disabled}>
-          <ChevronDown className={styles.menuChevron} aria-hidden />
-          <MobileIcon className={styles.menuToolIcon} aria-hidden />
+          <ChevronDown aria-hidden />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className={styles.menu} sideOffset={6} align="start" collisionPadding={8}>
+        <DropdownMenu.Content className={styles.menu} data-accent="green" sideOffset={6} align="start" collisionPadding={8}>
           {choices.map(choice => <DropdownMenu.Item key={choice.label} className={styles.menuItem}
             onSelect={() => { setLast(choice); activate(choice.id, choice.panel); }}>
             <choice.icon size={16} aria-hidden /><span>{choice.label}</span>
@@ -75,31 +79,68 @@ function ToolGroup({ label, choices, tool, panel, disabled, activate, className 
   </div>;
 }
 
-export function EditorToolBar({ tool, panel, disabled, find, activate, search }: {
+export function EditorToolBar({ tool, panel, disabled, find, activate, search, compactViewActions }: {
   tool: string; panel?: Panel; disabled: boolean; find: boolean;
   activate: (id: string, panel?: Panel) => void;
   search: () => void;
+  compactViewActions: readonly { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }[];
 }) {
   const shared = { tool, panel, disabled, activate };
+  const compact = useSyncExternalStore(subscribeToCompactView, () => window.matchMedia(compactQuery).matches, () => false);
   return <div className={styles.tools} role="group" aria-label="PDF editing tools">
     <div className={styles.desktopPointer}>
-      <IconButton label="Select" showLabel icon={MousePointer2} aria-keyshortcuts="V" disabled={disabled}
-        aria-pressed={tool === 'pointer' && !panel} onClick={() => activate('pointer')} />
       <IconButton label="Pan" showLabel icon={Hand} aria-keyshortcuts="H" disabled={disabled}
         aria-pressed={tool === 'pan'} onClick={() => activate('pan')} />
+      <IconButton label="Select" showLabel icon={MousePointer2} aria-keyshortcuts="V" disabled={disabled}
+        aria-pressed={tool === 'pointer' && !panel} onClick={() => activate('pointer')} />
     </div>
-    <ToolGroup label="Select / Pan" choices={navigation} className={styles.mobilePointer} {...shared} />
     <span className={styles.divider} />
     <IconButton label="Text" showLabel icon={Type} aria-keyshortcuts="T" disabled={disabled}
       aria-pressed={tool === 'free-text'} onClick={() => activate('free-text')} />
     <ToolGroup label="Annotate" choices={annotate} {...shared} />
     <ToolGroup label="Shapes" choices={shapes} {...shared} />
     <ToolGroup label="Insert" choices={inserts} {...shared} />
-    <IconButton label="Redact" showLabel icon={Ban} disabled={disabled}
+    <IconButton label="Redact" showLabel icon={Ban} disabled={disabled} className={styles.overflowTool}
       aria-pressed={tool === 'redact' || panel === 'redact'} onClick={() => activate('redact', 'redact')} />
     <IconButton label="Forms" showLabel icon={TextCursorInput} disabled={disabled}
       aria-pressed={panel === 'forms' || panel === 'type-on-form'} onClick={() => activate('pointer', 'forms')} />
-    <IconButton label="Search" showLabel icon={Search} aria-keyshortcuts="Control+F Meta+F" disabled={disabled}
+    <IconButton label="Search" showLabel icon={Search} aria-keyshortcuts="Control+F Meta+F" disabled={disabled} className={styles.overflowTool}
       aria-expanded={find} onClick={search} />
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button type="button" size="sm" variant="ghost" aria-label="More" title="More editing tools"
+          className={`${styles.iconButton} ${styles.moreTools}`} disabled={disabled} data-active={tool === 'redact' || find}
+          data-compact-active={!find && panel !== 'forms' && panel !== 'type-on-form' && (Boolean(panel) || !['pointer', 'free-text'].includes(tool))}>
+          <Ellipsis aria-hidden />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className={styles.menu} data-accent="green" sideOffset={6} align="end" collisionPadding={8}>
+          {compact && <DropdownMenu.Group className={styles.compactMenuGroup}>
+            <DropdownMenu.Label className={styles.menuLabel}>Page view</DropdownMenu.Label>
+            {compactViewActions.map(({ label, icon: Icon, disabled, run }) =>
+              <DropdownMenu.Item key={label} className={styles.menuItem} disabled={disabled} onSelect={run}>
+                <Icon size={16} aria-hidden /> {label}
+              </DropdownMenu.Item>)}
+          </DropdownMenu.Group>}
+          {compact && ([
+            ['Navigation', navigation], ['Annotate', annotate], ['Shapes', shapes], ['Insert', inserts],
+          ] as const).map(([label, values]) => <DropdownMenu.Group key={label} className={styles.compactMenuGroup}>
+            <DropdownMenu.Label className={styles.menuLabel}>{label}</DropdownMenu.Label>
+            {values.map(choice => <DropdownMenu.Item key={choice.label} className={styles.menuItem}
+              onSelect={() => activate(choice.id, choice.panel)}>
+              <choice.icon size={16} aria-hidden /> {choice.label}
+              {(choice.panel ? panel === choice.panel : !panel && tool === choice.id) && <Check size={14} aria-hidden />}
+            </DropdownMenu.Item>)}
+          </DropdownMenu.Group>)}
+          <DropdownMenu.Item className={styles.menuItem} onSelect={() => activate('redact', 'redact')}>
+            <Ban size={16} aria-hidden /> Redact
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={styles.menuItem} onSelect={() => requestAnimationFrame(search)}>
+            <Search size={16} aria-hidden /> Search
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   </div>;
 }

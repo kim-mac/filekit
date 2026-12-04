@@ -9,7 +9,7 @@ const areas = {
     'background', 'blur', 'clipboard', 'crop', 'file-management', 'image-redesign', 'layout', 'performance',
     'preview-view', 'privacy', 'responsive-ui', 'upscale', 'workspace', 'workspace-ui',
   ],
-  pdf: ['pdf', 'pdf-edit', 'pdf-ocr-convert', 'pdf-optimize'],
+  pdf: ['pdf', 'pdf-edit', 'pdf-layout', 'pdf-ocr-convert', 'pdf-optimize'],
 };
 const sharedSpecs = ['accessible-ui', 'navbar', 'option-tips', 'smoke'];
 

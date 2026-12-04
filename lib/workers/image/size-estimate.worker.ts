@@ -1,7 +1,7 @@
 import { expose } from 'comlink';
 import { editGeometry, fullGeometry } from '../../tools/image/geometry';
 import { extrapolateBytes, type EstimateRequest } from '../../tools/image/size-estimate';
-import { decodeImage, encodeImage } from './codecs';
+import { decodeImage, encodeImage, encodeOptimizedPng } from './codecs';
 import { renderGeometry, resizePreview } from './pixels';
 
 type SampleRequest = EstimateRequest & { sampleId: number };
@@ -19,7 +19,7 @@ async function estimate({ preview, output, size, crop, sampleId }: SampleRequest
   const sample = resizePreview(cropped, 384);
   // JPG may flatten in place. Keep the decoded preview available for other formats.
   const input = sample === frame ? new ImageData(frame.data.slice(), frame.width, frame.height) : sample;
-  const { size: bytes } = await encodeImage(input, output);
+  const { size: bytes } = await (output.format === 'png' ? encodeOptimizedPng(input) : encodeImage(input, output));
   return output.format === 'ico' ? bytes : extrapolateBytes(bytes, sample, size);
 }
 
