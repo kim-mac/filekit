@@ -153,8 +153,11 @@ export async function encodeVideo(
               (message, fraction) => progress(`Adjusting target size · ${message}`, fraction), memory);
             if (Math.abs(adjusted.blob.size - desired) < Math.abs(rendered.blob.size - desired)) rendered = adjusted;
           }
-          if (Math.abs(rendered.blob.size / desired - 1) > 0.1) notes.push(
-            'The encoder could not reach the requested file size with these settings. Try a different resolution or codec.');
+          if (rendered.blob.size > desired * 1.1) {
+            notes.push('The encoder could not stay below the target size. Try a lower resolution or another codec.');
+          } else if (rendered.blob.size < desired * 0.9) {
+            notes.push('The encoder produced a smaller file than requested. Try another codec to get closer to the target size.');
+          }
         }
       }
       if (state.segments.some(segment => segment.speed < 0.5 || segment.speed > 2)) {

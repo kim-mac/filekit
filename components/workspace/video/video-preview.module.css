@@ -136,6 +136,7 @@
 
 @media (width < 840px), (any-pointer: coarse) {
   .group button[data-size='icon-sm'] { min-width: 44px; }
+  .volume { min-width: 148px; }
 }
 
 @media (width < 480px) {

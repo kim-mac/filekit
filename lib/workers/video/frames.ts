@@ -2,6 +2,7 @@ import { VideoSampleSink, type InputVideoTrack, type VideoSample } from 'mediabu
 import { fadeAt, segmentEnd, videoDuration, type VideoSegment, type VideoState } from '../../video/model';
 import type { VideoImageReader } from './image-exports';
 import { openVideo } from './input';
+import { readFramePixels } from './pixels';
 
 export type Dimensions = { width: number; height: number };
 export type TrackFor = (segment: VideoSegment) => Promise<InputVideoTrack>;
@@ -96,7 +97,7 @@ export function nativeFrameFits(sample: VideoSample, segment: VideoSegment, dime
     sample.displayWidth === dimensions.width && sample.displayHeight === dimensions.height;
 }
 
-function bilinear(buffer: Uint8Array, offset: number, row: number, channel: number, dx: number, dy: number) {
+function bilinear(buffer: Uint8ClampedArray, offset: number, row: number, channel: number, dx: number, dy: number) {
   const top = buffer[offset + channel] * (1 - dx) + buffer[offset + channel + 4] * dx;
   const bottom = buffer[offset + channel + row] * (1 - dx) + buffer[offset + channel + row + 4] * dx;
   return top * (1 - dy) + bottom * dy;
@@ -104,21 +105,18 @@ function bilinear(buffer: Uint8Array, offset: number, row: number, channel: numb
 
 export async function framePixels(sample: VideoSample, segment: VideoSegment, size: Dimensions, memory: FrameMemory): Promise<ImageData> {
   const { width, height } = size;
-  const { width: rawWidth, height: rawHeight } = sample.visibleRect;
+  const { left: rawLeft, top: rawTop, width: rawWidth, height: rawHeight } = sample.visibleRect;
   const row = rawWidth * 4;
-  const buffer = new Uint8Array(row * rawHeight);
   const frame = sample.toVideoFrame();
+  let buffer: Uint8ClampedArray<ArrayBuffer>;
   try {
-    await frame.copyTo(buffer, { format: 'RGBA', rect: sample.visibleRect, layout: [{ offset: 0, stride: row }] });
-  } catch (error) {
-    if (frame.format === 'RGBA') await frame.copyTo(buffer, { rect: sample.visibleRect, layout: [{ offset: 0, stride: row }] });
-    else throw new Error('This device cannot read the decoded frame pixels. Try another browser or export without a crop or resize.', { cause: error });
+    buffer = await readFramePixels(frame, { x: rawLeft, y: rawTop, width: rawWidth, height: rawHeight }, memory);
   } finally {
     frame.close();
   }
   if (nativeFrameFits(sample, segment, size)) {
     memory(buffer.byteLength);
-    return new ImageData(new Uint8ClampedArray(buffer.buffer), width, height);
+    return new ImageData(buffer, width, height);
   }
   const output = new ImageData(width, height);
   memory(buffer.byteLength + output.data.byteLength);

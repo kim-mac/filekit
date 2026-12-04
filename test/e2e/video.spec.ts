@@ -391,6 +391,7 @@ test('fast trims at a keyframe and preserves compressed video', async ({ page })
   await videoOption(page, 'Trim method').selectOption('fast');
   await selectSeconds(page, 0, 2);
   await videoAction(page, 'Apply trim').click();
+  await expect(undo(page)).toBeEnabled();
   const output = await download(page);
   const result = await inspect(output.bytes);
   expect(result).toMatchObject({ width: 320, height: 180, codec: 'avc', audio: 'aac' });
@@ -436,7 +437,7 @@ test('keeps a range, compares and replays history, then removes multiple cuts', 
   expect(Math.abs((await inspect(removed.bytes)).duration - 4)).toBeLessThan(1 / 12);
 });
 
-test('exports crop, rotation, compression, speed and muted audio from the original', async ({ page }) => {
+test('exports crop, rotation, compression, speed and muted audio from the original', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await openVideo(page, 'bars.webm');
   test.skip(!await canRenderVideo(page), 'This browser cannot decode and encode VP9 through WebCodecs.');
@@ -461,7 +462,14 @@ test('exports crop, rotation, compression, speed and muted audio from the origin
   const metadata = await inspect(output.bytes);
   expect(metadata).toMatchObject({ width: 180, height: 240, rotation: 0, audio: null });
   expect(metadata.duration).toBeCloseTo(3, 0);
-  expect(Math.abs(output.bytes.length / 100_000 - 1)).toBeLessThanOrEqual(.10);
+  const sizeError = Math.abs(output.bytes.length / 100_000 - 1);
+  if (browserName === 'webkit' && sizeError > .10) {
+    // WebKit's VP9 encoder may stop below the requested bitrate for a short clip.
+    expect(output.bytes.length).toBeLessThan(100_000);
+    await expect(exportPanel(page)).toContainText('The encoder produced a smaller file than requested.');
+  } else {
+    expect(sizeError).toBeLessThanOrEqual(.10);
+  }
 });
 
 test('replaces and normalizes sound and downloads WAV without a video track', async ({ page }) => {
@@ -645,6 +653,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const timeline = (await page.locator('[data-video-timeline]').boundingBox())!;
       expect(timeline.x).toBeGreaterThanOrEqual(0);
       expect(timeline.x + timeline.width).toBeLessThanOrEqual(width + 1);
+      if (isMobile) {
+        const volume = page.getByRole('slider', { name: 'Volume', exact: true });
+        const sliderWidth = await volume.evaluate(thumb => thumb.closest('[data-slot="slider"]')!.getBoundingClientRect().width);
+        expect(sliderWidth).toBeGreaterThanOrEqual(56);
+      }
     }
     await page.setViewportSize(original);
     if (isMobile) {
