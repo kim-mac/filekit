@@ -7,6 +7,8 @@ import { defaultConvertOptions } from '../../tools/image/formats';
 import type { ModelDownload } from '../../core/contracts';
 import type { BackgroundWorkerApi, RemovalRequest, RemovalUpdate } from './protocol';
 import { assetResponse } from './asset-stream.mjs';
+import { loadStaticAsset } from '../../core/engine-loader.mjs';
+import { engineFailure } from '../../core/processing-error';
 
 const modelRoot = '/bg-model-source/';
 const preparing = { message: 'Preparing image', step: 1, totalSteps: 3 } as const;
@@ -36,7 +38,7 @@ async function configure(request: Omit<RemovalRequest, 'original'>, ios: boolean
         report({ id, loaded, total, received });
       });
     }
-    return fetch(req, { redirect: 'error' });
+    return loadStaticAsset('background removal', req, undefined, { model: true });
   };
   const wasm = env.backends.onnx.wasm;
   if (wasm) {
@@ -121,6 +123,10 @@ const api: BackgroundWorkerApi = {
         fellBack: result.model !== 'birefnet' && (attemptedFull || request.model === 'full'),
         outputMaxEdge: ios ? 1280 : undefined,
       };
+    } catch (error) {
+      console.warn('FileKit background removal did not finish.', error, error instanceof Error ? error.cause : undefined);
+      const cause = error instanceof Error ? error.cause : undefined;
+      throw engineFailure(cause, 'background removal') ?? engineFailure(error, 'background removal') ?? error;
     } finally {
       (report as unknown as Remote<(update: RemovalUpdate) => void>)[releaseProxy]();
     }

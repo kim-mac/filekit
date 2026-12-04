@@ -6,7 +6,7 @@ import type { AudioState, AudioToolContext } from './state';
 import { audioTrimTool } from './trim';
 
 export const audioTools = new CategoryRegistry<AudioState, AudioToolContext>('audio');
-audioTools.register(audioConvertTool);
+audioTools.register(audioConvertTool, { visible: false });
 audioTools.register(audioTrimTool);
 audioTools.register(audioFadeTool);
 audioTools.register(audioVolumeTool);

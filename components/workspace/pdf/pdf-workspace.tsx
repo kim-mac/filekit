@@ -1,12 +1,12 @@
 'use client';
 
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FilePlus2, FileText, LayoutGrid, Redo2, ShieldCheck, Square, Undo2 } from 'lucide-react';
-import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import type { EditCommand, ToolProgress } from '../../../lib/core/contracts';
 import { isMobileDevice } from '../../../lib/core/device';
+import { loadPageEngine } from '../../../lib/core/page-engine';
 import { activeCommands, redo, undo } from '../../../lib/core/edit-stack';
-import { isMemoryError } from '../../../lib/core/processing-error';
+import { engineFailure, isMemoryError } from '../../../lib/core/processing-error';
 import { formatBytes } from '../../../lib/tools/image/size-estimate';
 import { pdfTools, type OrganizeAction, type PdfToolContext } from '../../../lib/tools/pdf';
 import type { CompressionOptions } from '../../../lib/tools/pdf/compression';
@@ -29,6 +29,7 @@ import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import { Card } from '../../ui/card';
 import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
+import { lazyEngine } from '../../ui/lazy-engine';
 import { FilesStrip } from '../files-strip';
 import { ToolPanel } from '../tool-panel';
 import { useObjectUrl } from '../use-object-url';
@@ -43,9 +44,9 @@ import { PdfFileThumbnail } from './pdf-file-thumbnail';
 import { SinglePage } from './single-page';
 import { documentBaseName, documentName, documentPages, documentPrimary, usePdfDocuments, type PdfEntry } from './use-pdf-documents';
 
-const FocusedPdfEditor = dynamic(() => import('./embed-editor').then(module => module.FocusedPdfEditor), {
-  ssr: false, loading: () => <p role="status" className="page-container">Loading PDF editor…</p>,
-});
+type FocusedEditorProps = ComponentProps<typeof import('./embed-editor')['FocusedPdfEditor']>;
+const FocusedPdfEditor = lazyEngine<FocusedEditorProps>('PDF',
+  () => import('./embed-editor').then(module => ({ default: module.FocusedPdfEditor })));
 const accepted = '.pdf,.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,application/pdf,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif';
 const emptyPages: readonly PageRef[] = [];
 const pageCount = (count: number) => `${count} ${count === 1 ? 'page' : 'pages'}`;
@@ -83,7 +84,8 @@ export function PdfWorkspace() {
   const exportToken = useRef<AbortController>(undefined);
   const [download, setDownload] = useState<Download>();
   const [missingText, setMissingText] = useState<{ options: ConversionOptions; pages: number[] }>();
-  const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'warning'; text: string }>();
+  const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'warning'; text: string; retry?: () => void }>();
+  const settings = useRef<HTMLDivElement>(null);
   const [announcement, setAnnouncement] = useState('');
   const [strip, setStrip] = useState(false);
   const [editableHighlights, setEditableHighlights] = useState(false);
@@ -325,7 +327,9 @@ export function PdfWorkspace() {
       if (result.kind === 'ocr' || result.kind === 'conversion') void startExport(selected, 'tool', { text: result });
       if (result.kind === 'security') void startExport(selected, 'tool', { security: result.request });
     } catch (error) {
-      setNotice({ type: 'error', text: error instanceof Error ? error.message : 'This PDF operation failed. Try again.' });
+      const loading = engineFailure(error, 'PDF');
+      setNotice({ type: 'error', text: loading?.message ?? (error instanceof Error ? error.message : 'This PDF operation failed. Try again.'),
+        retry: loading && !password ? () => void useTool(command, target) : undefined });
     } finally {
       password?.fill(0);
     }
@@ -362,7 +366,7 @@ export function PdfWorkspace() {
     }
     const input = Object.fromEntries([...ids].map(id => [id, sources.get(id)!.blob]));
     const token = new AbortController();
-    let flattenEngine: ReturnType<typeof import('../../../lib/tools/pdf/embed-engine')['createPdfEditorEngine']> | undefined;
+    let flattenEngine: Awaited<ReturnType<typeof import('../../../lib/tools/pdf/embed-engine')['createPdfEditorEngine']>> | undefined;
     exportToken.current = token;
     clearOutput();
     const text = options?.text;
@@ -383,10 +387,11 @@ export function PdfWorkspace() {
         if (exportToken.current === token) setExporting({ id: entry.id, progress, ocr, origin });
       };
       const flatten = needsFlatten ? async (blob: Blob) => {
-        const { createPdfEditorEngine, flattenEditorAnnotations } = await import('../../../lib/tools/pdf/embed-engine');
+        const { createPdfEditorEngine, flattenEditorAnnotations } = await loadPageEngine('PDF',
+          () => import('../../../lib/tools/pdf/embed-engine'));
         if (exportToken.current !== token) throw new DOMException('Export canceled.', 'AbortError');
-        flattenEngine ??= createPdfEditorEngine();
-        return flattenEditorAnnotations(blob, flattenEngine, editableHighlights, token.signal);
+        flattenEngine ??= await createPdfEditorEngine(token.signal);
+        return flattenEditorAnnotations(blob, flattenEngine.engine, editableHighlights, token.signal);
       } : undefined;
       if (text) {
         const result = await exporter.processText({ ...request,
@@ -433,11 +438,15 @@ export function PdfWorkspace() {
         : 'Some redacted pages reached the desktop raster limit and were saved at a lower effective DPI.' });
     } catch (error) {
       if (exportToken.current === token) {
-        const message = isMemoryError(error) ? 'This device ran out of memory. Try fewer pages, a lower DPI, or a desktop.'
+        const loading = engineFailure(error, ocr ? 'OCR' : 'PDF');
+        const message = loading?.message ?? (isMemoryError(error) ? 'This device ran out of memory. Try fewer pages, a lower DPI, or a desktop.'
           : error instanceof Error && /too large at the selected DPI|PDF worker stopped|Apply or remove|bundled PDF font|selected PDF font|removal of unused PDF resources|redaction is outside|password|Could not protect|Could not unlock|^Could not download|integrity verification/.test(error.message) ? error.message
           : ocr ? 'Could not recognize this PDF. Try Fast quality, fewer pages, or another browser.'
-          : 'Could not export this PDF. Try fewer pages or open the original in another PDF reader.';
-        setNotice({ type: 'error', text: message });
+          : 'Could not export this PDF. Try fewer pages or open the original in another PDF reader.');
+        const retry = !loading ? undefined : options?.security
+          ? () => settings.current?.querySelector<HTMLInputElement>('input[type="password"]')?.focus()
+          : () => void startExport(entry, origin, options);
+        setNotice({ type: 'error', text: message, retry });
       }
     } finally {
       options?.security?.password.fill(0);
@@ -572,7 +581,7 @@ export function PdfWorkspace() {
       </Card>
 
       <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}>
-        <div className="pdf-settings">
+        <div className="pdf-settings" ref={settings}>
           <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
             actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
             navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools', onActivate: openOptions }} verticalLayout="(width >= 840px)"
@@ -643,7 +652,7 @@ export function PdfWorkspace() {
             {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
               <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
                 onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>}
-            {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}>{notice.text}</Notice>}
+            {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
             {download?.pdf && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
               {download.compression ? compressionSummary(download.compression.before, download.compression.after)
                 : `${formatBytes(download.originalBytes)} → ${formatBytes(download.blob.size)}`}
@@ -677,6 +686,7 @@ export function PdfWorkspace() {
             accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, status: entry.status === 'ready' && !processing && entry.stack.original.size
               ? `${status} · ${formatBytes(entry.stack.original.size)}` : status,
             processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
+            onRetry: entry.error ? () => documents.setEntry(entry.id, { status: 'queued', error: undefined }) : undefined,
             onSelect: () => selectFile(entry), onRemove: () => {
               const next = entries[index + 1] ?? entries[index - 1];
               documents.remove(entry.id);

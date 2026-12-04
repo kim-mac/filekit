@@ -12,8 +12,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 function example(networkData = data, chunkPath = path) {
   const cache = new Map<string, Response>();
-  const fetcher = vi.fn(async (url: URL | string) => (
-    new URL(url).pathname === chunkPath ? new Response(networkData) : Response.json(manifest)
+  const fetcher = vi.fn(async (request: Request) => (
+    new URL(request.url).pathname === chunkPath ? new Response(networkData) : Response.json(manifest)
   ));
   vi.stubGlobal('location', new URL(base));
   vi.stubGlobal('fetch', fetcher);
@@ -38,7 +38,7 @@ describe('verified model chunks', () => {
     report.mockClear();
     expect(await read()).toEqual(data);
     expect(report).not.toHaveBeenCalled();
-    expect(fetcher.mock.calls.filter(([url]) => new URL(url).pathname === path)).toHaveLength(1);
+    expect(fetcher.mock.calls.filter(([request]) => new URL(request.url).pathname === path)).toHaveLength(1);
   });
 
   it('aggregates streamed bytes across chunk boundaries and excludes cached bytes from the transfer rate', async () => {
@@ -48,8 +48,8 @@ describe('verified model chunks', () => {
     const chunk = (index: number) => `${base}/bg-models/chunks/${modelHash}/${index}.bin`;
     cache.set(chunk(0), new Response(data));
     cache.set(chunk(3), new Response(data));
-    fetcher.mockImplementation(async url => {
-      if (url === chunk(1) || url === chunk(2)) {
+    fetcher.mockImplementation(async request => {
+      if (request.url === chunk(1) || request.url === chunk(2)) {
         return new Response(new ReadableStream({
           start(controller) {
             controller.enqueue(data.slice(0, 2));
@@ -76,7 +76,7 @@ describe('verified model chunks', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     const response = await assetResponse(`${root}/model.json`, undefined, { root, sha256, bytes: data.length });
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(data);
-    expect(new URL(fetcher.mock.calls.at(-1)![0]).pathname).toBe(chunkPath);
+    expect(new URL(fetcher.mock.calls.at(-1)![0].url).pathname).toBe(chunkPath);
   });
 
   it('rejects same-length corrupted network bytes and outside origins', async () => {

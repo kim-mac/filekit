@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { BlobSource, EncodedPacketSink, Input, MP3 } from 'mediabunny';
 import type { AudioConvert, AudioFormat, AudioStream } from '../../lib/audio/types';
 import { encodeAudio, openAudio } from '../../lib/workers/audio/codecs';
+import { exportAudio } from '../../lib/workers/audio/pipeline';
 
 const options: AudioConvert = {
   format: 'wav', bitrate: 128, bitrateMode: 'constant', sampleRate: 0, channels: 0, keepMetadata: false,
@@ -60,6 +61,25 @@ test('round trips frame-accurate stereo WAVE audio and strips tags by default', 
 const outputs = [
   ['mp3', 'mp3'], ['wav', 'pcm-s16'], ['m4a', 'aac'], ['ogg', 'opus'], ['webm', 'opus'], ['flac', 'flac'],
 ] as const satisfies readonly (readonly [AudioFormat, string])[];
+
+test('applies current export options after replaying an older conversion and trim', async () => {
+  const result = await exportAudio({
+    file: await fixture('stereo.wav'),
+    baseName: 'trimmed',
+    commands: [
+      { toolId: 'convert', options: { ...options, sampleRate: 48000, channels: 2 } },
+      { toolId: 'trim', options: { start: 0, end: 1, mode: 'keep', snap: false } },
+    ],
+    output: { ...options, sampleRate: 22050, channels: 1 },
+  }, () => {});
+  const decoded = await openAudio(new File([result.blob], result.name));
+  try {
+    expect(result.name).toBe('trimmed.wav');
+    expect(decoded.info).toMatchObject({ sampleRate: 22050, channels: 1, duration: 1 });
+  } finally {
+    decoded.dispose();
+  }
+});
 
 test.each(outputs)('encodes and decodes %s stereo at the requested rate', async (format, codec) => {
   const source = await openAudio(await fixture('stereo.wav'));

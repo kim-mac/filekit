@@ -6,7 +6,7 @@ import { formatAudioSize, formatTime } from '../../../lib/audio/settings';
 import { isMobileDevice } from '../../../lib/core/device';
 import { activeCommands, createEditStack, recordEdit, redo, undo, type EditStack } from '../../../lib/core/edit-stack';
 import { originalBaseName } from '../../../lib/core/file-name';
-import { isMemoryError } from '../../../lib/core/processing-error';
+import { engineFailure, isMemoryError } from '../../../lib/core/processing-error';
 import { videoTools } from '../../../lib/tools/video';
 import { videoOptionTips } from '../../../lib/tools/video/option-tips';
 import { canCopyVideo, createVideoState, defaultVideoSettings, replayVideo, videoDuration, videoPreviewUsesOriginal, videoSettings, type VideoRange, type VideoState } from '../../../lib/video/model';
@@ -65,6 +65,8 @@ function originalExtension(name: string) {
 }
 
 function videoError(error: unknown, fallback: string) {
+  const loading = engineFailure(error, 'Video');
+  if (loading) return loading.message;
   if (isMemoryError(error)) return 'This device ran out of memory. Close other tabs, then retry with a shorter video or use a desktop.';
   return error instanceof Error && error.message ? error.message : fallback;
 }
@@ -106,6 +108,7 @@ export function VideoWorkspace() {
   const [previewFailure, setPreviewFailure] = useState<{ message: string; canceled?: boolean }>();
   const [editError, setEditError] = useState('');
   const [exportError, setExportError] = useState('');
+  const [retryExport, setRetryExport] = useState<() => void>();
   const [status, setStatus] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const [selection, setSelection] = useState<VideoRange>();
@@ -142,6 +145,7 @@ export function VideoWorkspace() {
   const clearOutput = useCallback(() => {
     setDownload(undefined);
     setExportError('');
+    setRetryExport(undefined);
     setStatus('');
   }, []);
 
@@ -226,14 +230,12 @@ export function VideoWorkspace() {
     return () => controller.abort();
   }, [thumbnailEntry]);
 
-  const addFiles = useCallback(async (files: File[]) => {
-    if (!files.length || filesLocked || editing.current || intakeId.current) return;
+  const inspectFiles = useCallback(async (items: Entry[]) => {
+    if (!items.length || filesLocked || editing.current || intakeId.current) return;
     const id = Symbol();
     intakeId.current = id;
     const active = () => intakeId.current === id;
-    const items = files.map(file => ({ id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'video'),
-      stack: createEditStack(file), overrides: {} }));
-    setEntries(previous => [...previous, ...items]);
+    setEntries(previous => previous.map(entry => items.some(item => item.id === entry.id) ? { ...entry, error: undefined } : entry));
     setSelectedId(items[0].id);
     setSelection(undefined);
     setTime(0);
@@ -269,6 +271,14 @@ export function VideoWorkspace() {
       }
     }
   }, [clearOutput, filesLocked, intakeWorker]);
+
+  const addFiles = useCallback((files: File[]) => {
+    if (!files.length || filesLocked || editing.current || intakeId.current) return;
+    const items: Entry[] = files.map(file => ({ id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'video'),
+      stack: createEditStack(file), overrides: {} }));
+    setEntries(previous => [...previous, ...items]);
+    void inspectFiles(items);
+  }, [filesLocked, inspectFiles]);
 
   useEffect(() => {
     function paste(event: ClipboardEvent) {
@@ -406,7 +416,10 @@ export function VideoWorkspace() {
       if (result.failures?.length) setExportError(result.failures.join(' · '));
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') setStatus('Export canceled.');
-      else setExportError(videoError(error, 'Could not export this video. Try MP4 or a lower resolution.'));
+      else {
+        setExportError(videoError(error, 'Could not export this video. Try MP4 or a lower resolution.'));
+        if (engineFailure(error, 'Video')) setRetryExport(() => () => void startExport(items, zip, videoOnly, fromFile));
+      }
     } finally {
       setFileExport(undefined);
       setExportProgress(undefined);
@@ -487,6 +500,7 @@ export function VideoWorkspace() {
         id: entry.id, name: entry.baseName + extension, baseName: entry.baseName, extension, fallbackIcon: Video,
         thumbnail: entry.thumbnail ?? entry.info?.thumbnail, accent: 'green' as const, menuOnly: true,
         selected: entry.id === selectedId, processing: !entry.info && !entry.error, disabled: filesLocked, error: entry.error,
+        onRetry: entry.error ? () => void inspectFiles([entry]) : undefined,
         ready: isReady(entry) && !actionsLocked,
         status: entry.error ? 'Unable to open' : entry.info
           ? `${entry.info.container} · ${formatTime(entry.info.duration, 1)} · ${formatAudioSize(entry.info.size)}` : 'Reading video',
@@ -546,7 +560,7 @@ export function VideoWorkspace() {
           </>}
           {status && <p className="section-note" role="status" data-video-export-elapsed-ms={download?.metrics?.elapsedMs}
             data-video-export-peak-raw-bytes={download?.metrics?.peakRawBytes} data-video-export-mode={download?.metrics?.mode}>{status}</p>}
-          {exportError && <Notice variant="error" onDismiss={() => setExportError('')}>{exportError}</Notice>}
+          {exportError && <Notice variant="error" onDismiss={() => setExportError('')} onRetry={retryExport}>{exportError}</Notice>}
           {download?.notice && <Notice variant="warning">{download.notice}</Notice>}
           {download && downloadUrl && <Button asChild variant="secondary">
             <a ref={save} href={downloadUrl} download={download.name}>Save to device</a>

@@ -2,6 +2,7 @@ import { Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { pageRenderKey, type PageRef } from '../../../lib/tools/pdf/pages';
+import { engineFailure } from '../../../lib/core/processing-error';
 import type { DraftStamp } from '../../../lib/tools/pdf/stamps';
 import type { PreviewResult } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
@@ -20,7 +21,8 @@ export function SinglePage({ page, number, render, draft, controls }: {
   controls: HTMLElement | null;
 }) {
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
-  const [preview, setPreview] = useState<{ key: string; value?: PreviewResult }>();
+  const [preview, setPreview] = useState<{ key: string; value?: PreviewResult; error?: string }>();
+  const [attempt, setAttempt] = useState(0);
   const key = pageRenderKey(page);
   const current = preview?.key === key ? preview : undefined;
   const pageRef = useRef(page);
@@ -37,12 +39,12 @@ export function SinglePage({ page, number, render, draft, controls }: {
       ] : ref.stamps;
       void render({ ...ref, stamps }, 2048, true).then(result => {
         if (live) setPreview({ key, value: result });
-      }, () => {
-        if (live) setPreview({ key });
+      }, error => {
+        if (live) setPreview({ key, error: engineFailure(error, 'PDF')?.message });
       });
     }, draft ? 180 : 0);
     return () => { live = false; window.clearTimeout(timer); };
-  }, [draft, key, page.stamps, render]);
+  }, [attempt, draft, key, page.stamps, render]);
   return <>
     <div ref={setStage} className={`preview-stage pdf-single ${url ? 'is-loaded' : ''} ${viewport.panning ? 'is-panning' : ''}`}
       aria-busy={!current}>
@@ -54,7 +56,10 @@ export function SinglePage({ page, number, render, draft, controls }: {
         </div>
       </div>}
       {!current && <p className="section-note" role="status">Rendering page {number}…</p>}
-      {current && !value && <Notice variant="error">This page preview is unavailable. Try another page or export the PDF.</Notice>}
+      {current && !value && <Notice variant="error" onRetry={current.error ? () => {
+        setPreview(undefined);
+        setAttempt(value => value + 1);
+      } : undefined}>{current.error ?? 'This page preview is unavailable. Try another page or export the PDF.'}</Notice>}
     </div>
     {url && controls && createPortal(<div className="zoom-controls" role="group" aria-label="Preview zoom">
       <Button type="button" size="icon" variant="ghost" aria-label="Zoom out" title="Zoom out" onClick={() => viewport.zoom(.8)}><Minus aria-hidden /></Button>

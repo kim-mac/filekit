@@ -1,7 +1,8 @@
 import {
   getDocument, PasswordException, PasswordResponses, PDFWorker, type PDFPageProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { isMemoryError } from '../../core/processing-error';
+import { engineFailure, isMemoryError } from '../../core/processing-error';
+import { startEngineWorker } from '../start-engine-worker';
 import { imagePlacement, pixelDimensions, rotatedSize, type PageSize } from '../../tools/pdf/layout';
 import { boxBetween, pageTransform, pdfToView, type Box, type Matrix } from '../../tools/pdf/overlay';
 import { imagePage, rotationDegrees, type PageRef } from '../../tools/pdf/pages';
@@ -57,9 +58,9 @@ class WorkerFilterFactory {
   destroy() {}
 }
 
-function load(data: ArrayBuffer, mobile: boolean, password?: string, fontNames = false) {
+async function load(data: ArrayBuffer, mobile: boolean, password?: string, fontNames = false) {
   // Pass the port explicitly because PDF.js's default worker initializer reads window.location.
-  const port = new Worker(`${assetRoot}pdf.worker.min.mjs`, { type: 'module' });
+  const port = await startEngineWorker('/workers/pdf/pdf.worker.min.mjs', 'PDF');
   const worker = PDFWorker.create({ port });
   let failed = false;
   const failure = new Promise<never>((_, reject) => {
@@ -94,7 +95,7 @@ function load(data: ArrayBuffer, mobile: boolean, password?: string, fontNames =
 const sourceBudget = 48 * 1024 * 1024;
 
 export class PdfRenderer {
-  private readonly documents = new Map<string, { blob: Blob; task: ReturnType<typeof load> }>();
+  private readonly documents = new Map<string, { blob: Blob; task: Awaited<ReturnType<typeof load>> }>();
   private readonly fallbackRasters = new Map<string, ReturnType<typeof openPdfiumRaster>>();
   private image?: { id: string; size: PageSize; preview: ImageData };
   readonly canRender = hasWorkerCanvas();
@@ -114,7 +115,7 @@ export class PdfRenderer {
     for (const id of open) if (!retained.has(id)) await this.discard(id);
   }
 
-  private async remember(id: string, blob: Blob, task: ReturnType<typeof load>) {
+  private async remember(id: string, blob: Blob, task: Awaited<ReturnType<typeof load>>) {
     const previous = this.documents.get(id);
     this.documents.delete(id);
     this.documents.set(id, { blob, task });
@@ -133,7 +134,7 @@ export class PdfRenderer {
       await this.remember(id, hit.blob, hit.task);
       return hit.task.promise;
     }
-    const task = load(await blob.arrayBuffer(), mobile, undefined, fontNames);
+    const task = await load(await blob.arrayBuffer(), mobile, undefined, fontNames);
     try {
       const pdf = await task.promise;
       await this.remember(id, blob, task);
@@ -152,7 +153,10 @@ export class PdfRenderer {
     let backend = this.fallbackRasters.get(id);
     if (!backend) {
       backend = import('./pdfium-raster').then(async ({ openPdfiumRaster }) =>
-        openPdfiumRaster(new Uint8Array(await blob.arrayBuffer()), { wasmUrl: `${assetRoot}embedpdf-3.4.0.wasm` }));
+        openPdfiumRaster(new Uint8Array(await blob.arrayBuffer()), { wasmUrl: `${assetRoot}embedpdf-3.4.0.wasm` })).catch(error => {
+        this.fallbackRasters.delete(id);
+        throw error;
+      });
       this.fallbackRasters.set(id, backend);
     }
     const pixels = (await backend).render(index, region, quarterTurns);
@@ -196,9 +200,9 @@ export class PdfRenderer {
           .then(value => 'blob' in value ? value.blob : undefined, () => undefined) : undefined;
       return { kind: 'image', thumbnail, canRender: this.canRender };
     }
-    let task: ReturnType<typeof load> | undefined;
+    let task: Awaited<ReturnType<typeof load>> | undefined;
     try {
-      task = load(await file.arrayBuffer(), mobile, password);
+      task = await load(await file.arrayBuffer(), mobile, password);
       const pdf = await task.promise;
       report({ message: 'Reading document details', step: 2, totalSteps: 3 });
       const { info } = await pdf.getMetadata();
@@ -223,6 +227,8 @@ export class PdfRenderer {
       return { kind: 'pdf', details, unlocked, canRender: this.canRender };
     } catch (error) {
       await task?.destroy();
+      const loading = engineFailure(error, 'PDF');
+      if (loading) throw loading;
       if (error instanceof PasswordException) {
         return { kind: 'password', incorrect: error.code === PasswordResponses.INCORRECT_PASSWORD || password !== undefined };
       }

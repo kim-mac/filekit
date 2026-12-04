@@ -3,7 +3,7 @@ import { DropdownMenu } from 'radix-ui';
 import { useId, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent, type ReactNode } from 'react';
 import { sanitizeBaseName } from '../../lib/core/file-name';
 import { Button } from '../ui/button';
-import { Notice } from '../ui/notice';
+import { RecoveryAction } from '../ui/recovery-action';
 import { useObjectUrl } from './use-object-url';
 import { InlineWorkspaceProgress, type WorkspaceJob } from './workspace-progress';
 
@@ -21,6 +21,7 @@ export interface FileTileProps {
   status: string;
   processing: boolean;
   error?: string;
+  onRetry?: () => void;
   disabled: boolean;
   ready: boolean;
   canMoveLeft: boolean;
@@ -42,7 +43,7 @@ export interface FileTileProps {
 
 export function FileTile({
   id, name, baseName, extension, thumbnail, thumbnailContent, preview, fallbackIcon: Icon = Image, selected, status, processing, error, disabled, ready,
-  menuOnly, accent, exportProgress,
+  menuOnly, accent, exportProgress, onRetry,
   canMoveLeft, canMoveRight, dragSource, dropTarget, onSelect, onDownload, onCopy, copyLabel, onRemove, onRename, onMove, onDrag, onDragEnd,
 }: FileTileProps) {
   const url = useObjectUrl(thumbnail);
@@ -201,7 +202,10 @@ export function FileTile({
         )}
       </div>
       {exportProgress && <InlineWorkspaceProgress job={exportProgress} />}
-      {error && <Notice variant="error">{error}</Notice>}
+      {error && <div className="file-recovery">
+        <span role="alert">{error}</span>
+        <RecoveryAction message={error} onRetry={onRetry} disabled={disabled} />
+      </div>}
     </li>
   );
 }

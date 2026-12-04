@@ -1,4 +1,4 @@
-import { isMemoryError, memoryRecovery, processingMessage } from '../../core/processing-error';
+import { engineFailure, isMemoryError, memoryRecovery, processingMessage } from '../../core/processing-error';
 import { createBlobZip } from '../blob-zip';
 import type { EditCommand } from '../../core/contracts';
 import { sameBackground, type BackgroundOptions } from '../../tools/image/background-options';
@@ -67,6 +67,8 @@ async function decodeOriginal(original: File, report: ReportStage, normalize = t
     return await decodeImage(original, normalize, details, inspectMetadata);
   } catch (error) {
     if (isMemoryError(error)) throw new Error(memoryRecovery);
+    const loading = engineFailure(error, 'image');
+    if (loading) throw loading;
     if (error instanceof Error && error.message.startsWith('Unsupported image.')) throw error;
     throw new Error('This image could not be decoded. Check that the original opens and add it again.', { cause: error });
   }
@@ -400,6 +402,8 @@ async function encodeRequest(request: ImageExportRequest, report: ReportStage): 
     return { blob, name: outputName(request.original.name, output.format, request.baseName) };
   } catch (error) {
     if (isMemoryError(error)) throw new Error(memoryRecovery);
+    const loading = engineFailure(error, 'image');
+    if (loading) throw loading;
     throw new Error('This image could not be encoded. Try a different output format and export again.', { cause: error });
   }
 }

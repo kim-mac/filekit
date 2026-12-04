@@ -1,4 +1,4 @@
-import { FileArchive, Info, LockKeyhole, LockKeyholeOpen, Trash2 } from 'lucide-react';
+import { FileArchive, LockKeyhole, LockKeyholeOpen, Tags, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { DisabledOptions } from '../../../components/ui/control-hint';
@@ -187,7 +187,7 @@ export const unlockTool: PdfTool<UnlockOptions> = {
 
 interface MetadataOptions { value: PdfMetadata | null }
 export const metadataTool: PdfTool<MetadataOptions> = {
-  id: 'metadata', name: 'Metadata', category: 'pdf', icon: Info, actionLabel: 'Apply metadata',
+  id: 'metadata', name: 'Metadata', category: 'pdf', icon: Tags, actionLabel: 'Apply metadata',
   description: 'Review, edit, or remove document properties.',
   defaultOptions: { value: emptyPdfMetadata() },
   parseOptions: input => input as MetadataOptions,

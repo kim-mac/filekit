@@ -3,6 +3,9 @@
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: same-origin
 
+/sw.js
+  Cache-Control: no-cache
+
 /bg-models/chunks/*
   Cache-Control: public, max-age=31536000, immutable
 /workers/background.worker.js

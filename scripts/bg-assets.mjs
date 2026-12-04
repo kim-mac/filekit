@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { build } from 'esbuild';
 import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -157,7 +158,8 @@ for (const [filename, expected] of Object.entries(iosManifest.files)) {
 for (const filename of ['worker.mjs', 'BiRefNet-LICENSE.txt', 'ONNX-Runtime-LICENSE.txt', 'ONNX-Runtime-ThirdPartyNotices.txt']) {
   await copy(join(iosPackage, filename), join(ios, filename));
 }
-await copy('lib/workers/bg0/asset-stream.mjs', join(ios, 'asset-stream.mjs'));
+await build({ entryPoints: ['lib/workers/bg0/asset-stream.mjs'], outfile: join(ios, 'asset-stream.mjs'),
+  bundle: true, format: 'esm', target: ['es2022', 'safari16.4'], minify: true });
 await copy('lib/workers/wasm-threads.mjs', join(ios, 'wasm-threads.mjs'));
 
 for (const tier of selected) {

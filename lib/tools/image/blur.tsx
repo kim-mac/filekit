@@ -1,5 +1,5 @@
 import { ScanLine } from 'lucide-react';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { ToolDefinition } from '../../core/contracts';
 import { defaultBlur, parseBlur, type BlurOptions } from './blur-options';
 import type { ImageToolContext } from './context';
@@ -11,7 +11,7 @@ export const blurTool: ToolDefinition<ImageState, BlurOptions, ImageState, Image
   description: 'Soften or pixelate selected areas.',
   category: 'image',
   icon: ScanLine,
-  OptionsPanel: lazy(() => import('./blur-panel')),
+  OptionsPanel: lazyEngine('image', () => import('./blur-panel')),
   defaultOptions: defaultBlur,
   parseOptions: parseBlur,
   async apply(input, options) {

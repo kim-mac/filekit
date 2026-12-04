@@ -4,7 +4,10 @@ import type { PdfWorkerApi, ReportPdfProgress } from './pdf/types';
 
 let renderer: Promise<import('./pdf/render').PdfRenderer> | undefined;
 let spotAnalyzer: Awaited<ReturnType<typeof import('./pdf/form-spot-document').openFormSpotDocument>> | undefined;
-const getRenderer = () => renderer ??= import('./pdf/render').then(({ PdfRenderer }) => new PdfRenderer());
+const getRenderer = () => renderer ??= import('./pdf/render').then(({ PdfRenderer }) => new PdfRenderer(), error => {
+  renderer = undefined;
+  throw error;
+});
 
 // A preview or intake owns the rendering surface and cache until it finishes.
 let queue = Promise.resolve();

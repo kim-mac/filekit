@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Notice } from '../../../components/ui/notice';
 import { OptionLabel } from '../../../components/ui/option-tip';
 import { isMobileDevice } from '../../core/device';
+import { loadPageEngine } from '../../core/page-engine';
 import { Select } from '../../../components/ui/select';
 import { ColorField } from '../../../components/ui/color-field';
 import { DisabledOptions } from '../../../components/ui/control-hint';
@@ -27,7 +28,8 @@ export default function RemoveBackgroundOptionsPanel({ value, onChange, context 
   useEffect(() => {
     if (model !== 'full' || !context.original) return;
     let current = true;
-    void import('../../workers/bg0/client').then(({ autoBackgroundModel }) => autoBackgroundModel()).then(result => {
+    void loadPageEngine('background removal', () => import('../../workers/bg0/client'))
+      .then(({ autoBackgroundModel }) => autoBackgroundModel()).then(result => {
       if (current) setAutoUsesFast(result === 'lite');
     }, () => { if (current) setAutoUsesFast(true); });
     return () => { current = false; };

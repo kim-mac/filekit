@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { activeCommands, createEditStack, recordEdit, type EditStack } from '../../../lib/core/edit-stack';
 import { originalBaseName } from '../../../lib/core/file-name';
 import type { ToolProgress } from '../../../lib/core/contracts';
+import { isEngineLoadError } from '../../../lib/core/engine-loader.mjs';
 import type { DocumentOperation } from '../../../lib/tools/pdf/document-operations';
 import { editorPages, imagePage, pdfPages, replayPages, type PageOperation, type PdfPageOperation, type PageRef } from '../../../lib/tools/pdf/pages';
 import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
@@ -32,7 +33,7 @@ export function documentPrimary(entry: PdfEntry) {
 }
 const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 
-const openError = (kind: PdfEntry['kind'], error: unknown) => error instanceof Error && kind === 'pdf' ? error.message
+const openError = (kind: PdfEntry['kind'], error: unknown) => isEngineLoadError(error) || error instanceof Error && kind === 'pdf' ? error.message
   : 'This image could not be opened. Choose a supported JPG, PNG, WebP, AVIF, GIF, or HEIC file.';
 
 interface LocalSource { blob: Blob; size: number; pages: number; forms: boolean; encrypted: boolean }

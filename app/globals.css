@@ -123,7 +123,7 @@ button, a, label { touch-action: manipulation; }
 .privacy { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-body); font-weight: 650; white-space: nowrap; }
 .privacy { color: var(--accent-text); background: var(--accent-soft); padding: 6px 9px; border-radius: 7px; }
 .privacy svg { flex-shrink: 0; }
-.privacy-compact, .category-dropdown { display: none; }
+.category-dropdown { display: none; }
 .category-segments {
   display: flex; gap: var(--space-1); padding: var(--space-1);
 }
@@ -294,7 +294,18 @@ button, a, label { touch-action: manipulation; }
 .file-name { overflow-wrap: anywhere; padding-inline: var(--space-1); }
 .select-file small { display: flex; align-items: center; gap: 4px; padding: 0 3px 2px; font-size: var(--text-helper); color: var(--muted); font-weight: 500; }
 .select-file small.file-error { color: var(--error); }
-.file-tile > .notice { margin-top: var(--space-1); }
+.file-tile:has(.file-recovery) { flex-basis: min(100%, 18rem); }
+.file-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+  color: var(--error);
+  font-size: var(--text-helper);
+}
+.file-recovery span { flex: 1 1 12rem; }
+.notice [data-slot="button"]:not([aria-label]) { margin-top: var(--space-1); }
 .file-actions {
   display: grid; grid-template-columns: repeat(2, 44px); justify-content: space-between;
   gap: var(--space-1); padding: var(--space-1);
@@ -467,8 +478,7 @@ button, a, label { touch-action: manipulation; }
   .site-header { padding-inline: var(--space-3); }
   .site-brand { gap: var(--space-2); }
   .privacy-long { display: none; }
-  .privacy-compact { display: block; }
-  .privacy-compact .privacy { width: 44px; height: 44px; }
+  .privacy { width: 44px; height: 44px; justify-content: center; }
 }
 @media (width < 840px), (any-pointer: coarse) {
   .workspace [data-slot="button"]:not(.file-actions [data-slot="button"]),

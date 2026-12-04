@@ -16,8 +16,9 @@ for (const category of ['Images', 'Audio'] as const) {
       await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
     }
     const tabs = page.getByRole('tablist', { name: 'Available tools' });
-    await expect(tabs.getByRole('tab')).toHaveCount(category === 'Images' ? 5 : 6);
+    await expect(tabs.getByRole('tab')).toHaveCount(5);
     await expect(page.locator('.file-tile')).toHaveCount(4);
+    await expect(page.locator('button:not(.option-tip-button) .lucide-info')).toHaveCount(0);
     await waitForFonts(page);
     for (const width of [1024, 1280, 1366, 1440]) {
       await page.setViewportSize({ width, height: 960 });

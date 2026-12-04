@@ -72,7 +72,7 @@ test('skips five seconds with transport buttons and J and L, clamping to the tim
   await expect.poll(() => time(waveform)).toBeCloseTo(5, 2);
   await back.click();
   await expect.poll(() => time(waveform)).toBe(0);
-  await page.getByRole('tab', { name: 'Convert' }).press('l');
+  await page.getByRole('tab', { name: 'Trim & cut' }).press('l');
   expect(await time(waveform)).toBe(0);
   await waveform.press('l');
   await waveform.press('l');

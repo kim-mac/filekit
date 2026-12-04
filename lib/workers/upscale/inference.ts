@@ -1,4 +1,5 @@
 import { isMemoryError, memoryRecovery } from '../../core/processing-error';
+import { isEngineLoadError } from '../../core/engine-loader.mjs';
 import type { ModelDownload } from '../../core/contracts';
 /// <reference types="@webgpu/types" />
 
@@ -35,6 +36,7 @@ async function loadWeights(model: Model, report: Report) {
     if (digest !== expected.sha256) throw new Error('Upscale model failed SHA-256 verification.');
     return bytes;
   } catch (cause) {
+    if (isEngineLoadError(cause)) throw cause;
     if (isMemoryError(cause)) throw new Error(memoryRecovery);
     throw new Error('Could not download or verify the Upscale model. Check your connection and try again.', { cause });
   }
@@ -136,6 +138,7 @@ export async function runUpscale(frame: ImageData, options: UpscaleOptions, repo
     return await run('wasm');
   } catch (cause) {
     await closeEngine();
+    if (isEngineLoadError(cause)) throw cause;
     if (isMemoryError(cause)) throw new Error(memoryRecovery);
     if (cause instanceof Error && cause.message.startsWith('Could not download or verify')) throw cause;
     throw new Error('Upscaling could not finish. Try a smaller crop or scale.', { cause });

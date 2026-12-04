@@ -8,7 +8,8 @@ import { Toggle } from '../../../components/ui/toggle';
 import { JobProgress } from '../../../components/ui/job-progress';
 import { Notice } from '../../../components/ui/notice';
 import type { ToolProgress } from '../../core/contracts';
-import { isMemoryError, memoryRecovery } from '../../core/processing-error';
+import { engineFailure, isMemoryError, memoryRecovery } from '../../core/processing-error';
+import { startEngineWorker } from '../../workers/start-engine-worker';
 import { proxy, wrap, type Remote } from 'comlink';
 import { Eraser, Focus, Pencil, RectangleHorizontal, ScanFace, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -73,9 +74,9 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
     setDraftError(false);
   }, [previewBlob]);
 
-  function faceApi() {
+  async function faceApi(signal: AbortSignal) {
     if (worker.current) return worker.current.api;
-    const instance = new Worker(new URL('/workers/faces.worker.js', window.location.origin), { type: 'module' });
+    const instance = await startEngineWorker('/workers/faces.worker.js', 'face detection', signal);
     const api = wrap<FaceWorkerApi>(instance);
     function stop() {
       if (worker.current?.instance !== instance) return;
@@ -119,15 +120,18 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
     setFaceProgress(preparingFaces);
     setFaceStatus('');
     setFaceError('');
+    const controller = new AbortController();
     try {
-      const interrupted = new Promise<never>((_, reject) => { rejectFace.current = reject; });
+      const interrupted = new Promise<never>((_, reject) => {
+        rejectFace.current = error => { controller.abort(error); reject(error); };
+      });
       const { aiResults, editKey } = context;
       const key = JSON.stringify([editKey, yuNetSha256]);
       const faces = aiResults.faces?.key === key ? aiResults.faces.boxes
-        : await Promise.race([faceApi().findFaces(previewBlob, isMobileDevice(), proxy(update => {
+        : await Promise.race([faceApi(controller.signal).then(api => api.findFaces(previewBlob, isMobileDevice(), proxy(update => {
           // The worker result can reach this thread before its last progress message.
           if (faceRequest.current === request && rejectFace.current) setFaceProgress(update);
-        })), interrupted]);
+        }))), interrupted]);
       if (faceRequest.current !== request || latest.current.previewBlob !== previewBlob || latest.current.disabled) return;
       aiResults.faces = { key, boxes: faces };
       if (faces.length) {
@@ -152,9 +156,12 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
         setFaceStatus('No faces detected.');
       }
     } catch (error) {
+      worker.current?.instance.terminate();
+      worker.current = null;
       if (faceRequest.current === request) {
         setFaceStatus('');
-        setFaceError(isMemoryError(error) ? memoryRecovery : 'Face detection stopped. Try again or draw regions manually.');
+        setFaceError(engineFailure(error, 'face detection')?.message ??
+          (isMemoryError(error) ? memoryRecovery : 'Face detection stopped. Try again or draw regions manually.'));
       }
     } finally {
       rejectFace.current = null;
@@ -256,7 +263,7 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
       </div>
       {faceProgress ? <JobProgress update={faceProgress} label="Face detection progress" />
         : faceStatus && <p className="section-note" role="status">{faceStatus}</p>}
-      {faceError && <Notice variant="error" onDismiss={() => setFaceError('')}>{faceError}</Notice>}
+      {faceError && <Notice variant="error" onDismiss={() => setFaceError('')} onRetry={() => void findFaces()}>{faceError}</Notice>}
       {hasDraft && draftError && <Notice variant="error">Could not show the draft. Apply blur to try again.</Notice>}
       <p className="section-note blur-instructions" id="blur-instructions">
         <span>Drag to {mode === 'brush' ? 'paint' : mode === 'eraser' ? 'erase blur' : 'draw or adjust a shape'}.</span>

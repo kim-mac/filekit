@@ -16,6 +16,7 @@ import { type PageRef } from '../../../lib/tools/pdf/pages';
 import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
 import type { ToolProgress } from '../../../lib/core/contracts';
+import { engineFailure } from '../../../lib/core/processing-error';
 import { Button } from '../../ui/button';
 import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
@@ -75,9 +76,16 @@ export interface EditorProps {
 export function FocusedPdfEditor(props: EditorProps) {
   const [worker] = useState(() => new PdfWorkerClient());
   const initial = useRef(props).current;
-  const [blob, setBlob] = useState<Blob>();
+  const [session, setSession] = useState<{ blob: Blob; engine: Awaited<ReturnType<typeof createPdfEditorEngine>> }>();
   const [progress, setProgress] = useState<ToolProgress>({ message: 'Preparing editor', step: 1, totalSteps: 2 });
-  const [failure, setFailure] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setSession(undefined);
+    setFailure(undefined);
+    setAttempt(value => value + 1);
+  };
+  const { blob, engine } = session ?? {};
 
   useEffect(() => {
     const { entry, pages, sources, mobile } = initial;
@@ -86,6 +94,8 @@ export function FocusedPdfEditor(props: EditorProps) {
     const hasAllPages = source?.pages === pages.length && pages.every((page, index) => page.kind === 'pdf' && page.source === primary &&
       page.index === index && page.rotation === 0 && !page.objects?.length && !page.fields && !page.stamps?.length);
     let live = true;
+    const controller = new AbortController();
+    let editor: Awaited<ReturnType<typeof createPdfEditorEngine>> | undefined;
     async function prepare() {
       if (hasAllPages && source) return source.blob;
       const ids = new Set(primary ? [primary] : []);
@@ -97,30 +107,46 @@ export function FocusedPdfEditor(props: EditorProps) {
       }, update => { if (live) setProgress(update); });
       return result.blob;
     }
-    void prepare().then(result => { if (live) setBlob(result); }, () => { if (live) setFailure(true); });
-    return () => { live = false; worker.stop(); };
-  }, [initial, worker]);
+    void prepare().then(async sourceBlob => {
+      controller.signal.throwIfAborted();
+      setProgress({ message: 'Opening PDFium', step: 2, totalSteps: 2 });
+      editor = await createPdfEditorEngine(controller.signal);
+      if (live) setSession({ blob: sourceBlob, engine: editor });
+      else await editor.destroy();
+    }).catch(error => {
+      if (live) setFailure(editorError(error));
+    });
+    return () => {
+      live = false;
+      controller.abort();
+      worker.stop();
+      void editor?.destroy().catch(error => console.warn('FileKit could not close PDFium', error));
+    };
+  }, [attempt, initial, worker]);
 
   const loading = <div className={styles.loading} role="status">Opening PDFium and document pages…</div>;
-  const failed = <div className={styles.loading}><Notice variant="error">Could not open this PDF for editing. Try reopening it from the workspace.</Notice></div>;
+  function editorError(error?: unknown) {
+    return engineFailure(error, 'PDF')?.message ?? 'Could not open this PDF for editing. Try again.';
+  }
+  const failed = (message: string) => <div className={styles.loading}><Notice variant="error" onRetry={retry}>{message}</Notice></div>;
   const back = <Button variant="outline" onClick={() => props.onDone(initial.initialPage)}>Done editing</Button>;
   return <main className={styles.editorMain} data-accent="green">
     <section aria-label="PDF editor" className={styles.editor}>
       <TooltipProvider delayDuration={350}>
         {!blob && <>
           <header className={styles.header}><h1>PDF editor</h1>{back}</header>
-          {failure ? failed : <div className={styles.loading}><JobProgress label="Editor progress" update={progress} /></div>}
+          {failure ? failed(failure) : <div className={styles.loading}><JobProgress label="Editor progress" update={progress} /></div>}
         </>}
-        {blob && <Viewer engine={createPdfEditorEngine} plugins={plugins} accent="var(--accent)"
+        {blob && engine && <Viewer key={attempt} engine={engine.engine} plugins={plugins} accent="var(--accent)"
           fetch={() => Promise.reject(new Error('Open PDFs from this device.'))}
           initialDocuments={[{
             name: documentBaseName(initial.entry),
             source: async () => ({ kind: 'bytes', bytes: new Uint8Array(await blob.arrayBuffer()) }),
           }]}
           fallback={<><header className={styles.header}><h1>PDF editor</h1>{back}</header>{loading}</>}
-          renderError={() => <><header className={styles.header}><h1>PDF editor</h1>{back}</header>{failed}</>}>
+          renderError={error => <><header className={styles.header}><h1>PDF editor</h1>{back}</header>{failed(editorError(error))}</>}>
           <DocumentGate fallback={<><header className={styles.header}><h1>PDF editor</h1>{back}</header>{loading}</>}
-            error={() => <><header className={styles.header}><h1>PDF editor</h1>{back}</header>{failed}</>}>
+            error={() => <><header className={styles.header}><h1>PDF editor</h1>{back}</header>{failed(editorError())}</>}>
             <EditorSession {...initial} onCheckpoint={props.onCheckpoint} onDone={props.onDone} worker={worker} source={blob} />
           </DocumentGate>
         </Viewer>}

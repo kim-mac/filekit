@@ -1,11 +1,11 @@
 import { Crop } from 'lucide-react';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { ToolDefinition } from '../../core/contracts';
 import type { ImageToolContext } from './context';
 import type { ImageState } from './formats';
 import { editGeometry, fullBounds, isOrientation, type Bounds, type Orientation } from './geometry';
 
-const CropOptionsPanel = lazy(() => import('./crop-panel'));
+const CropOptionsPanel = lazyEngine('image', () => import('./crop-panel'));
 
 export const cropPresets = { Free: 0, '1:1': 1, '4:5': 4 / 5, '16:9': 16 / 9, '9:16': 9 / 16 } as const;
 export type CropPreset = keyof typeof cropPresets;

@@ -1,60 +1,14 @@
 import { useId, useState, type ComponentProps } from 'react';
 import { Button } from '../../../components/ui/button';
 import { OptionInput } from '../../../components/ui/control-hint';
-import { Notice } from '../../../components/ui/notice';
 import { OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
-import { audioFormats, estimateAudioBytes, formatAudioSize, formatBitrate, formatChannels,
-  formatRate, formatTime, outputFormat, parseTime, sampleRates, supportsVariableBitrate } from '../../audio/settings';
-import type { AudioConvert, AudioFade, AudioTrim, AudioVolume } from '../../audio/types';
-import type { audioConvertTool } from './convert';
+import { formatTime, parseTime } from '../../audio/settings';
+import type { AudioFade, AudioTrim, AudioVolume } from '../../audio/types';
 import type { audioFadeTool, audioSpeedTool, audioVolumeTool } from './effects';
 import { AudioCheck, AudioNumber, AudioSelect } from './fields';
 import type { audioMergeTool } from './merge';
 import { audioOptionTips } from './option-tips';
 import type { audioTrimTool } from './trim';
-
-export function ConvertPanel({ value, onChange, context: { info, duration, timelineRate, timelineChannels } }: ComponentProps<typeof audioConvertTool.OptionsPanel>) {
-  const format = outputFormat(value.format, info?.originalFormat);
-  const rate = formatRate(format, value.sampleRate || timelineRate);
-  const channels = formatChannels(format, value.channels || timelineChannels);
-  const bitrate = formatBitrate(format, rate, value.bitrate, channels);
-  const lossless = format === 'wav' || format === 'flac';
-  const presets = [...new Set([32, 64, 96, 128, 192, 256, 320]
-    .map(preset => formatBitrate(format, rate, preset, channels)).concat(bitrate))].sort((a, b) => a - b);
-  const variable = supportsVariableBitrate(format);
-  const approximate = format === 'flac' || (variable && value.bitrateMode === 'variable');
-  return <div className="option-fields">
-    <AudioSelect tip={audioOptionTips.convert.format} value={value.format} onChange={format => onChange({ ...value, format: format as AudioConvert['format'] })}>
-      {(!info || info.originalFormat) && <option value="original">
-        Keep original format{info?.originalFormat && ` (${audioFormats[info.originalFormat]})`}
-      </option>}
-      {Object.entries(audioFormats).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-    </AudioSelect>
-    <AudioSelect tip={audioOptionTips.convert.bitrate} value={bitrate}
-      disabledReason={lossless ? 'Choose a compressed format such as MP3 to set a bitrate.' : undefined}
-      onChange={bitrate => onChange({ ...value, bitrate: Number(bitrate) })}>
-      {presets.map(preset => <option key={preset} value={preset}>{preset} kbps</option>)}
-    </AudioSelect>
-    <AudioCheck tip={audioOptionTips.convert.variable} checked={variable && value.bitrateMode === 'variable'}
-      disabledReason={!variable ? 'Choose a format that supports variable bitrate, such as MP3.' : undefined}
-      onChange={vbr => onChange({ ...value, bitrateMode: vbr ? 'variable' : 'constant' })} />
-    <AudioSelect tip={audioOptionTips.convert.sampleRate} value={value.sampleRate} onChange={sampleRate => onChange({ ...value, sampleRate: Number(sampleRate) })}>
-      <option value={0}>Source{info && ` (${timelineRate.toLocaleString('en-US')} Hz)`}</option>
-      {sampleRates.filter(sampleRate => sampleRate === formatRate(format, sampleRate)).map(sampleRate =>
-        <option key={sampleRate} value={sampleRate}>{sampleRate.toLocaleString('en-US')} Hz</option>)}
-      {value.sampleRate > 0 && formatRate(format, value.sampleRate) !== value.sampleRate &&
-        <option value={value.sampleRate}>{value.sampleRate.toLocaleString('en-US')} Hz</option>}
-    </AudioSelect>
-    <AudioSelect tip={audioOptionTips.convert.channels} value={value.channels} onChange={channels => onChange({ ...value, channels: Number(channels) as AudioConvert['channels'] })}>
-      <option value={0}>Source{info && ` (${timelineChannels})`}</option><option value={1}>Mono</option><option value={2}>Stereo</option>
-    </AudioSelect>
-    <AudioCheck tip={audioOptionTips.convert.metadata} checked={value.keepMetadata}
-      onChange={keepMetadata => onChange({ ...value, keepMetadata })} />
-    {(rate !== (value.sampleRate || timelineRate) || channels !== (value.channels || timelineChannels)) &&
-      <Notice variant="warning" announce={false}>This format exports at {rate.toLocaleString('en-US')} Hz with {channels} {channels === 1 ? 'channel' : 'channels'}.</Notice>}
-    {info && <p className="section-note">Estimated size <strong>{formatAudioSize(estimateAudioBytes(format, duration, rate, channels, bitrate))}</strong>{approximate ? ' · depends on the recording' : ''}</p>}
-  </div>;
-}
 
 export function FadePanel({ value, onChange }: ComponentProps<typeof audioFadeTool.OptionsPanel>) {
   return <div className="option-fields">

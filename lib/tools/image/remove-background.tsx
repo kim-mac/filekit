@@ -1,12 +1,13 @@
 import { Scissors } from 'lucide-react';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
+import { loadPageEngine } from '../../core/page-engine';
 import type { ToolDefinition } from '../../core/contracts';
 import { backgroundModel } from './background-model';
 import { defaultBackground, parseBackground, type BackgroundOptions } from './background-options';
 import type { ImageToolContext } from './context';
 import type { ImageState } from './formats';
 
-const RemoveBackgroundOptionsPanel = lazy(() => import('./remove-background-panel'));
+const RemoveBackgroundOptionsPanel = lazyEngine('image', () => import('./remove-background-panel'));
 
 export const removeBackgroundTool: ToolDefinition<ImageState, BackgroundOptions, ImageState, ImageToolContext> = {
   id: 'remove-background',
@@ -27,7 +28,7 @@ export const removeBackgroundTool: ToolDefinition<ImageState, BackgroundOptions,
     const model = backgroundModel();
     if (options.mask && (options.mask.requestedModel ?? 'auto') === model) return options;
     if (!original) throw new Error('Add an image to remove its background.');
-    const { generateBackgroundMask } = await import('../../workers/bg0/client');
+    const { generateBackgroundMask } = await loadPageEngine('background removal', () => import('../../workers/bg0/client'));
     const mask = await generateBackgroundMask(original, model, aiResults, releaseImageMemory, signal, report);
     return { ...options, mask };
   },

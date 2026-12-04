@@ -1,0 +1,101 @@
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build as bundle } from 'esbuild';
+
+const output = resolve(process.argv[2] ?? 'out');
+const assets = Object.create(null);
+const precache = [];
+const files = (await readdir(output, { recursive: true, withFileTypes: true }))
+  .filter(file => file.isFile())
+  .map(file => relative(output, join(file.parentPath, file.name)).split(sep).join('/'))
+  .sort();
+
+for (const file of files) {
+  // The export is the allowlist. Exclude source maps and server configuration.
+  const page = /^(?:(?:audio|images|pdf|video|about\/licenses)\/)?(?:index\.(?:html|txt)|(?:__[^/]+\/)*__[^/]+\.txt)$/.test(file);
+  const staticFile = /^(_next\/static|icons|fonts|licenses|workers|bg-runtime|bg-model-source|bg-models|upscale-models|face-models)\//.test(file);
+  if (!page && file !== 'manifest.webmanifest' && (!staticFile || file.endsWith('.map'))) continue;
+  const path = `/${page ? file.replace(/index\.html$/, '') : file}`;
+  const verified = /^(bg-models\/chunks\/|upscale-models\/chunks\/|face-models\/yunet\.onnx$)/.test(file) || file.endsWith('.traineddata');
+  const hash = verified ? undefined : await digest(file);
+  assets[path] = { hash, page, verified };
+  const coreWorker = /^workers\/[^/]+\.(?:js|mjs)$/.test(file) ||
+    /^workers\/(?:mozjpeg|squoosh|webp)_[\w-]+\.wasm$/.test(file) ||
+    /^workers\/pdf\/(?:cmaps\/|iccs\/|standard_fonts\/|wasm\/|[^/]+\.(?:mjs|js)$|embedpdf-3\.4\.0\.wasm$)/.test(file);
+  const shellFile = /^(_next\/static\/|icons\/|fonts\/)/.test(file) && !file.endsWith('.wasm');
+  if (page || file === 'manifest.webmanifest' || shellFile || coreWorker) {
+    precache.push(path);
+  }
+}
+
+const onnx = '/bg-runtime/onnx/ort-wasm-simd-threaded';
+const wasmRuntime = { runtime: [`${onnx}.mjs`, `${onnx}.wasm`] };
+const gpuMetadata = `${onnx}.asyncify.wasm.json`;
+const gpuRuntime = {
+  runtime: [`${onnx}.asyncify.mjs`, gpuMetadata],
+  paths: files.includes(gpuMetadata.slice(1)) ? await chunkPaths(gpuMetadata.slice(1)) : [],
+};
+const models = [{ category: 'image', label: 'Face detection', cache: 'filekit-bg-assets-v1',
+  paths: ['/face-models/yunet.onnx'], alternatives: [wasmRuntime] }];
+
+async function chunkPaths(metadata) {
+  const { sha256, parts } = JSON.parse(await readFile(join(output, metadata), 'utf8'));
+  const root = metadata.startsWith('upscale-models/') ? '/upscale-models' : '/bg-models';
+  return parts.map((_, index) => `${root}/chunks/${sha256}/${index}.bin`);
+}
+
+async function addModel(label, metadata) {
+  const paths = metadata ? await chunkPaths(metadata) : [];
+  const runtime = metadata ? [`/${metadata}`] : [];
+  if (metadata?.startsWith('bg-model-source/')) {
+    const config = metadata.split('/onnx/')[0];
+    runtime.push(`/${config}/config.json`, `/${config}/preprocessor_config.json`);
+  }
+  const alternatives = metadata?.startsWith('bg-runtime/ios/') ? [{ runtime: [
+    '/bg-runtime/ios/asset-stream.mjs', '/bg-runtime/ios/worker.mjs', '/bg-runtime/ios/wasm-threads.mjs',
+    '/bg-runtime/ios/ort.wasm.min.mjs', '/bg-runtime/ios/ort-wasm-simd-threaded.mjs', '/bg-runtime/ios/ort-wasm-simd-threaded.wasm',
+  ] }] : [wasmRuntime, gpuRuntime];
+  models.push({ category: 'image', label, cache: 'filekit-bg-assets-v1', paths, runtime, alternatives });
+}
+await addModel('Upscale Photo', files.find(file => file === 'upscale-models/general.json'));
+await addModel('Upscale Graphics', files.find(file => file === 'upscale-models/anime.json'));
+await addModel('Background removal Fast', files.find(file => file.includes('birefnet-lite-512/') && file.endsWith('.onnx.json')));
+await addModel('Background removal Best quality', files.find(file => file.includes('birefnet-512-webgpu/') && file.endsWith('.onnx.json')));
+await addModel('Background removal for iOS', files.find(file => file === 'bg-runtime/ios/int8-full-512.ort.json'));
+const ocr = JSON.parse(await readFile(new URL('./ocr-models.json', import.meta.url), 'utf8'));
+const ocrRoot = '/workers/pdf/ocr';
+for (const [quality, { assets: packs, revision }] of Object.entries(ocr)) {
+  const labels = { eng: 'English', spa: 'Spanish', fra: 'French', deu: 'German', por: 'Portuguese',
+    hin: 'Hindi', chi_sim: 'Chinese', jpn: 'Japanese', ara: 'Arabic' };
+  for (const code of Object.keys(packs).filter(code => code !== 'osd')) {
+    models.push({ category: 'pdf', label: `${labels[code]} (${quality})`, cache: 'filekit-ocr-models-v1',
+      paths: [`${ocrRoot}/${revision}/${code}.traineddata`, `${ocrRoot}/${ocr.fast.revision}/osd.traineddata`],
+      runtime: [`${ocrRoot}/tesseract-worker.js`],
+      alternatives: ['', '-simd'].map(suffix => ({ runtime: [
+        `${ocrRoot}/tesseract-core${suffix}.js`, `${ocrRoot}/tesseract-core${suffix}.wasm`,
+      ] })),
+    });
+  }
+}
+
+async function digest(file) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(join(output, file))) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+for (const path of ['/', '/images/', '/pdf/', '/audio/', '/video/', '/manifest.webmanifest']) {
+  if (!assets[path]) throw new Error(`Missing static app asset ${path}`);
+}
+const worker = await bundle({
+  entryPoints: [fileURLToPath(new URL('../lib/pwa/service-worker.js', import.meta.url))],
+  bundle: true, write: false, format: 'iife', target: ['es2022', 'safari16.4'],
+});
+const source = worker.outputFiles[0].text;
+const manifest = JSON.stringify({ assets, precache, models });
+const version = createHash('sha256').update(source).update(manifest).digest('hex').slice(0, 20);
+await writeFile(join(output, 'sw.js'), `const build = ${JSON.stringify({ version, assets, precache, models })};\n${source}`);
+console.log(`Offline build ${version}: ${precache.length} shell and core assets`);

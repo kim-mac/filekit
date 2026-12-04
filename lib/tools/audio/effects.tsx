@@ -1,5 +1,5 @@
 import { AudioWaveform, Gauge, Volume2 } from 'lucide-react';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { AudioFade, AudioSpeed, AudioVolume } from '../../audio/types';
 import type { ToolDefinition } from '../../core/contracts';
 import { fade, speed, volume } from '../../workers/audio/dsp';
@@ -14,7 +14,7 @@ export const audioFadeTool: ToolDefinition<AudioState, AudioFade, AudioState, Au
       curve: input.curve === 'smooth' ? 'smooth' : 'linear' };
   },
   async apply(state, options) { return { ...state, stream: fade(state.stream, options) }; },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.FadePanel }))),
+  OptionsPanel: lazyEngine('Audio', () => import('./panels').then(panels => ({ default: panels.FadePanel }))),
 };
 
 export const audioVolumeTool: ToolDefinition<AudioState, AudioVolume, AudioState, AudioToolContext> = {
@@ -32,7 +32,7 @@ export const audioVolumeTool: ToolDefinition<AudioState, AudioVolume, AudioState
       { detectClipping: false });
     return { ...state, stream };
   },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.VolumePanel }))),
+  OptionsPanel: lazyEngine('Audio', () => import('./panels').then(panels => ({ default: panels.VolumePanel }))),
 };
 
 export const audioSpeedTool: ToolDefinition<AudioState, AudioSpeed, AudioState, AudioToolContext> = {
@@ -44,5 +44,5 @@ export const audioSpeedTool: ToolDefinition<AudioState, AudioSpeed, AudioState, 
     return { speed: numberOption(input.speed, .5, 2), keepPitch: input.keepPitch === true };
   },
   async apply(state, options) { return { ...state, stream: speed(state.stream, options) }; },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.SpeedPanel }))),
+  OptionsPanel: lazyEngine('Audio', () => import('./panels').then(panels => ({ default: panels.SpeedPanel }))),
 };

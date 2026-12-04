@@ -1,4 +1,5 @@
 import createQpdf, { type QpdfInstance } from '@neslinesli93/qpdf-wasm';
+import { isEngineLoadError, loadStaticAsset } from '../../core/engine-loader.mjs';
 import { pdfPasswordMaxBytes, type PdfPermissions } from '../../tools/pdf/security';
 
 export type { PdfPermissions } from '../../tools/pdf/security';
@@ -49,8 +50,6 @@ async function runQpdf(file: Blob, args: readonly string[], wasmBinary?: Uint8Ar
   let linePosition = 0;
   const discard = () => {};
   const options = {
-    locateFile: () => wasmBinary ? 'qpdf.wasm' : new URL('/workers/pdf/qpdf.wasm', self.location.origin).href,
-    wasmBinary,
     thisProgram: './this.program',
     print: discard,
     printErr: discard,
@@ -67,8 +66,11 @@ async function runQpdf(file: Blob, args: readonly string[], wasmBinary?: Uint8Ar
     }],
   };
   try {
+    const binary = wasmBinary ?? new Uint8Array(await loadStaticAsset('PDF', new URL('/workers/pdf/qpdf.wasm', self.location.origin),
+      undefined, { read: response => response.arrayBuffer() }));
     // A fresh instance holds the temporary filesystem and any native password copies.
-    const module = await createQpdf(options) as QpdfInstance & { HEAPU8: Uint8Array };
+    const runtimeOptions = { ...options, locateFile: () => 'qpdf.wasm', wasmBinary: binary };
+    const module = await createQpdf(runtimeOptions) as QpdfInstance & { HEAPU8: Uint8Array };
     const fs = module.FS as QpdfFiles;
     const mountOriginal = 'FileReaderSync' in globalThis;
     fs.mkdir('/original');
@@ -113,7 +115,8 @@ async function runQpdf(file: Blob, args: readonly string[], wasmBinary?: Uint8Ar
 export async function rewritePdf(file: Blob, args: readonly string[], wasmBinary?: Uint8Array): Promise<Blob> {
   try {
     return await runQpdf(file, args, wasmBinary);
-  } catch {
+  } catch (error) {
+    if (isEngineLoadError(error)) throw error;
     throw new Error('QPDF could not rewrite the PDF.');
   }
 }
@@ -150,7 +153,8 @@ export async function protectPdf(file: Blob, password: Uint8Array, permissions: 
         `--extract=${permissions.copy ? 'y' : 'n'}`,
         `--modify=${permissions.edit ? 'all' : 'none'}`, '--',
       ], wasmBinary, args);
-    } catch {
+    } catch (error) {
+      if (isEngineLoadError(error)) throw error;
       throw new Error('Could not protect this PDF. It may be damaged or already encrypted.');
     }
   } finally {
@@ -167,7 +171,7 @@ export async function decryptPdf(file: Blob, password: string | Uint8Array, wasm
     bytes.fill(0);
     return await runQpdf(file, ['--password-mode=hex-bytes', `@${passwordPath}`, '--warning-exit-0', '--decrypt'], wasmBinary, args);
   } catch (error) {
-    if (error instanceof IncorrectPdfPassword) throw error;
+    if (error instanceof IncorrectPdfPassword || isEngineLoadError(error)) throw error;
     throw new Error('Could not unlock this PDF. It may be damaged or use unsupported encryption.');
   } finally {
     bytes.fill(0);
@@ -177,7 +181,8 @@ export async function decryptPdf(file: Blob, password: string | Uint8Array, wasm
 export async function unlockPdf(file: Blob, password: string | Uint8Array, wasmBinary?: Uint8Array) {
   try {
     return await decryptPdf(file, password, wasmBinary);
-  } catch {
+  } catch (error) {
+    if (isEngineLoadError(error)) throw error;
     throw new Error('This PDF opens with its password, but FileKit could not unlock it for editing.');
   }
 }
@@ -186,7 +191,8 @@ export async function removeUnusedResources(file: Blob) {
   // The pages operation makes QPDF trim inherited/shared resource dictionaries.
   try {
     return await rewritePdf(file, ['--remove-unreferenced-resources=yes', '--pages', '.', '--']);
-  } catch {
+  } catch (error) {
+    if (isEngineLoadError(error)) throw error;
     throw new Error('Could not verify removal of unused PDF resources. The redacted file was not saved.');
   }
 }

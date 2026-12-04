@@ -1,6 +1,7 @@
 import models from '../../../scripts/ocr-models.json';
 import { ocrLanguages, ocrQuality, type OcrOptions } from '../../tools/pdf/ocr-convert';
 import type { ReportPdfProgress } from './types';
+import { loadStaticAsset } from '../../core/engine-loader.mjs';
 
 export const ocrAssetRoot = () => new URL('/workers/pdf/ocr/', self.location.origin);
 
@@ -25,29 +26,35 @@ async function downloadPack(pack: Pack, cache: Cache | undefined, report: Report
     message: `Loading ${pack.label}`, step: 1, totalSteps: 1,
     download: { id: url.pathname, name: pack.label, loaded, total: pack.bytes },
   });
+  let streamStarted = false;
   progress(0);
-  const response = await fetch(request);
-  if (!response.ok || !response.body) throw new Error(`Could not download ${pack.label}. Check your connection and try again.`);
-  const bytes = new Uint8Array(pack.bytes);
-  let loaded = 0;
-  let last = -Infinity;
-  const reader = response.body.getReader();
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (loaded + value.length > bytes.length) throw new Error(`${pack.label} failed integrity verification.`);
-      bytes.set(value, loaded);
-      loaded += value.length;
-      if (performance.now() - last >= 100 && loaded < bytes.length) {
-        progress(loaded);
-        last = performance.now();
+  const bytes = await loadStaticAsset('OCR', request, undefined, { model: true, async read(response) {
+    if (streamStarted) progress(0);
+    streamStarted = true;
+    if (!response.body) throw new Error('Missing OCR download body.');
+    const data = new Uint8Array(pack.bytes);
+    let loaded = 0;
+    let last = -Infinity;
+    const reader = response.body.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (loaded + value.length > data.length) throw new Error(`${pack.label} failed integrity verification.`);
+        data.set(value, loaded);
+        loaded += value.length;
+        if (performance.now() - last >= 100 && loaded < data.length) {
+          progress(loaded);
+          last = performance.now();
+        }
       }
+    } finally {
+      await reader.cancel().catch(() => {});
     }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-  if (loaded !== bytes.length || !await verified(bytes, pack)) throw new Error(`${pack.label} failed integrity verification.`);
+    if (loaded !== data.length) throw new Error('OCR download ended before it was complete.');
+    if (!await verified(data, pack)) throw new Error(`${pack.label} failed integrity verification.`);
+    return data;
+  } });
   await cache?.put(request, new Response(bytes)).catch(() => {});
   return bytes;
 }

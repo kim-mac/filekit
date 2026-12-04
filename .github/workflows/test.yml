@@ -119,7 +119,7 @@ jobs:
             .cache/bg0-assets/
             .cache/ocr/
           key: ${{ steps.model-cache.outputs.cache-primary-key }}
-      - run: npx next build
+      - run: npm run build:export
       - name: Provide audio output for browser tests
         run: |
           if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
@@ -144,6 +144,28 @@ jobs:
             slice=$((slice % 6 + 1))
           done
           exit "$failed"
+      - name: Audit PWA installability with Lighthouse
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        env:
+          NO_UPDATE_CHECK: '1'
+        run: |
+          node node_modules/serve/build/main.js --listen tcp://127.0.0.1:4173 --no-port-switching --no-etag --config ../serve.json out &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 15 --retry-connrefused --max-time 15 http://127.0.0.1:4173/ > /dev/null
+          export CHROME_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
+          # Lighthouse 12 removed the installability audits. The browser matrix checks offline processing separately.
+          npx --yes lighthouse@11.7.1 http://127.0.0.1:4173/ --only-audits=installable-manifest,maskable-icon \
+            --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path=./lighthouse-pwa.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const { audits } = JSON.parse(readFileSync("lighthouse-pwa.json", "utf8"));
+            for (const name of ["installable-manifest", "maskable-icon"]) {
+              const audit = audits[name];
+              console.log(name, audit?.score, audit?.details?.items ?? audit?.errorMessage ?? "");
+              if (audit?.score !== 1) process.exitCode = 1;
+            }
+          '
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
@@ -151,6 +173,13 @@ jobs:
           path: blob-report/
           retention-days: 3
           overwrite: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        with:
+          name: lighthouse-pwa
+          path: lighthouse-pwa.json
+          if-no-files-found: warn
+          retention-days: 3
       - name: Measure desktop WASM
         if: matrix.shard == 1 && inputs.measure_wasm
         run: npx playwright test --config playwright.benchmark.config.ts

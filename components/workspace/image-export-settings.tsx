@@ -56,6 +56,7 @@ export function ImageExportSettings({ id, stack, value, info, onChange, estimato
     };
   }, [disabled, id, measurePng, stack]);
   const sizes = value.iconSizes ?? iconSizes;
+  const iconSizesEnabled = Boolean(info) && !disabled && format === 'ico';
   const tips = imageOptionTips.export;
   const original = info && (info.format === 'heic' ? 'HEIC' : info.format === 'jpeg' ? 'JPG' : outputFormats[info.format].label);
 
@@ -90,7 +91,7 @@ export function ImageExportSettings({ id, stack, value, info, onChange, estimato
     <fieldset className="setting-block">
       <div id={`${formatId}-sizes`}><OptionLabel tip={tips.sizes} /></div>
       <div className="icon-sizes" role="group" aria-labelledby={`${formatId}-sizes`}>
-        {iconSizes.map(size => <Toggle key={size} variant="outline" pressed={sizes.includes(size)} disabled={disabled}
+        {iconSizes.map(size => <Toggle key={size} variant="outline" pressed={iconSizesEnabled && sizes.includes(size)} disabled={disabled}
           onPressedChange={active => {
             const next = iconSizes.filter(candidate => candidate === size ? active : sizes.includes(candidate));
             if (next.length) onChange({ ...value, iconSizes: next });

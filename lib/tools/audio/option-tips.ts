@@ -1,7 +1,7 @@
 import type { OptionTipText } from '../../../components/ui/option-tip';
 
 export const audioOptionTips = {
-  convert: {
+  export: {
     format: ['Output format', 'Chooses the type of audio file you save. Use MP3 for easy sharing, WAV for editing, or FLAC to keep all the sound detail in a smaller file than WAV.'],
     bitrate: ['Bitrate', 'Sets how much data is used per second of sound. Try 128 kbps for speech or 192–256 kbps for stereo music, and go lower if file size matters more.'],
     variable: ['Variable bitrate', 'Uses more data for complex sounds and less for simple ones, which can improve quality at the same file size. Turn it on unless your player or workflow requires a fixed bitrate.'],
@@ -32,5 +32,4 @@ export const audioOptionTips = {
   merge: {
     crossfade: ['Crossfade (seconds)', 'Overlaps the end of one file with the start of the next so the change sounds smoother. Try a short overlap for music or use 0 to join clips without overlap.'],
   },
-  export: {},
 } as const satisfies Record<string, Record<string, OptionTipText>>;

@@ -645,6 +645,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await picker(page).setInputFiles({ name: longName, mimeType: 'video/webm', buffer: await videoBytes('bars.webm') });
     await expect(exportVideo(page)).toBeEnabled({ timeout: processTimeout });
     await expect(toolTab(page, 'Trim & cut')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('button:not(.option-tip-button) .lucide-info')).toHaveCount(0);
     await waitForFonts(page);
     for (const width of isMobile ? [360, original.width] : [360, 768, 1024, 1280, 1366, 1440]) {
       await page.setViewportSize({ width, height: original.height });

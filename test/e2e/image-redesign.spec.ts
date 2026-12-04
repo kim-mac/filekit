@@ -2,6 +2,29 @@ import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { downloadResult, expectContrast, fileRow, fixtureBytes, imageFileAction, openImageWorkspace, pick, selectFormat, sha256, toolTab, waitForEstimates, waitForFonts, waitForImage } from './helpers';
 
+test('shows neutral icon sizes and empty, aligned Resize settings before intake', async ({ page }) => {
+  await openImageWorkspace(page);
+  for (const dimension of ['Width', 'Height']) {
+    const field = page.getByRole('spinbutton', { name: dimension, exact: true });
+    await expect(field).toHaveValue('');
+    await expect(field).toHaveAttribute('placeholder', '—');
+  }
+  await waitForFonts(page);
+  const tips = await Promise.all(['Preset', 'Units'].map(name => page.getByRole('button', { name: `About ${name}` }).boundingBox()));
+  expect(tips[0]!.y).toBeCloseTo(tips[1]!.y, 0);
+  const iconSizes = page.getByRole('group', { name: 'Icon sizes' }).getByRole('button');
+  await expect(iconSizes).toHaveCount(6);
+  for (const button of await iconSizes.all()) {
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+  }
+  await pick(page, 'transparent.png');
+  await waitForImage(page, 'transparent.png');
+  await selectFormat(page, 'ICO');
+  await expect(iconSizes.first()).toBeEnabled();
+  await expect(iconSizes.first()).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('keeps unchanged PNG bytes and measures the optimized edited output', async ({ page }) => {
   const original = await fixtureBytes('transparent.png');
   await openImageWorkspace(page);
