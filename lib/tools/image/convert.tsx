@@ -14,7 +14,7 @@ export const convertTool: ToolDefinition<ImageState, ConvertOptions, ImageState,
   defaultOptions: keepOriginalOptions,
   parseOptions(value) {
     if (typeof value !== 'object' || value === null) throw new Error('Invalid conversion options.');
-    const { format, quality, background, iconSizes: sizes } = value as Record<string, unknown>;
+    const { format, quality, background, iconSizes: sizes, keepMetadata } = value as Record<string, unknown>;
     if (typeof format !== 'string' || (format !== 'original' && !Object.hasOwn(outputFormats, format))) {
       throw new Error('Choose a supported output format.');
     }
@@ -27,7 +27,8 @@ export const convertTool: ToolDefinition<ImageState, ConvertOptions, ImageState,
     if (sizes !== undefined && (!Array.isArray(sizes) || !sizes.length || sizes.some(size => !iconSizes.includes(size)))) {
       throw new Error('Choose at least one supported icon size.');
     }
-    const options = { format: format as OutputSelection, quality, background };
+    if (keepMetadata !== undefined && typeof keepMetadata !== 'boolean') throw new Error('Invalid metadata setting.');
+    const options = { format: format as OutputSelection, quality, background, ...(keepMetadata === true && { keepMetadata }) };
     return sizes ? { ...options, iconSizes: iconSizes.filter(size => (sizes as IconSize[]).includes(size)) } : options;
   },
   async apply(input, options) {

@@ -673,7 +673,6 @@ export function ImageWorkspace() {
                   <Archive size={17} aria-hidden /> Export ZIP
                 </Button>}
               </div>
-              <p className="section-note">Unchanged files keep their metadata. Re-encoded files remove EXIF.</p>
               </> : !work && <p className="section-note">Add an image to export it.</p>}
               <p className="copy-status section-note" role="status">
                 {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : ''}

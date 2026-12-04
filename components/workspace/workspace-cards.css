@@ -81,21 +81,23 @@
 .editor-page .file-actions button:hover { background: var(--stage); }
 .editor-page .file-rename { padding: var(--space-2); }
 .editor-page .file-rename-actions button { min-width: 44px; min-height: 44px; }
-.editor-page :is(.audio-check, .resize-lock) input[type="checkbox"] {
+.editor-page :is(.audio-check, .resize-lock, .image-metadata-check) input[type="checkbox"] {
   width: 18px; height: 18px; flex: none; display: grid; place-items: center; appearance: none;
   border: 1px solid var(--control-line); border-radius: 4px; background: var(--surface);
 }
-.editor-page :is(.audio-check, .resize-lock) input:checked {
+.editor-page :is(.audio-check, .resize-lock, .image-metadata-check) input:checked {
   border-color: var(--accent); background: var(--accent);
 }
-.editor-page :is(.audio-check, .resize-lock) input:checked::after {
+.editor-page :is(.audio-check, .resize-lock, .image-metadata-check) input:checked::after {
   content: ''; width: 9px; height: 5px; border: solid var(--accent-foreground);
   border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg);
 }
 @media (forced-colors: active) {
-  .editor-page :is(.audio-check, .resize-lock) input[type="checkbox"] { appearance: auto; }
-  .editor-page :is(.audio-check, .resize-lock) input::after { display: none; }
+  .editor-page :is(.audio-check, .resize-lock, .image-metadata-check) input[type="checkbox"] { appearance: auto; }
+  .editor-page :is(.audio-check, .resize-lock, .image-metadata-check) input::after { display: none; }
 }
+.image-metadata-check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-body); }
+@media (any-pointer: coarse) { .image-metadata-check { min-height: 44px; } }
 .editor-page .file-list[data-view] .add-tile button {
   flex-direction: column; height: 100%; min-height: 92px; border-radius: 12px; background: transparent; color: var(--ink);
 }

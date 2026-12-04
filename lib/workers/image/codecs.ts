@@ -3,6 +3,7 @@ import { isOrientation } from '../../tools/image/geometry';
 import { detectFormat, firstWebpFrame, hasContainerOrientation } from './headers';
 import { imageDetails, pngProfile, readImageTags } from './metadata';
 import { flatten, hasTransparency, orient } from './pixels';
+import { stripImageMetadata } from './strip-metadata';
 
 const decoders = {
   jpeg: () => import('@jsquash/jpeg/decode.js'),
@@ -27,7 +28,7 @@ async function decodeWebp(buffer: ArrayBuffer): Promise<ImageData> {
   return canvas;
 }
 
-export async function decodeImage(original: Blob, normalize = true, includeDetails = false) {
+export async function decodeImage(original: Blob, normalize = true, includeDetails = false, inspectMetadata = includeDetails) {
   const buffer = await original.arrayBuffer();
   const format = detectFormat(buffer);
   const containerOriented = (format === 'heic' || format === 'avif') && hasContainerOrientation(buffer);
@@ -47,7 +48,8 @@ export async function decodeImage(original: Blob, normalize = true, includeDetai
   const tag = !containerOriented && format !== 'gif' ? tags.exif?.Orientation?.value : 1;
   const orientation = isOrientation(tag) ? tag : 1;
   const details = includeDetails ? imageDetails(format, tags, hasTransparency(frame), format === 'png' ? pngProfile(buffer) : undefined) : undefined;
-  return { frame: normalize ? orient(frame, orientation) : frame, format, orientation, details };
+  const stripped = inspectMetadata && orientation === 1 ? stripImageMetadata(original, buffer, format) : undefined;
+  return { frame: normalize ? orient(frame, orientation) : frame, format, orientation, details, stripped };
 }
 
 export async function encodeImage(frame: ImageData, options: ResolvedOutput): Promise<Blob> {

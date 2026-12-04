@@ -1,11 +1,12 @@
 import {
-  PDFDict, PDFDocument, PDFName, PDFStream, PDFString,
+  decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFStream, PDFString,
 } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { expect, it } from 'vitest';
 import { emptyPdfMetadata, validatePdfMetadata } from '../../lib/tools/pdf/metadata';
 import { pdfPages } from '../../lib/tools/pdf/pages';
 import { readPdfMetadata, writePdfMetadata } from '../../lib/workers/pdf/metadata';
+import { exportPdf } from '../../lib/workers/pdf/export';
 import { writePdf } from '../../lib/workers/pdf/write';
 
 const name = PDFName.of;
@@ -31,6 +32,43 @@ const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/">
 
 const packet = (pdf: PDFDocument, text = xmp) =>
   pdf.context.register(pdf.context.flateStream(new TextEncoder().encode(text), { Type: 'Metadata', Subtype: 'XML' }));
+
+it('exports the original PDF bytes unless metadata or page content changes', async () => {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const page = pdf.addPage();
+  page.drawText('Keep this text');
+  pdf.setTitle('Private title');
+  pdf.catalog.set(name('Metadata'), packet(pdf));
+  const original = new Blob([new Uint8Array(await pdf.save({ useObjectStreams: false }))], { type: 'application/pdf' });
+  const request = { sources: { original }, primary: 'original', initial: pdfPages('original', 1),
+    originalPdf: original, baseName: 'retitled', commands: [], groups: [[0]], strip: false };
+  const noRenderer = async (): Promise<never> => { throw new Error('Unexpected rasterization'); };
+  const unchanged = await exportPdf(request, () => {}, noRenderer);
+  expect(unchanged.name).toBe('retitled.pdf');
+  expect(Buffer.from(await unchanged.blob.arrayBuffer())).toEqual(Buffer.from(await original.arrayBuffer()));
+
+  const stripped = await exportPdf({ ...request, strip: true }, () => {}, noRenderer);
+  expect(await readPdfMetadata(stripped.blob)).toEqual(emptyPdfMetadata());
+  expect(stripped.blob.size).toBeLessThan(original.size);
+  expect(Buffer.from(await stripped.blob.arrayBuffer()).includes('/ObjStm')).toBe(true);
+});
+
+it('losslessly compresses unfiltered streams when a PDF must be rewritten', async () => {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const page = pdf.addPage();
+  const contents = new TextEncoder().encode('q 10 10 100 100 re S Q\n'.repeat(150));
+  const stream = pdf.context.register(pdf.context.stream(contents));
+  page.node.addContentStream(stream);
+  const original = await asBlob(pdf);
+
+  const bytes = await writePdf({ original }, pdfPages('original', 1), 'original', true);
+  expect(bytes.length).toBeLessThan(original.size);
+  const output = await PDFDocument.load(bytes, { updateMetadata: false });
+  const compressed = output.context.lookup(stream);
+  if (!(compressed instanceof PDFRawStream)) throw new Error('Expected a PDF content stream.');
+  expect(compressed.dict.get(name('Filter'))).toBe(name('FlateDecode'));
+  expect(Buffer.from(decodePDFRawStream(compressed).decode())).toEqual(Buffer.from(contents));
+});
 
 it('reads Unicode PDF Info fields and falls back to XMP for missing or invalid Info values', async () => {
   const pdf = await PDFDocument.create({ updateMetadata: false });

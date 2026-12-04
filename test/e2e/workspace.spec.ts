@@ -59,7 +59,7 @@ for (const [label, format, extension] of [
     await pick(page, 'transparent.png');
     await waitForImage(page, 'transparent.png');
     await expect(toolTab(page, 'Resize')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('Unchanged files keep their metadata. Re-encoded files remove EXIF.')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Keep metadata' })).not.toBeChecked();
     await expect(outputFormat(page)).toHaveValue('original');
     await expect(outputFormat(page).locator('option:checked')).toHaveText('Keep original format (PNG)');
     await expect(page.getByRole('slider', { name: 'Quality' })).toHaveCount(0);

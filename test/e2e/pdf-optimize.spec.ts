@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Request, type TestInfo } from '@playwright/test';
 import { PDFDocument, PDFName } from 'pdf-lib';
+import { formatBytes } from '../../lib/tools/image/size-estimate';
 import { fixturePath, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 90_000 });
@@ -63,6 +64,20 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   await auditThemes(page, info);
   await action(page, 'Undo');
   await expect(sizeResult(page)).toHaveCount(0);
+});
+
+test('uses the exact original PDF size and bytes until metadata removal is enabled', async ({ page }) => {
+  const original = await readFile(fixturePath('pdf/mixed.pdf'));
+  await open(page, 'mixed');
+  const output = page.getByRole('region', { name: 'Export' });
+  await expect(output.getByText(`4 pages · ${formatBytes(original.length)}`, { exact: true })).toBeVisible();
+  expect((await exportPdf(page, 'Export PDF')).equals(original)).toBe(true);
+
+  await page.getByRole('checkbox', { name: 'Remove PDF metadata' }).check();
+  const stripped = await exportPdf(page, 'Export PDF');
+  const pdf = await PDFDocument.load(stripped, { updateMetadata: false });
+  expect(pdf.getPageCount()).toBe(4);
+  expect(pdf.getTitle()).toBeUndefined();
 });
 
 test('Protect and Unlock use a local password and keep protected exports encrypted', async ({ page, context, baseURL }, info) => {

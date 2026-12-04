@@ -31,7 +31,7 @@ function near(actual: number[], expected: number[], tolerance: number) {
 beforeAll(initializeWasm, 30_000);
 
 it('keeps the original PNG bytes when the format and image are unchanged', async () => {
-  const original = await fixture('oriented.png');
+  const original = await fixture('transparent.png');
   const hash = async (blob: Blob) => createHash('sha256').update(new Uint8Array(await blob.arrayBuffer())).digest('hex');
   for (const commands of [[], [convert('png')]]) {
     const result = await exportImage({ id: 'original-png', original, commands }, silent);
@@ -180,7 +180,7 @@ describe('WASM export goldens', () => {
     await renderPreview({ ...second, cache: false }, progress);
     await exportImage(first, progress);
     await renderPreview({ ...first, maxEdge: 70, commands: [convert('avif')] }, progress);
-    expect(stages.splice(0)).toEqual(['Decoding', 'Rendering preview', 'Decoding', 'Encoding', 'Rendering preview']);
+    expect(stages.splice(0)).toEqual(['Decoding', 'Rendering preview', 'Decoding', 'Applying edits', 'Encoding', 'Rendering preview']);
 
     await renderPreview(second, progress);
     await renderPreview(first, progress);

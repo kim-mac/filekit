@@ -20,11 +20,14 @@ beforeAll(async () => {
   await initializeExtendedCodecs(await readWasm('@imagemagick/magick-wasm/magick.wasm'));
 }, 30_000);
 
-it('keeps unchanged GIF bytes and exports the first frame after an edit', async () => {
+it('exports the first GIF frame by default and keeps the original animation when opted in', async () => {
   const original = await fixture('animated.gif');
   const originalBytes = Buffer.from(await original.arrayBuffer());
-  const unchanged = await exportImage({ id: 'gif', original, commands: [] }, silent);
+  const unchanged = await exportImage({ id: 'gif', original, commands: [],
+    output: { ...defaultConvertOptions, format: 'original', keepMetadata: true } }, silent);
   expect(Buffer.from(await unchanged.blob.arrayBuffer())).toEqual(originalBytes);
+  const defaultResult = await exportImage({ id: 'gif', original, commands: [] }, silent);
+  expect((await sharp(Buffer.from(await defaultResult.blob.arrayBuffer())).metadata()).pages).toBe(1);
   const crop = { toolId: 'crop', options: { bounds: fullBounds, orientation: 6 } };
   for (const commands of [[crop], [crop, conversion('gif')]]) {
     const { name, blob } = await exportImage({ id: 'gif', original, commands }, silent);

@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from 'react';
 import { ColorField } from '../ui/color-field';
-import { OptionLabel } from '../ui/option-tip';
+import { OptionCheckbox, OptionLabel } from '../ui/option-tip';
 import { Select } from '../ui/select';
 import { Slider } from '../ui/slider';
 import { Toggle } from '../ui/toggle';
-import { canKeepOriginal, iconSizes, outputFormats, resolveOutput, type ConvertOptions, type OutputSelection } from '../../lib/tools/image/formats';
+import { canReuseEncoding, defaultConvertOptions, iconSizes, outputFormats, resolveOutput, type ConvertOptions, type OutputSelection } from '../../lib/tools/image/formats';
 import { activeCommands, type EditStack } from '../../lib/core/edit-stack';
 import { imageOptionTips } from '../../lib/tools/image/option-tips';
 import { formatBytes, formatDimensions, formatIconDimensions } from '../../lib/tools/image/size-estimate';
@@ -27,9 +27,11 @@ export function ImageExportSettings({ id, stack, value, info, onChange, estimato
   const output = resolveOutput(info.format, value);
   const { format } = output;
   const commands = activeCommands(stack);
-  const keep = canKeepOriginal(info.format, output, commands.some(command => command.toolId !== 'convert'));
+  const originalBytes = canReuseEncoding(info.format, output, commands.some(command => command.toolId !== 'convert'))
+    ? output.keepMetadata ? stack.original.size : info.strippedBytes : undefined;
   // Reuse the preview estimate for AI edits. Replaying inference just to measure the file can exhaust device memory.
-  const measurePng = !keep && format === 'png' && !commands.some(command => command.toolId === 'upscale' || command.toolId === 'remove-background');
+  const measurePng = originalBytes === undefined && format === 'png' &&
+    !commands.some(command => command.toolId === 'upscale' || command.toolId === 'remove-background');
   const [measured, setMeasured] = useState<{ stack: EditStack; bytes: number | null }>();
   useEffect(() => {
     if (!measurePng || disabled) return;
@@ -38,7 +40,7 @@ export function ImageExportSettings({ id, stack, value, info, onChange, estimato
     const timer = window.setTimeout(async () => {
       try {
         const result = await client.run((worker, progress) =>
-          worker.exportImage({ id, original: stack.original, commands: activeCommands(stack), format: 'png' }, progress), () => {});
+          worker.exportImage({ id, original: stack.original, commands: activeCommands(stack), output: defaultConvertOptions }, progress), () => {});
         if (current) setMeasured({ stack, bytes: result.blob.size });
       } catch {
         if (current) setMeasured({ stack, bytes: null });
@@ -66,7 +68,7 @@ export function ImageExportSettings({ id, stack, value, info, onChange, estimato
       </Select>
     </div>
     {value.format === 'original' && info.format === 'heic' && <p className="section-note setting-row">HEIC input is exported as JPG.</p>}
-    {format === 'gif' && !keep && <p className="section-note setting-row">Exports one frame. Animated inputs use their first frame.</p>}
+    {format === 'gif' && originalBytes === undefined && <p className="section-note setting-row">Exports one frame. Animated inputs use their first frame.</p>}
     {outputFormats[format].lossy && <div className="setting-block quality-field">
       <div className="option-value-label">
         <OptionLabel tip={tips.quality} descriptionId={qualityDescriptionId} />
@@ -88,10 +90,14 @@ export function ImageExportSettings({ id, stack, value, info, onChange, estimato
           }}>{size} px</Toggle>)}
       </div>
     </fieldset>}
+    <div className="setting-block">
+      <OptionCheckbox className="image-metadata-check" tip={tips.metadata} checked={value.keepMetadata === true} disabled={disabled}
+        onChange={event => onChange({ ...value, keepMetadata: event.currentTarget.checked })} />
+    </div>
     <p className="setting-row">Dimensions <strong>{format === 'ico' ? formatIconDimensions(sizes) : formatDimensions(info)}</strong></p>
-    {keep || measurePng && (measured?.stack !== stack || measured.bytes !== null)
+    {originalBytes !== undefined || measurePng && (measured?.stack !== stack || measured.bytes !== null)
       ? <p className="output-estimate">Estimated output size <strong aria-live="polite">
-        {keep ? formatBytes(stack.original.size) : measured?.stack === stack && measured.bytes !== null
+        {originalBytes !== undefined ? formatBytes(originalBytes) : measured?.stack === stack && measured.bytes !== null
           ? formatBytes(measured.bytes) : disabled ? '—' : 'Estimating…'}
       </strong></p>
       : <OutputEstimate estimator={estimator} preview={preview} output={output} size={info} paused={disabled} label="Estimated output size" />}

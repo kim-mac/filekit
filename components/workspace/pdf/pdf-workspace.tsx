@@ -135,6 +135,8 @@ export function PdfWorkspace() {
   const appliedRedactions = pages.some(page => hasRedactions(page.objects));
   const bytes = estimateBytes(pages, sources);
   const originalBytes = selected?.stack.original.size || bytes;
+  const exactBytes = protectedPdf?.size ?? (selected?.kind === 'pdf' && primary === selected.id && commands.every(isDocumentOperation) &&
+    !strip && !editableHighlights && !flattenFields && !saved.compression && saved.metadata === undefined ? primaryBlob?.size : undefined);
   const metadata = saved.metadata !== undefined ? saved.metadata : !primaryBlob ? emptyPdfMetadata()
     : readMetadata?.primary === primaryBlob ? readMetadata?.value : undefined;
   const metadataError = readMetadata?.primary === primaryBlob && readMetadata?.failed
@@ -637,7 +639,7 @@ export function PdfWorkspace() {
               <p className="output-summary">{documentBaseName(selected)}.pdf</p>
               <p className="section-note">{pageCount(pages.length)}
                 {!(download?.pdf && download.document === activeId) &&
-                  ` · ${protectedPdf ? formatBytes(protectedPdf.size) : `≈ ${formatBytes(bytes)} estimated`}`}
+                  ` · ${exactBytes !== undefined ? formatBytes(exactBytes) : `≈ ${formatBytes(bytes)} estimated`}`}
               </p>
               <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata}
                 checked={strip} disabled={locked || encrypted} onChange={event => {

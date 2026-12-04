@@ -1,6 +1,7 @@
+import { zlibSync } from 'fflate';
 import {
   degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFNull, PDFNumber, PDFObjectCopier, PDFPage, PDFPageLeaf,
-  PDFRef, PDFStream, PDFString, type PDFObject,
+  PDFRawStream, PDFRef, PDFStream, PDFString, type PDFObject,
 } from 'pdf-lib';
 import type { ToolProgress } from '../../core/contracts';
 import type { PdfMetadata } from '../../tools/pdf/metadata';
@@ -305,7 +306,15 @@ export async function writePdf(
   update('Saving PDF');
   await output.flush();
   pruneUnreachable(output, secure);
-  return output.save({ updateFieldAppearances: false });
+  for (const [ref, object] of output.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream) || object.contents.length < 256 ||
+      object.dict.has(name('Filter')) || object.dict.has(name('F')) || object.dict.has(name('DecodeParms'))) continue;
+    const compressed = zlibSync(object.contents);
+    if (compressed.length + 24 >= object.contents.length) continue;
+    object.dict.set(name('Filter'), name('FlateDecode'));
+    output.context.assign(ref, PDFRawStream.of(object.dict, compressed));
+  }
+  return output.save({ updateFieldAppearances: false, useObjectStreams: true });
 }
 
 // Start with only the page rendering keys. Private page data, attachments,

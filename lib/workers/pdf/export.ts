@@ -1,5 +1,5 @@
 import { createBlobZip } from '../blob-zip';
-import { documentOptions } from '../../tools/pdf/document-operations';
+import { documentOptions, isDocumentOperation } from '../../tools/pdf/document-operations';
 import { imagePage, pdfPages, replayPages, type PageRef } from '../../tools/pdf/pages';
 import { mapImageMask, type PageSize } from '../../tools/pdf/layout';
 import { hasRedactions, isAppliedRedaction, type Box, type Overlay } from '../../tools/pdf/overlay';
@@ -42,7 +42,7 @@ export async function exportPdf(request: ExportRequest, report: ReportPdfProgres
     });
   });
   const zip = groups.length > 1 || request.archive ? createBlobZip() : undefined;
-  const original = request.originalPdf && (compression || security?.kind === 'protect') && groups.length === 1 && !raster && !strip && !request.flattenFields &&
+  const original = request.originalPdf && request.commands.every(isDocumentOperation) && groups.length === 1 && !raster && !strip && !request.flattenFields &&
     !request.editableHighlights && metadata === undefined && request.groups[0].length === pages.length &&
     request.groups[0].every((index, position) => index === position) ? request.originalPdf : undefined;
   const extension = raster ? (raster.format === 'jpeg' ? 'jpg' : raster.format) : 'pdf';
