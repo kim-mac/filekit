@@ -83,7 +83,7 @@ export function ToolPanel<State, Context>({
       if (tool.prepareOptions) {
         activeJob.current = controller;
         onBusyChange?.(true);
-        setProgress({ message: 'Preparing image', step: 1, totalSteps: 3 });
+        setProgress({ message: 'Preparing edit', step: 1, totalSteps: 3 });
         value = await tool.prepareOptions(value, session.context, controller.signal, update => {
           if (activeJob.current !== controller || controller.signal.aborted) return;
           setProgress(update);

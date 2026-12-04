@@ -65,6 +65,10 @@ The PDF editor serves [Lato](https://github.com/google/fonts/tree/5026800714d072
 
 FileKit serves the codec bundles from its own origin. The waveform uses FileKit's canvas renderer. See the [full source and license notice](licenses/audio/NOTICE.md) and [audio fixture provenance](test/fixtures/audio/SOURCES.md).
 
+## Video
+
+Video demuxing and muxing use the same Mediabunny 1.66.5 release under [MPL-2.0](licenses/audio/Mediabunny-MPL-2.0.txt). Video encoding and decoding come from the device’s WebCodecs implementation. FileKit ships no x264, x265, or other GPL video encoder. The video worker reuses the audio-only codecs listed above and the PNG, JPEG, GIF, and WebP image codecs listed in this document. The [video fixture recipe](test/fixtures/video/SOURCES.md) uses FFmpeg on the developer machine. The fixture encoder is outside the application build.
+
 ## Interface font
 
 [Inter 4.1](https://github.com/rsms/inter/tree/e3a3d4c57d5ecc01453a575621882a384c1995a3) is copyright The Inter Project Authors and distributed under the SIL Open Font License 1.1. FileKit serves the authors’ variable WOFF2 from its own origin. [License](licenses/inter/Inter-OFL.txt)

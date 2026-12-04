@@ -18,20 +18,17 @@ export default function HomePage() {
         <section className="category-grid" aria-label="Tool categories">
           {categories.map(({ id, name, description, href }) => {
             const Icon = icons[id];
-            const content = (
-              <>
-                <div className="category-top">
-                  <span className="category-icon"><Icon size={22} aria-hidden /></span>
-                  {href ? <ArrowUpRight size={20} aria-hidden /> : <span className="coming-soon">Coming soon</span>}
-                </div>
-                <h2>{name}</h2>
-                <p>{description}</p>
-              </>
-            );
-            return href ? (
-              <Link key={id} href={href} prefetch={false} className="category-active"><Card className="category-card">{content}</Card></Link>
-            ) : (
-              <Card key={id} className="category-card">{content}</Card>
+            return (
+              <Link key={id} href={href} prefetch={false} className="category-active">
+                <Card className="category-card">
+                  <div className="category-top">
+                    <span className="category-icon"><Icon size={22} aria-hidden /></span>
+                    <ArrowUpRight size={20} aria-hidden />
+                  </div>
+                  <h2>{name}</h2>
+                  <p>{description}</p>
+                </Card>
+              </Link>
             );
           })}
         </section>

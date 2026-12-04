@@ -9,7 +9,7 @@
       ]
     },
     {
-      "source": "workers/audio.worker.js",
+      "source": "workers/{audio,video}.worker.js",
       "headers": [
         { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:" }
       ]

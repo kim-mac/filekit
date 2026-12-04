@@ -8,9 +8,8 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   await expect(page.getByRole('link', { name: /Images/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^PDF/ })).toHaveAttribute('href', '/pdf/');
   await expect(page.getByRole('link', { name: /^Audio/ })).toHaveAttribute('href', '/audio/');
-  await expect(page.getByText('Coming soon', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Video', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Video/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Video/ })).toHaveAttribute('href', '/video/');
   await waitForFonts(page);
   const usesSnapshots = ['desktop-chromium', 'android-chromium'].includes(testInfo.project.name);
   if (usesSnapshots) await expect(page).toHaveScreenshot('home.png', { fullPage: true, maxDiffPixelRatio: 0.04 });

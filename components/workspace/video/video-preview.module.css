@@ -1,0 +1,145 @@
+.preview {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+}
+
+.group, .transport, .volume, .speed, .scroll {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.group, .transport, .speed { flex-wrap: wrap; }
+.transport { justify-content: space-between; }
+.transport button, .transport select { min-height: 44px; }
+.transport .playButton { border-radius: 9px; min-width: 84px; }
+.playButton svg { fill: currentColor; }
+.transport [aria-pressed='true'] { border-color: var(--accent); color: var(--accent); background: var(--accent-subtle); }
+
+.zoomLevel, .clock {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.zoomLevel { min-width: 2.7em; text-align: center; font-size: var(--text-helper); }
+.clock span:first-child { color: var(--ink); font-weight: 650; }
+.volume { width: clamp(100px, 21vw, 146px); }
+.volume > svg { flex: none; }
+.speed { gap: var(--space-1); }
+.speed label, .scroll > span { color: var(--muted); font-size: var(--text-helper); }
+.scroll > span { white-space: nowrap; }
+.volume [data-slot='slider'], .scroll [data-slot='slider'] { min-height: 44px; }
+.volume [data-slot='slider-track'], .scroll [data-slot='slider-track'] { height: 8px; }
+
+.skipButton { position: relative; }
+.skipButton svg:not([class*='size-']) { width: 24px; height: 24px; }
+.skipButton span { position: absolute; top: 17px; font-size: 9px; font-weight: 750; }
+
+.player {
+  display: grid;
+  place-items: center;
+  height: clamp(180px, 38svh, 525px);
+  overflow: hidden;
+  border-radius: 10px;
+  background: #111;
+}
+
+.player video { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+
+.timeline { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--stage); }
+.ruler { position: relative; height: 27px; border-bottom: 1px solid var(--line); }
+.ruler span {
+  position: absolute;
+  bottom: 2px;
+  translate: -50% 0;
+  color: var(--muted);
+  font-size: var(--text-helper);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ruler [data-edge='start'] { translate: 4px 0; }
+.ruler [data-edge='end'] { translate: calc(-100% - 4px) 0; }
+.timelineTrack {
+  position: relative;
+  display: grid;
+  grid-template-rows: clamp(44px, 8vw, 84px) 40px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  border-radius: 0 0 9px 9px;
+}
+
+.filmstrip { position: relative; overflow: hidden; background: #222; }
+.filmstrip img { position: absolute; height: 100%; object-fit: cover; border-inline-end: 1px solid #222; }
+.waveform { overflow: hidden; color: var(--muted); border-radius: 0 0 9px 9px; }
+.waveform svg { display: block; width: 100%; height: 100%; }
+.seekTarget { position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
+.range {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 19%, transparent);
+  pointer-events: none;
+}
+
+.playhead {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  width: 2px;
+  translate: -50% 0;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-foreground);
+  pointer-events: none;
+}
+
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  translate: -50% 0;
+  border-inline: 5px solid transparent;
+  border-block-start: 7px solid var(--accent);
+}
+
+.handle {
+  position: absolute;
+  z-index: 4;
+  inset-block: auto 0;
+  width: 44px;
+  height: 44px;
+  translate: -50% 0;
+  cursor: ew-resize;
+}
+
+.handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 11px;
+  height: 26px;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.handle:focus-visible { outline: none; }
+.handle:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 3px; }
+.details { max-height: var(--radix-popover-content-available-height); overflow-y: auto; }
+
+@media (width < 840px), (any-pointer: coarse) {
+  .group button[data-size='icon-sm'] { min-width: 44px; }
+}
+
+@media (width < 480px) {
+  .transport { justify-content: start; }
+  .player { height: clamp(164px, 29svh, 230px); }
+  .ruler span:nth-child(2n):not([data-edge]) { display: none; }
+}

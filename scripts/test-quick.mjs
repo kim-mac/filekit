@@ -10,6 +10,7 @@ const areas = {
     'preview-view', 'privacy', 'responsive-ui', 'upscale', 'workspace', 'workspace-ui',
   ],
   pdf: ['pdf', 'pdf-edit', 'pdf-layout', 'pdf-ocr-convert', 'pdf-optimize'],
+  video: ['video'],
 };
 const sharedSpecs = ['accessible-ui', 'navbar', 'option-tips', 'smoke'];
 
@@ -37,9 +38,9 @@ function changedSpecs() {
       specs.add(e2e[1]);
       continue;
     }
-    const category = /^(?:app|components\/workspace|lib\/(?:tools|workers)|test\/fixtures)\/(audio|images?|pdf|bg0|bg|upscale)(?:\/|\.worker\.)/.exec(file)?.[1];
+    const category = /^(?:app|components\/workspace|lib\/(?:tools|workers)|test\/fixtures)\/(audio|video|images?|pdf|bg0|bg|upscale)(?:\/|\.worker\.)/.exec(file)?.[1];
     if (category) {
-      const area = category === 'audio' || category === 'pdf' ? category : 'image';
+      const area = category === 'audio' || category === 'pdf' || category === 'video' ? category : 'image';
       for (const name of [...areas[area], ...sharedSpecs]) specs.add(name);
       continue;
     }
@@ -50,7 +51,7 @@ function changedSpecs() {
 
 const requested = process.argv.slice(2);
 if (requested.some(area => !Object.hasOwn(areas, area))) {
-  console.error('Usage: npm run test:quick -- [audio] [image] [pdf]');
+  console.error('Usage: npm run test:quick -- [audio] [image] [pdf] [video]');
   process.exit(1);
 }
 const specs = requested.length ? [...new Set([...requested.flatMap(area => areas[area]), ...sharedSpecs])] : changedSpecs();

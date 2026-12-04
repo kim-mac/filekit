@@ -88,6 +88,12 @@ export default function LicensesPage() {
           <li><a href="/licenses/audio/Emscripten-musl-MIT.txt">musl · MIT and additional notices</a></li>
           <li><a href="/licenses/audio/NOTICE.md">Audio codec sources and build instructions</a></li>
         </ul>
+        <h2>Video tools</h2>
+        <p>Video encoding and decoding use the browser’s WebCodecs implementation. Video audio uses the same codecs as Audio, and frame and animation exports use the existing image codecs.</p>
+        <ul>
+          <li><a href="/licenses/audio/Mediabunny-MPL-2.0.txt">Mediabunny demuxing and muxing · MPL-2.0</a></li>
+          <li><a href="/licenses/audio/NOTICE.md">Shared audio codecs and build sources</a></li>
+        </ul>
         <p><a href="/licenses/THIRD_PARTY_NOTICES.md">Third-party notices and model attribution</a></p>
         <p><a href="/licenses/ONNX-Runtime-ThirdPartyNotices.txt">ONNX Runtime third-party notices</a></p>
         <p><a href="/licenses/FileKit-MIT.txt">FileKit license</a></p>

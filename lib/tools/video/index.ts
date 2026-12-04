@@ -1,0 +1,172 @@
+import { AudioLines, Combine, Crop, Film, Gauge, Images, Maximize, Scissors } from 'lucide-react';
+import { lazy } from 'react';
+import type { ToolDefinition, ToolProgress } from '../../core/contracts';
+import { CategoryRegistry } from '../../core/registry';
+import {
+  cropVideo, mergeVideo, replayVideo, speedVideo, trimVideo, videoQualities, videoResolutions,
+  type AudioOptions, type CropOptions, type ResizeOptions, type SpeedOptions, type TrimOptions, type VideoRange, type VideoState,
+} from '../../video/model';
+import type { VideoSource } from '../../video/types';
+import type { AnimationOptions, FrameOptions } from './panels';
+
+export interface VideoToolContext {
+  state: VideoState;
+  source: VideoSource;
+  selection: VideoRange;
+  time: number;
+  sources: readonly VideoSource[];
+  snapTrim?: (options: TrimOptions, signal: AbortSignal, progress: (value: ToolProgress) => void) => Promise<TrimOptions>;
+}
+
+export interface MergeOptions { crossfade: number; sources: readonly VideoSource[] }
+
+const allChannels = { mute: false, gain: 100, normalize: false, extract: 'off' } satisfies AudioOptions;
+
+function record(input: unknown) {
+  if (input === null || typeof input !== 'object') throw new Error('Choose video tool settings.');
+  return input as Record<string, unknown>;
+}
+
+function num(value: unknown, min: number, max: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new Error(`Enter a number between ${min} and ${max}.`);
+  }
+  return value;
+}
+
+function oneOf<T extends string | number>(value: unknown, options: readonly T[]): T {
+  const selected = options.find(option => option === value);
+  if (selected === undefined) throw new Error('Choose one of the displayed settings.');
+  return selected;
+}
+
+export const videoTools = new CategoryRegistry<VideoState, VideoToolContext>('video');
+
+function register<T>(definition: Omit<ToolDefinition<VideoState, T, VideoState, VideoToolContext>, 'category'>) {
+  videoTools.register({ ...definition, category: 'video' });
+}
+
+register<TrimOptions>({
+  id: 'trim', name: 'Trim & cut', icon: Scissors, actionLabel: false,
+  defaultOptions: { ranges: [], action: 'keep', mode: 'exact' },
+  parseOptions(input) {
+    const data = record(input);
+    if (!Array.isArray(data.ranges) || data.ranges.length > 128) throw new Error('Choose up to 128 cut segments.');
+    return {
+      ranges: data.ranges.map(range => {
+        if (!Array.isArray(range) || range.length !== 2) throw new Error('Choose a start and end time.');
+        return [num(range[0], 0, Infinity), num(range[1], 0, Infinity)];
+      }),
+      action: oneOf(data.action, ['keep', 'remove']), mode: oneOf(data.mode, ['fast', 'exact']),
+      snapped: data.snapped === true, requiresExact: data.requiresExact === true,
+    };
+  },
+  async apply(state, options) { return trimVideo(state, options); },
+  async prepareOptions(options, context, signal, progress) {
+    if (options.mode !== 'fast' || !context.state.fast || !context.snapTrim) return options;
+    return context.snapTrim(options, signal, progress);
+  },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.TrimPanel }))),
+});
+
+register<CropOptions>({
+  id: 'crop', name: 'Crop & rotate', icon: Crop, actionLabel: 'Apply crop & rotate',
+  defaultOptions: { preset: 'free', left: 0, top: 0, width: 100, height: 100, rotation: 0, flipX: false, flipY: false },
+  parseOptions(input) {
+    const data = record(input);
+    return {
+      preset: oneOf(data.preset, ['free', '16:9', '9:16', '1:1', '4:5']),
+      left: num(data.left, 0, 100), top: num(data.top, 0, 100), width: num(data.width, 1, 100), height: num(data.height, 1, 100),
+      rotation: oneOf(data.rotation, [0, 90, 180, 270]), flipX: data.flipX === true, flipY: data.flipY === true,
+    };
+  },
+  async apply(state, options) { return cropVideo(state, options); },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.CropPanel }))),
+});
+
+register<ResizeOptions>({
+  id: 'resize', name: 'Resize & compress', icon: Maximize, actionLabel: 'Apply resize & compress', rememberOptions: true,
+  defaultOptions: { resolution: 0, quality: 'balanced', targetMB: 0 },
+  parseOptions(input) {
+    const data = record(input);
+    return { resolution: oneOf(data.resolution, videoResolutions), quality: oneOf(data.quality, videoQualities), targetMB: num(data.targetMB, 0, 100000) };
+  },
+  async apply(state, resize) { return { ...state, resize, targetMB: resize.targetMB }; },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.ResizePanel }))),
+});
+
+register<AudioOptions>({
+  id: 'audio', name: 'Audio', icon: AudioLines, actionLabel: 'Apply audio', rememberOptions: true,
+  defaultOptions: allChannels,
+  parseOptions(input) {
+    const data = record(input);
+    if (data.replacement !== undefined && !(data.replacement instanceof File)) throw new Error('Choose a local audio file.');
+    return { mute: data.mute === true, gain: num(data.gain, 0, 400), normalize: data.normalize === true,
+      replacement: data.replacement, extract: oneOf(data.extract, ['off', 'mp3', 'm4a', 'wav']) };
+  },
+  async apply(state, { mute, gain, normalize, replacement, extract }) {
+    return {
+      ...state,
+      job: extract === 'off' ? (state.job?.kind === 'audio' ? undefined : state.job) : { kind: 'audio', format: extract },
+      segments: state.segments.map(segment => ({
+        ...segment, muted: mute, gain, normalize, replacement,
+        replacementOffset: replacement === segment.replacement ? segment.replacementOffset : segment.at,
+        replacementRate: replacement === segment.replacement ? segment.replacementRate : 1,
+      })),
+    };
+  },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.AudioPanel }))),
+});
+
+register<SpeedOptions>({
+  id: 'speed', name: 'Speed', icon: Gauge, actionLabel: 'Apply speed',
+  defaultOptions: { rate: 1, keepPitch: true },
+  parseOptions(input) {
+    const data = record(input);
+    return { rate: num(data.rate, 0.25, 4), keepPitch: data.keepPitch === true };
+  },
+  async apply(state, options) { return speedVideo(state, options); },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.SpeedPanel }))),
+});
+
+register<AnimationOptions>({
+  id: 'animation', name: 'GIF / WebP', icon: Film, actionLabel: false, rememberOptions: true,
+  defaultOptions: { format: 'gif', start: 0, end: 0, fps: 10, width: 480, loop: true },
+  parseOptions(input) {
+    const data = record(input);
+    return { format: oneOf(data.format, ['gif', 'webp']), start: num(data.start, 0, Infinity),
+      end: num(data.end, 0, Infinity), fps: num(data.fps, 1, 30), width: Math.round(num(data.width, 16, 1920)), loop: data.loop === true };
+  },
+  async apply(state, options) { return { ...state, job: { kind: 'animation', ...options } }; },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.AnimationPanel }))),
+});
+
+register<FrameOptions>({
+  id: 'frames', name: 'Extract frames', icon: Images, actionLabel: false, rememberOptions: true,
+  defaultOptions: { format: 'png', mode: 'current', time: 0, interval: 1 },
+  parseOptions(input) {
+    const data = record(input);
+    return { format: oneOf(data.format, ['png', 'jpg']), mode: oneOf(data.mode, ['current', 'interval']),
+      time: num(data.time, 0, Infinity), interval: num(data.interval, 0.1, 3600) };
+  },
+  async apply(state, options) { return { ...state, job: { kind: 'frames', ...options } }; },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.FramesPanel }))),
+});
+
+register<MergeOptions>({
+  id: 'merge', name: 'Merge', icon: Combine, actionLabel: false,
+  defaultOptions: { crossfade: 0, sources: [] },
+  parseOptions(input) {
+    const data = record(input);
+    if (!Array.isArray(data.sources) || data.sources.some(source =>
+      !(source?.file instanceof File) || !source.info || !Array.isArray(source.commands))) throw new Error('Choose videos to merge.');
+    return { crossfade: num(data.crossfade, 0, 5), sources: data.sources };
+  },
+  async apply(state, { sources, crossfade }) {
+    if (sources.length < 2) return state;
+    const states = [];
+    for (const source of sources) states.push(await replayVideo(source));
+    return mergeVideo(states, crossfade);
+  },
+  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.MergePanel }))),
+});

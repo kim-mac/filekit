@@ -18,6 +18,7 @@ await build({
     'faces.worker': 'lib/workers/image/faces.worker.ts',
     'pdf.worker': 'lib/workers/pdf.worker.ts',
     'audio.worker': 'lib/workers/audio.worker.ts',
+    'video.worker': 'lib/workers/video.worker.ts',
     // AVIF's pthread loader imports this stable sibling URL.
     'avif_enc_mt': require.resolve('@jsquash/avif/codec/enc/avif_enc_mt.js'),
   },

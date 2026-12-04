@@ -54,7 +54,7 @@ test('scrolls the floating navbar out of view with the workspace', async ({ page
   expect((await preview.boundingBox())!.y + scrollY).toBeCloseTo(initialPreview.y, 0);
 });
 
-test('the desktop switcher marks Images and keeps upcoming categories disabled', async ({ page, isMobile }) => {
+test('the desktop switcher marks Images and links every category', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Inline navigation is desktop-only');
   await openImageWorkspace(page);
   const nav = page.getByRole('navigation', { name: 'Tool categories' });
@@ -62,7 +62,7 @@ test('the desktop switcher marks Images and keeps upcoming categories disabled',
   await expect(images).toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'PDF' })).toHaveAttribute('href', '/pdf/');
   await expect(nav.getByRole('link', { name: 'Audio' })).toHaveAttribute('href', '/audio/');
-  await expect(nav.getByRole('button', { name: 'Video Soon' })).toBeDisabled();
+  await expect(nav.getByRole('link', { name: 'Video' })).toHaveAttribute('href', '/video/');
   await expect(nav.locator('.category-segments > :is(a, button) > svg[aria-hidden="true"]')).toHaveCount(4);
   await images.focus();
   await page.keyboard.press('Enter');
@@ -98,7 +98,7 @@ test('the mobile dropdown fits the logo and privacy badge and supports keyboard 
   await expect(images).toHaveAttribute('aria-current', 'page');
   await expect(menu.getByRole('menuitem', { name: 'PDF' })).toHaveAttribute('href', '/pdf/');
   await expect(menu.getByRole('menuitem', { name: 'Audio' })).toHaveAttribute('href', '/audio/');
-  await expect(menu.getByRole('menuitem', { name: 'Video Soon' })).toBeDisabled();
+  await expect(menu.getByRole('menuitem', { name: 'Video' })).toHaveAttribute('href', '/video/');
   await expect(menu.locator('[role="menuitem"] > svg[aria-hidden="true"]')).toHaveCount(4);
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();

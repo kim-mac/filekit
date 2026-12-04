@@ -1,6 +1,6 @@
 # FileKit architecture
 
-FileKit is a privacy-first browser application for image, PDF, audio, and video tools. The image workspace supports intake, conversion, crop, rotation, flips, Resize, background removal, Blur, and Upscale. PDF and Audio have their own workspaces with the same file management and editing conventions.
+FileKit is a privacy-first browser application for image, PDF, audio, and video tools. The image workspace supports intake, conversion, crop, rotation, flips, Resize, background removal, Blur, and Upscale. PDF, Audio, and Video have their own workspaces with the same file management and editing conventions.
 
 ## Folder structure
 
@@ -9,6 +9,7 @@ app/                         App Router layouts and routes
   page.tsx                   Home with Images, PDF, Audio, and Video cards
   images/page.tsx            Image workspace entry point
   audio/page.tsx             Audio workspace entry point
+  video/page.tsx             Video workspace entry point
   globals.css                Tailwind CSS and shared styles
 components/
   workspace/                 File list, preview, toolbar, history, and export
@@ -26,6 +27,7 @@ lib/
     image-client.ts          Typed Comlink proxy and worker lifecycle
     image/                   WASM decoding, pixel rendering, encoding, and ZIP
     audio/                   Audio codecs, streaming edit replay, and analysis
+    video/                   Video demuxing, packet copy, frame rendering, and muxing
     bg0/                     Dedicated Comlink matte worker and verified asset transport
 scripts/build-worker.mjs     Static module worker and lazy codec bundles
 test/
@@ -43,7 +45,7 @@ For background removal, capable desktop hardware uses full BiRefNet through bg0 
 
 ## Phase 1 workspace
 
-- The home page links to the Images, PDF, and Audio workspaces. Video remains marked **Coming soon**.
+- The home page links to the Images, PDF, Audio, and Video workspaces.
 - The interface uses local shadcn/ui source components with Tailwind v4 tokens and monochrome system light/dark color schemes. Inter, icons and component scripts are served from FileKit.
 - Desktop places Files directly below Canvas and stacks Tools above Export at the side. Mobile orders Canvas, Tools, Files and Export. The empty Canvas opens the file picker and accepts drop or paste. After intake, an Add file card opens the picker and the whole workspace accepts drops. The Files card wraps bounded worker-generated Blob thumbnails in grid and list views. Each ready file can download from its own edit history and export settings without changing the selection.
 - The Files strip stores order and optional output base names beside the edit stacks. Preview navigation and ZIP export use the same order. The worker adds the resolved format extension and disambiguates ZIP names before writing entries.
@@ -205,6 +207,16 @@ The worker uses Mediabunny to read the primary audio track from an audio file or
 
 Convert offers MP3, WAV, AAC in M4A, Opus in Ogg or WebM, and FLAC. The default keeps a matching original audio format when possible and uses WAV for extracted tracks or other input formats. Title, artist, album, and supported cover art are optional on export and stripped by default. Codec versions, licenses, and source links are listed in [Third-party notices](THIRD_PARTY_NOTICES.md).
 
+## Video workspace
+
+Video uses the shared preview, Files, Tools, Export, and history components. Each entry holds its original File and an edit stack. Video plugins replay trims, transforms, compression settings, audio edits, speed changes, and merges into a timeline. Merge snapshots the Files order and the input edit stacks. The first clip sets the frame rate and dimensions for the merged output. Crossfades mix video frames and planar audio on that timeline.
+
+The Comlink worker opens local blobs with Mediabunny. It reads MP4, QuickTime MOV, WebM, and Matroska, and writes MP4 or WebM. Compatible container changes and fast trims copy the encoded video and audio packets. Fast trim aligns cut points to nearby video keyframes. Exact trim decodes and retains presentation timestamps, including variable frame timing. A requested encoder is probed with the selected size and bitrate. FileKit identifies an available fallback codec and container in the export notice.
+
+Video transcodes stream samples into WebCodecs with backpressure. The worker releases each frame after submitting it and holds only active frames during a crossfade. Pixel transforms use raw RGBA, and the existing image WASM codecs write GIF, WebP, PNG, and JPEG. The preview may use a 480p rendered copy. Export replays the same timeline at the selected resolution from the original tracks. Encoded bytes accumulate as immutable Blob ranges, and long MP4 exports use fragments. The long-video metric reports renderer memory separately from the worker’s tracked raw raster allocations.
+
+The audio worker modules provide fallback decoding, gain, normalization, and pitch-preserving speed. Video mixes those audio blocks at 48 kHz and writes AAC in MP4 or Opus in WebM. Standalone audio exports use MP3, M4A, or WAV. GPS and other descriptive metadata are removed by default. The retained metadata option supports recognized tags and textual container metadata. The worker loads codec assets from the same origin. See the [third-party notices](THIRD_PARTY_NOTICES.md) and [generated video fixtures](test/fixtures/video/SOURCES.md).
+
 ## Testing plan
 
 Run `npm ci`, `npx playwright install --with-deps chromium firefox webkit`, and `npm run test:all`. The last command runs Vitest, builds the static export, then serves `out/` locally for Playwright. CI stages the pinned model assets through a keyed dependency cache, sets `FILEKIT_BG_E2E=1`, and runs the same command on every push and pull request.
@@ -218,3 +230,4 @@ Run `npm ci`, `npx playwright install --with-deps chromium firefox webkit`, and 
 | Screenshots | Capture each screen and its key states at mobile and desktop sizes in `test/screenshots`, using stable fixtures, self-hosted Inter, and Playwright screenshot assertions after `document.fonts.ready`. |
 | Performance | Run a 6000 × 4000 image through preview and export on desktop and mobile emulation. Assert a responsive workspace, job completion, and full output dimensions after a format change. Log the first preview, live size estimates, rotated preview, and export timing per project. Verify that changing quality reuses the current preview and log its export memory high-water marks. |
 | Audio | Generated tone, stereo, spoken, video, and one-hour fixtures cover streaming decode and encode, time and signal accuracy, extraction, metadata, and long recordings. Playwright exercises waveform interaction, playback, edits, downloads, accessibility, and read-only same-origin requests. The desktop Chromium test logs time spent preparing playback, reading and replaying, decoding, and encoding. |
+| Video | Generated camera and browser containers cover packet-copy and exact trims, variable-rate timing, output dimensions and codecs, location stripping, animation, and frame extraction. Playwright exercises the editor and records runtime codec support, Chromium encode time and memory, and Linux screenshots for desktop and mobile in both themes. |
