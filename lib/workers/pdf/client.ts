@@ -1,4 +1,6 @@
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
+import { engineFailure } from '../../core/processing-error';
+import { startEngineWorker } from '../start-engine-worker';
 import type { CompressionOptions } from '../../tools/pdf/compression';
 import { imagePage, type PageRef } from '../../tools/pdf/pages';
 import type {
@@ -8,27 +10,39 @@ import type {
 export class PdfWorkerClient {
   private worker?: Worker;
   private remote?: Remote<PdfWorkerApi>;
+  private opening?: { worker: Promise<Remote<PdfWorkerApi>>; controller: AbortController };
   private readonly jobs = new Set<(reason: Error) => void>();
 
   private connect() {
-    if (this.remote) return this.remote;
-    const worker = new Worker(new URL('/workers/pdf.worker.js', window.location.origin), { type: 'module' });
-    const failed = () => {
-      if (this.worker === worker) this.stop(new Error('The PDF worker stopped. Try again with fewer pages or a smaller file.'));
-    };
-    worker.addEventListener('error', failed);
-    worker.addEventListener('messageerror', failed);
-    this.worker = worker;
-    return this.remote = wrap<PdfWorkerApi>(worker);
+    if (this.remote) return Promise.resolve(this.remote);
+    if (this.opening) return this.opening.worker;
+    const controller = new AbortController();
+    const opening = startEngineWorker('/workers/pdf.worker.js', 'PDF', controller.signal).then(worker => {
+      const failed = () => {
+        if (this.worker === worker) this.stop(new Error('The PDF worker stopped. Try again with fewer pages or a smaller file.'));
+      };
+      worker.addEventListener('error', failed);
+      worker.addEventListener('messageerror', failed);
+      this.worker = worker;
+      return this.remote = wrap<PdfWorkerApi>(worker);
+    }).finally(() => {
+      if (this.opening?.controller === controller) this.opening = undefined;
+    });
+    this.opening = { worker: opening, controller };
+    return opening;
   }
 
   private async call<T>(run: (worker: Remote<PdfWorkerApi>) => Promise<T>) {
-    const remote = this.connect();
+    const connected = this.connect();
     let rejectJob!: (reason: Error) => void;
     const interrupted = new Promise<never>((_, reject) => { rejectJob = reject; });
     this.jobs.add(rejectJob);
     try {
-      return await Promise.race([run(remote), interrupted]);
+      return await Promise.race([connected.then(run), interrupted]);
+    } catch (error) {
+      const failure = engineFailure(error, 'PDF');
+      if (failure && this.jobs.has(rejectJob)) this.stop(failure);
+      throw failure ?? error;
     } finally {
       this.jobs.delete(rejectJob);
     }
@@ -99,7 +113,18 @@ export class PdfWorkerClient {
   }
 
   export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf) {
-    return this.call(worker => worker.export(request, proxy(report), processPdf && proxy(processPdf)));
+    if (!request.security) return this.call(worker => worker.export(request, proxy(report), processPdf && proxy(processPdf)));
+    // The workspace clears its password immediately. Keep a separate copy
+    // until the worker starts and Comlink has synchronously cloned the request.
+    const password = request.security.password.slice();
+    const security = { ...request.security, password };
+    return this.call(worker => {
+      try {
+        return worker.export({ ...request, security }, proxy(report), processPdf && proxy(processPdf));
+      } finally {
+        password.fill(0);
+      }
+    }).finally(() => password.fill(0));
   }
 
   processText(request: ExportRequest, operation: PdfTextOperation, report: ReportPdfProgress, processPdf?: ProcessPdf) {
@@ -107,6 +132,8 @@ export class PdfWorkerClient {
   }
 
   stop(error: Error = new DOMException('PDF processing canceled.', 'AbortError')) {
+    this.opening?.controller.abort(error);
+    this.opening = undefined;
     for (const reject of this.jobs) reject(error);
     this.jobs.clear();
     this.remote?.[releaseProxy]();

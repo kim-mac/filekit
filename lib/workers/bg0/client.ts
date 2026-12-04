@@ -4,6 +4,8 @@ import { modelForBg0, type BackgroundModel } from '../../tools/image/background-
 import type { ImageAIResults } from '../../tools/image/ai-results';
 import type { ToolProgress } from '../../core/contracts';
 import type { BackgroundWorkerApi, RemovalRequest } from './protocol';
+import { startEngineWorker } from '../start-engine-worker';
+import { isEngineLoadError } from '../../core/engine-loader.mjs';
 
 const fullMarker = 'filekit-bg-full-in-progress';
 const fullBlockedUntil = 'filekit-bg-lite-until';
@@ -48,20 +50,20 @@ export async function autoBackgroundModel(): Promise<'full' | 'lite'> {
   if (isMobileDevice() || cachedFailure() || marker()) return 'lite';
   detectedModel ??= new Promise<'full' | 'lite'>(resolve => {
     let worker: Worker | undefined;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => finish('lite'), 7000);
     function finish(model: 'full' | 'lite') {
       window.clearTimeout(timer);
+      controller.abort();
       worker?.terminate();
       resolve(model);
     }
-    try {
-      worker = new Worker(new URL('/workers/background.worker.js', location.origin), { type: 'module' });
+    void startEngineWorker('/workers/background.worker.js', 'background removal', controller.signal).then(ready => {
+      worker = ready;
       worker.addEventListener('error', () => finish('lite'), { once: true });
       worker.addEventListener('messageerror', () => finish('lite'), { once: true });
       void wrap<BackgroundWorkerApi>(worker).autoModel(navigator.maxTouchPoints).then(finish, () => finish('lite'));
-    } catch {
-      finish('lite');
-    }
+    }, () => finish('lite'));
   });
   return detectedModel;
 }
@@ -110,7 +112,7 @@ export async function generateBackgroundMask(
 
 export async function runBackgroundWorker(request: RemovalRequest, signal: AbortSignal, report: (update: ToolProgress) => void) {
   signal.throwIfAborted();
-  const worker = new Worker(new URL('/workers/background.worker.js', location.origin), { type: 'module' });
+  const worker = await startEngineWorker('/workers/background.worker.js', 'background removal', signal);
   const remote = wrap<BackgroundWorkerApi>(worker);
   let full = false;
   const interrupt = new AbortController();
@@ -157,7 +159,7 @@ export async function runBackgroundWorker(request: RemovalRequest, signal: Abort
       untilStopped,
     ]);
   } catch (error) {
-    if (full && !signal.aborted && !request.bench) {
+    if (full && !signal.aborted && !request.bench && !isEngineLoadError(error)) {
       blockFull();
       throw new FullBackgroundFailure('Best quality stopped.', { cause: error });
     }

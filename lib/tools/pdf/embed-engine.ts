@@ -1,22 +1,31 @@
 import { localEngine, type Engine, type AnnotationRef, type PageRef } from '@embedpdf/engine';
+import { loadStaticAsset } from '../../core/engine-loader.mjs';
+import { startEngineWorker } from '../../workers/start-engine-worker';
 import { flatFormSubject } from './form-spots';
 import { fontFaces, textFonts } from './overlay';
 
 const staticPdf = '/workers/pdf/';
-export function createPdfEditorEngine() {
+export async function createPdfEditorEngine(signal?: AbortSignal) {
   const url = (name: string) => new URL(staticPdf + name, window.location.origin).href;
-  return localEngine({
-    wasmUrl: url('embedpdf-3.4.0.wasm'),
-    worker: url('embedpdf-worker.js'),
-    encoderWorker: url('encoder-worker.js'),
-    fonts: textFonts.flatMap(key => {
-      const font = fontFaces[key];
-      return [
-        { key, url: `/fonts/pdf/${font.regular}`, family: font.label, weight: 400 },
-        { key: `${key}-bold`, url: `/fonts/pdf/${font.bold}`, family: font.label, weight: 700 },
-      ];
-    }),
+  const read = (asset: string) => loadStaticAsset('PDF', new URL(asset, location.origin), { signal },
+    { read: response => response.arrayBuffer() });
+  const fontSpecs = textFonts.flatMap(key => {
+    const font = fontFaces[key];
+    return [
+      { key, file: font.regular, familyName: font.label, weight: 400 },
+      { key: `${key}-bold`, file: font.bold, familyName: font.label, weight: 700 },
+    ];
   });
+  const [wasmBinary, fonts] = await Promise.all([
+    read(url('embedpdf-3.4.0.wasm')),
+    Promise.all(fontSpecs.map(async ({ file, ...font }) => ({ ...font, data: await read(`/fonts/pdf/${file}`) }))),
+  ]);
+  const worker = await startEngineWorker('/workers/pdf/embedpdf-worker.js', 'PDF', signal);
+  const engine = localEngine({ wasmBinary, worker, encoderWorker: url('encoder-worker.js'), fonts });
+  return { engine, async destroy() {
+    try { await engine.destroy(); }
+    finally { worker.terminate(); }
+  } };
 }
 
 const editorAnnotations = new Set(['free-text', 'ink', 'square', 'circle', 'line', 'stamp', 'highlight', 'underline', 'strikeout']);

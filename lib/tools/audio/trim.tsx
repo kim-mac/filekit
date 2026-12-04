@@ -1,5 +1,5 @@
 import { Scissors } from 'lucide-react';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { AudioTrim } from '../../audio/types';
 import type { ToolDefinition } from '../../core/contracts';
 import { trim } from '../../workers/audio/dsp';
@@ -19,5 +19,5 @@ export const audioTrimTool: ToolDefinition<AudioState, AudioTrim, AudioState, Au
     const stream = await trim(state.stream, options, fraction => state.reportAnalysis('Finding zero crossings', fraction));
     return { ...state, stream };
   },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.TrimPanel }))),
+  OptionsPanel: lazyEngine('Audio', () => import('./panels').then(panels => ({ default: panels.TrimPanel }))),
 };

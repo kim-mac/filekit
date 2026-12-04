@@ -643,6 +643,8 @@ export function ImageWorkspace() {
                   baseName: entry.baseName ?? originalBaseName(entry.stack.original.name), extension: fileExtension(entry),
                   selected: entry.id === selected?.id, processing, status,
                   error: entry.error || entry.exportError, ready: entry.status === 'ready', disabled: workspaceLocked,
+                  onRetry: entry.error ? () => updateEntry(entry.id, { status: 'pending', error: undefined })
+                    : entry.exportError ? () => startExport('image', [entry], true) : undefined,
                   exportProgress: exportJob?.direct && exportJob.entries[0].id === entry.id ? exportFeedback : undefined,
                   copyLabel: 'Copy image', onCopy: canCopy && entry.status === 'ready' ? () => void copyImage(entry) : undefined,
                   onRename: name => renameFile(entry, name), onSelect: () => selectFile(entry.id), onRemove: () => remove(entry),

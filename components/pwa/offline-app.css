@@ -1,0 +1,56 @@
+.privacy-status, .offline-install {
+  z-index: 60;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 4px 20px rgb(0 0 0 / .12);
+}
+.privacy-status {
+  max-width: min(336px, calc(100vw - 32px));
+  max-height: min(520px, var(--radix-popover-content-available-height));
+  overflow-y: auto;
+  font-size: var(--text-body);
+}
+.privacy-status-arrow { fill: var(--surface); }
+.offline-categories { margin-block: 8px 12px; display: grid; gap: 8px; }
+.offline-categories > li { padding-block-start: 8px; border-top: 1px solid var(--line); }
+.offline-categories p, .offline-categories details { color: var(--muted); font-size: var(--text-helper); }
+.offline-categories summary { width: fit-content; min-height: 24px; line-height: 24px; cursor: pointer; }
+.offline-categories details ul { margin-block-end: 4px; }
+.offline-categories details[open] summary { margin-block-end: 4px; }
+
+.offline-install-overlay { position: fixed; z-index: 70; inset: 0; background: rgb(0 0 0 / .5); }
+.offline-install {
+  position: fixed;
+  z-index: 71;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(400px, calc(100% - 32px));
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.offline-install h2 { font-size: 18px; font-weight: 750; }
+.offline-install ul { display: grid; gap: 8px; }
+.offline-install p { color: var(--muted); }
+.offline-install [data-slot='button'] { justify-self: end; }
+
+.offline-update {
+  position: fixed;
+  z-index: 65;
+  inset-inline-end: 16px;
+  inset-block-end: max(16px, env(safe-area-inset-bottom));
+  max-width: calc(100vw - 32px);
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgb(0 0 0 / .16);
+}
+.offline-update-content { display: flex; align-items: center; gap: 12px; }
+.offline-update-content [data-slot='button'] { flex: none; }
+
+@media (pointer: coarse) {
+  .privacy, .privacy-status summary, .privacy-status [data-slot='button'], .offline-install [data-slot='button'] { min-height: 44px; }
+}

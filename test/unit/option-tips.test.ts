@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
+import type { OptionTipText } from '../../components/ui/option-tip';
 import { audioTools } from '../../lib/tools/audio';
 import { audioOptionTips } from '../../lib/tools/audio/option-tips';
 import { imageTools } from '../../lib/tools/image';
@@ -21,7 +22,7 @@ const sources = [
     return readdirSync(directory).filter(file => file.endsWith('.tsx')).map(file => join(directory, file));
   }),
   ...[
-    'image-workspace.tsx', 'audio/audio-workspace.tsx', 'pdf/pdf-workspace.tsx', 'pdf/embed-editor-properties.tsx',
+    'image-workspace.tsx', 'audio/audio-workspace.tsx', 'audio/audio-export-settings.tsx', 'pdf/pdf-workspace.tsx', 'pdf/embed-editor-properties.tsx',
     'pdf/embed-editor-session.tsx', 'pdf/password-dialog.tsx', 'pdf/pdf-signatures.tsx',
   ].map(file => join('components', 'workspace', file)),
 ];
@@ -90,7 +91,7 @@ it('provides a category content group for every registered tool and its export p
     [imageTools, imageOptionTips], [pdfTools, pdfOptionTips], [audioTools, audioOptionTips],
   ] as const) {
     expect(Object.keys(content).sort()).toEqual([...tools.list().map(tool => tool.id), 'export'].sort());
-    for (const tips of Object.values(content)) {
+    for (const tips of Object.values<Readonly<Record<string, OptionTipText>>>(content)) {
       for (const [label, explanation] of Object.values(tips)) {
         expect(label.trim()).not.toBe('');
         expect(explanation.trim()).not.toBe('');

@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-import { copyFile, cp, mkdir, readFile, rm } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
@@ -10,7 +10,7 @@ const onnxWasm = dirname(transformers.resolve('onnxruntime-web/ort-wasm-simd-thr
 const outdir = 'public/workers';
 await rm(outdir, { recursive: true, force: true });
 
-await build({
+const workerBuild = await build({
   entryPoints: {
     'image.worker': 'lib/workers/image.worker.ts',
     'size-estimate.worker': 'lib/workers/image/size-estimate.worker.ts',
@@ -23,6 +23,8 @@ await build({
     'avif_enc_mt': require.resolve('@jsquash/avif/codec/enc/avif_enc_mt.js'),
   },
   outdir,
+  write: false,
+  metafile: true,
   bundle: true,
   splitting: true,
   format: 'esm',
@@ -78,6 +80,44 @@ await build({
   }],
 });
 
+await mkdir(outdir, { recursive: true });
+// Retry the emitted native imports, including those inside vendored codecs.
+// Keeping the first URL unchanged preserves the browser's normal module cache.
+for (const output of workerBuild.outputFiles) {
+  const filename = output.path.split(/[/\\]/).at(-1);
+  const entry = /^\w[\w-]*\.worker\.js$/.test(filename);
+  let contents = output.contents;
+  if (filename.endsWith('.js')) {
+    const source = output.text.replace(/\bimport\(("\.\/[\w.-]+-[A-Z0-9]{8}\.js")\)/g,
+      (_, path) => `__filekitImport(new URL(${path},import.meta.url).href,url=>import(url))`);
+    contents = (entry || source !== output.text ? 'import {importEngine as __filekitImport} from "./engine-runtime.js";\n' : '') +
+      source + (entry ? '\npostMessage("filekit-worker-ready");\n' : '');
+  }
+  await writeFile(output.path, contents);
+}
+await build({ entryPoints: ['lib/workers/engine-runtime.mjs'], outfile: `${outdir}/engine-runtime.js`,
+  bundle: true, format: 'esm', target: ['es2022', 'safari16.4'], minify: true });
+
+const outputs = workerBuild.metafile.outputs;
+function dependencies(path, seen) {
+  if (seen.has(path) || !outputs[path]) return;
+  seen.add(path);
+  for (const item of outputs[path].imports) {
+    if (!item.external && item.kind === 'import-statement') dependencies(item.path, seen);
+  }
+}
+const coreEngines = Object.fromEntries(['image', 'pdf', 'audio', 'video'].map(category => {
+  const paths = new Set();
+  dependencies(`${outdir}/${category}.worker.js`, paths);
+  if (category === 'pdf') {
+    const renderer = Object.keys(outputs).find(path => outputs[path].entryPoint === 'lib/workers/pdf/render.ts');
+    if (renderer) dependencies(renderer, paths);
+    paths.add(`${outdir}/pdf/pdf.worker.min.mjs`);
+  }
+  return [category, [...paths].map(path => path.slice('public'.length))];
+}));
+await writeFile(`${outdir}/core-engines.json`, JSON.stringify(coreEngines));
+
 await copyFile(require.resolve('@imagemagick/magick-wasm/magick.wasm'), `${outdir}/magick.wasm`);
 await cp(resolve('licenses/audio'), resolve('public/licenses/audio'), { recursive: true });
 
@@ -90,15 +130,18 @@ await mkdir(pdfAssets, { recursive: true });
 await mkdir(pdfLicenses, { recursive: true });
 await mkdir(pdfFontLicenses, { recursive: true });
 await cp(resolve('licenses/pdf-fonts'), pdfFontLicenses, { recursive: true });
-await copyFile(resolve(pdf, 'legacy/build/pdf.worker.min.mjs'), resolve(pdfAssets, 'pdf.worker.min.mjs'));
+await writeFile(resolve(pdfAssets, 'pdf.worker.min.mjs'),
+  'import "../engine-runtime.js";\n' + await readFile(resolve(pdf, 'legacy/build/pdf.worker.min.mjs'), 'utf8') +
+  '\npostMessage("filekit-worker-ready");\n');
 await copyFile(resolve(qpdfDist, 'qpdf.wasm'), resolve(pdfAssets, 'qpdf.wasm'));
 const embedWasm = require.resolve('@embedpdf/engine-runtime-wasm32/embedpdf.wasm');
 const embedRuntime = dirname(dirname(embedWasm));
 const embedFonts = dirname(require.resolve('@embedpdf/default-fallback-fonts/package.json'));
 await Promise.all([
   copyFile(embedWasm, resolve(pdfAssets, 'embedpdf-3.4.0.wasm')),
-  ...['embedpdf-worker.js', 'encoder-worker.js'].map(worker =>
-    copyFile(require.resolve(`@embedpdf/engine/workers/${worker}`), resolve(pdfAssets, worker))),
+  readFile(require.resolve('@embedpdf/engine/workers/embedpdf-worker.js'), 'utf8').then(source =>
+    writeFile(resolve(pdfAssets, 'embedpdf-worker.js'), source + '\npostMessage("filekit-worker-ready");\n')),
+  copyFile(require.resolve('@embedpdf/engine/workers/encoder-worker.js'), resolve(pdfAssets, 'encoder-worker.js')),
   copyFile(resolve(embedRuntime, 'LICENSE'), resolve(pdfLicenses, 'EmbedPDF-Apache-2.0.txt')),
   copyFile(resolve(embedRuntime, 'NOTICE.md'), resolve(pdfLicenses, 'EmbedPDF-runtime-NOTICE.md')),
   copyFile(resolve('licenses/pdf/EmbedPDF-runtime-LICENSE.txt'), resolve(pdfLicenses, 'EmbedPDF-runtime-LICENSE.txt')),

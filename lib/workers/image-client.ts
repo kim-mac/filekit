@@ -1,6 +1,7 @@
-import { workerRecovery } from '../core/processing-error';
+import { engineFailure, workerRecovery } from '../core/processing-error';
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
 import type { ComparisonRequest, ImageRequest, ImageWorkerApi, ProgressCallback } from './image/types';
+import { startEngineWorker } from './start-engine-worker';
 
 export class ImageWorkerClient {
   private worker?: Worker;
@@ -9,9 +10,9 @@ export class ImageWorkerClient {
   private rejectDraft?: (error: Error) => void;
   private rejectComparison?: (error: Error) => void;
 
-  private connect() {
+  private async connect(signal: AbortSignal) {
     if (this.remote) return this.remote;
-    const worker = new Worker(new URL('/workers/image.worker.js', window.location.origin), { type: 'module' });
+    const worker = await startEngineWorker('/workers/image.worker.js', 'image', signal);
     worker.addEventListener('error', () => {
       if (this.worker === worker) this.stop(new Error(workerRecovery));
     });
@@ -28,12 +29,18 @@ export class ImageWorkerClient {
     onProgress: ProgressCallback,
   ): Promise<Result> {
     if (this.rejectJob) throw new Error('An image job is already running.');
-    const worker = this.connect();
+    const controller = new AbortController();
     let rejectJob!: (error: Error) => void;
-    const interrupted = new Promise<never>((_, reject) => { rejectJob = reject; });
+    const interrupted = new Promise<never>((_, reject) => {
+      rejectJob = error => { controller.abort(error); reject(error); };
+    });
     this.rejectJob = rejectJob;
     try {
-      return await Promise.race([invoke(worker, proxy(onProgress)), interrupted]);
+      return await Promise.race([this.connect(controller.signal).then(worker => invoke(worker, proxy(onProgress))), interrupted]);
+    } catch (error) {
+      const failure = engineFailure(error, 'image');
+      if (failure && this.rejectJob === rejectJob) this.stop(failure);
+      throw failure ?? error;
     } finally {
       if (this.rejectJob === rejectJob) this.rejectJob = undefined;
     }

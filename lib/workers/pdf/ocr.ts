@@ -1,6 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { createWorker, OEM, PSM, type Worker as OcrEngine } from 'tesseract.js';
 import { simd } from 'wasm-feature-detect';
+import { loadEngine } from '../../core/engine-loader.mjs';
 import type { OcrOptions } from '../../tools/pdf/ocr-convert';
 import { loadOcrPacks, ocrAssetRoot } from './ocr-assets';
 import { addOcrText, hasExtractableText, placeOcrLine, type PlacedOcrWord } from './ocr-text';
@@ -48,18 +49,20 @@ export async function ocrPdf(blob: Blob, count: number, options: OcrOptions, mob
     async function run() {
       let index = -1;
       let last = -Infinity;
-      let rejectInit!: (reason: unknown) => void;
-      const initError = new Promise<never>((_, reject) => { rejectInit = reject; });
-      const engine = await Promise.race([createWorker(languages, OEM.LSTM_ONLY, {
-        corePath, workerPath, langPath: ocrAssetRoot().href, workerBlobURL: false, cacheMethod: 'none',
-        legacyCore: true, errorHandler: rejectInit,
-        logger: update => {
-          if (index < 0 || update.status !== 'recognizing text' || performance.now() - last < 100) return;
-          last = performance.now();
-          current.set(index, .15 + .85 * Math.min(1, Math.max(0, update.progress)));
-          progress(index, 'recognizing text');
-        },
-      }), initError]);
+      const engine = await loadEngine('OCR', async () => {
+        let rejectInit!: (reason: unknown) => void;
+        const initError = new Promise<never>((_, reject) => { rejectInit = reject; });
+        return Promise.race([createWorker(languages, OEM.LSTM_ONLY, {
+          corePath, workerPath, langPath: ocrAssetRoot().href, workerBlobURL: false, cacheMethod: 'none',
+          legacyCore: true, errorHandler: rejectInit,
+          logger: update => {
+            if (index < 0 || update.status !== 'recognizing text' || performance.now() - last < 100) return;
+            last = performance.now();
+            current.set(index, .15 + .85 * Math.min(1, Math.max(0, update.progress)));
+            progress(index, 'recognizing text');
+          },
+        }), initError]);
+      });
       engines.add(engine);
       await engine.FS('writeFile', ['/osd.traineddata', orientation]);
       await engine.setParameters({ tessedit_pageseg_mode: PSM.AUTO_OSD, user_defined_dpi: '300', debug_file: '/dev/null' });

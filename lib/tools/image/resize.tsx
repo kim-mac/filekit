@@ -1,5 +1,5 @@
 import { Scan } from 'lucide-react';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
 import { isMobileDevice } from '../../core/device';
 import type { ToolDefinition } from '../../core/contracts';
 import type { ImageToolContext } from './context';
@@ -7,7 +7,7 @@ import type { ImageState } from './formats';
 import { fitWithinEdge, type Size } from './geometry';
 import { upscaleLimits } from './upscale-options';
 
-const ResizePanel = lazy(() => import('./resize-panel'));
+const ResizePanel = lazyEngine('image', () => import('./resize-panel'));
 
 export function resizeLimitError({ width, height }: Size, mobile: boolean) {
   const { edge, pixels } = upscaleLimits(mobile);

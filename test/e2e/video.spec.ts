@@ -583,9 +583,10 @@ test('keeps intake, details and export on-device and strips camera location by d
     if (request.url().startsWith('blob:')) return false;
     const url = new URL(request.url());
     urls.add(url.href);
-    const staticAsset = /^\/(?:_next\/|fonts\/|workers\/)/.test(url.pathname);
+    const staticAsset = ['/video/', '/manifest.webmanifest'].includes(url.pathname) ||
+      /^\/(?:_next|fonts|icons|workers)\//.test(url.pathname);
     const invalid = url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
-      (!staticAsset && url.pathname !== '/video/') || privateValues.some(value => decodeURIComponent(url.href).includes(value));
+      !staticAsset || privateValues.some(value => decodeURIComponent(url.href).includes(value));
     if (invalid) violations.add(url.href);
     return invalid;
   }
@@ -645,6 +646,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await picker(page).setInputFiles({ name: longName, mimeType: 'video/webm', buffer: await videoBytes('bars.webm') });
     await expect(exportVideo(page)).toBeEnabled({ timeout: processTimeout });
     await expect(toolTab(page, 'Trim & cut')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('button:not(.option-tip-button) .lucide-info')).toHaveCount(0);
     await waitForFonts(page);
     for (const width of isMobile ? [360, original.width] : [360, 768, 1024, 1280, 1366, 1440]) {
       await page.setViewportSize({ width, height: original.height });

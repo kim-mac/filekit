@@ -90,7 +90,7 @@ test('Protect and Unlock use a local password and keep protected exports encrypt
     if (url.protocol === 'blob:') return false;
     assets.add(url.pathname);
     const invalid = url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
-      !(url.pathname === '/pdf/' || /^\/(?:_next|workers|fonts)\//.test(url.pathname)) ||
+      !(['/pdf/', '/manifest.webmanifest'].includes(url.pathname) || /^\/(?:_next|workers|fonts|icons)\//.test(url.pathname)) ||
       /(?:mixed|form)\.pdf|fixture-only-passphrase|bad-password/i.test(decodeURI(url.href));
     if (invalid) violations.add(url.href);
     return invalid;

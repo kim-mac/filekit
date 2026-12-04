@@ -20,6 +20,7 @@ export default defineConfig({
   workers: 2,
   use: {
     baseURL,
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
   projects: [

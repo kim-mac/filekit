@@ -18,14 +18,14 @@ const dimension = (value: number) => Math.min(Number.MAX_SAFE_INTEGER, Math.max(
 function DimensionField({ axis, units, amount, onChange }: {
   axis: keyof Size;
   units: 'px' | '%';
-  amount: number;
+  amount: number | '';
   onChange: (amount: number) => void;
 }) {
   const [text, setText] = useState<string>();
   const id = `resize-${axis}`;
   return <div>
     <OptionLabel htmlFor={id} tip={imageOptionTips.resize[axis]} />
-    <OptionInput type="number" id={id} required min={units === 'px' ? 1 : .000001} step={units === 'px' ? 1 : 'any'}
+    <OptionInput type="number" id={id} required placeholder="—" min={units === 'px' ? 1 : .000001} step={units === 'px' ? 1 : 'any'}
       value={text ?? amount} onBlur={() => setText(undefined)} onChange={event => {
         setText(event.currentTarget.value);
         onChange(event.currentTarget.valueAsNumber);
@@ -84,7 +84,7 @@ export default function ResizePanel({ value, context, onChange }: {
     </div>
     <div className="resize-pair">
       {(['width', 'height'] as const).map(axis => <DimensionField key={`${axis}-${units}`} axis={axis} units={units}
-        amount={units === 'px' ? value[axis] : Number((value[axis] * 100 / source[axis]).toFixed(6))}
+        amount={!context.original ? '' : units === 'px' ? value[axis] : Number((value[axis] * 100 / source[axis]).toFixed(6))}
         onChange={amount => change(axis, amount)} />)}
     </div>
     <div className="resize-lock">

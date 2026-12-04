@@ -31,6 +31,7 @@ test('PDF rail groups all tools and keeps the workspace within supported desktop
   await openPdf(page);
   const rail = page.getByRole('tablist', { name: 'PDF tools' });
   await expect(rail.getByRole('tab')).toHaveCount(toolNames.length);
+  await expect(page.locator('button:not(.option-tip-button) .lucide-info')).toHaveCount(0);
   await expect(rail.locator('.tool-group > span')).toHaveText(['Edit', 'Convert', 'Secure', 'Optimize']);
   for (const width of [1024, 1280, 1366, 1440]) {
     await page.setViewportSize({ width, height: 960 });

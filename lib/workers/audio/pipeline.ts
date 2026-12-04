@@ -3,11 +3,12 @@ import { defaultAudioConvert, formatBitrate, formatChannels, formatRate, outputF
 import type { AudioChunk, AudioFormat, AudioSource, AudioStream } from '../../audio/types';
 import { originalBaseName, sanitizeBaseName } from '../../core/file-name';
 import { audioTools } from '../../tools/audio';
+import { parseAudioConvert } from '../../tools/audio/convert';
 import type { AudioState } from '../../tools/audio/state';
 import { createBlobZip } from '../blob-zip';
 import { openAudio, encodeAudio } from './codecs';
 import { resample } from './dsp';
-import type { AudioExport, AudioExportRequest, AudioProgress } from './protocol';
+import type { AudioExport, AudioExportRequest, AudioProgress, AudioRenderRequest } from './protocol';
 
 type OpenAudio = Awaited<ReturnType<typeof openAudio>>;
 
@@ -44,7 +45,7 @@ export async function thumbnail(file: File, report: AudioProgress) {
   }
 }
 
-async function withAudio<Result>(source: AudioSource, report: AudioProgress, execute: (
+async function withAudio<Result>(source: AudioRenderRequest, report: AudioProgress, execute: (
   stream: AudioStream, format: AudioFormat, options: AudioState['convert'], input: OpenAudio, timeline: AudioStream,
 ) => Promise<Result>) {
   const inputs = new Map<File, Promise<OpenAudio>>();
@@ -69,15 +70,16 @@ async function withAudio<Result>(source: AudioSource, report: AudioProgress, exe
     report({ message: 'Reading audio and replaying edits', step: 1, totalSteps: 2 });
     const input = await open(source.file);
     const state = await render(source);
-    const format = outputFormat(state.convert.format, input.info.originalFormat);
-    const rate = formatRate(format, state.convert.sampleRate || state.stream.sampleRate);
-    const channels = formatChannels(format, state.convert.channels || state.stream.channels);
+    const output = source.output ? parseAudioConvert(source.output) : state.convert;
+    const format = outputFormat(output.format, input.info.originalFormat);
+    const rate = formatRate(format, output.sampleRate || state.stream.sampleRate);
+    const channels = formatChannels(format, output.channels || state.stream.channels);
     const stream = resample(state.stream, rate, channels);
     if (!stream.frames) throw new Error('The edit produced no audio. Choose a longer selection.');
     return await execute(stream, format, {
-      ...state.convert,
-      bitrate: formatBitrate(format, rate, state.convert.bitrate, channels),
-      bitrateMode: supportsVariableBitrate(format) ? state.convert.bitrateMode : 'constant',
+      ...output,
+      bitrate: formatBitrate(format, rate, output.bitrate, channels),
+      bitrateMode: supportsVariableBitrate(format) ? output.bitrateMode : 'constant',
     }, input, state.stream);
   } finally {
     for (const result of await Promise.allSettled(inputs.values())) {
@@ -107,7 +109,7 @@ function compactPeaks(peaks: Float32Array) {
   return compact;
 }
 
-export function preview(source: AudioSource, mobile: boolean, report: AudioProgress) {
+export function preview(source: AudioRenderRequest, mobile: boolean, report: AudioProgress) {
   return withAudio(source, report, async (stream, _format, _options, _input, timeline) => {
     const duration = stream.frames / stream.sampleRate;
     const targetBins = Math.max(mobile ? 2048 : 4096, Math.ceil(duration * 64));

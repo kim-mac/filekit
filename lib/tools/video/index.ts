@@ -1,5 +1,5 @@
 import { AudioLines, Combine, Crop, Film, Gauge, Images, Maximize, Scissors } from 'lucide-react';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { ToolDefinition, ToolProgress } from '../../core/contracts';
 import { CategoryRegistry } from '../../core/registry';
 import {
@@ -65,7 +65,7 @@ register<TrimOptions>({
     if (options.mode !== 'fast' || !context.state.fast || !context.snapTrim) return options;
     return context.snapTrim(options, signal, progress);
   },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.TrimPanel }))),
+  OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.TrimPanel }))),
 });
 
 register<CropOptions>({
@@ -80,7 +80,7 @@ register<CropOptions>({
     };
   },
   async apply(state, options) { return cropVideo(state, options); },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.CropPanel }))),
+  OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.CropPanel }))),
 });
 
 register<ResizeOptions>({
@@ -91,7 +91,7 @@ register<ResizeOptions>({
     return { resolution: oneOf(data.resolution, videoResolutions), quality: oneOf(data.quality, videoQualities), targetMB: num(data.targetMB, 0, 100000) };
   },
   async apply(state, resize) { return { ...state, resize, targetMB: resize.targetMB }; },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.ResizePanel }))),
+  OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.ResizePanel }))),
 });
 
 register<AudioOptions>({
@@ -114,7 +114,7 @@ register<AudioOptions>({
       })),
     };
   },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.AudioPanel }))),
+  OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.AudioPanel }))),
 });
 
 register<SpeedOptions>({
@@ -125,7 +125,7 @@ register<SpeedOptions>({
     return { rate: num(data.rate, 0.25, 4), keepPitch: data.keepPitch === true };
   },
   async apply(state, options) { return speedVideo(state, options); },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.SpeedPanel }))),
+  OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.SpeedPanel }))),
 });
 
 register<AnimationOptions>({
@@ -137,7 +137,7 @@ register<AnimationOptions>({
       end: num(data.end, 0, Infinity), fps: num(data.fps, 1, 30), width: Math.round(num(data.width, 16, 1920)), loop: data.loop === true };
   },
   async apply(state, options) { return { ...state, job: { kind: 'animation', ...options } }; },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.AnimationPanel }))),
+  OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.AnimationPanel }))),
 });
 
 register<FrameOptions>({
@@ -149,7 +149,7 @@ register<FrameOptions>({
       time: num(data.time, 0, Infinity), interval: num(data.interval, 0.1, 3600) };
   },
   async apply(state, options) { return { ...state, job: { kind: 'frames', ...options } }; },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.FramesPanel }))),
+  OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.FramesPanel }))),
 });
 
 register<MergeOptions>({
@@ -167,5 +167,5 @@ register<MergeOptions>({
     for (const source of sources) states.push(await replayVideo(source));
     return mergeVideo(states, crossfade);
   },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.MergePanel }))),
+  OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.MergePanel }))),
 });

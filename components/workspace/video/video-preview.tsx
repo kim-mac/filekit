@@ -1,4 +1,4 @@
-import { ChevronDown, Info, Maximize, Minimize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, List, Maximize, Minimize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatAudioSize, formatTime } from '../../../lib/audio/settings';
@@ -363,7 +363,7 @@ function VideoDetails({ info }: { info: VideoInfo }) {
     ...Object.entries(info.metadata),
   ];
   return <Popover.Root>
-    <Popover.Trigger asChild><Button type="button" variant="outline" size="sm"><Info aria-hidden /> Details</Button></Popover.Trigger>
+    <Popover.Trigger asChild><Button type="button" variant="outline" size="sm"><List aria-hidden /> Details</Button></Popover.Trigger>
     <Popover.Portal>
       <Popover.Content className={`image-details ${styles.details}`} data-accent="green" aria-label="Original video details"
         align="end" sideOffset={8} collisionPadding={12}>

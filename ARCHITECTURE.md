@@ -205,7 +205,7 @@ A dedicated Comlink module worker inspects local audio and video, replays the ed
 
 The worker uses Mediabunny to read the primary audio track from an audio file or an MP4, MOV, WebM, or MKV video. It prefers WebCodecs and loads the software codecs from same-origin assets when needed. Waveform peaks are computed from chunked PCM and drawn on canvas. For playback the worker creates a local WAV preview for short clips and a compact MP3 preview for longer ones. Mobile uses a lower-rate mono preview for recordings over one minute and shows a notice on files over 15 minutes. Export streams the original through the edits and uses the chosen sample rate and channel layout. Finished bytes accumulate as Blob parts for save-to-device and ZIP downloads. The output has no fixed mobile duration cap.
 
-Convert offers MP3, WAV, AAC in M4A, Opus in Ogg or WebM, and FLAC. The default keeps a matching original audio format when possible and uses WAV for extracted tracks or other input formats. Title, artist, album, and supported cover art are optional on export and stripped by default. Codec versions, licenses, and source links are listed in [Third-party notices](THIRD_PARTY_NOTICES.md).
+The Export card offers MP3, WAV, AAC in M4A, Opus in Ogg or WebM, and FLAC. Each file keeps its format, bitrate, sample rate, channels, and metadata choice alongside its edit history. The default keeps a matching original audio format when possible and uses WAV for extracted tracks or other input formats. Title, artist, album, and supported cover art are optional on export and stripped by default. Codec versions, licenses, and source links are listed in [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Video workspace
 
@@ -216,6 +216,14 @@ The Comlink worker opens local blobs with Mediabunny. It reads MP4, QuickTime MO
 Video transcodes stream samples into WebCodecs with backpressure. The worker releases each frame after submitting it and holds only active frames during a crossfade. Pixel transforms use raw RGBA. When the browser cannot copy decoded frames as RGBA, the worker can convert through a native bitmap or copy the decoder’s pixel planes. The existing image WASM codecs write GIF, WebP, PNG, and JPEG. The preview may use a 480p rendered copy. Export replays the same timeline at the selected resolution from the original tracks. Encoded bytes accumulate as immutable Blob ranges, and long MP4 exports use fragments. The long-video metric reports renderer memory separately from the worker’s tracked raw raster allocations.
 
 The audio worker modules provide fallback decoding, gain, normalization, and pitch-preserving speed. Video mixes those audio blocks at 48 kHz and writes AAC in MP4 or Opus in WebM. Standalone audio exports use MP3, M4A, or WAV. GPS and other descriptive metadata are removed by default. The retained metadata option supports recognized tags and textual container metadata. The worker loads codec assets from the same origin. See the [third-party notices](THIRD_PARTY_NOTICES.md) and [generated video fixtures](test/fixtures/video/SOURCES.md).
+
+## Offline app and loading recovery
+
+The production static export generates a service worker from an allowlist of its exported pages and assets. It precaches the app shell, worker JavaScript, and the codecs needed for basic offline editing. Category pages also prefetch the core worker modules at low priority. Additional codecs and runtimes enter the cache on first use under their content hashes. OCR and image-model loaders keep their existing verified caches and recheck SHA-256 before using model bytes. File inputs, intermediate results, and downloads stay outside these caches.
+
+The privacy badge shows when the four workspaces are ready offline and which optional assets need a download. The service worker keeps each cached document with the scripts from its build while checking for updates in the background. Reload applies a waiting update. Cached responses retain the server's isolation headers.
+
+Engine startup and asset downloads allow three attempts with backoff. A loading failure gives the user a Retry action in the relevant panel or Files card. A missing content-hashed chunk prompts a reload. The browser console retains technical details for debugging.
 
 ## Testing plan
 

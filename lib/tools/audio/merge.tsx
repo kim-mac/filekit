@@ -1,5 +1,5 @@
 import { Combine } from 'lucide-react';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { AudioMerge, AudioSource } from '../../audio/types';
 import type { ToolDefinition } from '../../core/contracts';
 import { merge, resample } from '../../workers/audio/dsp';
@@ -28,5 +28,5 @@ export const audioMergeTool: ToolDefinition<AudioState, AudioMerge, AudioState, 
     streams.splice(position, 0, state.stream);
     return { ...state, stream: merge(streams.map(stream => resample(stream, rate, channels)), crossfade) };
   },
-  OptionsPanel: lazy(() => import('./panels').then(panels => ({ default: panels.MergePanel }))),
+  OptionsPanel: lazyEngine('Audio', () => import('./panels').then(panels => ({ default: panels.MergePanel }))),
 };

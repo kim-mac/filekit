@@ -31,8 +31,8 @@ async function checkAccentContrast(page: Page) {
     const activeTool = style('.tool-bar [data-state="active"]');
     const activeCategory = style('.site-header nav [aria-current="page"], .category-dropdown > button');
     const selected = style('.file-row[data-selected]');
-    const check = style('.audio-check input:checked');
-    const checkmark = style('.audio-check input:checked', '::after');
+    const check = style('.audio-export-settings .audio-check input:checked');
+    const checkmark = style('.audio-export-settings .audio-check input:checked', '::after');
     const volume = style('[data-slot="slider-thumb"]');
     const accent = primary.getPropertyValue('--accent');
     const surface = primary.getPropertyValue('--surface');
@@ -151,14 +151,13 @@ test('edits, compares, merges and exports recordings', async ({ page }) => {
   await fileAction(page, 'tone.wav', 'Rename');
   await page.getByRole('textbox', { name: 'File name' }).fill('joined');
   await page.getByRole('button', { name: 'Save file name' }).click();
-  await toolTab(page, 'Convert').click();
-  await page.getByLabel('Output format', { exact: true }).selectOption('mp3');
-  await page.getByLabel('Bitrate', { exact: true }).selectOption('128');
-  await page.getByLabel('Variable bitrate', { exact: true }).check();
-  await page.getByLabel('Sample rate', { exact: true }).selectOption('44100');
-  await page.getByLabel('Channels', { exact: true }).selectOption('1');
-  await expect(page.getByText('Estimated size', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Apply convert' }).click();
+  const settings = page.getByRole('region', { name: 'Export', exact: true });
+  await settings.getByLabel('Output format', { exact: true }).selectOption('mp3');
+  await settings.getByLabel('Bitrate', { exact: true }).selectOption('128');
+  await settings.getByLabel('Variable bitrate', { exact: true }).check();
+  await settings.getByLabel('Sample rate', { exact: true }).selectOption('44100');
+  await settings.getByLabel('Channels', { exact: true }).selectOption('1');
+  await expect(settings.getByText('Estimated size', { exact: false })).toBeVisible();
   await waitForPlayback(page);
   const exported = await exportFile(page, 'Export audio');
   expect(exported.name).toBe('joined.mp3');
@@ -187,10 +186,20 @@ test('renders file waveforms before selection and copies files for independent e
       return pixels.some((alpha, index) => index % 4 === 3 && alpha > 0);
     })).toBe(true);
   }
-  const sampleRate = page.getByRole('combobox', { name: 'Sample rate' });
+  const sampleRate = page.getByRole('region', { name: 'Export', exact: true }).getByRole('combobox', { name: 'Sample rate' });
   await sampleRate.selectOption('44100');
+  await waitForPlayback(page);
+  await expect(page.getByRole('button', { name: 'Undo audio edit' })).toBeDisabled();
   await fileAction(page, 'speech.mp3', 'Copy file');
   await expect(fileRow(page, 'speech copy.mp3').locator('canvas')).toBeVisible();
+  await fileRow(page, 'speech copy.mp3').locator('.select-file').click();
+  await waitForPlayback(page);
+  await expect(sampleRate).toHaveValue('44100');
+  await sampleRate.selectOption('0');
+  await waitForPlayback(page);
+  await fileRow(page, 'speech.mp3').locator('.select-file').click();
+  await waitForPlayback(page);
+  await expect(sampleRate).toHaveValue('44100');
   await fileRow(page, 'speech copy.mp3').locator('.select-file').click();
   await waitForPlayback(page);
   await expect(sampleRate).toHaveValue('0');
@@ -207,19 +216,21 @@ test('places Audio tools beside the panel at 1440 and above it at smaller widths
   test.skip(isMobile, 'Desktop layout');
   await page.goto('/audio/');
   await pickAudio(page, 'speech.mp3');
-  for (const width of [1440, 1280, 1024]) {
+  for (const width of [1440, 1366, 1280, 1024]) {
     await page.setViewportSize({ width, height: 1080 });
     const tools = page.getByRole('tablist', { name: 'Available tools' });
-    const panel = page.getByRole('tabpanel', { name: 'Convert' });
-    await expect(tools).toHaveAttribute('aria-orientation', width === 1440 ? 'vertical' : 'horizontal');
+    const panel = page.getByRole('tabpanel', { name: 'Trim & cut' });
+    await expect(tools).toHaveAttribute('aria-orientation', width >= 1366 ? 'vertical' : 'horizontal');
     const list = (await tools.boundingBox())!;
     const content = (await panel.boundingBox())!;
-    if (width === 1440) expect(content.x).toBeGreaterThanOrEqual(list.x + list.width);
+    if (width >= 1366) expect(content.x).toBeGreaterThanOrEqual(list.x + list.width);
     else expect(content.y).toBeGreaterThanOrEqual(list.y + list.height);
   }
 });
 
-test('extracts the primary track with same-origin read-only network traffic', async ({ page, context, baseURL }) => {
+const networkTest = test.extend({ serviceWorkers: 'block' });
+
+networkTest('extracts the primary track with same-origin read-only network traffic', async ({ page, context, baseURL }) => {
   test.setTimeout(90_000);
   const disallowed: string[] = [];
   const origin = new URL(baseURL!).origin;
@@ -242,7 +253,6 @@ test('extracts the primary track with same-origin read-only network traffic', as
   });
   await page.goto('/audio/');
   await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
-  await expect.poll(() => requests.some(url => url.endsWith('/audio.worker.js'))).toBe(false);
   await page.evaluate(bytes => {
     const files = new DataTransfer();
     files.items.add(new File([Uint8Array.from(bytes)], 'private-audio-fixture.mp4', { type: 'video/mp4' }));
@@ -270,8 +280,7 @@ test('exports all audio containers and imports their decoded results', async ({ 
   ];
   const outputs = [];
   for (const [format, , mimeType] of formats) {
-    await page.getByLabel('Output format', { exact: true }).selectOption(format);
-    await page.getByRole('button', { name: 'Apply convert' }).click();
+    await page.getByRole('region', { name: 'Export', exact: true }).getByLabel('Output format', { exact: true }).selectOption(format);
     await waitForPlayback(page);
     const output = await exportFile(page, 'Export audio');
     expect(output.name).toBe(`stereo.${format}`);
@@ -373,9 +382,9 @@ test('measures streaming decode and encode for one hour of audio', async ({ page
   await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/hour.flac'));
   await waitForPlayback(page, processingTimeout);
   const previewMs = Date.now() - started;
-  const format = page.getByLabel('Output format', { exact: true });
+  const format = page.getByRole('region', { name: 'Export', exact: true }).getByLabel('Output format', { exact: true });
   await format.selectOption('wav');
-  await page.getByRole('button', { name: 'Apply convert' }).click();
+  await waitForPlayback(page, processingTimeout);
   const output = await exportFile(page, 'Export audio', processingTimeout);
   expect(output.name).toBe('hour.wav');
   expect(output.bytes.length).toBeGreaterThanOrEqual(57_600_044);

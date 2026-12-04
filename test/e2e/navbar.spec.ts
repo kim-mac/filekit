@@ -84,7 +84,7 @@ test('the mobile dropdown fits the logo and privacy badge and supports keyboard 
   expect((await privacy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   if (isMobile) {
     await privacy.tap();
-    await expect(page.getByRole('dialog', { name: 'File privacy' })).toHaveText('Files stay on this device');
+    await expect(page.getByRole('dialog', { name: 'File privacy' }).getByText('Files stay on this device', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(privacy).toBeFocused();
   }

@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStor
 import { createPortal } from 'react-dom';
 import { isMobileDevice } from '../../lib/core/device';
 import { processingMessage } from '../../lib/core/processing-error';
+import { isEngineLoadError } from '../../lib/core/engine-loader.mjs';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
 import type { CategoryRegistry } from '../../lib/core/registry';
 import { Button } from '../ui/button';
@@ -57,7 +58,7 @@ export function ToolPanel<State, Context>({
   const [draft, setDraft] = useState<{ revision: object; options: Readonly<Record<string, unknown>> }>();
   const activeJob = useRef<AbortController>(null);
   const [progress, setProgress] = useState<ToolProgress>();
-  const [status, setStatus] = useState<{ message: string; error?: boolean }>();
+  const [status, setStatus] = useState<{ message: string; error?: boolean; retry?: () => void }>();
   useEffect(() => {
     setProgress(undefined);
     setStatus(undefined);
@@ -106,7 +107,10 @@ export function ToolPanel<State, Context>({
       }
       if (!controller.signal.aborted) session.onApply({ toolId: tool.id, options: tool.parseOptions(value) });
     } catch (error) {
-      if (!controller.signal.aborted) setStatus({ message: processingMessage(error, 'This edit could not be applied. Try again.'), error: true });
+      if (!controller.signal.aborted) setStatus({
+        message: processingMessage(error, 'This edit could not be applied. Try again.'), error: true,
+        retry: isEngineLoadError(error) ? () => void submit(input) : undefined,
+      });
     } finally {
       if (activeJob.current === controller) {
         activeJob.current = null;
@@ -168,7 +172,7 @@ export function ToolPanel<State, Context>({
           )}
           {currentProgress && <div className="tool-feedback"><InlineWorkspaceProgress job={currentProgress} /></div>}
           {status && <div className="tool-feedback"><Notice variant={status.error ? 'error' : 'info'}
-            onDismiss={() => setStatus(undefined)}>{status.message}</Notice></div>}
+            onDismiss={() => setStatus(undefined)} onRetry={busy ? undefined : status.retry}>{status.message}</Notice></div>}
         </form>
       </TabsContent>
     </Tabs>

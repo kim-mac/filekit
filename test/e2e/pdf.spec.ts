@@ -327,7 +327,8 @@ test('requests only static same-origin assets when loading, unlocking and raster
     if (url.startsWith('blob:')) return false;
     urls.add(url);
     const parsed = new URL(url);
-    const staticDownload = parsed.pathname === '/pdf/' || /^\/(?:_next\/|fonts\/|workers\/)/.test(parsed.pathname);
+    const staticDownload = ['/pdf/', '/manifest.webmanifest'].includes(parsed.pathname) ||
+      /^\/(?:_next|fonts|icons|workers)\//.test(parsed.pathname);
     const forbidden = parsed.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
       !staticDownload || markers.some(marker => decodeURI(url).toLowerCase().includes(marker));
     if (forbidden) violations.add(url);
@@ -337,7 +338,7 @@ test('requests only static same-origin assets when loading, unlocking and raster
   await context.route('**/*', route => check(route.request()) ? route.abort() : route.continue());
   await page.goto('/pdf/');
   await expect(page.getByRole('heading', { name: 'PDF', level: 1, exact: true })).toBeVisible();
-  expect([...urls].filter(url => /\/workers\//.test(url))).toEqual([]);
+  expect([...urls].filter(url => /\/workers\/.*(?:qpdf\.wasm|\/ocr\/)/.test(url))).toEqual([]);
   const picker = page.getByLabel('PDF and image files');
   await expect(picker).toBeEnabled();
   await picker.setInputFiles([fixturePath('pdf/encrypted.pdf'), fixturePath('pdf/mixed.pdf')]);

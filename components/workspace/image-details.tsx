@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { List } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { outputFormats } from '../../lib/tools/image/formats';
 import type { ImageInfo } from '../../lib/workers/image/types';
@@ -21,7 +21,7 @@ export function ImageDetails({ info, compact = false }: { info: ImageInfo; compa
       <Popover.Trigger asChild>
         <Button type="button" variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon-sm' : 'sm'}
           aria-label={compact ? 'Original image information' : undefined} title={compact ? 'Original image information' : undefined}>
-          <Info aria-hidden />{!compact && ' Details'}
+          <List aria-hidden />{!compact && ' Details'}
         </Button>
       </Popover.Trigger>
       <Popover.Portal>

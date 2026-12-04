@@ -1,7 +1,11 @@
-import type { AudioFormat, AudioInfo, AudioPreviewData, AudioSource } from '../../audio/types';
+import type { AudioConvert, AudioFormat, AudioInfo, AudioPreviewData, AudioSource } from '../../audio/types';
 import type { ToolProgress } from '../../core/contracts';
 
-export interface AudioExportRequest extends AudioSource {
+export interface AudioRenderRequest extends AudioSource {
+  output?: AudioConvert;
+}
+
+export interface AudioExportRequest extends AudioRenderRequest {
   baseName: string;
 }
 
@@ -18,7 +22,7 @@ export type AudioProgress = (update: ToolProgress & { index?: number; count?: nu
 export interface AudioWorkerApi {
   inspect(file: File, report: AudioProgress): Promise<AudioInfo>;
   thumbnail(file: File, report: AudioProgress): Promise<Float32Array>;
-  preview(source: AudioSource, mobile: boolean, report: AudioProgress): Promise<AudioPreviewData>;
+  preview(source: AudioRenderRequest, mobile: boolean, report: AudioProgress): Promise<AudioPreviewData>;
   exportAudio(request: AudioExportRequest, report: AudioProgress): Promise<AudioExport>;
   exportZip(requests: readonly AudioExportRequest[], report: AudioProgress): Promise<AudioExport>;
 }

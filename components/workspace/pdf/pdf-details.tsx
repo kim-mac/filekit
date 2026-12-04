@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { List } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import type { PageSize } from '../../../lib/tools/pdf/layout';
@@ -44,7 +44,7 @@ export function PdfDetails({ entry, count, page, bytes, getSize }: {
   ];
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild><Button type="button" variant="outline" size="sm"><Info aria-hidden /> Details</Button></Popover.Trigger>
+      <Popover.Trigger asChild><Button type="button" variant="outline" size="sm"><List aria-hidden /> Details</Button></Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="image-details" data-accent="green" aria-label="PDF document details"
           align="start" sideOffset={8} collisionPadding={12}>

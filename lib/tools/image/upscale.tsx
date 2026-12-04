@@ -1,12 +1,12 @@
 import { Maximize } from 'lucide-react';
 import { isMobileDevice } from '../../core/device';
-import { lazy } from 'react';
+import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { ToolDefinition } from '../../core/contracts';
 import type { ImageToolContext } from './context';
 import type { ImageState } from './formats';
 import { defaultUpscale, parseUpscale, upscaleLimitError, upscaleSize, type UpscaleOptions } from './upscale-options';
 
-const UpscaleOptionsPanel = lazy(() => import('./upscale-panel'));
+const UpscaleOptionsPanel = lazyEngine('image', () => import('./upscale-panel'));
 
 export const upscaleTool: ToolDefinition<ImageState, UpscaleOptions, ImageState, ImageToolContext> = {
   id: 'upscale',

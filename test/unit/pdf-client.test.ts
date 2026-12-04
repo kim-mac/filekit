@@ -10,9 +10,10 @@ let client: PdfWorkerClient;
 
 function connect(api: Partial<PdfWorkerApi>) {
   const { port1, port2 } = new MessageChannel();
-  vi.stubGlobal('window', { location: { origin: 'http://localhost' } });
+  vi.stubGlobal('location', new URL('http://localhost'));
   vi.stubGlobal('Worker', class {
     constructor() {
+      port2.postMessage('filekit-worker-ready');
       return Object.assign(port1, { terminate: () => { port1.close(); port2.close(); } });
     }
   });

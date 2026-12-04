@@ -1,12 +1,13 @@
 'use client';
 
 import { Archive, ArrowDownToLine, AudioLines, FileUp, Music, Redo2, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { audioError } from '../../../lib/audio/errors';
-import { audioFormats, defaultAudioConvert, formatAudioSize, formatRate, formatTime, outputFormat } from '../../../lib/audio/settings';
+import { audioFormats, defaultAudioConvert, formatAudioSize, formatChannels, formatRate, formatTime, outputFormat } from '../../../lib/audio/settings';
 import type { AudioConvert, AudioInfo, AudioPreviewData, AudioSource } from '../../../lib/audio/types';
 import type { EditCommand } from '../../../lib/core/contracts';
 import { isMobileDevice } from '../../../lib/core/device';
+import { isEngineLoadError } from '../../../lib/core/engine-loader.mjs';
 import { activeCommands, createEditStack, recordEdit, redo, undo, type EditStack } from '../../../lib/core/edit-stack';
 import { originalBaseName } from '../../../lib/core/file-name';
 import { audioTools } from '../../../lib/tools/audio';
@@ -20,6 +21,7 @@ import { WorkspaceCard, WorkspaceTools } from '../workspace-cards';
 import { useObjectUrl } from '../use-object-url';
 import { WorkspaceShell } from '../workspace-shell';
 import { InlineWorkspaceProgress, workerProgress, WorkspacePreviewProgress } from '../workspace-progress';
+import { AudioExportSettings } from './audio-export-settings';
 import { AudioPreview } from './audio-preview';
 import { MiniWaveform } from './mini-waveform';
 import './audio-workspace.css';
@@ -30,6 +32,7 @@ interface Entry {
   id: string;
   baseName: string;
   stack: EditStack;
+  output?: AudioConvert;
   info?: AudioInfo;
   peaks?: Float32Array | null;
   error?: string;
@@ -38,6 +41,7 @@ interface Entry {
 interface Preview {
   id: string;
   stack: EditStack;
+  output: AudioConvert;
   original: AudioPreviewData;
   edited: AudioPreviewData;
 }
@@ -52,10 +56,11 @@ function originalExtension(name: string) {
 }
 
 function conversionOf(entry: Entry | undefined) {
+  if (entry?.output) return entry.output;
   const command = entry && activeCommands(entry.stack).findLast(command => command.toolId === 'convert');
-  return command ? command.options as AudioConvert : {
-    ...defaultAudioConvert, format: entry?.info?.originalFormat ? 'original' as const : 'wav' as const,
-  };
+  if (command) return command.options as AudioConvert;
+  if (entry?.info && !entry.info.originalFormat) return { ...defaultAudioConvert, format: 'wav' } satisfies AudioConvert;
+  return defaultAudioConvert;
 }
 
 export function AudioWorkspace() {
@@ -86,6 +91,7 @@ export function AudioWorkspace() {
   const [download, setDownload] = useState<AudioExport>();
   const [status, setStatus] = useState('');
   const [exportError, setExportError] = useState('');
+  const [retryExport, setRetryExport] = useState<() => void>();
   const [announcement, setAnnouncement] = useState('');
 
   const selected = entries.find(entry => entry.id === selectedId);
@@ -94,7 +100,12 @@ export function AudioWorkspace() {
   const targetStack = staged?.next ?? stack;
   const info = selected?.info;
   const ready = entries.filter(entry => entry.info);
-  const current = preview?.id === selectedId && preview.stack === targetStack;
+  const conversion = conversionOf(selected);
+  const { sampleRate, channels } = conversion;
+  const format = outputFormat(conversion.format, info?.originalFormat);
+  // Playback uses the chosen rate and channels. Bitrate and tags only affect the exported bytes.
+  const previewOutput = useMemo(() => ({ ...defaultAudioConvert, format, sampleRate, channels }), [format, sampleRate, channels]);
+  const current = preview?.id === selectedId && preview.stack === targetStack && preview.output === previewOutput;
   const activePreview = preview?.id === selectedId ? preview : undefined;
   const previewPending = Boolean(info && !current && !previewError);
   const locked = inspecting || Boolean(exporting);
@@ -102,9 +113,9 @@ export function AudioWorkspace() {
   const toolsDisabled = locked || !current;
   const duration = activePreview?.edited.duration ?? info?.duration ?? 0;
   const range = selection ? [Math.min(selection[0], duration), Math.min(selection[1], duration)] as const : [0, duration] as const;
-  const conversion = conversionOf(selected);
-  const format = outputFormat(conversion.format, info?.originalFormat);
-  const rate = info && formatRate(format, conversion.sampleRate || activePreview?.edited.timelineRate || info.sampleRate);
+  const timelineRate = activePreview?.edited.timelineRate ?? info?.sampleRate ?? 48000;
+  const timelineChannels = activePreview?.edited.timelineChannels ?? info?.channels ?? 2;
+  const rate = formatRate(format, sampleRate || timelineRate);
   const downloadUrl = useObjectUrl(download?.blob);
 
   useEffect(() => () => {
@@ -142,18 +153,22 @@ export function AudioWorkspace() {
     setDownload(undefined);
     setStatus('');
     setExportError('');
+    setRetryExport(undefined);
   }, []);
 
   useEffect(() => {
     if (!targetStack || !info || inspecting || exporting) return;
     const stackToRender = targetStack;
-    if (rendered.current?.id === selectedId && rendered.current.stack === stackToRender) return;
+    if (rendered.current?.id === selectedId && rendered.current.stack === stackToRender && rendered.current.output === previewOutput) return;
     let active = true;
     let running = true;
     setPreviewError('');
     const cached = originalCache.current?.id === selectedId ? originalCache.current.original : undefined;
     if (!cached) originalCache.current = null;
-    const needsOriginal = !cached && stackToRender.cursor > 0;
+    const needsEdited = stackToRender.cursor > 0 ||
+      formatRate(format, sampleRate || info.sampleRate) !== formatRate(info.originalFormat ?? 'wav', info.sampleRate) ||
+      formatChannels(format, channels || info.channels) !== formatChannels(info.originalFormat ?? 'wav', info.channels);
+    const needsOriginal = !cached && needsEdited;
     const starting = { message: 'Preparing playback', step: 1, totalSteps: needsOriginal ? 4 : 2 };
     setPreviewProgress(starting);
     async function render() {
@@ -166,11 +181,11 @@ export function AudioWorkspace() {
         const original = cached ?? await worker.run((remote, report) => remote.preview({ file, commands: [] }, mobile, report), progress);
         if (!active) return;
         originalCache.current = { id: selectedId, original };
-        const edited = stackToRender.cursor ? await worker.run((remote, report) =>
-          remote.preview({ file, commands: activeCommands(stackToRender) }, mobile, report),
+        const edited = needsEdited ? await worker.run((remote, report) =>
+          remote.preview({ file, commands: activeCommands(stackToRender), output: previewOutput }, mobile, report),
         update => progress({ ...update, step: needsOriginal ? update.step + 2 : update.step })) : original;
         if (active) {
-          const result = { id: selectedId, stack: stackToRender, original, edited };
+          const result = { id: selectedId, stack: stackToRender, output: previewOutput, original, edited };
           rendered.current = result;
           setPreview(result);
           setEntries(previous => previous.map(entry => entry.id === selectedId
@@ -197,15 +212,19 @@ export function AudioWorkspace() {
       active = false;
       if (running) worker.stop();
     };
-  }, [exporting, info, inspecting, retryCount, selectedId, staged, targetStack, worker]);
+  }, [channels, exporting, format, info, inspecting, previewOutput, retryCount, sampleRate, selectedId, staged, targetStack, worker]);
 
-  const addFiles = useCallback(async (files: File[]) => {
-    if (!files.length || filesLocked || intakeJob.current) return;
+  const inspectFiles = useCallback(async (items: readonly Entry[], add: boolean) => {
+    if (!items.length || filesLocked || intakeJob.current) return;
     const job = Symbol();
     intakeJob.current = job;
     const active = () => intakeJob.current === job;
-    const items = files.map(file => ({ id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'audio'), stack: createEditStack(file) }));
-    setEntries(previous => [...previous, ...items]);
+    if (add) {
+      setEntries(previous => [...previous, ...items]);
+    } else {
+      intakeWorker.stop();
+      setEntries(previous => previous.map(entry => entry.id === items[0].id ? { ...entry, error: undefined } : entry));
+    }
     setSelectedId(items[0].id);
     setSelection(undefined);
     setPendingEdit(undefined);
@@ -241,6 +260,10 @@ export function AudioWorkspace() {
       }
     }
   }, [clearOutput, filesLocked, intakeWorker]);
+
+  const addFiles = useCallback((files: File[]) => inspectFiles(files.map(file => ({
+    id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'audio'), stack: createEditStack(file),
+  })), true), [inspectFiles]);
 
   useEffect(() => {
     function paste(event: ClipboardEvent) {
@@ -285,7 +308,7 @@ export function AudioWorkspace() {
 
   async function startExport(items: Entry[], zip = false, fromFile = false) {
     if (!items.length || locked || previewPending) return;
-    const requests: AudioExportRequest[] = items.map(entry => ({ ...sourceOf(entry), baseName: entry.baseName }));
+    const requests: AudioExportRequest[] = items.map(entry => ({ ...sourceOf(entry), output: entry.output, baseName: entry.baseName }));
     setExporting({ file: fromFile ? items[0].id : undefined });
     clearOutput();
     setExportProgress({ message: 'Preparing export', step: 1, totalSteps: zip ? 3 : 2 });
@@ -297,7 +320,10 @@ export function AudioWorkspace() {
       if (result.failures?.length) setExportError(result.failures.join(' · '));
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') setStatus('Export canceled.');
-      else setExportError(audioError(error, 'Audio could not be exported. Try a different format.'));
+      else {
+        setExportError(audioError(error, 'Audio could not be exported. Try a different format.'));
+        if (isEngineLoadError(error)) setRetryExport(() => () => void startExport(items, zip, fromFile));
+      }
     } finally {
       setExporting(undefined);
       setExportProgress(undefined);
@@ -363,6 +389,12 @@ export function AudioWorkspace() {
       resetSelection: command.toolId === 'trim' || command.toolId === 'merge' });
   }
 
+  function changeOutput(output: AudioConvert) {
+    if (!selected?.info || filesLocked) return;
+    clearOutput();
+    setEntries(previous => previous.map(item => item.id === selected.id ? { ...item, output } : item));
+  }
+
   const previewWork = intakeProgress ?? (previewPending && !staged ? previewProgress : undefined);
   const exportJob = exportProgress && {
     ...workerProgress(exportProgress), label: 'Export progress', cancelLabel: 'Cancel export', cancel: () => worker.stop(),
@@ -385,7 +417,7 @@ export function AudioWorkspace() {
           <small>MP3, WAV, AAC, Opus, FLAC, MP4, MOV, WebM, MKV</small>
         </button>
       </div>}
-      {selected?.error && <Notice variant="error">{selected.error}</Notice>}
+      {selected?.error && <p className="section-note">Preview unavailable.</p>}
       {selected && !info && !selected.error && <p className="section-note">Reading audio track…</p>}
       {info && <AudioPreview key={selectedId} info={info} original={activePreview?.original}
         edited={activePreview?.edited} selection={range} showSelection={Boolean(selection)} onSelection={setSelection}
@@ -418,13 +450,14 @@ export function AudioWorkspace() {
       return {
         id: entry.id, name, baseName: entry.baseName, extension, fallbackIcon: Music,
         menuOnly: true, accent: 'green' as const, preview: entry.peaks && <MiniWaveform peaks={entry.peaks} selected={entry.id === selectedId} />,
-        selected: entry.id === selectedId, processing: !entry.info && !entry.error,
+        selected: entry.id === selectedId, processing: !entry.info && !entry.error, error: entry.error,
         status: entry.error ? 'Unable to open' : entry.info
           ? `${entry.info.originalFormat ? audioFormats[entry.info.originalFormat] : entry.info.format} · ${formatTime(entry.info.duration, 1)} · ${formatAudioSize(entry.info.size)}`
           : 'Reading audio',
         disabled: filesLocked, ready: Boolean(entry.info && !previewPending),
         exportProgress: exporting?.file === entry.id ? exportJob : undefined,
         onSelect: () => select(entry.id), onDownload: () => void startExport([entry], false, true), onRemove: () => remove(entry.id),
+        onRetry: entry.error ? () => void inspectFiles([entry], false) : undefined,
         copyLabel: 'Copy file', onCopy: entry.info ? () => copy(entry) : undefined,
         onRename: baseName => {
           clearOutput();
@@ -439,17 +472,18 @@ export function AudioWorkspace() {
             onSelection: setSelection, otherSources: [], position: 0 }}
           feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
           session={selected && info ? {
-            context: { info, duration, timelineRate: activePreview?.edited.timelineRate ?? info.sampleRate,
-              timelineChannels: activePreview?.edited.timelineChannels ?? info.channels, selection: range, onSelection: setSelection,
+            context: { info, duration, timelineRate, timelineChannels, selection: range, onSelection: setSelection,
               otherSources: ready.filter(entry => entry.id !== selectedId).map(sourceOf),
               position: ready.findIndex(entry => entry.id === selectedId) },
-            initialOptions: { convert: conversion }, revision: selected.stack, onApply: apply,
+            initialOptions: {}, revision: selected.stack, onApply: apply,
           } : undefined} />
       <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
-          {info && rate ? <p className="section-note">
+          <AudioExportSettings value={conversion} onChange={changeOutput} info={info} duration={duration}
+            timelineRate={timelineRate} timelineChannels={timelineChannels} disabled={filesLocked} />
+          {info && <p className="section-note">
             {`${audioFormats[format]} · ${ready.length} ${ready.length === 1 ? 'file' : 'files'} · ${rate.toLocaleString('en-US')} Hz`}
-          </p> : null}
+          </p>}
           {exportJob && !exporting?.file ? <InlineWorkspaceProgress job={exportJob} /> : <div className="export-buttons">
             <Button disabled={locked || previewPending || !selected?.info}
               disabledReason={!info ? 'Add a file to export' : undefined} onClick={() => selected && void startExport([selected])}>
@@ -462,7 +496,7 @@ export function AudioWorkspace() {
             </Button>
           </div>}
           {status && <p className="section-note" role="status">{status}</p>}
-          {exportError && <Notice variant="error" onDismiss={() => setExportError('')}>{exportError}</Notice>}
+          {exportError && <Notice variant="error" onDismiss={() => setExportError('')} onRetry={retryExport}>{exportError}</Notice>}
           {download && downloadUrl && <Button asChild variant="secondary">
             <a ref={save} href={downloadUrl} download={download.name}>Save to device</a>
           </Button>}
