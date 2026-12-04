@@ -17,12 +17,12 @@ async function openPdf(page: Page, fixture = 'mixed') {
 }
 
 async function expectNoHorizontalOverflow(page: Page, selectors: string) {
-  const overflow = await page.locator(selectors).evaluateAll(items => items.filter(item => {
+  // Crossing the sidebar breakpoint can animate the grid before the final widths are available.
+  await expect.poll(() => page.locator(selectors).evaluateAll(items => items.filter(item => {
     const rect = item.getBoundingClientRect();
     return rect.width > 0 && (rect.left < -1 || rect.right > document.documentElement.clientWidth + 1 ||
       item.scrollWidth > item.clientWidth + 1);
-  }).map(item => item.className || item.tagName));
-  expect(overflow).toEqual([]);
+  }).map(item => item.className || item.tagName))).toEqual([]);
 }
 
 test('PDF rail groups all tools and keeps the workspace within supported desktop widths', async ({ page }, info) => {
