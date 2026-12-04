@@ -1,4 +1,4 @@
-import { ChevronDown, Info, Maximize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, Info, Maximize, Minimize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatAudioSize, formatTime } from '../../../lib/audio/settings';
@@ -13,6 +13,7 @@ import { limit, zoomTimeline, type AudioSelection, type AudioTimeline } from '..
 import { usePreviewVolume } from '../audio/use-preview-volume';
 import { useObjectUrl } from '../use-object-url';
 import { PreviewToolbar } from '../workspace-cards';
+import { WorkspacePreviewProgress } from '../workspace-progress';
 import { VideoTimeline } from './video-timeline';
 import styles from './video-preview.module.css';
 
@@ -46,6 +47,11 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
   history?: ReactNode;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const player = useRef<HTMLDivElement>(null);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+  const exitFullscreenButton = useRef<HTMLButtonElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState('');
   const speedId = useId();
   const volumeTipId = useId();
   const loopTipId = useId();
@@ -200,6 +206,28 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
     setView(zoomTimeline(view, length, factor, anchor >= 0 && anchor <= 1 ? anchor : .5));
   }
 
+  useEffect(() => {
+    function syncFullscreen() {
+      const expanded = Boolean(player.current && document.fullscreenElement === player.current);
+      setFullscreen(expanded);
+      requestAnimationFrame(() => (expanded ? exitFullscreenButton : fullscreenButton).current?.focus({ preventScroll: true }));
+    }
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  async function enterFullscreen() {
+    setFullscreenError('');
+    const element = video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    try {
+      if (document.fullscreenEnabled && player.current?.requestFullscreen) await player.current.requestFullscreen();
+      else if (element?.webkitEnterFullscreen) element.webkitEnterFullscreen();
+      else setFullscreenError('Fullscreen is unavailable in this browser. Use Theater to expand the preview.');
+    } catch {
+      setFullscreenError('Could not open fullscreen. Try again or use Theater to expand the preview.');
+    }
+  }
+
   return <div className={styles.preview}>
     <PreviewToolbar>
       <div className={styles.group} role="group" aria-label="Timeline zoom">
@@ -218,10 +246,17 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
         </Toggle>}
         <VideoDetails info={info} />
         {history}
+        <div className={styles.fullscreenControl}>
+          <Button ref={fullscreenButton} type="button" variant="outline" size="icon-sm" aria-label="Fullscreen"
+            title="Fullscreen" onClick={() => void enterFullscreen()}><Maximize aria-hidden /></Button>
+          <OptionTip tip={tips.fullscreen} />
+        </div>
       </div>
     </PreviewToolbar>
-    <div className={styles.player}>
-      <video ref={video} src={url} poster={poster} preload="auto" playsInline data-video-player aria-label="Video preview"
+    <div ref={player} className={styles.player}>
+      <WorkspacePreviewProgress />
+      <video ref={video} src={url} poster={poster} preload="auto" playsInline controls={fullscreen}
+        data-video-player aria-label="Video preview"
         onLoadedMetadata={event => {
           const element = event.currentTarget;
           if (element.currentSrc !== url) return;
@@ -242,7 +277,11 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
             setPlaying(false);
           }
         }} />
+      {fullscreen && <Button ref={exitFullscreenButton} className={styles.exitFullscreen} type="button"
+        variant="outline" size="icon" aria-label="Exit fullscreen" title="Exit fullscreen"
+        onClick={() => void document.exitFullscreen()}><Minimize aria-hidden /></Button>}
     </div>
+    {fullscreenError && <Notice onDismiss={() => setFullscreenError('')}>{fullscreenError}</Notice>}
     {length > 0 && <VideoTimeline filmstrip={current?.filmstrip} waveform={current?.waveform} view={view} duration={length}
       fps={info.fps} time={currentTime} selection={selection} editable={!showOriginal} disabled={disabled}
       onSelection={onSelection} onSeek={position => { video.current?.pause(); seek(position); }} />}

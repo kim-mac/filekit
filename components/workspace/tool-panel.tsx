@@ -5,10 +5,10 @@ import { processingMessage } from '../../lib/core/processing-error';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
 import type { CategoryRegistry } from '../../lib/core/registry';
 import { Button } from '../ui/button';
-import { JobProgress } from '../ui/job-progress';
 import { Notice } from '../ui/notice';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import { InlineWorkspaceProgress, type WorkspaceJob } from './workspace-progress';
 
 const desktopTools = '(min-width: 840px) and (not (any-pointer: coarse))';
 
@@ -23,7 +23,7 @@ function useVerticalTools(query: string) {
 
 export function ToolPanel<State, Context>({
   registry, session, onBusyChange, onToolChange, selectedTool, disabled, allowedTools, emptyMessage = 'Add an image to start',
-  verticalLayout = desktopTools, navigation,
+  verticalLayout = desktopTools, navigation, actionProgress,
 }: {
   registry: CategoryRegistry<State, Context>;
   session?: {
@@ -39,10 +39,12 @@ export function ToolPanel<State, Context>({
   allowedTools?: readonly string[];
   emptyMessage?: string;
   verticalLayout?: string;
+  actionProgress?: WorkspaceJob;
   navigation?: {
     container: HTMLElement | null;
     groups: readonly { label: string; ids: readonly string[] }[];
     label: string;
+    onActivate?: () => void;
   };
 }) {
   const revision = session?.revision;
@@ -71,7 +73,17 @@ export function ToolPanel<State, Context>({
   const tool = registry.get(activeId);
   const options = drafts[activeId] ?? session?.initialOptions[activeId] ?? tool.defaultOptions;
 
-  const busy = Boolean(progress);
+  function cancelPreparation() {
+    activeJob.current?.abort();
+    activeJob.current = null;
+    onBusyChange?.(false);
+    setProgress(undefined);
+    setStatus({ message: 'Edit canceled.' });
+  }
+
+  const currentProgress = progress ?
+    { update: progress, label: 'Tool progress', cancelLabel: 'Cancel edit', cancel: cancelPreparation } : actionProgress;
+  const busy = Boolean(currentProgress);
   const longOperation = session && tool.mayTakeAMinute?.(options, session.context);
   const applyDisabled = !session || disabled || busy || Boolean(tool.getApplyError?.(options, session.context));
   async function submit(input: unknown) {
@@ -103,6 +115,8 @@ export function ToolPanel<State, Context>({
 
   const trigger = ({ id, name, icon: Icon }: typeof tool) => {
     const button = <TabsTrigger key={id} value={id} aria-label={navigation ? name : undefined}
+      onClick={navigation?.onActivate}
+      onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') navigation?.onActivate?.(); }}
       disabled={!session || disabled || busy || Boolean(allowedTools && !allowedTools.includes(id))}>
       <Icon aria-hidden /> {navigation ? <span>{name}</span> : name}
     </TabsTrigger>;
@@ -130,7 +144,7 @@ export function ToolPanel<State, Context>({
           event.preventDefault();
           if (tool.actionLabel !== false) void submit(options);
         }}>
-          <fieldset className="tool-controls" disabled={disabled || busy}>
+          <fieldset className="tool-controls" disabled={disabled || busy} data-applying={busy}>
             <Suspense fallback={<p role="status">Opening tool…</p>}>
               <tool.OptionsPanel
                 value={options}
@@ -143,21 +157,10 @@ export function ToolPanel<State, Context>({
           {longOperation && !busy && !applyDisabled && (
             <div className="tool-feedback"><Notice announce={false}>This may take a minute on this device.</Notice></div>
           )}
-          {tool.actionLabel !== false && (
+          {!currentProgress && tool.actionLabel !== false && (
             <Button className="apply" variant={navigation ? 'outline' : 'default'} type="submit" aria-disabled={applyDisabled}>{tool.actionLabel ?? `Apply ${tool.name.toLowerCase()}`}</Button>
           )}
-          {progress && (
-            <div className="tool-feedback option-fields">
-              <JobProgress update={progress} label="Tool progress" />
-              <Button variant="outline" type="button" onClick={() => {
-                activeJob.current?.abort();
-                activeJob.current = null;
-                onBusyChange?.(false);
-                setProgress(undefined);
-                setStatus({ message: 'Edit canceled.' });
-              }}>Cancel edit</Button>
-            </div>
-          )}
+          {currentProgress && <div className="tool-feedback"><InlineWorkspaceProgress job={currentProgress} /></div>}
           {status && <div className="tool-feedback"><Notice variant={status.error ? 'error' : 'info'}
             onDismiss={() => setStatus(undefined)}>{status.message}</Notice></div>}
         </form>}

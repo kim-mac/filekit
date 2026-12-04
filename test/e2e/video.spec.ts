@@ -15,7 +15,7 @@ const player = (page: Page) => page.locator('[data-video-player]');
 const exportPanel = (page: Page) => page.getByRole('region', { name: 'Export', exact: true });
 const exportAction = (page: Page, name: string) => exportPanel(page).getByRole('button', { name, exact: true });
 const exportVideo = (page: Page) => exportAction(page, 'Export video');
-const toolsPanel = (page: Page) => page.getByRole('region', { name: 'Tools', exact: true });
+const toolsPanel = (page: Page) => page.getByRole('complementary', { name: 'Editing and export', exact: true }).getByRole('tabpanel');
 const videoOption = (page: Page, name: string) => toolsPanel(page).getByLabel(name, { exact: true });
 const videoAction = (page: Page, name: string) => toolsPanel(page).getByRole('button', { name, exact: true });
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo video edit', exact: true });
@@ -504,7 +504,7 @@ test('makes animated GIF and WebP, a PNG frame and a ZIP of JPG frames', async (
   test.setTimeout(180_000);
   await openVideo(page, 'bars.webm');
   test.skip(!await canDecodeVideo(page), 'This browser cannot decode VP9 with WebCodecs. Static intake and remux run separately.');
-  await toolTab(page, 'GIF / WebP').click();
+  await toolTab(page, 'Video to GIF/WebP').click();
   await selectSeconds(page, 1, 2);
   await videoOption(page, 'Frames per second').fill('4');
   await videoOption(page, 'Animation width (px)').fill('160');
@@ -653,6 +653,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const timeline = (await page.locator('[data-video-timeline]').boundingBox())!;
       expect(timeline.x).toBeGreaterThanOrEqual(0);
       expect(timeline.x + timeline.width).toBeLessThanOrEqual(width + 1);
+      if (width >= 1024) {
+        const clipped = await page.locator('.workspace-tool-list [role="tab"], .workspace-context').evaluateAll(items =>
+          items.filter(item => item.scrollWidth > item.clientWidth + 1 || item.scrollHeight > item.clientHeight + 1)
+            .map(item => item.getAttribute('aria-label')));
+        expect(clipped).toEqual([]);
+      }
       if (isMobile) {
         const volume = page.getByRole('slider', { name: 'Volume', exact: true });
         const sliderWidth = await volume.evaluate(thumb => thumb.closest('[data-slot="slider"]')!.getBoundingClientRect().width);
@@ -661,17 +667,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await page.setViewportSize(original);
     if (isMobile) {
-      const regions = ['Preview', 'Tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));
+      const regions = ['Preview', 'Video tools', 'Export', 'Files'].map(name => page.getByRole('region', { name, exact: true }));
       const positions = await Promise.all(regions.map(async region => (await region.boundingBox())!.y));
       expect(positions).toEqual([...positions].sort((a, b) => a - b));
     }
     await audit();
-    if (process.platform === 'linux' && chromium) {
+    if (chromium) {
+      await expect.poll(() => player(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
       for (const width of isMobile ? [original.width] : [1440, 1280]) {
-        await page.setViewportSize({ width, height: original.height });
+        await page.setViewportSize({ width, height: isMobile ? original.height : 1000 });
         await page.evaluate(() => window.scrollTo(0, 0));
-        const screenshot = await page.screenshot({ fullPage: true, animations: 'disabled', scale: 'device' });
-        await info.attach(`video-workspace-${width}-${colorScheme}.png`, { body: screenshot, contentType: 'image/png' });
+        await expect(page).toHaveScreenshot(`video-workspace-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
+          { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 });
       }
     }
   });

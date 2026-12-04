@@ -124,7 +124,7 @@ function PasswordFields({ protect, onPassword }: { protect?: boolean; onPassword
       {hint ? `Password strength · ${hint}` : 'Use a long passphrase for stronger protection.'}
     </p>}
     {problem && <Notice variant="error">{problem}</Notice>}
-    <Button type="button" className="apply" variant="outline" disabled={!hasPassword} onClick={submit}>{protect ? 'Protect PDF' : 'Unlock PDF'}</Button>
+    <Button type="button" className="apply" variant="outline" data-apply-action disabled={!hasPassword} onClick={submit}>{protect ? 'Protect PDF' : 'Unlock PDF'}</Button>
   </>;
 }
 

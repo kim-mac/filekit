@@ -34,13 +34,16 @@ test('PDF rail groups all tools and keeps the workspace within supported desktop
   await expect(rail.locator('.tool-group > span')).toHaveText(['Edit', 'Convert', 'Secure', 'Optimize']);
   for (const width of [1024, 1280, 1366, 1440]) {
     await page.setViewportSize({ width, height: 960 });
-    if (width <= 1280) {
+    if (width < 1280) {
       await expect(toolTab(page, 'Organize').locator('span')).toBeHidden();
       await button(page, 'Expand PDF tools').click();
       await expect(toolTab(page, 'Organize').locator('span')).toBeVisible();
       await button(page, 'Collapse PDF tools').click();
+      // Explicit preferences persist. Clear the override to check the next width's default.
+      await page.evaluate(() => localStorage.removeItem('filekit:pdf:sidebars'));
+      await openPdf(page);
     } else await expect(toolTab(page, 'Organize').locator('span')).toBeVisible();
-    await expectNoHorizontalOverflow(page, 'main, .site-header, .workspace-card, .pdf-context, .tool-group, .pdf-document-heading');
+    await expectNoHorizontalOverflow(page, 'main, .site-header, .workspace-card, .workspace-context, .tool-group, .pdf-document-heading');
   }
   for (const name of toolNames.filter(name => name !== 'Edit')) {
     await toolTab(page, name).click();
@@ -96,9 +99,14 @@ test('mobile PDF tools scroll and the contextual options open in a bottom sheet'
   await button(page, 'Close tool options').click();
   await expect(button(page, 'Tool options')).toBeFocused();
   await button(page, 'Tool options').click();
+  await options.getByRole('tabpanel', { name: 'Page numbers' }).focus();
+  await page.keyboard.press('BracketRight');
+  await expect(button(page, 'Tool options')).toBeFocused();
+  await expect(options.getByRole('tabpanel')).toBeHidden();
+  await button(page, 'Tool options').click();
   await button(page, 'Page grid').focus();
   await expect(options).not.toHaveCSS('position', 'fixed');
-  await expectNoHorizontalOverflow(page, 'main, .site-header, .workspace-card, .pdf-context');
+  await expectNoHorizontalOverflow(page, 'main, .site-header, .workspace-card, .workspace-context');
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {

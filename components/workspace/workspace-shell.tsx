@@ -1,7 +1,8 @@
 import { useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { TooltipProvider } from '../ui/tooltip';
+import { WorkspaceProgress } from './workspace-progress';
 
-export function WorkspaceShell({ title, description, icon: Icon, picker, children, locked, onFiles }: {
+export function WorkspaceShell({ title, description, icon: Icon, picker, children, locked, onFiles, columns }: {
   title: string;
   description: string;
   icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
@@ -9,6 +10,7 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
   children: ReactNode;
   locked: boolean;
   onFiles: (files: File[]) => void;
+  columns?: { category: string; leftCollapsed: boolean; rightCollapsed: boolean; theater: boolean };
 }) {
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
@@ -42,9 +44,11 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
         </div>
         {picker}
       </div>
-      <TooltipProvider delayDuration={500}>
-        <div className="workspace-grid">{children}</div>
-      </TooltipProvider>
+      <TooltipProvider delayDuration={500}><WorkspaceProgress>
+        <div className={columns ? 'workspace-grid workspace-columns' : 'workspace-grid'}
+          data-category={columns?.category} data-left-collapsed={columns?.leftCollapsed}
+          data-right-collapsed={columns?.rightCollapsed} data-theater={columns?.theater}>{children}</div>
+      </WorkspaceProgress></TooltipProvider>
     </main>
   );
 }

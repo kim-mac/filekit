@@ -82,7 +82,7 @@ export function TrimPanel({ value, context, onChange, onApply }: PanelProps<Trim
         onClick={() => onChange({ ...value, ranges: [...value.ranges, [start, end]] })}>Add selection</Button>
     </div>
     {value.mode === 'fast' && !context.state.fast && <Notice variant="warning" announce={false}>Other edits already require re-encoding.</Notice>}
-    <Button type="button" disabled={!canTrim} onClick={() => onApply({ ...value, ranges: value.ranges.length ? value.ranges : [context.selection] })}>Apply trim</Button>
+    <Button type="button" data-apply-action disabled={!canTrim} onClick={() => onApply({ ...value, ranges: value.ranges.length ? value.ranges : [context.selection] })}>Apply trim</Button>
   </div>;
 }
 
@@ -167,7 +167,7 @@ export function AnimationPanel({ value, context, onChange, onApply }: PanelProps
     <NumberField tip={tips.animationWidth} value={value.width} min={16} max={1920} onChange={width => onChange({ ...value, width })} />
     <Check tip={tips.animationLoop} checked={value.loop} onChange={loop => onChange({ ...value, loop })} />
     <p className="section-note">Estimated size {formatAudioSize(estimate)}</p>
-    <Button type="button" disabled={end <= start} onClick={() => onApply(next)}>Use animation settings</Button>
+    <Button type="button" data-apply-action disabled={end <= start} onClick={() => onApply(next)}>Use animation settings</Button>
   </div>;
 }
 
@@ -179,7 +179,7 @@ export function FramesPanel({ value, context, onChange, onApply }: PanelProps<Fr
       options={[[ 'current', 'Current frame'], ['interval', 'Every N seconds (ZIP)']]} />
     {value.mode === 'interval' && <NumberField tip={tips.frameInterval} value={value.interval} min={0.1} max={3600} step={0.1}
       onChange={interval => onChange({ ...value, interval })} />}
-    <Button type="button" onClick={() => onApply({ ...value, time: context.time })}>Use frame settings</Button>
+    <Button type="button" data-apply-action onClick={() => onApply({ ...value, time: context.time })}>Use frame settings</Button>
   </div>;
 }
 
@@ -189,7 +189,7 @@ export function MergePanel({ value, context, onChange, onApply }: PanelProps<Mer
       'Files join in the order shown below the preview. The first clip sets the output shape and frame rate.'}</Notice>
     <NumberField tip={tips.crossfade} value={value.crossfade} min={0} max={5} step={0.1}
       onChange={crossfade => onChange({ ...value, crossfade })} />
-    <Button type="button" disabled={context.sources.length < 2}
+    <Button type="button" data-apply-action disabled={context.sources.length < 2}
       onClick={() => onApply({ ...value, sources: context.sources })}>Merge videos</Button>
   </div>;
 }

@@ -147,7 +147,7 @@ test('reports progress and cancels a worker export before a successful retry', a
   try {
     await expect(status(page)).toHaveText('Step 3 of 3: Encoding image');
     await expect(page.getByRole('progressbar', { name: 'Export progress' })).toHaveAttribute('aria-valuenow', '66');
-    await expect(page.getByText(/\ds elapsed/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Export', exact: true }).getByText(/\ds elapsed/)).toBeVisible();
     await page.getByRole('button', { name: 'Cancel export' }).click();
     await expect(status(page)).toHaveText('Export canceled.');
     await expect(page.getByRole('link', { name: 'Save to device' })).toHaveCount(0);

@@ -1,0 +1,26 @@
+.workspace-progress-inline, .workspace-progress-overlay, .workspace-progress-toast {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0;
+}
+.workspace-progress-inline .job-progress, .workspace-progress-overlay .job-progress, .workspace-progress-toast .job-progress {
+  flex: 1 1 140px;
+}
+.workspace-progress-inline button, .workspace-progress-overlay button, .workspace-progress-toast button { min-height: 44px; }
+.workspace-progress-host, .preview-panel:has(.workspace-progress-preview) { position: relative; min-width: 0; }
+.workspace-progress-preview { position: absolute; inset: var(--progress-overlay-top, 0px) 0 0; z-index: 8; pointer-events: none; padding: 12px; }
+.workspace-progress-overlay, .workspace-progress-toast {
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px;
+  color: var(--ink); background: var(--surface); box-shadow: 0 8px 22px rgb(0 0 0 / .18);
+}
+.workspace-progress-overlay {
+  position: sticky; top: 12px; margin-inline-start: auto; width: min(400px, 100%); pointer-events: auto;
+}
+.workspace-progress-toast {
+  position: fixed; z-index: 45; inset: auto 16px max(16px, env(safe-area-inset-bottom)) auto;
+  width: min(360px, calc(100% - 32px));
+}
+.file-tile > .workspace-progress-inline { padding: 8px; }
+.tool-controls [data-apply-action] { min-height: 44px; }
+.tool-controls[data-applying="true"] [data-apply-action] { display: none; }
+@media (width < 840px), (any-pointer: coarse) {
+  .workspace-progress-toast { inset: max(12px, env(safe-area-inset-top)) 12px auto; width: auto; }
+}

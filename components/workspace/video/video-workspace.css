@@ -8,6 +8,10 @@
 .video-page .is-dragging .preview-panel { border-color: var(--accent); }
 .video-page .export-buttons button:only-child { grid-column: 1 / -1; }
 .video-page .history-buttons button { flex: none; }
+.video-theater { display: flex; align-items: center; }
+.video-theater button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-subtle); }
+.video-theater button:first-child { min-height: 44px; }
+.video-page .panel-heading:has(.video-theater) { flex-wrap: wrap; }
 
 @media (width < 840px), (any-pointer: coarse) {
   .video-page .history-buttons button { min-width: 44px; }

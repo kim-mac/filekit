@@ -11,6 +11,7 @@ import { Scrollbar, Stage, useStage, useStageState } from '@embedpdf/react/stage
 import { Dialog, Popover } from 'radix-ui';
 import { ArrowDownToLine, ChevronLeft, ChevronRight, FileText, LayoutGrid, List, Minus, PanelLeft, Plus, Redo2, ScanLine, Settings2, Square, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { ToolProgress } from '../../../lib/core/contracts';
 import { formatBytes } from '../../../lib/tools/image/size-estimate';
 import { editorPageLineage, imagePage } from '../../../lib/tools/pdf/pages';
 import { flattenEditorAnnotations } from '../../../lib/tools/pdf/embed-engine';
@@ -24,6 +25,7 @@ import { Select } from '../../ui/select';
 import { OptionCheckbox } from '../../ui/option-tip';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import { useObjectUrl } from '../use-object-url';
+import { InlineWorkspaceProgress, WorkspacePreviewProgress, WorkspaceProgress } from '../workspace-progress';
 import { thumbnailsToken, type EditorProps } from './embed-editor';
 import { EditorToolBar, IconButton, type EditorPanel } from './embed-editor-toolbar';
 import { EditorProperties } from './embed-editor-properties';
@@ -150,6 +152,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const [confirm, setConfirm] = useState(false);
   const [status, setStatus] = useState<{ error?: boolean; text: string }>();
   const [busy, setBusy] = useState('');
+  const [saving, setSaving] = useState<{ exit: boolean; update: ToolProgress; controller: AbortController }>();
   const [output, setOutput] = useState<Blob>();
   const [stamp, setStamp] = useState<StampInput>();
   const [signatureTarget, setSignatureTarget] = useState<FormFieldRef>();
@@ -301,19 +304,21 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
     }
   }
 
-  async function bytesForWorkspace() {
+  async function bytesForWorkspace(signal?: AbortSignal) {
     if (sanitized.current && !documents.get()?.hasUnsavedChanges) return sanitized.current;
-    const bytes = await documents.download(undefined, { mode: 'rewrite' });
+    const bytes = await documents.download(undefined, { mode: 'rewrite', signal });
+    signal?.throwIfAborted();
     if (redaction.getPendingCount()) throw new Error('Redaction marks are still pending.');
     const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
     if (!applied.current.size) return blob;
     const result = await worker.sanitizeEditorPdf(blob, [...applied.current]);
+    signal?.throwIfAborted();
     sanitized.current = result;
     return result;
   }
 
   function saveDocument(exit: boolean) {
-    if (annotationStatus === 'loading') return;
+    if (job.current || annotationStatus === 'loading') return;
     if (redaction.getPendingCount()) {
       setStatus({ error: true, text: 'Apply or remove the marked redactions before continuing.' });
       return;
@@ -323,26 +328,52 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       return;
     }
     setOutput(undefined);
-    void perform(exit ? 'Saving PDF edits…' : 'Preparing PDF download…', async () => {
-      await typing.finish();
-      await annotation.text.end();
-      if (exit) {
-        if (dirty.current || documents.get()?.hasUnsavedChanges) onCheckpoint(await bytesForWorkspace(), form.list().length > 0);
-        onDone(current);
-        return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const message = exit ? 'Saving PDF edits' : 'Preparing PDF download';
+    const report = (update: ToolProgress) => {
+      if (alive.current && !signal.aborted) setSaving({ exit, update, controller });
+    };
+    report({ message, step: 1, totalSteps: 3 });
+    void perform(message, async () => {
+      try {
+        await typing.finish();
+        signal.throwIfAborted();
+        await annotation.text.end();
+        signal.throwIfAborted();
+        if (exit) {
+          if (dirty.current || documents.get()?.hasUnsavedChanges) {
+            const checkpoint = await bytesForWorkspace(signal);
+            signal.throwIfAborted();
+            onCheckpoint(checkpoint, form.list().length > 0);
+          }
+          onDone(current);
+          return;
+        }
+        let blob = await bytesForWorkspace(signal);
+        signal.throwIfAborted();
+        if (flatten && form.list().length) {
+          const id = 'editor-output';
+          const result = await worker.export({
+            sources: { [id]: blob }, primary: id, baseName: documentBaseName(entry), strip: false,
+            initial: pages.map((page, index) => ({ id: page.id, kind: 'pdf', source: id, index, rotation: 0 })),
+            commands: [], groups: [pages.map((_, index) => index)], flattenFields: true, mobile,
+          }, update => report({ ...update, fraction: (update.fraction ?? (update.step - 1) / update.totalSteps) / 3 + 1 / 3 }));
+          blob = result.blob;
+        }
+        signal.throwIfAborted();
+        if (annotation.list().length) {
+          report({ message: 'Preparing annotations', step: 3, totalSteps: 3 });
+          blob = await flattenEditorAnnotations(blob, engine, editable, signal);
+        }
+        signal.throwIfAborted();
+        if (alive.current) setOutput(blob);
+      } catch (error) {
+        if (!signal.aborted) throw error;
+        if (alive.current) setStatus({ text: exit ? 'Saving edits canceled.' : 'Export canceled.' });
+      } finally {
+        if (alive.current) setSaving(undefined);
       }
-      let blob = await bytesForWorkspace();
-      if (flatten && form.list().length) {
-        const id = 'editor-output';
-        const result = await worker.export({
-          sources: { [id]: blob }, primary: id, baseName: documentBaseName(entry), strip: false,
-          initial: pages.map((page, index) => ({ id: page.id, kind: 'pdf', source: id, index, rotation: 0 })),
-          commands: [], groups: [pages.map((_, index) => index)], flattenFields: true, mobile,
-        }, () => {});
-        blob = result.blob;
-      }
-      if (annotation.list().length) blob = await flattenEditorAnnotations(blob, engine, editable);
-      if (alive.current) setOutput(blob);
     }, exit ? 'Could not save the PDF edits. Try again.' : 'Could not prepare the PDF download. Try again.');
   }
 
@@ -466,14 +497,22 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
     { label: 'Undo', icon: Undo2, disabled: !canUndo, run: () => history.undo() },
     { label: 'Redo', icon: Redo2, disabled: !canRedo, run: () => history.redo() },
   ];
-  return <>
+  const saveJob = saving && {
+    update: saving.update, label: saving.exit ? 'Tool progress' : 'Export progress',
+    cancelLabel: saving.exit ? 'Cancel save' : 'Cancel export', cancel: () => {
+      saving.controller.abort();
+      worker.stop();
+    },
+  };
+  return <WorkspaceProgress>
     <header className={styles.header}>
       <div className={styles.title}>
         <FileText size={22} aria-hidden /><h1>PDF Editor</h1>
         <div><span title={outputName}>{outputName}</span><small>{facts}</small></div>
       </div>
       <div className={styles.headerActions}>
-        <Button variant="outline" onClick={() => saveDocument(true)} disabled={Boolean(busy) || !ready}>Done editing</Button>
+        {saving?.exit && saveJob ? <InlineWorkspaceProgress job={saveJob} /> :
+          <Button variant="outline" onClick={() => saveDocument(true)} disabled={Boolean(busy) || !ready}>Done editing</Button>}
         <Popover.Root>
           <Popover.Trigger asChild>
             <Button size="icon" variant="ghost" className={styles.iconButton} aria-label="Export options" title="Export options"><Settings2 aria-hidden /></Button>
@@ -491,7 +530,8 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
-        <Button onClick={() => saveDocument(false)} disabled={Boolean(busy) || !ready}><ArrowDownToLine aria-hidden /> Export PDF</Button>
+        {saving && !saving.exit && saveJob ? <InlineWorkspaceProgress job={saveJob} /> :
+          <Button onClick={() => saveDocument(false)} disabled={Boolean(busy) || !ready}><ArrowDownToLine aria-hidden /> Export PDF</Button>}
       </div>
     </header>
     <div className={styles.bar}>
@@ -537,6 +577,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       <IconButton label="Close search" icon={X} onClick={() => { setFind(false); search.clear(); viewport.current?.focus(); }} />
     </form>}
     <div className={styles.body} data-forms-panel={panel === 'forms' && fillable > 0}>
+      <WorkspacePreviewProgress />
       {rail && <ThumbnailRail count={pages.length} current={current} jump={index => {
         stage.goToPage(index, { behavior: 'instant' });
         if (mobile) setRail(false);
@@ -590,7 +631,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
           if (page) place(page.ref, { x: page.size.width / 2, y: page.size.height / 2 }, -page.rotation);
         }}>Place on current page</Button>
       </>}
-      {busy && <span role="status">{busy}</span>}
+      {busy && !saving && <span role="status">{busy}</span>}
       <span className={styles.statusFacts}>{facts}</span>
       {saveUrl && <a hidden ref={saveLink} href={saveUrl} download={outputName} />}
     </footer>
@@ -608,5 +649,5 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  </>;
+  </WorkspaceProgress>;
 }

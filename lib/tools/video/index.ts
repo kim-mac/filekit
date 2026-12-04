@@ -130,7 +130,7 @@ register<SpeedOptions>({
 });
 
 register<AnimationOptions>({
-  id: 'animation', name: 'GIF / WebP', icon: Film, actionLabel: false, rememberOptions: true,
+  id: 'animation', name: 'Video to GIF/WebP', icon: Film, actionLabel: false, rememberOptions: true,
   defaultOptions: { format: 'gif', start: 0, end: 0, fps: 10, width: 480, loop: true },
   parseOptions(input) {
     const data = record(input);

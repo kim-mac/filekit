@@ -79,7 +79,7 @@ export const convertPdfTool: PdfTool<ConversionOptions> = {
               {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>
           </>}
       </>}
-      <Button className="apply" type="button" variant="outline" onClick={() => onApply(value)}>
+      <Button className="apply" type="button" variant="outline" data-apply-action onClick={() => onApply(value)}>
         Export {word ? 'Word' : value.format === 'md' ? 'Markdown' : 'text'}
       </Button>
     </div>;

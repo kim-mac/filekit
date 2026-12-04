@@ -119,7 +119,8 @@ test('offers OCR for missing pages and adds text the editor can find', async ({ 
   const pdfDownload = page.waitForEvent('download', { timeout: ocrCompletionTimeout });
   await action(page, 'Make searchable');
   await expect(button(page, 'Cancel OCR')).toBeVisible();
-  await expect(page.getByText('Page 2 of 2 — recognizing text', { exact: true })).toBeVisible({ timeout: 35_000 });
+  await expect(page.getByRole('progressbar', { name: 'Preview operation progress' }))
+    .toHaveAttribute('aria-valuetext', 'Page 2 of 2 — recognizing text', { timeout: 35_000 });
   const pdf = await downloadedBytes(await pdfDownload, 'pdf');
   expect((await PDFDocument.load(pdf, { updateMetadata: false })).getTitle()).toBeUndefined();
   await expect(page.getByText(/Skipped 1 page with existing text/)).toBeVisible();

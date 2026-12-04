@@ -1,4 +1,6 @@
 export const videoOptionTips = {
+  theater: ['Theater', 'Hide both sidebars to give the player and timeline more room. Turn Theater off when you want to see the tools again.'],
+  fullscreen: ['Fullscreen', 'Expand the player to the whole screen. Exit fullscreen to return to the timeline and editing tools.'],
   format: ['Format', 'MP4 with H.264 and AAC is recommended for broad compatibility. Choose WebM with VP9 or AV1 and Opus when the receiving app supports it.'],
   resolution: ['Resolution', 'Limit the video dimensions while keeping its shape. Keep preserves the edited dimensions.'],
   quality: ['Quality', 'High keeps more detail and Small uses less space. Balanced works for most videos.'],
