@@ -83,8 +83,7 @@ for (const { category, exportName, exportOptions, tools } of workspaces) {
     await page.keyboard.press('Tab');
     await exportButton.focus();
     await expect(exportButton).toBeFocused();
-    await expect(page.getByRole('tooltip', { name: 'Add a file to export', exact: true })
-      .and(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])'))).toBeVisible();
+    await expect(exportButton).toHaveAccessibleDescription('Add a file to export');
     await exportButton.press('Enter');
     await expect(exportButton).toBeFocused();
     await page.keyboard.press('Escape');
