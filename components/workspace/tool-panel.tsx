@@ -5,9 +5,9 @@ import { processingMessage } from '../../lib/core/processing-error';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
 import type { CategoryRegistry } from '../../lib/core/registry';
 import { Button } from '../ui/button';
+import { ControlHint, DisabledOptions } from '../ui/control-hint';
 import { Notice } from '../ui/notice';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { InlineWorkspaceProgress, type WorkspaceJob } from './workspace-progress';
 
 const desktopTools = '(min-width: 840px) and (not (any-pointer: coarse))';
@@ -22,10 +22,11 @@ function useVerticalTools(query: string) {
 }
 
 export function ToolPanel<State, Context>({
-  registry, session, onBusyChange, onToolChange, selectedTool, disabled, allowedTools, emptyMessage = 'Add an image to start',
+  registry, session, emptyContext, onBusyChange, onToolChange, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
   verticalLayout = desktopTools, navigation, actionProgress,
 }: {
   registry: CategoryRegistry<State, Context>;
+  emptyContext: Context;
   session?: {
     context: Context;
     initialOptions: Readonly<Record<string, unknown>>;
@@ -37,7 +38,7 @@ export function ToolPanel<State, Context>({
   selectedTool?: string;
   disabled: boolean;
   allowedTools?: readonly string[];
-  emptyMessage?: string;
+  addFileHint?: string;
   verticalLayout?: string;
   actionProgress?: WorkspaceJob;
   navigation?: {
@@ -85,7 +86,9 @@ export function ToolPanel<State, Context>({
     { update: progress, label: 'Tool progress', cancelLabel: 'Cancel edit', cancel: cancelPreparation } : actionProgress;
   const busy = Boolean(currentProgress);
   const longOperation = session && tool.mayTakeAMinute?.(options, session.context);
-  const applyDisabled = !session || disabled || busy || Boolean(tool.getApplyError?.(options, session.context));
+  const emptyHint = `${addFileHint} to use ${tool.name}.`;
+  const controlsReason = !session ? emptyHint : disabled || busy ? 'Wait for the current operation to finish.' : undefined;
+  const applyReason = controlsReason ?? (session && tool.getApplyError?.(options, session.context));
   async function submit(input: unknown) {
     if (!session || disabled || busy || activeJob.current || tool.getApplyError?.(input, session.context)) return;
     const controller = new AbortController();
@@ -117,16 +120,13 @@ export function ToolPanel<State, Context>({
     const button = <TabsTrigger key={id} value={id} aria-label={navigation ? name : undefined}
       onClick={navigation?.onActivate}
       onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') navigation?.onActivate?.(); }}
-      disabled={!session || disabled || busy || Boolean(allowedTools && !allowedTools.includes(id))}>
+      disabled={Boolean(session && disabled) || busy || Boolean(allowedTools && !allowedTools.includes(id))}>
       <Icon aria-hidden /> {navigation ? <span>{name}</span> : name}
     </TabsTrigger>;
-    return navigation ? <Tooltip key={id}>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side={vertical ? 'right' : 'bottom'}>{name}</TooltipContent>
-    </Tooltip> : button;
+    return navigation ? <ControlHint key={id} side={vertical ? 'right' : 'bottom'} text={name}>{button}</ControlHint> : button;
   };
   const list = <TabsList className="tool-bar" aria-label={navigation?.label ?? 'Available tools'}
-    {...(!vertical && (!session || disabled || busy) ? { tabIndex: 0 } : {})}>
+    {...(!vertical && (session && disabled || busy) ? { tabIndex: 0 } : {})}>
     {navigation ? navigation.groups.map(({ label, ids }) => <div className="tool-group" role="presentation" key={label}>
       <span aria-hidden>{label}</span>{ids.map(id => trigger(registry.get(id)))}
     </div>) : tools.map(trigger)}
@@ -137,33 +137,39 @@ export function ToolPanel<State, Context>({
       onValueChange={id => { setActiveId(id); setStatus(undefined); onToolChange?.(id); }}>
       {navigation ? navigation.container && createPortal(list, navigation.container) : list}
       <TabsContent value={activeId}>
-        {(navigation || session && tool.description) && <div className="tool-description">
+        {(navigation || tool.description) && <div className="tool-description">
           <h3>{navigation && <tool.icon aria-hidden />}{tool.name}</h3>{tool.description && <p>{tool.description}</p>}
         </div>}
-        {!session ? <p className="section-note">{emptyMessage}</p> : <form onSubmit={(event) => {
+        {!session && <p className="section-note tool-empty-hint">{emptyHint}</p>}
+        <form onSubmit={(event) => {
           event.preventDefault();
           if (tool.actionLabel !== false) void submit(options);
         }}>
-          <fieldset className="tool-controls" disabled={disabled || busy} data-applying={busy}>
-            <Suspense fallback={<p role="status">Opening tool…</p>}>
-              <tool.OptionsPanel
-                value={options}
-                context={session.context}
-                onChange={(value) => setDraft({ revision: session.revision, options: { ...drafts, [activeId]: value } })}
-                onApply={(value) => { void submit(value); }}
-              />
-            </Suspense>
+          <fieldset className="tool-controls" data-applying={busy}>
+            <DisabledOptions reason={controlsReason}>
+              <Suspense fallback={<p role="status">Opening tool…</p>}>
+                <tool.OptionsPanel
+                  key={session ? 'loaded' : 'empty'}
+                  value={options}
+                  context={session?.context ?? emptyContext}
+                  onChange={(value) => {
+                    if (session && !controlsReason) setDraft({ revision: session.revision, options: { ...drafts, [activeId]: value } });
+                  }}
+                  onApply={(value) => { void submit(value); }}
+                />
+              </Suspense>
+            </DisabledOptions>
           </fieldset>
-          {longOperation && !busy && !applyDisabled && (
+          {longOperation && !busy && !applyReason && (
             <div className="tool-feedback"><Notice announce={false}>This may take a minute on this device.</Notice></div>
           )}
           {!currentProgress && tool.actionLabel !== false && (
-            <Button className="apply" variant={navigation ? 'outline' : 'default'} type="submit" aria-disabled={applyDisabled}>{tool.actionLabel ?? `Apply ${tool.name.toLowerCase()}`}</Button>
+            <Button className="apply" variant={navigation ? 'outline' : 'default'} type="submit" disabledReason={applyReason}>{tool.actionLabel ?? `Apply ${tool.name.toLowerCase()}`}</Button>
           )}
           {currentProgress && <div className="tool-feedback"><InlineWorkspaceProgress job={currentProgress} /></div>}
           {status && <div className="tool-feedback"><Notice variant={status.error ? 'error' : 'info'}
             onDismiss={() => setStatus(undefined)}>{status.message}</Notice></div>}
-        </form>}
+        </form>
       </TabsContent>
     </Tabs>
   );

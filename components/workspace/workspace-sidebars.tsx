@@ -127,7 +127,7 @@ export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children }: {
     function dismissOutside(event: PointerEvent) {
       if (event.target instanceof Element &&
         !aside.current?.contains(event.target) && !trigger.current?.contains(event.target) &&
-        !event.target.closest('[data-option-tip-open]')) setSheet(false);
+        !event.target.closest('[data-option-tip-open], [data-slot="tooltip-content"]')) setSheet(false);
     }
     document.addEventListener('pointerdown', dismissOutside);
     return () => document.removeEventListener('pointerdown', dismissOutside);

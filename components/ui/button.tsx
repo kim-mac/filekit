@@ -1,7 +1,10 @@
+"use client"
+
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "../../lib/utils"
 import { Slot } from "radix-ui"
+import { ControlHint, useDisabledReason } from "./control-hint"
 
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -42,22 +45,31 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  disabledReason,
+  disabled,
+  onClick,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    disabledReason?: string
   }) {
   const Comp = asChild ? Slot.Root : "button"
+  const reason = useDisabledReason(disabledReason)
 
-  return (
+  const button = (
     <Comp
       data-slot="button"
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      disabled={reason ? undefined : disabled}
+      aria-disabled={reason ? true : props['aria-disabled']}
+      onClick={reason || props['aria-disabled'] === true ? event => event.preventDefault() : onClick}
     />
   )
+  return reason ? <ControlHint text={reason}>{button}</ControlHint> : button
 }
 
 export { Button, buttonVariants }

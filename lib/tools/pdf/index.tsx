@@ -101,7 +101,7 @@ const organize: PdfTool<OrganizeOptions> = {
         {organizeActions.map(({ action, label, icon: Icon, keys, title }) => (
           <Button key={action} type="button" variant="outline" size="sm" title={title} aria-keyshortcuts={keys}
             className={action === 'delete' ? 'pdf-delete-action' : undefined}
-            disabled={Boolean(organize.getApplyError?.({ action }, context))} onClick={() => onApply({ action })}>
+            disabledReason={organize.getApplyError?.({ action }, context)} onClick={() => onApply({ action })}>
             <Icon aria-hidden /> {label}
           </Button>
         ))}
@@ -198,12 +198,14 @@ const split: PdfTool<SplitOptions> = {
         <option value="every">Split every N pages</option>
         <option value="each">One PDF per page (ZIP)</option>
       </Choice>
-      {(value.mode === 'extract-ranges' || value.mode === 'split-ranges') && <OptionField className="field pdf-field" tip={pdfOptionTips.split.ranges}>
+      <OptionField className="field pdf-field" tip={pdfOptionTips.split.ranges}
+        disabledReason={value.mode !== 'extract-ranges' && value.mode !== 'split-ranges' ? 'Choose a page-range method to enter ranges.' : undefined}>
         <input value={value.ranges} placeholder="1-3, 5, 8-10" onChange={event => onChange({ ...value, ranges: event.target.value })} />
-      </OptionField>}
-      {value.mode === 'every' && <OptionField className="field pdf-field" tip={pdfOptionTips.split.every}>
+      </OptionField>
+      <OptionField className="field pdf-field" tip={pdfOptionTips.split.every}
+        disabledReason={value.mode !== 'every' ? 'Choose the page count method to set the group size.' : undefined}>
         <input type="number" min={1} value={value.every || ''} onChange={event => onChange({ ...value, every: Number(event.target.value) })} />
-      </OptionField>}
+      </OptionField>
       {message && <p className="section-note">{message}</p>}
     </div>;
   },
@@ -298,9 +300,10 @@ const raster: PdfTool<RasterOptions> = {
 
 const editPdf: PdfTool<null> = {
   id: 'edit', name: 'Edit', category: 'pdf', icon: Pencil, actionLabel: false,
+  description: 'Add text, fill forms, annotate, and sign pages in the PDF editor.',
   defaultOptions: null,
   parseOptions: () => null,
-  OptionsPanel: () => null,
+  OptionsPanel: () => <Button type="button" variant="outline">Open PDF editor</Button>,
   async apply(state) { return state; },
 };
 

@@ -4,16 +4,19 @@ import * as React from "react"
 import { cn } from "../../lib/utils"
 import { CircleIcon } from "lucide-react"
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui"
+import { useDisabledReason } from "./control-hint"
 
 function RadioGroup({
   className,
   ...props
 }: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+  const disabled = Boolean(useDisabledReason()) || props.disabled
   return (
     <RadioGroupPrimitive.Root
       data-slot="radio-group"
       className={cn("grid gap-3", className)}
       {...props}
+      disabled={disabled}
     />
   )
 }

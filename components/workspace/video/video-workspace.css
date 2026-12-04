@@ -3,15 +3,15 @@
 .video-export-settings > .option-checkbox { display: flex; }
 .video-setting-block { display: grid; gap: var(--space-2); padding-block: var(--space-2); }
 .video-page .video-setting-block select { min-height: 44px; }
+.video-page .select-field { display: block; }
 .video-page .file-list[data-view] .file-thumbnail img { object-fit: cover; }
 .video-page .workspace-card :is(.tool-controls input[type='number'], .tool-controls select) { min-height: 44px; }
 .video-page .is-dragging .preview-panel { border-color: var(--accent); }
 .video-page .export-buttons button:only-child { grid-column: 1 / -1; }
 .video-page .history-buttons button { flex: none; }
-.video-theater { display: flex; align-items: center; }
-.video-theater button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-subtle); }
-.video-theater button:first-child { min-height: 44px; }
-.video-page .panel-heading:has(.video-theater) { flex-wrap: wrap; }
+.video-page .preview-panel > .panel-heading { flex-wrap: wrap; }
+.video-page .preview-panel > .panel-heading button { min-height: 44px; }
+.video-page .preview-panel > .panel-heading button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-subtle); }
 
 @media (width < 840px), (any-pointer: coarse) {
   .video-page .history-buttons button { min-width: 44px; }

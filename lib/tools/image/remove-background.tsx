@@ -21,11 +21,12 @@ export const removeBackgroundTool: ToolDefinition<ImageState, BackgroundOptions,
   mayTakeAMinute(options, { size, original, aiResults }) {
     const model = backgroundModel();
     return (!options.mask || (options.mask.requestedModel ?? 'auto') !== model) &&
-      aiResults.background?.mask.requestedModel !== model && (size.width * size.height >= 8_000_000 || original.size >= 8_000_000);
+      aiResults.background?.mask.requestedModel !== model && (size.width * size.height >= 8_000_000 || (original?.size ?? 0) >= 8_000_000);
   },
   async prepareOptions(options, { original, aiResults, releaseImageMemory }, signal, report) {
     const model = backgroundModel();
     if (options.mask && (options.mask.requestedModel ?? 'auto') === model) return options;
+    if (!original) throw new Error('Add an image to remove its background.');
     const { generateBackgroundMask } = await import('../../workers/bg0/client');
     const mask = await generateBackgroundMask(original, model, aiResults, releaseImageMemory, signal, report);
     return { ...options, mask };

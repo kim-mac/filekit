@@ -238,9 +238,11 @@ export default function CropOptionsPanel({ value, context, onChange }: PanelProp
           </Button>
         ))}
       </div>
-      <p className="setting-row">Image size <output className="crop-size" aria-label="Crop size">{dimension.width} × {dimension.height} px</output></p>
-      <OutputEstimate estimator={context.estimator} preview={context.previewBlob} output={context.output}
-        size={dimension} crop={{ bounds, orientation }} paused={context.disabled} />
+      {context.original && <>
+        <p className="setting-row">Image size <output className="crop-size" aria-label="Crop size">{dimension.width} × {dimension.height} px</output></p>
+        <OutputEstimate estimator={context.estimator} preview={context.previewBlob} output={context.output}
+          size={dimension} crop={{ bounds, orientation }} paused={context.disabled} />
+      </>}
       <p className="section-note" id="crop-instructions">Drag the box or its corners. Use arrow keys to move the focused box or corner.</p>
     </div>
   );

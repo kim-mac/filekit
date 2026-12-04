@@ -10,14 +10,16 @@ test.use({ colorScheme: 'light' });
 
 test('opens the picker from Preview and the add tile, and downloads a nonselected file with its saved edits', async ({ page, isMobile }) => {
   await openImageWorkspace(page);
-  for (const name of ['Compare', 'Undo', 'Redo', 'Export image', 'Export ZIP']) {
+  for (const name of ['Compare', 'Undo', 'Redo']) {
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
-  await expect(page.getByRole('region', { name: 'Export' })).toContainText('Add an image to export it.');
-  for (const name of ['Resize', 'Crop', 'Blur', 'Remove background', 'Upscale']) {
-    await expect(toolTab(page, name)).toBeDisabled();
+  for (const name of ['Export image', 'Export ZIP']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
   }
-  await expect(page.getByText('Add an image to start')).toBeVisible();
+  for (const name of ['Resize', 'Crop', 'Blur', 'Remove background', 'Upscale']) {
+    await expect(toolTab(page, name)).toBeEnabled();
+  }
+  await expect(page.locator('.tool-empty-hint')).toHaveText('Add an image to use Resize.');
   const preview = page.getByRole('region', { name: 'Canvas' });
   const [first] = await Promise.all([
     page.waitForEvent('filechooser'), preview.getByRole('button', { name: /Drop images here/ }).click(),
@@ -72,7 +74,7 @@ test('selects the HEIC fallback and exports new formats through the same-origin 
   expect(codecRequests).toBe(1);
   await selectFormat(page, 'ICO');
   const controls = page.getByRole('region', { name: 'Export' });
-  await expect(controls.getByLabel('Fill transparent areas with', { exact: true })).toHaveCount(0);
+  await expect(controls.getByLabel('Fill transparent areas with', { exact: true })).toBeDisabled();
   await controls.getByRole('button', { name: '16 px', exact: true }).click();
   const ico = await downloadResult(page, 'Export image');
   expect(ico.name).toBe('transparent.ico');

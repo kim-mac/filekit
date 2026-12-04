@@ -20,6 +20,7 @@ import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import type { ExportRequest, ExportResult, PdfTextOperation, RasterOptions } from '../../../lib/workers/pdf/types';
 import type { ConversionOptions } from '../../../lib/tools/pdf/ocr-convert';
 import { Button } from '../../ui/button';
+import { DisabledOptions } from '../../ui/control-hint';
 import { Select } from '../../ui/select';
 import { OptionCheckbox, OptionField, OptionLabel } from '../../ui/option-tip';
 import { Slider } from '../../ui/slider';
@@ -575,7 +576,8 @@ export function PdfWorkspace() {
           <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
             actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
             navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools', onActivate: openOptions }} verticalLayout="(width >= 840px)"
-            emptyMessage="Add a PDF or image to start." onToolChange={id => {
+            emptyContext={{ activeId: '', pages: [], selected: [], documents: [], mobile, canRender, metadata: null }}
+            addFileHint="Add a PDF or image" onToolChange={id => {
             setActiveTool(id);
             if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
               focusPage(pageIndex);
@@ -605,36 +607,42 @@ export function PdfWorkspace() {
         </div>
         <WorkspaceCard title="Export" area="export">
           <div className="export-content">
-            {ready && selected ? <>
+            {ready && selected && <>
               <p className="output-summary">{documentBaseName(selected)}.pdf</p>
               <p className="section-note">{pageCount(pages.length)}
                 {!(download?.pdf && download.document === activeId) &&
                   ` · ${exactBytes !== undefined ? formatBytes(exactBytes) : `≈ ${formatBytes(bytes)} estimated`}`}
               </p>
-              <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata}
-                checked={strip} disabled={locked || encrypted} onChange={event => {
+            </>}
+            <DisabledOptions reason={!ready ? 'Add a file to export' : encrypted ? 'Unlock this PDF to change export settings.' : locked ? 'Wait for the current operation to finish.' : undefined}>
+              <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata} checked={strip} onChange={event => {
                   setStrip(event.target.checked);
                   clearOutput();
                 }} />
-              {(containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
-                <Select value={editableHighlights ? 'editable' : 'flatten'} disabled={locked || encrypted} onChange={event => {
+              <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}
+                disabledReason={!containsHighlights && !containsEditorPages ? 'This PDF has no editable annotations.' : undefined}>
+                <Select value={editableHighlights ? 'editable' : 'flatten'} onChange={event => {
                   setEditableHighlights(event.target.value === 'editable');
                   clearOutput();
                 }}><option value="flatten">Flatten everything</option><option value="editable">Keep annotations editable</option></Select>
-              </OptionField>}
-              {containsForms && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
-                checked={flattenFields || appliedRedactions} disabled={locked || encrypted || appliedRedactions} onChange={event => {
+              </OptionField>
+              <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
+                disabledReason={!containsForms ? 'This PDF has no interactive form fields.' : appliedRedactions ? 'Secure redaction makes form fields non-editable.' : undefined}
+                checked={flattenFields || appliedRedactions} onChange={event => {
                   setFlattenFields(event.target.checked);
                   clearOutput();
-                }} />}
+                }} />
+            </DisabledOptions>
+            {ready && selected && <>
               {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
               {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
               {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
               {appliedRedactions && !editing && <Notice variant="warning" announce={false}>{redactionWarning}</Notice>}
               {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
-              {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
-                <Button disabled={locked} onClick={() => void startExport(selected, 'card')}><ArrowDownToLine aria-hidden /> Export PDF</Button>}
-            </> : <p className="section-note">Open a file to export it.</p>}
+            </>}
+            {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
+              <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
+                onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>}
             {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}>{notice.text}</Notice>}
             {download?.pdf && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
               {download.compression ? compressionSummary(download.compression.before, download.compression.after)

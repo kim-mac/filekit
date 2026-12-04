@@ -6,7 +6,8 @@ import { videoOptionTips as tips } from '../../../lib/tools/video/option-tips';
 import type { VideoInfo, VideoPreview as PreviewData } from '../../../lib/video/types';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { OptionLabel, OptionTip } from '../../ui/option-tip';
+import { ControlHint } from '../../ui/control-hint';
+import { OptionTip } from '../../ui/option-tip';
 import { Slider } from '../../ui/slider';
 import { Toggle } from '../../ui/toggle';
 import { limit, zoomTimeline, type AudioSelection, type AudioTimeline } from '../audio/preview-view';
@@ -53,8 +54,6 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState('');
   const speedId = useId();
-  const volumeTipId = useId();
-  const loopTipId = useId();
   const { volume, setVolume, syncVolume, prepareVolume } = usePreviewVolume(video);
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
@@ -228,7 +227,7 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
     }
   }
 
-  return <div className={styles.preview}>
+  return <div className={styles.preview} data-video-preview>
     <PreviewToolbar>
       <div className={styles.group} role="group" aria-label="Timeline zoom">
         <Button type="button" variant="outline" size="sm" title="Fit timeline" aria-pressed={view.length >= length}
@@ -246,11 +245,10 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
         </Toggle>}
         <VideoDetails info={info} />
         {history}
-        <div className={styles.fullscreenControl}>
+        <ControlHint text={tips.fullscreen[1]}>
           <Button ref={fullscreenButton} type="button" variant="outline" size="icon-sm" aria-label="Fullscreen"
-            title="Fullscreen" onClick={() => void enterFullscreen()}><Maximize aria-hidden /></Button>
-          <OptionTip tip={tips.fullscreen} />
-        </div>
+            onClick={() => void enterFullscreen()}><Maximize aria-hidden /></Button>
+        </ControlHint>
       </div>
     </PreviewToolbar>
     <div ref={player} className={styles.player}>
@@ -290,7 +288,7 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
       <Slider aria-label="Timeline position" min={0} max={length - view.length} step={view.length / 100} value={[view.start]}
         onValueChange={([start]) => setView({ ...view, start })} disabled={disabled} />
     </div>}
-    <div className={styles.transport}>
+    <div className={styles.transport} role="group" aria-label="Video playback">
       <div className={styles.group}>
         <Button type="button" size="sm" className={styles.playButton} title={playing ? 'Pause (Space)' : 'Play (Space)'}
           aria-keyshortcuts="Space" onClick={togglePlay} disabled={unavailable}>
@@ -308,24 +306,26 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
           disabled={disabled} onClick={() => stepFrame(-1)}><SkipBack aria-hidden /></Button>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Next frame" aria-keyshortcuts="." title="Next frame (.)"
           disabled={disabled} onClick={() => stepFrame(1)}><SkipForward aria-hidden /></Button>
-        <Toggle type="button" variant="outline" size="sm" title="Loop selection" aria-label="Loop selection"
-          aria-describedby={loopTipId} pressed={loop} disabled={unavailable || loopEnd <= loopStart}
+        <Toggle type="button" variant="outline" size="sm" aria-label="Loop selection" pressed={loop}
+          hint={tips.loop[1]} disabledReason={unavailable ? 'Wait for the video preview to load.' :
+            loopEnd <= loopStart ? 'Select a range on the timeline to loop.' : undefined}
           onPressedChange={setLoop}><Repeat aria-hidden /> Loop</Toggle>
-        <OptionTip tip={tips.loop} descriptionId={loopTipId} />
       </div>
-      <div className={styles.volume}>
-        {volume ? <Volume2 size={16} aria-hidden /> : <VolumeX size={16} aria-hidden />}
-        <Slider aria-label="Volume" aria-describedby={volumeTipId} value={[volume]}
-          onValueChange={([next]) => setVolume(next)} disabled={unavailable} />
-        <OptionTip tip={tips.volume} descriptionId={volumeTipId} />
-      </div>
-      <div className={styles.speed}>
-        <OptionLabel tip={tips.playbackSpeed} htmlFor={speedId} />
-        <div className="select-field">
-          <select id={speedId} value={speed} disabled={unavailable} onChange={event => setSpeed(Number(event.currentTarget.value))}>
-            {playbackRates.map(rate => <option key={rate} value={rate}>{rate}×</option>)}
-          </select>
-          <ChevronDown size={14} aria-hidden />
+      <div className={styles.playbackSettings}>
+        <div className={styles.volume}>
+          {volume ? <Volume2 size={16} aria-hidden /> : <VolumeX size={16} aria-hidden />}
+          <Slider aria-label="Volume" hint={tips.volume[1]} value={[volume]}
+            onValueChange={([next]) => setVolume(next)} disabled={unavailable} />
+        </div>
+        <div className={styles.speed}>
+          <label className="sr-only" htmlFor={speedId}>{tips.playbackSpeed[0]}</label>
+          <div className="select-field">
+            <select id={speedId} value={speed} disabled={unavailable} onChange={event => setSpeed(Number(event.currentTarget.value))}>
+              {playbackRates.map(rate => <option key={rate} value={rate}>{rate}×</option>)}
+            </select>
+            <ChevronDown size={14} aria-hidden />
+          </div>
+          <OptionTip tip={tips.playbackSpeed} />
         </div>
       </div>
     </div>

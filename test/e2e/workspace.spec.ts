@@ -62,7 +62,7 @@ for (const [label, format, extension] of [
     await expect(page.getByRole('checkbox', { name: 'Keep metadata' })).not.toBeChecked();
     await expect(outputFormat(page)).toHaveValue('original');
     await expect(outputFormat(page).locator('option:checked')).toHaveText('Keep original format (PNG)');
-    await expect(page.getByRole('slider', { name: 'Quality' })).toHaveCount(0);
+    await expect(page.getByRole('slider', { name: 'Quality' })).toBeDisabled();
 
     const quality = label === 'PNG' ? undefined : 60;
     await setImageOutput(page, label, quality, label === 'JPG' ? '#000000' : undefined);
@@ -173,7 +173,7 @@ test('cancels preview intake and retries the same file', async ({ page, context 
     await expect(status(page)).toHaveText('Step 1 of 2: Preparing image');
     await page.getByRole('button', { name: 'Cancel preview' }).click();
     await expect(page.getByText('Preview canceled.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Export image' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Export image' })).toBeDisabled();
   } finally {
     release();
     await context.unroute(workerUrl);

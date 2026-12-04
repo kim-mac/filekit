@@ -9,13 +9,13 @@ import { originalBaseName } from '../../../lib/core/file-name';
 import { isMemoryError } from '../../../lib/core/processing-error';
 import { videoTools } from '../../../lib/tools/video';
 import { videoOptionTips } from '../../../lib/tools/video/option-tips';
-import { canCopyVideo, createVideoState, replayVideo, videoDuration, videoPreviewUsesOriginal, videoSettings, type VideoRange, type VideoState } from '../../../lib/video/model';
+import { canCopyVideo, createVideoState, defaultVideoSettings, replayVideo, videoDuration, videoPreviewUsesOriginal, videoSettings, type VideoRange, type VideoState } from '../../../lib/video/model';
 import type { VideoExportRequest, VideoExportSettings, VideoInfo, VideoJob, VideoPreview as PreviewData, VideoProgress, VideoResult, VideoSource } from '../../../lib/video/types';
 import { VideoWorkerClient } from '../../../lib/workers/video/client';
 import { Button } from '../../ui/button';
 import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
-import { OptionTip } from '../../ui/option-tip';
+import { ControlHint } from '../../ui/control-hint';
 import { FilesStrip } from '../files-strip';
 import { ToolPanel } from '../tool-panel';
 import { useObjectUrl } from '../use-object-url';
@@ -445,12 +445,11 @@ export function VideoWorkspace() {
     picker={<input ref={picker} aria-label="Video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
     <WorkspaceToolSidebar title="Video tools" sidebars={sidebars} />
-    <WorkspaceCard title="Preview" area="preview" actions={<div className="video-theater">
+    <WorkspaceCard title="Preview" area="preview" actions={<ControlHint text={videoOptionTips.theater[1]}>
       <Button type="button" variant="outline" size="sm" aria-pressed={theater} onClick={() => setTheater(!theater)}>
         <RectangleHorizontal aria-hidden /> Theater
       </Button>
-      <OptionTip tip={videoOptionTips.theater} />
-    </div>}>
+    </ControlHint>}>
       {!info && <WorkspacePreviewProgress />}
       {!selected && <div className="preview-stage">
         <button ref={emptyPicker} type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
@@ -504,13 +503,14 @@ export function VideoWorkspace() {
     })} locked={filesLocked} onAdd={() => picker.current?.click()} addLabel="Add more videos" addText="Add file"
       empty="Added videos will appear here." onMove={move} announcement={announcement} listRef={filesList} />
     <WorkspaceOptionsSidebar sidebars={sidebars} icon={videoTools.get(activeTool).icon}>
-      <ToolPanel registry={videoTools} disabled={!canEdit} onBusyChange={setPreparingEdit} emptyMessage="Add a video to start"
+      <ToolPanel registry={videoTools} disabled={!canEdit} onBusyChange={setPreparingEdit} addFileHint="Add a video"
+        emptyContext={{ state: { segments: [], fast: true }, selection: [0, 0], time: 0, sources: [] }}
         actionProgress={applyJob}
         navigation={{ container: sidebars.toolList, groups: toolGroups, label: 'Video tools', onActivate: sidebars.openOptions }}
         verticalLayout="(width >= 840px)" selectedTool={activeTool} onToolChange={setActiveTool}
         session={selected && isReady(selected) && source ? {
           context: {
-            state: selected.state, source, selection: range, time: Math.min(time, duration), sources,
+            state: selected.state, selection: range, time: Math.min(time, duration), sources,
             async snapTrim(options, signal, onProgress) {
               if (signal.aborted) throw signal.reason;
               const abort = () => trimWorker.stop();
@@ -524,17 +524,20 @@ export function VideoWorkspace() {
       {editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
       <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
-          {info && state && settings ? <VideoExportSettingsFields info={info} state={state} settings={settings} disabled={locked}
-            onChange={changeSettings} /> : <p className="section-note">Add a video to export it.</p>}
+          <VideoExportSettingsFields info={info} state={state} settings={settings ?? defaultVideoSettings} disabled={locked}
+            onChange={changeSettings} />
           {fastTrim && <Notice announce={false}>Fast trim may move cuts to nearby keyframes.</Notice>}
           {exportJob && !fileExport ? <InlineWorkspaceProgress job={exportJob} /> : <>
           <div className="export-buttons">
-            <Button disabled={!canEdit} onClick={() => { if (selected && isReady(selected)) void startExport([selected]); }}>
+            <Button disabled={!canEdit} disabledReason={!info ? 'Add a file to export' : undefined}
+              onClick={() => { if (selected && isReady(selected)) void startExport([selected]); }}>
               <ArrowDownToLine aria-hidden /> Export video
             </Button>
-            {ready.length > 1 && <Button variant="outline" disabled={actionsLocked} onClick={() => void startExport(ready, true)}>
+            <Button variant="outline" disabled={actionsLocked}
+              disabledReason={!ready.length ? 'Add a file to export' : ready.length < 2 ? 'Add another video to export a ZIP.' : undefined}
+              onClick={() => void startExport(ready, true)}>
               <Archive aria-hidden /> Export ZIP
-            </Button>}
+            </Button>
           </div>
           {job && <Button variant="outline" disabled={!canEdit}
             onClick={() => { if (selected && isReady(selected)) void startExport([selected], false, false); }}>

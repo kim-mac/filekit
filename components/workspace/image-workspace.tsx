@@ -10,14 +10,13 @@ import { activeCommands, createEditStack, recordEdit, redo, undo, type EditStack
 import { imageTools } from '../../lib/tools/image';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
-import { outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
+import { keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
 import { formatBytes, formatDimensions } from '../../lib/tools/image/size-estimate';
 import { ImageWorkerClient } from '../../lib/workers/image-client';
 import type { ImageExport, ImageInfo, ImageProgress, PreviewResult } from '../../lib/workers/image/types';
 import { Button } from '../ui/button';
 import { JobProgress } from '../ui/job-progress';
 import { Notice } from '../ui/notice';
-import { ButtonHint } from '../ui/option-tip';
 import { Toggle } from '../ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { FilesStrip } from './files-strip';
@@ -653,6 +652,11 @@ export function ImageWorkspace() {
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
             <WorkspaceTools registry={imageTools} disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
+              emptyContext={{
+                editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
+                estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,
+                renderDraft, preparePreview, disabled: true,
+              }}
               session={selected && selectedInfo && selectedOutput ? {
                 revision: selected.stack,
                 context: {
@@ -676,43 +680,42 @@ export function ImageWorkspace() {
 
           <WorkspaceCard title="Export" area="export">
             <div className="export-content">
-              {selected && selectedInfo && <ImageExportSettings info={selectedInfo}
-                id={selected.id} stack={selected.stack}
-                value={selected.output ?? selectedInfo.conversion} estimator={estimator}
+              <ImageExportSettings info={selectedInfo}
+                id={selected?.id} stack={selected?.stack}
+                value={selected?.output ?? selectedInfo?.conversion ?? keepOriginalOptions} estimator={estimator}
                 preview={shownPreview?.result.blob} disabled={toolsDisabled} onChange={output => {
+                  if (!selected) return;
                   updateEntry(selected.id, { output, exportError: undefined });
                   setDownload(undefined);
                   setNotice('');
                   setExportError('');
                   setExportWarnings([]);
-                }} />}
+                }} />
               {warnings.length > 0 && (
                 <Notice variant="warning" announce={false}
                   onDismiss={() => setDismissedWarnings(previous => new Set([...previous, ...warnings]))}>
                   {warnings.map(warning => <p key={warning}>{warning}</p>)}
                 </Notice>
               )}
-              {exportFeedback && !exportJob?.direct ? <InlineWorkspaceProgress job={exportFeedback} /> : completed.length > 0 ? <>
+              {exportFeedback && !exportJob?.direct ? <InlineWorkspaceProgress job={exportFeedback} /> :
               <div className="export-buttons">
                 <Button disabled={selected?.status !== 'ready' || !previewIsCurrent || jobsLocked}
+                  disabledReason={!selectedInfo ? 'Add a file to export' : undefined}
                   onClick={() => selected && startExport('image', [selected])}>
                   <ArrowDownToLine aria-hidden /> Export image
                 </Button>
                 <Button variant="outline" title="Copy as PNG" disabled={!canCopySelected && !copying} aria-disabled={copying || undefined}
+                  disabledReason={!selectedInfo ? 'Add an image to copy it.' : undefined}
                   aria-keyshortcuts="Control+C Meta+C" onClick={() => selected && void copyImage(selected)}>
                   <Copy aria-hidden /> Copy image
                 </Button>
-                {completed.length < 2 ? <ButtonHint explanation="Add another image to export a ZIP.">
-                  <Button className="export-zip" variant="outline" aria-disabled="true">
-                    <Archive size={17} aria-hidden /> Export ZIP
-                  </Button>
-                </ButtonHint> : <Button className="export-zip" variant="outline"
+                <Button className="export-zip" variant="outline"
+                  disabledReason={!completed.length ? 'Add a file to export' : completed.length < 2 ? 'Add another image to export a ZIP.' : undefined}
                   disabled={jobsLocked || Boolean(work) || entries.some(({ status }) => status === 'paused')}
                   onClick={() => startExport('zip', completed)}>
                   <Archive size={17} aria-hidden /> Export ZIP
-                </Button>}
-              </div>
-              </> : !work && <p className="section-note">Add an image to export it.</p>}
+                </Button>
+              </div>}
               <p className="copy-status section-note" role="status">
                 {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : ''}
               </p>

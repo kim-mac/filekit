@@ -11,7 +11,6 @@ import type { AnimationOptions, FrameOptions } from './panels';
 
 export interface VideoToolContext {
   state: VideoState;
-  source: VideoSource;
   selection: VideoRange;
   time: number;
   sources: readonly VideoSource[];

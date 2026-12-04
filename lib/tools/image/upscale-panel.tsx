@@ -39,9 +39,11 @@ export default function UpscaleOptionsPanel({ value: options, context, onChange 
           ))}
         </RadioGroup>
       </fieldset>
-      <p aria-live="polite">Result {width.toLocaleString('en-US')} × {height.toLocaleString('en-US')} px</p>
-      {!error && <OutputEstimate estimator={context.estimator} preview={context.previewBlob} output={context.output}
-        size={{ width, height }} paused={context.disabled} />}
+      {context.original && <>
+        <p aria-live="polite">Result {width.toLocaleString('en-US')} × {height.toLocaleString('en-US')} px</p>
+        {!error && <OutputEstimate estimator={context.estimator} preview={context.previewBlob} output={context.output}
+          size={{ width, height }} paused={context.disabled} />}
+      </>}
       {error && <Notice variant="warning">{error}</Notice>}
       {context.upscale && <p className="section-note">Applied with {context.upscale.model} · {context.upscale.provider === 'webgpu' ? 'WebGPU' : 'WASM'}</p>}
     </div>

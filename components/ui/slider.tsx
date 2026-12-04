@@ -3,6 +3,7 @@
 import * as React from "react"
 import { cn } from "../../lib/utils"
 import { Slider as SliderPrimitive } from "radix-ui"
+import { ControlHint, useDisabledReason } from "./control-hint"
 
 function Slider({
   className,
@@ -13,8 +14,12 @@ function Slider({
   "aria-label": label,
   "aria-describedby": description,
   "aria-keyshortcuts": shortcuts,
+  hint,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
+}: React.ComponentProps<typeof SliderPrimitive.Root> & { hint?: string }) {
+  const reason = useDisabledReason()
+  const disabled = Boolean(reason) || props.disabled
+  const tooltip = reason ?? hint
   const _values = React.useMemo(
     () =>
       Array.isArray(value)
@@ -37,6 +42,7 @@ function Slider({
         className
       )}
       {...props}
+      disabled={disabled}
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
@@ -51,16 +57,21 @@ function Slider({
           )}
         />
       </SliderPrimitive.Track>
-      {Array.from({ length: _values.length }, (_, index) => (
-        <SliderPrimitive.Thumb
-          data-slot="slider-thumb"
-          aria-label={label}
-          aria-describedby={description}
-          aria-keyshortcuts={shortcuts}
-          key={index}
-          className="block size-4 shrink-0 rounded-full border border-primary bg-white shadow-sm ring-ring/50 transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
-        />
-      ))}
+      {Array.from({ length: _values.length }, (_, index) => {
+        const thumb = (
+          <SliderPrimitive.Thumb
+            data-slot="slider-thumb"
+            aria-label={label}
+            aria-describedby={description}
+            aria-keyshortcuts={shortcuts}
+            aria-disabled={disabled || undefined}
+            tabIndex={disabled && !reason ? undefined : 0}
+            key={index}
+            className="block size-4 shrink-0 rounded-full border border-primary bg-white shadow-sm ring-ring/50 transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+          />
+        )
+        return tooltip ? <ControlHint key={index} text={tooltip}>{thumb}</ControlHint> : thumb
+      })}
     </SliderPrimitive.Root>
   )
 }

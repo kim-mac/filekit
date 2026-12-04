@@ -434,7 +434,9 @@ export function AudioWorkspace() {
     })} locked={filesLocked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files" addText="Add file"
       empty="Added audio and video files will appear here." onMove={move} announcement={announcement} listRef={filesList} />
     <aside className="workspace-sidebar">
-        <WorkspaceTools registry={audioTools} disabled={toolsDisabled} actionProgress={applyJob} emptyMessage="Add an audio or video file to start"
+        <WorkspaceTools registry={audioTools} disabled={toolsDisabled} actionProgress={applyJob} addFileHint="Add an audio or video file"
+          emptyContext={{ duration: 0, timelineRate: 48000, timelineChannels: 2, selection: [0, 0],
+            onSelection: setSelection, otherSources: [], position: 0 }}
           feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
           session={selected && info ? {
             context: { info, duration, timelineRate: activePreview?.edited.timelineRate ?? info.sampleRate,
@@ -447,13 +449,15 @@ export function AudioWorkspace() {
         <div className="option-fields">
           {info && rate ? <p className="section-note">
             {`${audioFormats[format]} · ${ready.length} ${ready.length === 1 ? 'file' : 'files'} · ${rate.toLocaleString('en-US')} Hz`}
-          </p> :
-            <p className="section-note">Add audio to export it.</p>}
+          </p> : null}
           {exportJob && !exporting?.file ? <InlineWorkspaceProgress job={exportJob} /> : <div className="export-buttons">
-            <Button disabled={locked || previewPending || !selected?.info} onClick={() => selected && void startExport([selected])}>
+            <Button disabled={locked || previewPending || !selected?.info}
+              disabledReason={!info ? 'Add a file to export' : undefined} onClick={() => selected && void startExport([selected])}>
               <ArrowDownToLine aria-hidden /> Export audio
             </Button>
-            <Button variant="outline" disabled={locked || previewPending || ready.length < 2} onClick={() => void startExport(ready, true)}>
+            <Button variant="outline" disabled={locked || previewPending}
+              disabledReason={!ready.length ? 'Add a file to export' : ready.length < 2 ? 'Add another file to export a ZIP.' : undefined}
+              onClick={() => void startExport(ready, true)}>
               <Archive aria-hidden /> Export ZIP
             </Button>
           </div>}
