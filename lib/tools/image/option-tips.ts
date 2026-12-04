@@ -6,6 +6,7 @@ export const imageOptionTips = {
   export: {
     format: ['Output format', 'Chooses the type of image file you save. Keep the original for everyday edits, use JPG for photos you want to share widely, or PNG when you need a transparent background.'],
     quality: ['Quality', 'Higher keeps more detail but makes the file bigger. Start at 85 for photos and lower it if you need a smaller file.'],
+    metadata: ['Keep metadata', 'Keeps embedded metadata when the image and encoding settings are unchanged. Leave this off when sharing photos because metadata can include the location where you took them.'],
     fill: transparencyFill,
     sizes: ['Icon sizes', 'Saves several square sizes in one Windows icon file so the system can pick a good fit. Keep all sizes for general use, or select just the sizes your app asks for.'],
   },

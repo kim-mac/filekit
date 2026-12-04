@@ -638,6 +638,7 @@ export function ImageWorkspace() {
           <WorkspaceCard title="Export" area="export">
             <div className="export-content">
               {selected && selectedInfo && <ImageExportSettings info={selectedInfo}
+                id={selected.id} stack={selected.stack}
                 value={selected.output ?? selectedInfo.conversion} estimator={estimator}
                 preview={shownPreview?.result.blob} disabled={toolsDisabled} onChange={output => {
                   updateEntry(selected.id, { output, exportError: undefined });
@@ -672,7 +673,6 @@ export function ImageWorkspace() {
                   <Archive size={17} aria-hidden /> Export ZIP
                 </Button>}
               </div>
-              <p className="section-note">Uses original pixels. Removes EXIF metadata.</p>
               </> : !work && <p className="section-note">Add an image to export it.</p>}
               <p className="copy-status section-note" role="status">
                 {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : ''}

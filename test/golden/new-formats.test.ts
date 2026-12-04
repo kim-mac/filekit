@@ -3,6 +3,7 @@ import { ImageMagick } from '@imagemagick/magick-wasm';
 import sharp from 'sharp';
 import { beforeAll, expect, it } from 'vitest';
 import { defaultConvertOptions, iconSizes, outputFormats } from '../../lib/tools/image/formats';
+import { fullBounds } from '../../lib/tools/image/geometry';
 import { decodeImage } from '../../lib/workers/image/codecs';
 import { initializeExtendedCodecs } from '../../lib/workers/image/extended-codecs';
 import { exportImage, renderComparison, renderPreview } from '../../lib/workers/image/pipeline';
@@ -19,17 +20,24 @@ beforeAll(async () => {
   await initializeExtendedCodecs(await readWasm('@imagemagick/magick-wasm/magick.wasm'));
 }, 30_000);
 
-it('keeps GIF and exports exactly the first frame of animated input', async () => {
+it('exports the first GIF frame by default and keeps the original animation when opted in', async () => {
   const original = await fixture('animated.gif');
-  for (const commands of [[], [conversion('gif')]]) {
+  const originalBytes = Buffer.from(await original.arrayBuffer());
+  const unchanged = await exportImage({ id: 'gif', original, commands: [],
+    output: { ...defaultConvertOptions, format: 'original', keepMetadata: true } }, silent);
+  expect(Buffer.from(await unchanged.blob.arrayBuffer())).toEqual(originalBytes);
+  const defaultResult = await exportImage({ id: 'gif', original, commands: [] }, silent);
+  expect((await sharp(Buffer.from(await defaultResult.blob.arrayBuffer())).metadata()).pages).toBe(1);
+  const crop = { toolId: 'crop', options: { bounds: fullBounds, orientation: 6 } };
+  for (const commands of [[crop], [crop, conversion('gif')]]) {
     const { name, blob } = await exportImage({ id: 'gif', original, commands }, silent);
     const bytes = Buffer.from(await blob.arrayBuffer());
     expect(name).toBe('animated.gif');
     expect(blob.type).toBe('image/gif');
     expect(bytes.subarray(0, 6).toString()).toMatch(/^GIF8[79]a$/);
-    expect(await sharp(bytes).metadata()).toMatchObject({ width: 96, height: 64, format: 'gif', pages: 1 });
+    expect(await sharp(bytes).metadata()).toMatchObject({ width: 64, height: 96, format: 'gif', pages: 1 });
     const { frame } = await decodeImage(blob);
-    expect([...frame.data.subarray((12 * 96 + 12) * 4, (12 * 96 + 13) * 4)]).toEqual([230, 65, 46, 255]);
+    expect([...frame.data.subarray((12 * 64 + 51) * 4, (12 * 64 + 52) * 4)]).toEqual([230, 65, 46, 255]);
   }
 });
 

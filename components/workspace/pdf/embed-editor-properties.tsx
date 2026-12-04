@@ -1,5 +1,5 @@
 import { useAnnotation, useAnnotationProperties, type Annotation, type AnnotationPatch } from '@embedpdf/react/annotation';
-import { Copy, Layers, Settings2, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, Circle, Copy, Layers, Settings2, Trash2, Type, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { fontFaces, pathsOverlay, textFonts, type Overlay } from '../../../lib/tools/pdf/overlay';
 import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
@@ -8,7 +8,7 @@ import { Notice } from '../../ui/notice';
 import { Select } from '../../ui/select';
 import { OptionCheckbox, OptionField, OptionLabel, type OptionTipText } from '../../ui/option-tip';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
-import type { FormTyping } from './embed-editor-form-typing';
+import type { FormMark, FormTyping } from './embed-editor-form-typing';
 import { IconButton, type EditorPanel, type InsertTool } from './embed-editor-toolbar';
 import { SignatureControls, type Signature } from './pdf-signatures';
 import styles from './embed-editor.module.css';
@@ -110,7 +110,7 @@ export function EditorProperties({
   prepareImage: PdfWorkerApi['prepareImage']; insert: (object: Overlay, subject: string) => Promise<void>;
   pending: number; fields: number; xfa: boolean; flatten: boolean; setFlatten: (value: boolean) => void;
   lock: boolean; confirm: () => void; close: () => void; addText: () => Promise<void>; run: Run; update: (value: AnnotationPatch) => void;
-  typeOnForm: () => void; typing: FormTyping;
+  typeOnForm: (mark?: FormMark) => void; typing: FormTyping;
 }) {
   const annotation = useAnnotation();
   const style = useAnnotationProperties(selected ? undefined : activeTool);
@@ -135,7 +135,19 @@ export function EditorProperties({
       {fields > 0 ? <p>{fields} form {fields === 1 ? 'field' : 'fields'}. Select a field on the page to fill it.</p> :
         <Notice>{xfa ? "This form uses Adobe XFA, which browsers can't fill. Use 'Type on form' to add text instead." :
           'This PDF has no fillable fields. You can still type on it.'}</Notice>}
-      <Button variant={fields ? 'outline' : 'default'} onClick={typeOnForm}>Type on form</Button>
+      <Button onClick={() => typeOnForm()}><Type aria-hidden /> Type on form</Button>
+      <fieldset className={styles.formQuickActions}>
+        <legend><OptionLabel tip={tips.formQuickActions} /></legend>
+        <div>
+          {([
+            ['text', 'Add text', Type], ['check', 'Add checkmark', Check], ['dot', 'Add dot', Circle],
+            ['cross', 'Add X', X], ['date', 'Date', CalendarDays],
+          ] as const).map(([mark, label, Icon]) =>
+            <Button key={mark} type="button" size="sm" variant="outline" onClick={() => typeOnForm(mark)}>
+              <Icon aria-hidden /> {label}
+            </Button>)}
+        </div>
+      </fieldset>
       {fields > 0 && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten} checked={flatten} disabled={lock}
         onChange={event => setFlatten(event.target.checked)} />}
     </>;
@@ -149,7 +161,7 @@ export function EditorProperties({
       <fieldset>
         <legend><OptionLabel tip={tips.formEntry} /></legend>
         <div className={styles.formOptions}>
-          {([['text', 'Text'], ['check', 'Checkmark'], ['cross', 'X'], ['date', 'Date']] as const).map(([mark, label]) =>
+          {([['text', 'Text'], ['check', 'Checkmark'], ['dot', 'Dot'], ['cross', 'X'], ['date', 'Date']] as const).map(([mark, label]) =>
             <Button key={mark} type="button" size="sm" variant="outline" aria-pressed={typing.mark === mark}
               onClick={() => typing.setMark(mark)}>{label}</Button>)}
         </div>

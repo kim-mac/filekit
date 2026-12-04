@@ -84,6 +84,7 @@ interface OrganizeOptions { action: OrganizeAction }
 
 const organize: PdfTool<OrganizeOptions> = {
   id: 'organize', name: 'Organize', category: 'pdf', icon: PanelsTopLeft, actionLabel: false,
+  description: 'Reorder, rotate, add, or remove pages.',
   defaultOptions: { action: 'rotateRight' },
   parseOptions(value) {
     return { action: choice(fieldValue(value).action, organizeActions.map(item => item.action), 'rotateRight') };
@@ -95,9 +96,11 @@ const organize: PdfTool<OrganizeOptions> = {
   OptionsPanel({ context, onApply }) {
     const message = organize.getApplyError?.({ action: 'delete' }, context);
     return <div className="option-fields">
+      <h4>Page actions</h4>
       <div className="pdf-actions pdf-organize-actions" role="group" aria-label="Edit selected pages">
         {organizeActions.map(({ action, label, icon: Icon, keys, title }) => (
           <Button key={action} type="button" variant="outline" size="sm" title={title} aria-keyshortcuts={keys}
+            className={action === 'delete' ? 'pdf-delete-action' : undefined}
             disabled={Boolean(organize.getApplyError?.({ action }, context))} onClick={() => onApply({ action })}>
             <Icon aria-hidden /> {label}
           </Button>
@@ -129,6 +132,7 @@ const organize: PdfTool<OrganizeOptions> = {
 
 const merge: PdfTool<{ target: string }> = {
   id: 'merge', name: 'Merge', category: 'pdf', icon: Combine, actionLabel: 'Merge PDFs',
+  description: 'Combine open PDFs or copy selected pages into another file.',
   defaultOptions: { target: '' },
   parseOptions(value) {
     const { target } = fieldValue(value);
@@ -175,6 +179,7 @@ function outputGroups({ mode, ranges, every }: SplitOptions, { pages, selected }
 
 const split: PdfTool<SplitOptions> = {
   id: 'split', name: 'Split / extract', category: 'pdf', icon: Files, actionLabel: 'Export split or extract',
+  description: 'Extract selected pages or split a document into smaller PDFs.',
   defaultOptions: { mode: 'selected', ranges: '', every: 2 },
   parseOptions(value) {
     const { mode, ranges, every } = fieldValue(value);
@@ -215,6 +220,7 @@ const imageInput = (context: PdfToolContext) => context.documents.filter(file =>
 
 const images: PdfTool<ImageOptions> = {
   id: 'images', name: 'Images to PDF', category: 'pdf', icon: ImagePlus, actionLabel: 'Apply image layout',
+  description: 'Arrange images on PDF pages.',
   defaultOptions: { ...defaultImageLayout, mode: 'new' },
   parseOptions(value) {
     const { mode, size, orientation, margin } = fieldValue(value);
@@ -261,6 +267,7 @@ const images: PdfTool<ImageOptions> = {
 
 const raster: PdfTool<RasterOptions> = {
   id: 'page-images', name: 'PDF to images', category: 'pdf', icon: FileImage, actionLabel: 'Export page images',
+  description: 'Save PDF pages as image files at your chosen resolution.',
   defaultOptions: { format: 'png', dpi: 150 },
   parseOptions(value) {
     const { format, dpi } = fieldValue(value);

@@ -32,6 +32,7 @@ export interface ImageInfo {
   readonly height: number;
   readonly hasAlpha: boolean;
   readonly details?: ImageDetails;
+  readonly strippedBytes?: number;
   readonly upscale?: UpscaleQuality;
   readonly exportMaxEdge?: number;
   readonly output: ResolvedOutput;

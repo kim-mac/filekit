@@ -4,14 +4,14 @@ import type { EditCommand } from '../../core/contracts';
 import { sameBackground, type BackgroundOptions } from '../../tools/image/background-options';
 import { compositeBackground } from './background';
 import { imageTools } from '../../tools/image';
-import { defaultConvertOptions, keepOriginalOptions, outputFormats, outputName, resolveOutput, type ImageState } from '../../tools/image/formats';
+import { canReuseEncoding, defaultConvertOptions, keepOriginalOptions, outputFormats, outputName, resolveOutput, type ImageState, type ResolvedOutput } from '../../tools/image/formats';
 import { fitWithinEdge, fullGeometry, geometrySize, sameGeometry, scaleGeometry, type ImageGeometry, type Size } from '../../tools/image/geometry';
 import { parseUpscale, type UpscaleQuality } from '../../tools/image/upscale-options';
 import { upscaleCacheBudget } from '../upscale/cache-budget';
 import models from '../upscale/models.json';
 import { mapSource, projectMatte, sourceMapping, type SourceMapping } from '../upscale/matte';
 import { applyRegionBlur } from './blur';
-import { decodeImage, encodeImage } from './codecs';
+import { decodeImage, encodeImage, encodeOptimizedPng } from './codecs';
 import { hasTransparency, previewMaxEdge, renderGeometry, resizePreview, resizeRaster } from './pixels';
 import type {
   ComparisonRequest, FileFailure, ImageExport, ImageExportRequest, ImageProgress, ImageRequest, ImageStage,
@@ -25,6 +25,7 @@ interface PreviewSource {
   readonly id: string;
   readonly format: DecodedImage['format'];
   readonly details?: DecodedImage['details'];
+  readonly strippedBytes?: number;
   readonly width: number;
   readonly height: number;
   readonly maxEdge: number;
@@ -60,10 +61,10 @@ export function retainPreview(id: string) {
   activeAI = undefined;
 }
 
-async function decodeOriginal(original: File, report: ReportStage, normalize = true, details = false) {
+async function decodeOriginal(original: File, report: ReportStage, normalize = true, details = false, inspectMetadata = details) {
   report('Decoding');
   try {
-    return await decodeImage(original, normalize, details);
+    return await decodeImage(original, normalize, details, inspectMetadata);
   } catch (error) {
     if (isMemoryError(error)) throw new Error(memoryRecovery);
     if (error instanceof Error && error.message.startsWith('Unsupported image.')) throw error;
@@ -78,12 +79,13 @@ async function previewSource(request: PreviewRequest, report: ReportStage): Prom
   const cached = cache ? activePreview : undefined;
   if (cached?.maxEdge === maxEdge) return cached;
   const decoded = cached?.fullFrame
-    ? { frame: cached.fullFrame, format: cached.format, details: cached.details }
-    : await decodeForPreview(original, report);
-  const { frame, format, details } = decoded;
+    ? { frame: cached.fullFrame, format: cached.format, details: cached.details, strippedBytes: cached.strippedBytes }
+    : await decodeForPreview(original, report).then(({ frame, format, details, stripped }) =>
+      ({ frame, format, details, strippedBytes: stripped?.size }));
+  const { frame, format, details, strippedBytes } = decoded;
   const base = resizePreview(frame, maxEdge);
   const source: PreviewSource = {
-    id, format, details, width: frame.width, height: frame.height, maxEdge, base,
+    id, format, details, strippedBytes, width: frame.width, height: frame.height, maxEdge, base,
     hasAlpha: details?.transparent ?? hasTransparency(base),
     fullFrame: cache ? frame : undefined,
   };
@@ -192,7 +194,7 @@ export async function renderPreview(request: PreviewRequest, progress: ProgressC
     blob: rendered.blob, thumbnail,
     mapping: mapSource(sourceMapping, source, geometry),
     info: { ...geometrySize(outputGeometry), exportMaxEdge: maxEdge, hasAlpha: rendered.hasAlpha,
-      details: source.details, format, conversion, output: resolveOutput(format, conversion) },
+      details: source.details, strippedBytes: source.strippedBytes, format, conversion, output: resolveOutput(format, conversion) },
   };
 }
 
@@ -353,7 +355,9 @@ async function renderCheckpointPreview(request: PreviewRequest, program: RasterP
   };
 }
 
-async function prepareExport(request: ImageExportRequest, report: ReportStage) {
+async function prepareExport(request: ImageExportRequest, report: ReportStage): Promise<
+  { output: ResolvedOutput } & ({ frame: ImageData; blob?: never } | { blob: Blob; frame?: never })
+> {
   const program = rasterProgram(request.commands);
   if (program) {
     const raster = await renderCheckpoint(request, program, report);
@@ -364,12 +368,18 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage) {
   // The matte is stored in EXIF-normalized source coordinates. Keep the
   // existing in-place EXIF/crop path for files without a background edit.
   const hasBackground = request.commands.some(command => command.toolId === 'remove-background');
-  const { frame: original, format, orientation } = await decodeOriginal(request.original, report, hasBackground);
+  const edited = request.commands.some(command => command.toolId !== 'convert');
+  const { frame: original, format, orientation, stripped } = await decodeOriginal(request.original, report, hasBackground, false, !edited);
   const state = await imageTools.replay({
     geometry: fullGeometry(original, hasBackground ? 1 : orientation), output: keepOriginalOptions,
   }, request.commands);
   const { geometry, output: conversion, backgroundEdit, blurEdits } = state;
   const output = exportOutput(format, conversion, request);
+  if (canReuseEncoding(format, output, edited)) {
+    const blob = output.keepMetadata === true
+      ? request.original.slice(0, request.original.size, outputFormats[output.format].mime) : stripped;
+    if (blob) return { output, blob };
+  }
   // The AVIF wrapper reads the entire backing buffer, so crops need a dense raster.
   const mode = output.format === 'avif' ? 'orient' : 'compact';
   report('Applying edits');
@@ -382,10 +392,12 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage) {
 }
 
 async function encodeRequest(request: ImageExportRequest, report: ReportStage): Promise<ImageExport> {
-  const { frame, output } = await prepareExport(request, report);
+  const prepared = await prepareExport(request, report);
+  const { output } = prepared;
   report('Encoding');
   try {
-    return { blob: await encodeImage(frame, output), name: outputName(request.original.name, output.format, request.baseName) };
+    const blob = prepared.blob ?? (output.format === 'png' ? await encodeOptimizedPng(prepared.frame) : await encodeImage(prepared.frame, output));
+    return { blob, name: outputName(request.original.name, output.format, request.baseName) };
   } catch (error) {
     if (isMemoryError(error)) throw new Error(memoryRecovery);
     throw new Error('This image could not be encoded. Try a different output format and export again.', { cause: error });

@@ -44,7 +44,7 @@ test('intake through picker, drop, and paste isolates corrupt and unsupported fi
 // Each project compares its download to the same byte-level goldens.
 const conversionDigests = {
   JPG: '291151fa7d8dbfb9584df2bfeec245314f3cad0540115d4ed9dad6754e49a6d6',
-  PNG: '80905c4e06a27fa104bffa7bba8aa055b2e69c996f35b1814914e3044fad79db',
+  PNG: 'c8b07d45e692621224271043a30e8928012eada2768eb6f0d6756bc3a1fe03c8',
   WebP: '519d34ae60a935d61367056db1d80fac5fb6e0f3f798d376b3ee0674cffe07b2',
   AVIF: '4a2492158d7b0efb7218bb444caa22f3bf365b8e5857f915e9af440c90f48c21',
 };
@@ -59,7 +59,7 @@ for (const [label, format, extension] of [
     await pick(page, 'transparent.png');
     await waitForImage(page, 'transparent.png');
     await expect(toolTab(page, 'Resize')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('Uses original pixels. Removes EXIF metadata.')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Keep metadata' })).not.toBeChecked();
     await expect(outputFormat(page)).toHaveValue('original');
     await expect(outputFormat(page).locator('option:checked')).toHaveText('Keep original format (PNG)');
     await expect(page.getByRole('slider', { name: 'Quality' })).toHaveCount(0);

@@ -19,7 +19,7 @@ export function PasswordDialog({ name, error, unlocking, progress, onClose, onUn
   return <Dialog.Root open={Boolean(name)} onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
       <Dialog.Overlay className="pdf-dialog-overlay" />
-      <Dialog.Content className="pdf-dialog" onOpenAutoFocus={event => {
+      <Dialog.Content className="pdf-dialog" data-accent="green" onOpenAutoFocus={event => {
         event.preventDefault();
         input.current?.focus();
       }} onCloseAutoFocus={event => {

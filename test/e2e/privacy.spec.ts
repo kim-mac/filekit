@@ -1,11 +1,11 @@
 import { expect, test, type Request } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { downloadResult, fileRow, fixtureBytes, pick, waitForImage, toolTab } from './helpers';
+import { downloadResult, fileRow, fixtureBytes, pick, selectFormat, waitForImage, toolTab } from './helpers';
 
 test.use({ serviceWorkers: 'block' });
 
 test('lazy codec, face detection, and upscale assets stay same origin and files never enter HTTP requests', async ({ page, context, baseURL }) => {
-  // This flow cold-loads the GIF encoder, YuNet, and an Upscale model on the same page.
+  // This flow cold-loads the GIF and PNG encoders, YuNet, and an Upscale model on the same page.
   test.setTimeout(90_000);
   const origin = new URL(baseURL!).origin;
   const fixtures = ['oriented.jpg', 'reference.heic', 'animated.gif', 'transparent.png', 'reference.webp', 'reference.avif', 'location-metadata.jpg', 'bg/person-urban.jpg'];
@@ -52,9 +52,17 @@ test('lazy codec, face detection, and upscale assets stay same origin and files 
   await toolTab(page, 'Crop').click();
   await page.getByRole('button', { name: 'Flip horizontal' }).click();
   await page.getByRole('button', { name: 'Apply crop' }).click();
-  await expect(page.getByRole('button', { name: 'Export ZIP' })).toBeEnabled();
   const extendedCodec = /\/workers\/magick\.wasm$/;
-  expect([...requests].filter(url => extendedCodec.test(url))).toEqual([]);
+  const pngOptimizer = /\/workers\/squoosh_oxipng_bg-.*\.wasm$/;
+  expect([...requests].filter(url => extendedCodec.test(url) || pngOptimizer.test(url))).toEqual([]);
+  await selectFormat(page, 'PNG');
+  const gif = fileRow(page, 'animated.gif').getByRole('button', { name: /^animated\.gif/ });
+  await gif.click();
+  await expect(gif).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('button', { name: 'Export image' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Flip horizontal' }).click();
+  await page.getByRole('button', { name: 'Apply crop' }).click();
+  await expect(page.getByRole('button', { name: 'Export ZIP' })).toBeEnabled();
   const zip = await downloadResult(page, 'Export ZIP');
   expect(Object.keys(unzipSync(zip.bytes))).toContain('animated.gif');
   const faceModel = /\/face-models\/yunet\.onnx$/;
@@ -80,6 +88,7 @@ test('lazy codec, face detection, and upscale assets stay same origin and files 
     expect.stringMatching(/\/workers\/mozjpeg_dec-.*\.wasm$/),
     expect.stringMatching(faceModel),
     expect.stringMatching(extendedCodec),
+    expect.stringMatching(pngOptimizer),
     expect.stringMatching(/\/fonts\/InterVariable\.woff2$/),
     expect.stringMatching(upscaleChunk),
     expect.stringMatching(/\/bg-runtime\/onnx\/ort-wasm-simd-threaded\.wasm$/),

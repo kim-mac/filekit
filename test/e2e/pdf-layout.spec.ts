@@ -1,0 +1,175 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { expectContrast, fixturePath, toolTab, waitForFonts } from './helpers';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const workspace = (page: Page) => page.getByRole('region', { name: 'Preview' });
+const toolNames = [
+  'Organize', 'Edit', 'Merge', 'Split / extract', 'OCR', 'Convert', 'Images to PDF', 'PDF to images',
+  'Protect', 'Unlock', 'Watermark', 'Metadata', 'Compress', 'Page numbers',
+];
+
+async function openPdf(page: Page, fixture = 'mixed') {
+  await page.goto('/pdf/');
+  await page.getByLabel('PDF and image files').setInputFiles(fixturePath(`pdf/${fixture}.pdf`));
+  await expect(button(page, 'Page 1')).toBeEnabled();
+  await waitForFonts(page);
+}
+
+async function expectNoHorizontalOverflow(page: Page, selectors: string) {
+  const overflow = await page.locator(selectors).evaluateAll(items => items.filter(item => {
+    const rect = item.getBoundingClientRect();
+    return rect.width > 0 && (rect.left < -1 || rect.right > document.documentElement.clientWidth + 1 ||
+      item.scrollWidth > item.clientWidth + 1);
+  }).map(item => item.className || item.tagName));
+  expect(overflow).toEqual([]);
+}
+
+test('PDF rail groups all tools and keeps the workspace within supported desktop widths', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout sweep');
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await openPdf(page);
+  const rail = page.getByRole('tablist', { name: 'PDF tools' });
+  await expect(rail.getByRole('tab')).toHaveCount(toolNames.length);
+  await expect(rail.locator('.tool-group > span')).toHaveText(['Edit', 'Convert', 'Secure', 'Optimize']);
+  for (const width of [1024, 1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 960 });
+    if (width <= 1280) {
+      await expect(toolTab(page, 'Organize').locator('span')).toBeHidden();
+      await button(page, 'Expand PDF tools').click();
+      await expect(toolTab(page, 'Organize').locator('span')).toBeVisible();
+      await button(page, 'Collapse PDF tools').click();
+    } else await expect(toolTab(page, 'Organize').locator('span')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'main, .site-header, .workspace-card, .pdf-context, .tool-group, .pdf-document-heading');
+  }
+  for (const name of toolNames.filter(name => name !== 'Edit')) {
+    await toolTab(page, name).click();
+    await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
+  }
+});
+
+test('page grid supports checkboxes, marquee, keyboard, size and footer navigation', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Mouse marquee coverage');
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await openPdf(page);
+  const selection = page.getByRole('status', { name: 'Page grid selection' });
+  await page.getByRole('checkbox', { name: 'Select page 2' }).check();
+  await expect(selection).toHaveText('2 selected');
+  await button(page, 'Select all pages').click();
+  await expect(selection).toHaveText('4 selected');
+  const first = (await button(page, 'Page 1').boundingBox())!;
+  const second = (await button(page, 'Page 2').boundingBox())!;
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2 + 12, { steps: 7 });
+  await expect(page.locator('.pdf-marquee')).toBeVisible();
+  await page.mouse.up();
+  await expect(selection).toHaveText('2 selected');
+  await button(page, 'Page 1').press('ControlOrMeta+a');
+  await expect(selection).toHaveText('4 selected');
+  const slider = page.getByRole('slider', { name: 'Thumbnail size' });
+  await slider.press('End');
+  await expect(slider).toHaveAttribute('aria-valuenow', '248');
+  await expect.poll(async () => (await button(page, 'Page 1').boundingBox())!.height).toBeGreaterThan(first.height);
+  await button(page, 'Single page').click();
+  await expect(workspace(page).getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
+  await button(page, 'Next page').click();
+  await expect(workspace(page).getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
+  await expect(page.getByLabel('Current page', { exact: true })).toHaveText('2 / 4');
+  await page.getByRole('combobox', { name: 'Page zoom' }).selectOption('100');
+  await button(page, 'Page grid').click();
+  await expect(page.getByRole('checkbox', { name: 'Select page 2' })).toBeChecked();
+  await expect(selection).toHaveText('4 selected');
+});
+
+test('mobile PDF tools scroll and the contextual options open in a bottom sheet', async ({ page, isMobile }, info) => {
+  test.skip(!isMobile || info.project.name !== 'android-chromium', 'Mobile Chromium sheet coverage');
+  await openPdf(page);
+  const tools = page.getByRole('tablist', { name: 'PDF tools' });
+  await expect(tools.getByRole('tab')).toHaveCount(toolNames.length);
+  await toolTab(page, 'Page numbers').click();
+  await button(page, 'Tool options').click();
+  await expect(button(page, 'Close tool options')).toBeFocused();
+  const options = page.getByRole('complementary', { name: 'Editing and export' });
+  await expect(options).toHaveCSS('position', 'fixed');
+  await expect(options.getByRole('tabpanel', { name: 'Page numbers' })).toBeVisible();
+  await button(page, 'Close tool options').click();
+  await expect(button(page, 'Tool options')).toBeFocused();
+  await button(page, 'Tool options').click();
+  await button(page, 'Page grid').focus();
+  await expect(options).not.toHaveCSS('position', 'fixed');
+  await expectNoHorizontalOverflow(page, 'main, .site-header, .workspace-card, .pdf-context');
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`PDF grid, single page and focused Forms in ${colorScheme} at supported widths`, async ({ page, isMobile }, info) => {
+    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium snapshots and axe');
+    test.setTimeout(90_000);
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    const widths = isMobile ? [page.viewportSize()!.width] : [1440, 1280];
+    for (const width of widths) {
+      if (!isMobile) await page.setViewportSize({ width, height: 1000 });
+      await openPdf(page);
+      const audit = async () => {
+        const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
+        expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
+      };
+      const capture = (name: string) => expect(page).toHaveScreenshot(
+        `pdf-${name}-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
+        { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 },
+      );
+      await expect(workspace(page).locator('.pdf-thumbnail img')).toHaveCount(4);
+      await page.locator('.pdf-file-thumbnail').scrollIntoViewIfNeeded();
+      await expect(page.locator('.pdf-file-thumbnail img')).toBeVisible();
+      await page.evaluate(() => scrollTo(0, 0));
+      await audit();
+      const colors = await page.locator('.pdf-workspace').evaluate(root => {
+        const style = getComputedStyle(root);
+        const token = (name: string) => style.getPropertyValue(name).trim();
+        return {
+          selection: [token('--accent'), token('--accent-subtle'), 4.5],
+          export: [token('--accent-foreground'), token('--accent'), 4.5],
+          outline: [token('--accent'), token('--surface'), 3],
+        } satisfies Record<string, [string, string, number]>;
+      });
+      expectContrast(colors);
+      await capture('grid');
+      await button(page, 'Single page').click();
+      await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
+      await page.mouse.move(0, 0);
+      await capture('single');
+      await toolTab(page, 'Edit').click();
+      const editor = page.getByRole('region', { name: 'PDF editor' });
+      await expect(editor.getByRole('heading', { name: 'PDF Editor', exact: true })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Tool categories' })).toHaveCount(0);
+      await button(page, 'Forms').click();
+      await expect(editor.getByText('This PDF has no fillable fields. You can still type on it.')).toBeVisible();
+      await audit();
+      await capture('editor');
+      for (const [action, mark] of [['Add checkmark', 'Checkmark'], ['Add dot', 'Dot'], ['Add X', 'X'], ['Date', 'Date'], ['Add text', 'Text']]) {
+        await button(page, action).click();
+        if (isMobile) await button(page, 'Expand properties').click();
+        await expect(editor.getByRole('complementary').getByRole('button', { name: mark, exact: true })).toHaveAttribute('aria-pressed', 'true');
+        await button(page, 'Forms').click();
+      }
+      if (!isMobile) {
+        for (const viewport of [1280, 1024]) {
+          await page.setViewportSize({ width: viewport, height: 1000 });
+          await expect(button(page, 'Search')).toBeHidden();
+          await button(page, 'More').click();
+          const search = page.getByRole('menuitem', { name: 'Search' });
+          await expect(search).toBeVisible();
+          await page.keyboard.press('s');
+          await expect(search).toBeFocused();
+          await page.keyboard.press('Escape');
+          await expectNoHorizontalOverflow(page, 'main, [role="group"][aria-label="PDF editing tools"], header');
+        }
+        await button(page, 'Page list').click();
+        await button(page, 'Go to page 2').click();
+        await expect(editor.getByLabel('Current page')).toHaveText('2 / 4');
+      }
+      await button(page, 'Done editing').click();
+      await expect(page.getByRole('navigation', { name: 'Tool categories' })).toBeVisible();
+    }
+  });
+}

@@ -122,7 +122,7 @@ export async function observeModelCalls(page: Page, method: 'findFaces' | 'makeM
 
 export async function waitForEstimates(page: Page) {
   for (const output of await page.locator('.output-estimate strong').all()) {
-    await expect(output).toHaveText(/^≈ /, { timeout: 20_000 });
+    await expect(output).toHaveText(/^(?:≈ )?[\d,.]+ (?:B|kB|MB|GB)$/, { timeout: 20_000 });
   }
 }
 

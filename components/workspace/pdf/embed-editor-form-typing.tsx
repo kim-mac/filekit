@@ -7,7 +7,7 @@ import { fontFaces, textFonts, type Box, type Point } from '../../../lib/tools/p
 import type { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import styles from './embed-editor.module.css';
 
-export type FormMark = 'text' | 'check' | 'cross' | 'date';
+export type FormMark = 'text' | 'check' | 'dot' | 'cross' | 'date';
 export const formTextOverflow = 'This entry is too long for this space. Shorten it or put the rest in another text box.';
 type TextFont = typeof textFonts[number];
 
@@ -253,7 +253,7 @@ export function useEditorFormTyping(source: Blob, worker: PdfWorkerClient, enabl
       run(() => enqueue(async () => {
         const existing = annotation.list({ pages: [page] }).find(item => 'subject' in item && item.subject === subject);
         if (existing) await annotation.delete(existing.ref);
-        else await drawMark(kind === 'radio' ? 'dot' : mark === 'cross' ? 'cross' : 'check', center, subject,
+        else await drawMark(kind === 'radio' || mark === 'dot' ? 'dot' : mark === 'cross' ? 'cross' : 'check', center, subject,
           Math.min(box.width, box.height) * (kind === 'radio' ? .48 : .65));
       }), 'Could not change this mark.');
     } else if (flat && mark !== 'text') {

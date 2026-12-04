@@ -26,6 +26,7 @@ export interface ConvertOptions {
   readonly quality: number;
   readonly background: string;
   readonly iconSizes?: readonly IconSize[];
+  readonly keepMetadata?: boolean;
 }
 
 export interface ResolvedOutput extends ConvertOptions {
@@ -47,6 +48,12 @@ export const keepOriginalOptions: ConvertOptions = { ...defaultConvertOptions, f
 
 export function resolveOutput(format: InputFormat, options: ConvertOptions): ResolvedOutput {
   return { ...options, format: options.format === 'original' ? (format === 'heic' ? 'jpeg' : format) : options.format };
+}
+
+export function canReuseEncoding(format: InputFormat, output: ResolvedOutput, edited: boolean) {
+  return !edited && format === output.format && (
+    !outputFormats[output.format].lossy || output.quality === keepOriginalOptions.quality
+  );
 }
 
 export function outputName(input: string, format: OutputFormat, baseName?: string): string {

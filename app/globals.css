@@ -126,7 +126,9 @@ button, a, label { touch-action: manipulation; }
 .privacy-compact, .category-dropdown { display: none; }
 .category-segments {
   display: flex; gap: var(--space-1); padding: var(--space-1);
-  border: 1px solid var(--line); border-radius: 10px; background: var(--stage);
+}
+@media (width >= 840px) {
+  .site-header.page-container[data-accent="green"] { width: min(100% - 56px, 1560px); }
 }
 .category-segments > * {
   display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; padding-inline: var(--space-2);
@@ -624,9 +626,9 @@ button, a, label { touch-action: manipulation; }
 .license-card a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
 .pdf-preview .preview-controls [aria-pressed="true"],
 .pdf-selection [aria-pressed="true"] {
-  background: var(--accent-soft);
-  border-color: var(--control-line);
-  color: var(--ink);
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .pdf-field { display: grid; font-weight: 650; }
@@ -639,12 +641,6 @@ button, a, label { touch-action: manipulation; }
 .pdf-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .pdf-field input[type="color"] { cursor: pointer; }
 .pdf-size-result { font-variant-numeric: tabular-nums; }
-.pdf-settings .tool-panel[data-orientation="vertical"] .tool-bar {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.pdf-settings .tool-panel[data-orientation="vertical"] .tool-bar [role="tab"] {
-  justify-content: flex-start; min-width: 0; white-space: normal; text-align: start;
-}
 .pdf-actions { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
 .pdf-actions > span { color: var(--muted); font-size: var(--text-helper); font-variant-numeric: tabular-nums; }
 .pdf-move { display: flex; margin-inline-start: auto; }

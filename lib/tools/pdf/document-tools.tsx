@@ -25,6 +25,7 @@ export function compressionSummary(before: number, after: number) {
 
 export const compressTool: PdfTool<CompressionOptions> = {
   id: 'compress', name: 'Compress', category: 'pdf', icon: FileArchive, actionLabel: 'Compress PDF',
+  description: 'Reduce file size by optimizing images and PDF objects.',
   defaultOptions: defaultCompressionOptions, parseOptions: parseCompressionOptions,
   OptionsPanel({ value, context, onChange }) {
     const source = context.compressionSource;
@@ -123,7 +124,7 @@ function PasswordFields({ protect, onPassword }: { protect?: boolean; onPassword
       {hint ? `Password strength · ${hint}` : 'Use a long passphrase for stronger protection.'}
     </p>}
     {problem && <Notice variant="error">{problem}</Notice>}
-    <Button type="button" className="apply" disabled={!hasPassword} onClick={submit}>{protect ? 'Protect PDF' : 'Unlock PDF'}</Button>
+    <Button type="button" className="apply" variant="outline" disabled={!hasPassword} onClick={submit}>{protect ? 'Protect PDF' : 'Unlock PDF'}</Button>
   </>;
 }
 
@@ -133,6 +134,7 @@ type UnlockOptions = { password?: Uint8Array };
 
 export const protectTool: PdfTool<ProtectOptions> = {
   id: 'protect', name: 'Protect', category: 'pdf', icon: LockKeyhole, actionLabel: false,
+  description: 'Require a password to open the PDF and set reader permissions.',
   defaultOptions: { permissions: allPermissions },
   parseOptions(input) {
     const value = input as ProtectOptions;
@@ -160,6 +162,7 @@ export const protectTool: PdfTool<ProtectOptions> = {
 
 export const unlockTool: PdfTool<UnlockOptions> = {
   id: 'unlock', name: 'Unlock', category: 'pdf', icon: LockKeyholeOpen, actionLabel: false,
+  description: 'Save a copy that opens without a password.',
   defaultOptions: {},
   parseOptions(input) {
     const password = (input as UnlockOptions).password;
@@ -183,6 +186,7 @@ export const unlockTool: PdfTool<UnlockOptions> = {
 interface MetadataOptions { value: PdfMetadata | null }
 export const metadataTool: PdfTool<MetadataOptions> = {
   id: 'metadata', name: 'Metadata', category: 'pdf', icon: Info, actionLabel: 'Apply metadata',
+  description: 'Review, edit, or remove document properties.',
   defaultOptions: { value: emptyPdfMetadata() },
   parseOptions: input => input as MetadataOptions,
   getApplyError({ value }, context) {

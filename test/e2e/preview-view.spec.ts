@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
+import { formatBytes } from '../../lib/tools/image/size-estimate';
 import {
-  downloadResult, openImageWorkspace, pick, selectFormat, setSlider, toolTab,
+  downloadResult, fixtureBytes, openImageWorkspace, pick, selectFormat, setSlider, sha256, toolTab,
   waitForEstimates, waitForFonts, waitForImage,
 } from './helpers';
 
@@ -15,7 +16,7 @@ test('updates estimates as lossy quality and output format change', async ({ pag
   const estimate = output.locator('.output-estimate strong');
   const slider = output.getByRole('slider', { name: 'Quality' });
   await expect(slider).toHaveAccessibleDescription(/Higher keeps more detail/);
-  await expect(estimate).toHaveText(/^≈ /, { timeout: 15_000 });
+  await expect(estimate).toHaveText(/^≈ \d[\d,.]* (?:B|kB)$/, { timeout: 15_000 });
   const at85 = await estimate.textContent();
   await setSlider(slider, 15);
   await expect(estimate).toHaveText(/^≈ /, { timeout: 15_000 });
@@ -24,12 +25,12 @@ test('updates estimates as lossy quality and output format change', async ({ pag
   for (const label of ['JPG (JPEG)', 'WebP', 'AVIF']) {
     await selectFormat(page, label);
     await expect(slider).toBeVisible();
-    await expect(estimate).toHaveText(/^≈ /, { timeout: 15_000 });
+    await expect(estimate).toHaveText(/^(?:≈ )?[\d,.]+ (?:B|kB|MB)$/, { timeout: 15_000 });
   }
   for (const label of ['PNG', 'GIF', 'BMP', 'TIFF', 'ICO']) {
     await selectFormat(page, label);
     await expect(slider).toHaveCount(0);
-    await expect(estimate).toHaveText(/^≈ /, { timeout: 15_000 });
+    await expect(estimate).toHaveText(/^(?:≈ )?[\d,.]+ (?:B|kB|MB)$/, { timeout: 15_000 });
   }
   await expect(output.getByText(/256 × 256 px/)).toBeVisible();
 });
@@ -45,7 +46,7 @@ test('reads original metadata locally, strips GPS on export and captures dark mo
   await facts.getByRole('button', { name: 'Original image information' }).click();
   const details = page.getByRole('dialog', { name: 'Original image details' });
   for (const text of ['JPG (JPEG)', 'RGB', '8 bit', 'No', 'FileKit Test Camera', 'Sample One', '2024-06-15 12:30:00 +00:00',
-    'sRGB', 'Contains location data — removed on export.']) {
+    'sRGB', 'Contains location data. Exports remove it by default.']) {
     await expect(details.getByText(text, { exact: true })).toBeVisible();
   }
   await waitForFonts(page);
@@ -53,8 +54,17 @@ test('reads original metadata locally, strips GPS on export and captures dark mo
   await expect(page).toHaveScreenshot('workspace-details-dark.png', { fullPage: true, animations: 'disabled', maxDiffPixelRatio: 0.04 });
   await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
+  const keep = page.getByRole('checkbox', { name: 'Keep metadata' });
+  await expect(keep).not.toBeChecked();
+  const estimate = page.getByRole('region', { name: 'Export' }).locator('.output-estimate strong');
   const { bytes } = await downloadResult(page, 'Export image');
   expect((await sharp(bytes).metadata()).exif).toBeUndefined();
+  await expect(estimate).toHaveText(formatBytes(bytes.length));
+  const original = await fixtureBytes('location-metadata.jpg');
+  await keep.check();
+  await expect(estimate).toHaveText(formatBytes(original.length));
+  const kept = await downloadResult(page, 'Export image');
+  expect(sha256(kept.bytes)).toBe(sha256(original));
 });
 
 test('zooms, pans, compares and maps drawing coordinates in the shared desktop viewport', async ({ page }, testInfo) => {

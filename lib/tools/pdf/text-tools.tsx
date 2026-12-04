@@ -9,6 +9,7 @@ import { pdfOptionTips } from './option-tips';
 
 export const ocrTool: PdfTool<OcrOptions> = {
   id: 'ocr', name: 'OCR', category: 'pdf', icon: ScanText, actionLabel: 'Make searchable',
+  description: 'Recognize scanned words to make pages searchable and selectable.',
   defaultOptions: { quality: 'auto', language: 'eng', alsoEnglish: false, allPages: false },
   parseOptions(input) {
     const value = (input ?? {}) as Partial<OcrOptions>;
@@ -43,6 +44,7 @@ export const ocrTool: PdfTool<OcrOptions> = {
 
 export const convertPdfTool: PdfTool<ConversionOptions> = {
   id: 'pdf-convert', name: 'Convert', category: 'pdf', icon: FileOutput, actionLabel: false,
+  description: 'Export PDF content as plain text, Markdown, or Word.',
   defaultOptions: { format: 'txt', pageBreaks: true, wordMode: 'editable', exactText: false, allowMissing: false },
   parseOptions(input) {
     const value = (input ?? {}) as Partial<ConversionOptions>;
@@ -77,7 +79,7 @@ export const convertPdfTool: PdfTool<ConversionOptions> = {
               {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>
           </>}
       </>}
-      <Button className="apply" type="button" onClick={() => onApply(value)}>
+      <Button className="apply" type="button" variant="outline" onClick={() => onApply(value)}>
         Export {word ? 'Word' : value.format === 'md' ? 'Markdown' : 'text'}
       </Button>
     </div>;

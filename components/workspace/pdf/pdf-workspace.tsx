@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, FilePlus2, FileText, Redo2, Undo2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FilePlus2, FileText, LayoutGrid, PanelLeft, Redo2, Settings2, ShieldCheck, Square, Undo2, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditCommand, ToolProgress } from '../../../lib/core/contracts';
@@ -21,7 +21,9 @@ import type { ExportRequest, ExportResult, PdfTextOperation, RasterOptions } fro
 import type { ConversionOptions } from '../../../lib/tools/pdf/ocr-convert';
 import { Button } from '../../ui/button';
 import { Select } from '../../ui/select';
-import { OptionCheckbox, OptionField } from '../../ui/option-tip';
+import { OptionCheckbox, OptionField, OptionLabel } from '../../ui/option-tip';
+import { Slider } from '../../ui/slider';
+import { SiteHeader } from '../../site-header';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import { Card } from '../../ui/card';
 import { JobProgress } from '../../ui/job-progress';
@@ -30,6 +32,7 @@ import { FilesStrip } from '../files-strip';
 import { ToolPanel } from '../tool-panel';
 import { useObjectUrl } from '../use-object-url';
 import { WorkspaceShell } from '../workspace-shell';
+import { PreviewToolbar, WorkspaceCard } from '../workspace-cards';
 import { PageGrid } from './page-grid';
 import { PasswordDialog } from './password-dialog';
 import { PdfDetails } from './pdf-details';
@@ -46,9 +49,15 @@ const pageCount = (count: number) => `${count} ${count === 1 ? 'page' : 'pages'}
 const exportStart = { message: 'Preparing export', step: 1, totalSteps: 2 };
 const uniquePages = (pages: readonly PageRef[]) => pages.map(page => ({ ...page, id: crypto.randomUUID() }));
 const encryptedTools = ['unlock'];
+const toolGroups = [
+  { label: 'Edit', ids: ['organize', 'edit', 'merge', 'split'] },
+  { label: 'Convert', ids: ['ocr', 'pdf-convert', 'images', 'page-images'] },
+  { label: 'Secure', ids: ['protect', 'unlock', 'watermark', 'metadata'] },
+  { label: 'Optimize', ids: ['compress', 'page-numbers'] },
+];
 
 interface Selection { document: string; ids: Set<string>; anchor: string; focus: string }
-interface Download extends ExportResult { document: string; direct: boolean; pdf: boolean; originalBytes: number }
+interface Download extends ExportResult { document: string; pdf: boolean; originalBytes: number }
 interface ExportOptions {
   groups?: number[][];
   archive?: boolean;
@@ -78,8 +87,14 @@ export function PdfWorkspace() {
   const [activeTool, setActiveTool] = useState('organize');
   const [draftStamp, setDraftStamp] = useState<DraftStamp>();
   const [readMetadata, setReadMetadata] = useState<{ primary: Blob; value?: PdfMetadata; failed?: boolean }>();
-  const toolCard = useRef<HTMLDivElement>(null);
+  const [toolList, setToolList] = useState<HTMLDivElement | null>(null);
+  const [expandedRail, setExpandedRail] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const sheetTrigger = useRef<HTMLButtonElement>(null);
+  const sheetClose = useRef<HTMLButtonElement>(null);
+  const [zoomControls, setZoomControls] = useState<HTMLDivElement | null>(null);
   const [view, setView] = useState<'grid' | 'single'>('grid');
+  const [thumbnailSize, setThumbnailSize] = useState(144);
   const [multi, setMulti] = useState(false);
   const [selection, setSelection] = useState<Selection>();
   const [dragTarget, setDragTarget] = useState<string>();
@@ -120,6 +135,8 @@ export function PdfWorkspace() {
   const appliedRedactions = pages.some(page => hasRedactions(page.objects));
   const bytes = estimateBytes(pages, sources);
   const originalBytes = selected?.stack.original.size || bytes;
+  const exactBytes = protectedPdf?.size ?? (selected?.kind === 'pdf' && primary === selected.id && commands.every(isDocumentOperation) &&
+    !strip && !editableHighlights && !flattenFields && !saved.compression && saved.metadata === undefined ? primaryBlob?.size : undefined);
   const metadata = saved.metadata !== undefined ? saved.metadata : !primaryBlob ? emptyPdfMetadata()
     : readMetadata?.primary === primaryBlob ? readMetadata?.value : undefined;
   const metadataError = readMetadata?.primary === primaryBlob && readMetadata?.failed
@@ -148,8 +165,24 @@ export function PdfWorkspace() {
     exporter.stop();
   }, [exporter]);
   useEffect(() => {
-    if (download?.direct && url) save.current?.click();
+    if (download && url) save.current?.click();
   }, [download, url]);
+  useEffect(() => {
+    if (!sheet) return;
+    sheetClose.current?.focus({ preventScroll: true });
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Element && !event.target.closest('#pdf-tool-options, .pdf-sheet-trigger, [data-option-tip-open]')) {
+        setSheet(false);
+      }
+    }
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [sheet]);
+
+  function closeSheet() {
+    setSheet(false);
+    sheetTrigger.current?.focus();
+  }
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -202,10 +235,16 @@ export function PdfWorkspace() {
     setSelection({ document: activeId, ids: new Set(pages.map(page => page.id)), anchor: first, focus: selectionHere?.focus ?? first });
   }
 
-  function focusPage(index: number) {
+  function selectMarquee(ids: Set<string>) {
+    if (!activeId || !first || locked) return;
+    const focus = ids.values().next().value ?? selectionHere?.focus ?? first;
+    setSelection({ document: activeId, ids, anchor: focus, focus });
+  }
+
+  function focusPage(index: number, preserveSelection = false) {
     const id = pages[index]?.id;
     if (!activeId || !id) return;
-    setSelection({ document: activeId, ids: new Set([id]), anchor: id, focus: id });
+    setSelection({ document: activeId, ids: preserveSelection ? chosen : new Set([id]), anchor: id, focus: id });
   }
 
   function selectFile(entry: PdfEntry) {
@@ -313,10 +352,10 @@ export function PdfWorkspace() {
     setExporting(undefined);
     setNotice({ type: 'info', text: exporting?.ocr ? 'OCR canceled.' : 'Export canceled.' });
     if (exporting?.ocr) requestAnimationFrame(() =>
-      toolCard.current?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
+      toolList?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
   }
 
-  async function startExport(entry: PdfEntry, options?: ExportOptions, direct = false) {
+  async function startExport(entry: PdfEntry, options?: ExportOptions) {
     if (entry.status !== 'ready' || exportToken.current) {
       options?.security?.password.fill(0);
       return;
@@ -378,10 +417,10 @@ export function PdfWorkspace() {
             limited ? 'Large pages used a lower recognition resolution.' : '',
           ].filter(Boolean).join(' ') });
           setDownload({ blob: result.download ?? blob, name: `${request.baseName}-searchable.pdf`,
-            document: entry.id, direct, pdf: true, originalBytes });
+            document: entry.id, pdf: true, originalBytes });
         } else if (result.blob && text.kind === 'conversion') {
           setDownload({ blob: result.blob, name: `${request.baseName}.${text.options.format}`,
-            document: entry.id, direct, pdf: false, originalBytes });
+            document: entry.id, pdf: false, originalBytes });
           if (result.limited) setNotice({ type: 'warning', text: 'Some page images were resized to fit Word or this device’s export limits.' });
         } else if (result.kind === 'conversion' && text.kind === 'conversion') {
           setMissingText({ pages: result.missingPages, options: text.options });
@@ -396,7 +435,7 @@ export function PdfWorkspace() {
       if (options?.compression) documents.edit(entry.id, { kind: 'compress', value: options.compression }, 'compress');
       if (command === 'protect') documents.edit(entry.id, { kind: 'protect', blob: result.blob }, command);
       if (command === 'unlock') documents.checkpointUnlocked(entry, final, result.blob);
-      setDownload({ ...result, document: entry.id, direct, pdf: !options?.raster && !options?.archive,
+      setDownload({ ...result, document: entry.id, pdf: !options?.raster && !options?.archive,
         originalBytes: entry.stack.original.size || estimateBytes(final, sources) });
       if (result.compression && result.compression.after === result.compression.before) {
         setNotice({ type: 'info', text: 'Compression did not reduce the size. The original PDF was kept.' });
@@ -435,7 +474,7 @@ export function PdfWorkspace() {
         focusPage(index);
         setView('grid');
         setActiveTool('organize');
-        requestAnimationFrame(() => toolCard.current?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.pdf-tools [role=tab][data-state=active]')?.focus());
       }} />;
   }
 
@@ -445,23 +484,48 @@ export function PdfWorkspace() {
   </>;
 
   return (
-    <WorkspaceShell title="PDF" description="Organize, edit and export PDF pages on your device." icon={FileText}
+    <div className="pdf-workspace editor-page" data-accent="green" data-rail-expanded={expandedRail}>
+    <SiteHeader current="pdf" />
+    <WorkspaceShell title="PDF" description="Organize, edit, convert, and secure PDFs" icon={FileText}
       locked={locked || !device} onFiles={documents.addFiles} picker={<input ref={picker} aria-label="PDF and image files" type="file"
         multiple accept={accepted} disabled={locked || !device} hidden onChange={event => {
           documents.addFiles(Array.from(event.currentTarget.files ?? []));
           event.currentTarget.value = '';
         }} />}>
-      <Card ref={preview} className="workspace-card preview-panel pdf-preview" role="region" aria-labelledby="preview-title">
+      <Card className="workspace-card pdf-tools" role="region" aria-labelledby="pdf-tools-title">
         <div className="panel-heading">
-          <h2 id="preview-title">Preview</h2>
+          <h2 id="pdf-tools-title">PDF tools</h2>
+          <Button className="pdf-rail-toggle" size="icon" variant="ghost" aria-label={expandedRail ? 'Collapse PDF tools' : 'Expand PDF tools'}
+            aria-expanded={expandedRail} title={expandedRail ? 'Collapse PDF tools' : 'Expand PDF tools'}
+            onClick={() => setExpandedRail(!expandedRail)}><PanelLeft aria-hidden /></Button>
+        </div>
+        <div className="pdf-tool-list" ref={setToolList} />
+      </Card>
+      <Card ref={preview} className="workspace-card preview-panel pdf-preview" role="region" aria-label="Preview">
+        <div className="panel-heading pdf-document-heading">
+          <div className="pdf-document-title">
+            <span className="pdf-document-icon"><FileText size={20} aria-hidden /></span>
+            <div><h2 title={selected && documentName(selected)}>{selected ? documentName(selected) : 'Preview'}</h2>
+              {selected && <p className="section-note">{ready ? `${pageCount(pages.length)} · ` : ''}{formatBytes(originalBytes)}</p>}
+            </div>
+          </div>
+          <PreviewToolbar>
           {ready && <div className="preview-controls">
+            <div className="history-buttons" role="group" aria-label="Edit history">
+              <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl/⌘ Z)"
+                disabled={locked || selected.stack.cursor === 0} onClick={() => changeHistory('undo')}><Undo2 aria-hidden /></Button>
+              <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"
+                disabled={locked || selected.stack.cursor === selected.stack.commands.length} onClick={() => changeHistory('redo')}><Redo2 aria-hidden /></Button>
+            </div>
+            <div ref={setZoomControls} />
             <Button type="button" size="sm" variant="outline" aria-pressed={currentView === 'grid'}
-              onClick={() => setView('grid')}>Page grid</Button>
+              onClick={() => setView('grid')}><LayoutGrid aria-hidden /> Page grid</Button>
             <Button type="button" size="sm" variant="outline" aria-pressed={currentView === 'single'} disabled={!canRender} onClick={() => {
               if (!selectionHere) focusPage(pageIndex);
               setView('single');
-            }}>Single page</Button>
+            }}><Square aria-hidden /> Single page</Button>
           </div>}
+          </PreviewToolbar>
         </div>
         {!selected && <div className="preview-stage">
           <button ref={emptyPicker} type="button" className="empty-state empty-picker" disabled={!device} onClick={() => picker.current?.click()}>
@@ -477,10 +541,15 @@ export function PdfWorkspace() {
         </div>}
         {ready && currentView === 'grid' && <>
           <div className="pdf-actions pdf-selection" role="group" aria-label="Page selection">
-            <span role="status">{chosenPages.length} selected</span>
+            <span role="status" aria-label="Page grid selection">{chosenPages.length} selected</span>
             <Button type="button" size="sm" variant="ghost" aria-keyshortcuts="Control+A Meta+A"
               disabled={locked || chosenPages.length === pages.length} onClick={selectAll}>Select all pages</Button>
             {mobile && <Button type="button" size="sm" variant="outline" aria-pressed={multi} onClick={() => setMulti(!multi)}>Multi-select</Button>}
+            <div className="pdf-thumbnail-size">
+              <OptionLabel tip={pdfOptionTips.organize.thumbnailSize} />
+              <Slider aria-label="Thumbnail size" min={128} max={248} step={8} value={[thumbnailSize]}
+                onValueChange={([size]) => setThumbnailSize(size)} />
+            </div>
             <div className="pdf-move">
               <Button aria-label="Move selected pages earlier" title="Move selected pages earlier" variant="ghost" size="icon"
                 disabled={locked || encrypted || !chosenPages.length || chosenPages[0] === pages[0]} onClick={() => nudge(-1)}><ArrowLeft aria-hidden /></Button>
@@ -489,85 +558,52 @@ export function PdfWorkspace() {
             </div>
           </div>
           <PageGrid key={activeId} pages={pages} selected={chosen} locked={locked || encrypted} render={canRender ? documents.render : undefined}
+            currentPage={pages[pageIndex]?.id} thumbnailSize={thumbnailSize} onMarquee={selectMarquee} onSelectAll={selectAll}
             onSelect={selectPage} onRotate={id => organizePages('rotateRight', id)} onDelete={id => organizePages('delete', id)} onOpen={id => {
               if (!canRender) return;
               focusPage(pages.findIndex(page => page.id === id));
               setView('single');
             }} onMove={movePage} onInsert={insertPage} onFileTarget={setDragTarget} />
-          {!encrypted && <p className="section-note">Drag by the handle or use Alt + arrow keys.{openFiles.length > 1 && ' Drop onto another PDF to copy pages.'}</p>}
+          {!encrypted && <p className="section-note pdf-grid-hint">Drag to select · Ctrl/Cmd + A to select all
+            {openFiles.length > 1 && ' · Drop onto another PDF to copy pages'}</p>}
         </>}
         {context && currentView === 'single' && pages[pageIndex] && <>
-          <div className="preview-navigation pdf-page-navigation">
-            <Button variant="ghost" size="icon" aria-label="Previous page" title="Previous page"
-              disabled={pageIndex === 0} onClick={() => focusPage(pageIndex - 1)}><ChevronLeft aria-hidden /></Button>
-            <span>{pageIndex + 1} / {pages.length}</span>
-            <Button variant="ghost" size="icon" aria-label="Next page" title="Next page"
-              disabled={pageIndex + 1 === pages.length} onClick={() => focusPage(pageIndex + 1)}><ChevronRight aria-hidden /></Button>
-          </div>
-          <SinglePage page={pages[pageIndex]} number={pageIndex + 1} render={documents.render}
+          <SinglePage page={pages[pageIndex]} number={pageIndex + 1} render={documents.render} controls={zoomControls}
             draft={!encrypted && draftStamp?.pageId === pages[pageIndex].id ? draftStamp : undefined} />
         </>}
         {ready && selected && <div className="preview-footer">
-          <div className="preview-facts"><span>{pageCount(pages.length)}</span>{pages[pageIndex] &&
+          <div className="preview-facts">
+            <span>{pageCount(chosenPages.length)} selected</span>
+            <span className="pdf-local"><ShieldCheck size={15} aria-hidden /> Processed locally</span>
+            {pages[pageIndex] &&
             <PdfDetails entry={selected} count={pages.length} page={pages[pageIndex]}
               getSize={documents.size} bytes={selected.stack.original.size || undefined} />}</div>
-          <div className="history-buttons" role="group" aria-label="Edit history">
-            <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl/⌘ Z)"
-              disabled={locked || selected.stack.cursor === 0} onClick={() => changeHistory('undo')}><Undo2 aria-hidden /></Button>
-            <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"
-              disabled={locked || selected.stack.cursor === selected.stack.commands.length} onClick={() => changeHistory('redo')}><Redo2 aria-hidden /></Button>
+          <div className="preview-navigation pdf-page-navigation" role="group" aria-label="Page navigation">
+            <Button variant="ghost" size="icon" aria-label="Previous page" title="Previous page"
+              disabled={locked || pageIndex === 0} onClick={() => focusPage(pageIndex - 1, chosen.size > 1)}><ChevronLeft aria-hidden /></Button>
+            <output aria-label="Current page">{pageIndex + 1} / {pages.length}</output>
+            <Button variant="ghost" size="icon" aria-label="Next page" title="Next page"
+              disabled={locked || pageIndex + 1 === pages.length} onClick={() => focusPage(pageIndex + 1, chosen.size > 1)}><ChevronRight aria-hidden /></Button>
           </div>
         </div>}
         {large && <Notice announce={false}>Large document. Thumbnails load as you scroll. Exports can take longer on this device.</Notice>}
         {ready && !canRender && <Notice variant="warning">Page previews are unavailable in this browser. You can still organize and export PDFs.</Notice>}
       </Card>
 
-      <FilesStrip listRef={fileStrip} locked={locked} onAdd={() => picker.current?.click()} addLabel="Add more PDFs or images"
-        empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}
-        onMove={(id, index) => {
-          documents.move(id, index);
-          clearOutput();
-          if (index >= 0 && index < entries.length) setAnnouncement(`Moved file to position ${index + 1}.`);
+      <div className="pdf-sheet-trigger">
+        <Button ref={sheetTrigger} type="button" variant="outline" aria-controls="pdf-tool-options"
+          aria-expanded={sheet} onClick={() => setSheet(true)}><Settings2 aria-hidden /> Tool options</Button>
+      </div>
+      <aside id="pdf-tool-options" className="workspace-card pdf-context" aria-label="Editing and export" data-sheet-open={sheet}
+        onBlur={event => {
+          if (sheet && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setSheet(false);
         }}
-        announcement={announcement} tiles={entries.map(entry => {
-          const file = openFiles.find(file => file.id === entry.id);
-          const count = file?.pages.length ?? 0;
-          const cover = file?.pages[0];
-          const index = entries.indexOf(entry);
-          const processing = exporting?.id === entry.id || work?.id === entry.id;
-          const status = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
-            : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
-              : entry.status === 'queued' ? 'Queued' : 'Could not open';
-          return {
-            id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf',
-            thumbnail: file?.image ? entry.thumbnail : undefined,
-            fallbackIcon: file?.image ? undefined : FileText,
-            thumbnailContent: !file?.image && cover && canRender
-              ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
-            selected: entry.id === activeId, status, processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
-            onSelect: () => selectFile(entry), onRemove: () => {
-              const next = entries[index + 1] ?? entries[index - 1];
-              documents.remove(entry.id);
-              clearOutput();
-              setAnnouncement(`Removed ${documentName(entry)}.`);
-              requestAnimationFrame(() => {
-                const target = next && fileStrip.current?.querySelector<HTMLButtonElement>(`[data-file-id="${next.id}"] .select-file`);
-                (target || emptyPicker.current)?.focus();
-              });
-            },
-            onRename: name => {
-              documents.setEntry(entry.id, { baseName: name });
-              clearOutput();
-              setAnnouncement(`Renamed to ${name}.pdf.`);
-            },
-            onDownload: () => void startExport(entry, undefined, true),
-          };
-        })} />
-
-      <aside className="workspace-sidebar" aria-label="Editing and export">
-        <Card ref={toolCard} className="workspace-card settings-panel pdf-settings" role="region" aria-labelledby="tools-title">
-          <div className="panel-heading"><h2 id="tools-title">Tools</h2></div>
+        onKeyDown={event => { if (sheet && event.key === 'Escape' && !event.defaultPrevented) closeSheet(); }}>
+        {sheet && <Button ref={sheetClose} className="pdf-sheet-close" size="icon" variant="outline"
+          aria-label="Close tool options" title="Close tool options" onClick={closeSheet}><X aria-hidden /></Button>}
+        <div className="pdf-settings">
           <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
+            navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools' }} verticalLayout="(width >= 840px)"
             emptyMessage="Add a PDF or image to start." onToolChange={id => {
             setActiveTool(id);
             if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
@@ -589,22 +625,21 @@ export function PdfWorkspace() {
                 {missingText.pages.length === 1 ? ' has' : ' have'} no extractable text. Run OCR before converting to include their text.</p>
               <Button variant="outline" onClick={() => {
                 setActiveTool('ocr');
-                requestAnimationFrame(() => toolCard.current?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
+                requestAnimationFrame(() => toolList?.querySelector<HTMLButtonElement>('[role=tab][data-state=active]')?.focus());
               }}>Set up OCR</Button>{' '}
               <Button variant="outline" onClick={() => void startExport(selected, { text: {
                 kind: 'conversion', options: { ...missingText.options, allowMissing: true },
               } })}>Export without OCR</Button>
             </Notice>
           </div>}
-        </Card>
-        <Card className="workspace-card export-panel" role="region" aria-labelledby="export-title">
-          <div className="panel-heading"><h2 id="export-title">Export</h2></div>
+        </div>
+        <WorkspaceCard title="Export" area="export">
           <div className="export-content">
             {ready && selected ? <>
               <p className="output-summary">{documentBaseName(selected)}.pdf</p>
               <p className="section-note">{pageCount(pages.length)}
                 {!(download?.pdf && download.document === activeId) &&
-                  ` · ${protectedPdf ? formatBytes(protectedPdf.size) : `≈ ${formatBytes(bytes)} estimated`}`}
+                  ` · ${exactBytes !== undefined ? formatBytes(exactBytes) : `≈ ${formatBytes(bytes)} estimated`}`}
               </p>
               <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata}
                 checked={strip} disabled={locked || encrypted} onChange={event => {
@@ -636,16 +671,59 @@ export function PdfWorkspace() {
               {download.compression ? compressionSummary(download.compression.before, download.compression.after)
                 : `${formatBytes(download.originalBytes)} → ${formatBytes(download.blob.size)}`}
             </p>}
-            {download && url && <Button asChild variant="secondary">
-              <a ref={save} href={url} download={download.name}><Check aria-hidden /> Save to device</a>
-            </Button>}
+            {download && url && <a hidden ref={save} href={url} download={download.name} />}
           </div>
-        </Card>
+        </WorkspaceCard>
       </aside>
+      <FilesStrip listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"
+        empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}
+        onMove={(id, index) => {
+          documents.move(id, index);
+          clearOutput();
+          if (index >= 0 && index < entries.length) setAnnouncement(`Moved file to position ${index + 1}.`);
+        }}
+        announcement={announcement} tiles={entries.map(entry => {
+          const file = openFiles.find(file => file.id === entry.id);
+          const count = file?.pages.length ?? 0;
+          const cover = file?.pages[0];
+          const index = entries.indexOf(entry);
+          const processing = exporting?.id === entry.id || work?.id === entry.id;
+          const status = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
+            : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
+              : entry.status === 'queued' ? 'Queued' : 'Could not open';
+          return {
+            id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf',
+            thumbnail: file?.image ? entry.thumbnail : undefined,
+            fallbackIcon: file?.image ? undefined : FileText,
+            thumbnailContent: !file?.image && cover && canRender
+              ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
+            accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, status: entry.status === 'ready' && !processing && entry.stack.original.size
+              ? `${status} · ${formatBytes(entry.stack.original.size)}` : status,
+            processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
+            onSelect: () => selectFile(entry), onRemove: () => {
+              const next = entries[index + 1] ?? entries[index - 1];
+              documents.remove(entry.id);
+              clearOutput();
+              setAnnouncement(`Removed ${documentName(entry)}.`);
+              requestAnimationFrame(() => {
+                const target = next && fileStrip.current?.querySelector<HTMLButtonElement>(`[data-file-id="${next.id}"] .select-file`);
+                (target || emptyPicker.current)?.focus();
+              });
+            },
+            onRename: name => {
+              documents.setEntry(entry.id, { baseName: name });
+              clearOutput();
+              setAnnouncement(`Renamed to ${name}.pdf.`);
+            },
+            onDownload: () => void startExport(entry),
+          };
+        })} />
+
       <PasswordDialog name={documents.lockedFile && documentName(documents.lockedFile)} error={documents.passwordError}
         unlocking={documents.unlocking} progress={work?.id === documents.lockedFile?.id ? work?.progress : undefined}
         onClose={documents.closePassword} onUnlock={password => void documents.unlock(password)} />
     </WorkspaceShell>
+    </div>
   );
 }
 

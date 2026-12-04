@@ -75,3 +75,4 @@ FileKit serves the codec bundles from its own origin. The waveform uses FileKit'
 | --- | --- |
 | [shadcn/ui](https://github.com/shadcn-ui/ui/tree/main/apps/v4/registry/new-york-v4/ui) | MIT, Copyright (c) 2023 shadcn. Tailwind v4 components are copied into the application and adapted for FileKit. [License](licenses/shadcn/MIT.txt) |
 | [ImageMagick WASM 0.0.46](https://github.com/dlemstra/magick-wasm) | Apache-2.0, Dirk Lemstra and contributors. The worker uses the 32-bit WASM distribution. [License](licenses/magick-wasm/LICENSE) · [Bundled libraries and notices](licenses/magick-wasm/NOTICE) |
+| [jSquash Oxipng 2.3.0](https://github.com/jamsinclair/jSquash/tree/main/packages/oxipng) | Apache-2.0, Google and jSquash contributors. The worker uses the single-threaded WASM distribution to encode optimized PNGs. [Distributed license](/licenses/jSquash-Oxipng-Apache-2.0.txt). |

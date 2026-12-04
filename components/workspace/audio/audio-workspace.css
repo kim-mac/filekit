@@ -38,16 +38,3 @@ input.audio-input {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-
-@media (width >= 840px) {
-  .audio-page .site-header {
-    width: 100%; margin-top: 0; min-height: 76px;
-    padding-inline: max(36px, (100% - 1544px) / 2);
-    border-width: 0 0 1px; border-radius: 0; background: var(--ground);
-  }
-  .audio-page .site-brand { gap: 40px; }
-  .audio-page .wordmark { font-size: 27px; }
-  .audio-page .wordmark svg { width: 28px; height: 28px; }
-  .audio-page .category-segments > * { min-height: 42px; padding-inline: 16px; font-size: 15px; }
-  .audio-page .privacy { border: 1px solid var(--line); padding: 10px 14px; border-radius: 10px; }
-}

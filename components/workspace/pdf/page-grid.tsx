@@ -5,15 +5,18 @@ import type { PreviewResult } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
 import { useObjectUrl } from '../use-object-url';
 
-const rowHeight = 184;
 const gap = 8;
 
 interface GridProps {
   pages: readonly PageRef[];
   selected: ReadonlySet<string>;
   locked: boolean;
+  currentPage?: string;
+  thumbnailSize: number;
   render?: (page: PageRef, edge: number) => Promise<PreviewResult>;
   onSelect: (id: string, range: boolean, toggle: boolean) => void;
+  onMarquee: (ids: Set<string>) => void;
+  onSelectAll: () => void;
   onRotate: (id: string) => void;
   onDelete: (id: string) => void;
   onOpen: (id: string) => void;
@@ -23,8 +26,10 @@ interface GridProps {
 }
 
 type Marker = { page?: string; file?: string; after?: boolean };
+type Point = { x: number; y: number };
 
-export function PageGrid({ pages, selected, locked, render, onSelect, onRotate, onDelete, onOpen, onMove, onFileTarget, onInsert }: GridProps) {
+export function PageGrid({ pages, selected, locked, currentPage, thumbnailSize, render, onSelect, onMarquee, onSelectAll,
+  onRotate, onDelete, onOpen, onMove, onFileTarget, onInsert }: GridProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ columns: 2, height: 360 });
@@ -37,9 +42,13 @@ export function PageGrid({ pages, selected, locked, render, onSelect, onRotate, 
   const position = useRef<{ x: number; y: number }>(null);
   const frame = useRef(0);
   const suppressClick = useRef(false);
+  const suppressMarqueeClick = useRef(false);
+  const marquee = useRef<{ pointer: number; origin: Point; start: Point; additive: boolean; moved: boolean }>(null);
+  const [selectionBox, setSelectionBox] = useState<{ left: number; top: number; width: number; height: number }>();
   const [marker, setMarker] = useState<Marker>({});
   const [draggedId, setDraggedId] = useState<string>();
   const { columns, height } = box;
+  const rowHeight = thumbnailSize + 42;
   const rows = Math.ceil(pages.length / columns);
   const firstVisible = Math.floor(scroll / rowHeight);
   const lastVisible = Math.min(rows, Math.ceil((scroll + height) / rowHeight));
@@ -65,14 +74,23 @@ export function PageGrid({ pages, selected, locked, render, onSelect, onRotate, 
   useLayoutEffect(() => {
     const element = viewport.current!;
     const measure = () => setBox({
-      columns: Math.max(1, Math.floor((track.current!.clientWidth + gap) / (132 + gap))),
+      columns: Math.max(1, Math.floor((track.current!.clientWidth + gap) / (thumbnailSize + gap))),
       height: element.clientHeight,
     });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [thumbnailSize]);
+
+  const currentIndex = pages.findIndex(page => page.id === currentPage);
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node || currentIndex < 0) return;
+    const top = Math.floor(currentIndex / columns) * rowHeight;
+    if (top < node.scrollTop) node.scrollTop = top;
+    else if (top + rowHeight > node.scrollTop + node.clientHeight) node.scrollTop = top + rowHeight - node.clientHeight;
+  }, [columns, currentIndex, rowHeight]);
 
   useLayoutEffect(() => {
     const id = focus.current;
@@ -206,10 +224,75 @@ export function PageGrid({ pages, selected, locked, render, onSelect, onRotate, 
     if (target.file) onInsert(active.id, target.file);
   }
 
+  function trackPoint(event: PointerEvent) {
+    const bounds = track.current!.getBoundingClientRect();
+    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  }
+
+  function startMarquee(event: PointerEvent<HTMLDivElement>) {
+    suppressMarqueeClick.current = false;
+    if (locked || event.pointerType !== 'mouse' || event.button !== 0 ||
+      !(event.target instanceof Element) || event.target.closest('.pdf-page-checkbox, .pdf-page-toolbar')) return;
+    marquee.current = { pointer: event.pointerId, origin: trackPoint(event),
+      start: { x: event.clientX, y: event.clientY }, additive: event.ctrlKey || event.metaKey || event.shiftKey, moved: false };
+  }
+
+  function selectionRect(origin: Point, next: Point) {
+    return { left: Math.min(origin.x, next.x), top: Math.min(origin.y, next.y),
+      width: Math.abs(next.x - origin.x), height: Math.abs(next.y - origin.y) };
+  }
+
+  function moveMarquee(event: PointerEvent<HTMLDivElement>) {
+    const active = marquee.current;
+    if (active?.pointer !== event.pointerId) return;
+    if (!active.moved) {
+      if (Math.hypot(event.clientX - active.start.x, event.clientY - active.start.y) < 6) return;
+      active.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    setSelectionBox(selectionRect(active.origin, trackPoint(event)));
+  }
+
+  function endMarquee(event: PointerEvent<HTMLDivElement>, commit: boolean) {
+    const active = marquee.current;
+    if (active?.pointer !== event.pointerId) return;
+    marquee.current = null;
+    setSelectionBox(undefined);
+    if (!active.moved || !commit || locked) return;
+    const { left, top, width, height } = selectionRect(active.origin, trackPoint(event));
+    const columnWidth = (track.current!.clientWidth + gap) / columns;
+    const ids = active.additive ? new Set(selected) : new Set<string>();
+    for (let index = Math.max(0, Math.floor(top / rowHeight) * columns);
+      index < Math.min(pages.length, (Math.floor((top + height) / rowHeight) + 1) * columns); index++) {
+      const x = index % columns * columnWidth;
+      const y = Math.floor(index / columns) * rowHeight;
+      if (left <= x + columnWidth - gap && left + width >= x && top <= y + rowHeight - gap && top + height >= y) {
+        ids.add(pages[index].id);
+      }
+    }
+    suppressMarqueeClick.current = true;
+    onMarquee(ids);
+  }
+
   return (
     <div className="pdf-grid" ref={viewport} aria-label="Pages in document" role="region"
+      onPointerDown={startMarquee} onPointerMove={moveMarquee} onPointerUp={event => endMarquee(event, true)}
+      onPointerCancel={event => endMarquee(event, false)} onLostPointerCapture={event => endMarquee(event, false)}
+      onPointerLeave={event => { if (!marquee.current?.moved) endMarquee(event, false); }}
+      onClickCapture={event => {
+        if (!suppressMarqueeClick.current) return;
+        suppressMarqueeClick.current = false;
+        event.stopPropagation();
+      }}
+      onKeyDown={event => {
+        if (event.target instanceof HTMLInputElement && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+          event.preventDefault();
+          onSelectAll();
+        }
+      }}
       onScroll={event => setScroll(event.currentTarget.scrollTop)}>
-      <div className="pdf-track" ref={track} role="list" style={{ height: rows * rowHeight - gap }}>
+      <div className="pdf-track" ref={track} role="list" style={{ minHeight: Math.max(0, rows * rowHeight - gap) }}>
+        {selectionBox && <div className="pdf-marquee" aria-hidden style={selectionBox} />}
         {mounted.map(({ page, index }) => {
           const thumbnail = cache.get(pageRenderKey(page));
           const onKey = (event: KeyboardEvent) => key(event, index);
@@ -229,6 +312,10 @@ export function PageGrid({ pages, selected, locked, render, onSelect, onRotate, 
               <PageThumbnail blob={thumbnail} />
               <span className="pdf-page-number">{index + 1}</span>
             </button>
+            <label className="pdf-page-checkbox">
+              <input type="checkbox" aria-label={`Select page ${index + 1}`} checked={selected.has(page.id)}
+                disabled={locked} onChange={() => onSelect(page.id, false, true)} />
+            </label>
             <div className="pdf-page-toolbar">
               <Button className="pdf-drag-page" variant="ghost" size="icon-sm" type="button"
                 aria-label={`Drag page ${index + 1}`} title="Drag page or use Alt + Arrow keys" disabled={locked}
