@@ -174,7 +174,7 @@ test('adds adjustable regions with the local face detector', async ({ page, isMo
   const face = page.getByRole('group', { name: 'Blur rectangle 1' });
   await expect(face).toBeVisible();
   await expect(button('Resize shape from bottom right')).toBeVisible();
-  const preview = page.getByRole('region', { name: 'Preview' });
+  const preview = page.getByRole('region', { name: 'Canvas' });
   const controls = page.getByRole('region', { name: 'Tools' });
   await expect(preview.locator('canvas')).toBeVisible();
   if (['desktop-chromium', 'android-chromium'].includes(testInfo.project.name)) {

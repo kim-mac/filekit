@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import {
-  applyConversion, downloadResult, fileRow, fixturePath, openImageWorkspace, outputFormat, pick, selectFormat, setSlider,
+  setImageOutput, downloadResult, fileRow, fixturePath, imageFileAction, openImageWorkspace, outputFormat, pick, selectFormat, setSlider,
   toolTab, waitForEstimates, waitForFonts, waitForImage,
 } from './helpers';
 
@@ -14,48 +14,39 @@ test('opens the picker from Preview and the add tile, and downloads a nonselecte
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
   await expect(page.getByRole('region', { name: 'Export' })).toContainText('Add an image to export it.');
-  for (const name of ['Convert', 'Crop', 'Blur', 'Remove background', 'Upscale']) {
+  for (const name of ['Resize', 'Crop', 'Blur', 'Remove background', 'Upscale']) {
     await expect(toolTab(page, name)).toBeDisabled();
   }
   await expect(page.getByText('Add an image to start')).toBeVisible();
-  const preview = page.getByRole('region', { name: 'Preview' });
+  const preview = page.getByRole('region', { name: 'Canvas' });
   const [first] = await Promise.all([
     page.waitForEvent('filechooser'), preview.getByRole('button', { name: /Drop images here/ }).click(),
   ]);
   await first.setFiles(fixturePath('transparent.png'));
   await waitForImage(page, 'transparent.png');
-  for (const name of ['Convert', 'Crop', 'Blur', 'Remove background', 'Upscale']) {
+  for (const name of ['Resize', 'Crop', 'Blur', 'Remove background', 'Upscale']) {
     await expect(toolTab(page, name)).toBeEnabled();
   }
-  await applyConversion(page, 'JPG', 90, '#000000');
+  await setImageOutput(page, 'JPG', 90, '#000000');
   const [more] = await Promise.all([
-    page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Add more images' }).click(),
+    page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Add file' }).click(),
   ]);
   await more.setFiles(fixturePath('reference.webp'));
-  const other = fileRow(page, 'reference.webp').getByRole('button', { name: /reference.webp.*Ready/ });
+  const other = fileRow(page, 'reference.webp').locator('.select-file');
   await other.click();
   await waitForImage(page, 'reference.webp');
   await expect(other).toHaveAttribute('aria-current', 'true');
   const firstTile = fileRow(page, 'transparent.png');
-  const download = firstTile.getByRole('button', { name: 'Download transparent.png' });
-  if (!isMobile) {
-    await page.locator('h1').hover();
-    await expect(firstTile.locator('.file-actions')).toHaveCSS('opacity', '0');
-    await firstTile.hover();
-  } else {
-    await expect(firstTile.locator('.file-actions')).toHaveCSS('display', 'grid');
-    expect((await download.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  }
-  await expect(firstTile.locator('.file-actions')).toHaveCSS('opacity', '1');
-  const [output] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  const actions = firstTile.getByRole('button', { name: 'Actions for transparent.png' });
+  if (isMobile) expect((await actions.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const [output] = await Promise.all([page.waitForEvent('download'), imageFileAction(page, 'transparent.png', 'Download')]);
   expect(output.suggestedFilename()).toBe('transparent.jpg');
   const jpg = sharp(await readFile((await output.path())!));
   expect(await jpg.metadata()).toMatchObject({ width: 96, height: 64, format: 'jpeg' });
   const black = await jpg.extract({ left: 8, top: 8, width: 1, height: 1 }).raw().toBuffer();
   expect(Math.max(...black)).toBeLessThan(5);
   await expect(other).toHaveAttribute('aria-current', 'true');
-  if (!isMobile) await firstTile.hover();
-  await firstTile.getByRole('button', { name: 'Remove transparent.png' }).click();
+  await imageFileAction(page, 'transparent.png', 'Remove');
   await expect(firstTile).toHaveCount(0);
 });
 
@@ -68,22 +59,21 @@ test('selects the HEIC fallback and exports new formats through the same-origin 
   await openImageWorkspace(page);
   await pick(page, 'reference.heic', 'transparent.png');
   await waitForImage(page, 'reference.heic');
-  await expect(page.getByText('Original format: HEIC')).toBeVisible();
+  await expect(outputFormat(page).locator('option:checked')).toHaveText('Keep original format (HEIC)');
   await expect(outputFormat(page)).toHaveValue('original');
   await expect(page.getByText('HEIC input is exported as JPG.')).toBeVisible();
   expect((await downloadResult(page, 'Export image')).name).toBe('reference.jpg');
   expect(codecRequests).toBe(0);
 
-  await fileRow(page, 'transparent.png').getByRole('button', { name: /transparent.png.*Ready/ }).click();
+  await fileRow(page, 'transparent.png').locator('.select-file').click();
   await waitForImage(page, 'transparent.png');
-  await applyConversion(page, 'BMP', undefined, '#104e32');
+  await setImageOutput(page, 'BMP', undefined, '#104e32');
   expect((await downloadResult(page, 'Export image')).bytes.subarray(0, 2).toString()).toBe('BM');
   expect(codecRequests).toBe(1);
   await selectFormat(page, 'ICO');
-  const controls = page.getByRole('region', { name: 'Tools' });
+  const controls = page.getByRole('region', { name: 'Export' });
   await expect(controls.getByLabel('Fill transparent areas with', { exact: true })).toHaveCount(0);
   await controls.getByRole('button', { name: '16 px', exact: true }).click();
-  await controls.getByRole('button', { name: 'Apply convert' }).click();
   const ico = await downloadResult(page, 'Export image');
   expect(ico.name).toBe('transparent.ico');
   expect(ico.bytes.readUInt16LE(4)).toBe(5);
@@ -110,7 +100,7 @@ test('compares an edited image with matching framing and captures each workspace
   await capture('empty');
   await pick(page, 'bg/portrait-wind.jpg', 'transparent.png', 'reference.webp');
   await waitForImage(page, 'portrait-wind.jpg');
-  await expect(fileRow(page, 'reference.webp')).toContainText('Ready');
+  await expect(fileRow(page, 'reference.webp').locator('.file-thumbnail img')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => document.documentElement.clientWidth));
   await imageReady(page, 'Preview of portrait-wind.jpg');
   await capture('loaded');
@@ -148,12 +138,12 @@ test('compares an edited image with matching framing and captures each workspace
   await toggle.click();
   await expect(split).toHaveCount(0);
 
-  await fileRow(page, 'transparent.png').getByRole('button', { name: /transparent.png.*Ready/ }).click();
-  await toolTab(page, 'Convert').click();
+  await fileRow(page, 'transparent.png').locator('.select-file').click();
+  await toolTab(page, 'Resize').click();
   await waitForImage(page, 'transparent.png');
   await imageReady(page, 'Preview of transparent.png');
   await selectFormat(page, 'JPG');
-  await expect(page.getByRole('region', { name: 'Tools' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#ffffff');
+  await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#ffffff');
   await capture('convert');
   await toolTab(page, 'Remove background').click();
   await expect(page.getByRole('radio', { name: 'Blur background (portrait effect)' })).toHaveAccessibleDescription('Keep the subject sharp. Blur the rest.');

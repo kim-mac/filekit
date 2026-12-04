@@ -59,9 +59,10 @@ interface Props extends Omit<EstimateRequest, 'preview'> {
   readonly estimator: SizeEstimator;
   readonly preview?: Blob;
   readonly paused?: boolean;
+  readonly label?: string;
 }
 
-export function OutputEstimate({ estimator, preview, output, size, crop, paused }: Props) {
+export function OutputEstimate({ estimator, preview, output, size, crop, paused, label = 'Estimated output' }: Props) {
   const key = JSON.stringify({ output, size: { width: size.width, height: size.height }, crop });
   const [estimate, setEstimate] = useState<{ preview: Blob; key: string; bytes?: number }>();
   useEffect(() => {
@@ -79,7 +80,7 @@ export function OutputEstimate({ estimator, preview, output, size, crop, paused 
     return () => { current = false; window.clearTimeout(timer); };
   }, [estimator, key, paused, preview]);
   const ready = estimate?.key === key && estimate.preview === preview;
-  return <p className="output-estimate">Estimated output <strong aria-live="polite">
+  return <p className="output-estimate">{label} <strong aria-live="polite">
     {ready ? estimate.bytes === undefined ? 'Unavailable' : `≈ ${formatBytes(estimate.bytes)}`
       : paused || !preview ? '—' : 'Estimating…'}
   </strong></p>;

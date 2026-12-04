@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArrowDownToLine, Check, ChevronLeft, ChevronRight, Columns2, Copy, ImagePlus, Layers, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import { Archive, ArrowDownToLine, Check, ChevronLeft, ChevronRight, Columns2, Copy, Image, ImagePlus, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 import { processingMessage } from '../../lib/core/processing-error';
 import { isMobileDevice } from '../../lib/core/device';
 import { originalBaseName } from '../../lib/core/file-name';
@@ -10,26 +10,25 @@ import { activeCommands, createEditStack, recordEdit, redo, undo, type EditStack
 import { imageTools } from '../../lib/tools/image';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
-import { iconSizes, outputFormats, transparencyWarning } from '../../lib/tools/image/formats';
-import { formatBytes, formatDimensions, formatIconDimensions } from '../../lib/tools/image/size-estimate';
+import { outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
+import { formatBytes, formatDimensions } from '../../lib/tools/image/size-estimate';
 import { ImageWorkerClient } from '../../lib/workers/image-client';
 import type { ImageExport, ImageInfo, ImageProgress, PreviewResult } from '../../lib/workers/image/types';
 import { Button } from '../ui/button';
-import { Card } from '../ui/card';
-import { ColorField } from '../ui/color-field';
-import { imageOptionTips } from '../../lib/tools/image/option-tips';
 import { JobProgress } from '../ui/job-progress';
 import { Notice } from '../ui/notice';
+import { ButtonHint } from '../ui/option-tip';
 import { Toggle } from '../ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { FilesStrip } from './files-strip';
 import { ImageComparison } from './image-comparison';
 import { ImageDetails } from './image-details';
-import { OutputEstimate, SizeEstimator } from './output-estimate';
+import { ImageExportSettings } from './image-export-settings';
+import { SizeEstimator } from './output-estimate';
 import { usePreviewView } from './use-preview-view';
-import { ToolPanel } from './tool-panel';
 import { useObjectUrl } from './use-object-url';
 import { WorkspaceShell } from './workspace-shell';
+import { PreviewToolbar, WorkspaceCard, WorkspaceTools } from './workspace-cards';
 
 interface Entry {
   readonly id: string;
@@ -40,6 +39,7 @@ interface Entry {
   readonly error?: string;
   readonly exportError?: string;
   readonly thumbnail?: Blob;
+  readonly output?: ConvertOptions;
 }
 
 interface Preview {
@@ -64,12 +64,17 @@ const largeClipboardImagePixels = 40_000_000;
 const textInputTypes = ['text', 'search', 'email', 'url', 'tel', 'password', 'number'];
 const inputFormats = '.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif';
 
-function requestFor({ id, stack, baseName }: Entry) {
-  return { id, original: stack.original, commands: activeCommands(stack), baseName };
+function requestFor({ id, stack, baseName, output }: Entry) {
+  return { id, original: stack.original, commands: activeCommands(stack), baseName, output };
+}
+
+function entryOutput(entry: Entry) {
+  return entry.info && resolveOutput(entry.info.format, entry.output ?? entry.info.conversion);
 }
 
 function fileExtension(entry: Entry) {
-  if (entry.info) return `.${outputFormats[entry.info.output.format].extension}`;
+  const output = entryOutput(entry);
+  if (output) return `.${outputFormats[output.format].extension}`;
   const name = entry.stack.original.name;
   return name.lastIndexOf('.') > 0 ? name.slice(name.lastIndexOf('.')) : '';
 }
@@ -148,8 +153,9 @@ export function ImageWorkspace() {
   const comparisonPending = Boolean(comparing && previewIsCurrent && !jobsLocked && !work &&
     comparisonKey && beforeKey !== comparisonKey);
   const selectedInfo = selected?.info;
-  const selectionWarning = selectedInfo?.hasAlpha && !outputFormats[selectedInfo.output.format].alpha
-    ? transparencyWarning(selectedInfo.output) : '';
+  const selectedOutput = selected && entryOutput(selected);
+  const selectionWarning = selectedInfo?.hasAlpha && selectedOutput && !outputFormats[selectedOutput.format].alpha
+    ? transparencyWarning(selectedOutput) : '';
   const warnings = [...new Set([selectionWarning, ...exportWarnings])].filter(warning => warning && !dismissedWarnings.has(warning));
   const activeId = selected?.id;
   const activeStack = selected?.stack;
@@ -207,16 +213,6 @@ export function ImageWorkspace() {
     if (activeId) client.retainPreview(activeId);
     else client.stop();
   }, [activeId, client]);
-
-  useEffect(() => {
-    const strip = fileStrip.current;
-    const button = strip?.querySelector('[aria-current="true"]');
-    if (!strip || !button) return;
-    const visible = strip.getBoundingClientRect();
-    const tile = button.getBoundingClientRect();
-    if (tile.left < visible.left) strip.scrollBy({ left: tile.left - visible.left - 5 });
-    if (tile.right > visible.right) strip.scrollBy({ left: tile.right - visible.right + 5 });
-  }, [activeId, selectionIndex]);
 
   const workId = work?.id;
   const workStack = work?.stack;
@@ -479,8 +475,10 @@ export function ImageWorkspace() {
     setDownload(undefined);
     setNotice('');
     setExportError('');
-    setExportWarnings(files.flatMap(({ info }) => info?.hasAlpha && !outputFormats[info.output.format].alpha
-      ? [transparencyWarning(info.output)] : []));
+    setExportWarnings(files.flatMap(entry => {
+      const output = entryOutput(entry);
+      return entry.info?.hasAlpha && output && !outputFormats[output.format].alpha ? [transparencyWarning(output)] : [];
+    }));
     setExportProgress(undefined);
     setEntries((current) => current.map((entry) => (
       entry.exportError && files.some(({ id }) => id === entry.id) ? { ...entry, exportError: undefined } : entry
@@ -493,22 +491,45 @@ export function ImageWorkspace() {
   }
 
   return (
-    <WorkspaceShell title="Images" description="Edit and export images on your device." icon={Layers}
+    <WorkspaceShell title="Images" description="Edit, convert, and enhance images" icon={Image}
       locked={jobsLocked} onFiles={addFiles}
       picker={<input ref={picker} aria-label="Image files" type="file" multiple accept={inputFormats} hidden
         onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
-        <Card className="workspace-card preview-panel" role="region" aria-labelledby="preview-title"
+        <WorkspaceCard title="Canvas" area="preview"
           onClick={selected ? undefined : event => {
             if (!(event.target as HTMLElement).closest('button')) picker.current?.click();
           }}>
-          <div className="panel-heading">
-            <h2 id="preview-title">Preview</h2>
+          {previewUrl && <PreviewToolbar>
+            <div className="zoom-controls" role="group" aria-label="Preview zoom">
+              <Button type="button" variant="outline" size="sm" aria-pressed={viewport.atFit} onClick={viewport.reset}>Fit</Button>
+              <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom out" title="Zoom out" onClick={() => viewport.zoom(0.8)}><Minus aria-hidden /></Button>
+              <output aria-label="Zoom percentage">{viewport.percent}%</output>
+              <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom in" title="Zoom in" onClick={() => viewport.zoom(1.25)}><Plus aria-hidden /></Button>
+              <Button type="button" variant="outline" size="sm" aria-pressed={viewport.atActualSize} onClick={viewport.actual}>100%</Button>
+            </div>
             <div className="preview-controls">
-              {previewUrl && <Toggle size="sm" variant="outline" pressed={Boolean(comparing && selected?.stack.cursor)}
+              <Toggle size="sm" variant="outline" pressed={Boolean(comparing && selected?.stack.cursor)}
                 disabled={!previewIsCurrent || !selected?.stack.cursor || jobsLocked}
                 onPressedChange={setComparing} aria-label="Compare">
                 <Columns2 aria-hidden /> Compare
-              </Toggle>}
+              </Toggle>
+              {selectedInfo && <ImageDetails info={selectedInfo} />}
+              <div className="history-buttons" role="group" aria-label="Edit history">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button variant="outline" size="icon-sm" aria-label="Undo" disabled={!previewIsCurrent || !selected?.stack.cursor || jobsLocked}
+                      onClick={() => selected && edit(selected, undo(selected.stack))}><Undo2 aria-hidden /></Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Undo (Ctrl/⌘ Z)</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button variant="outline" size="icon-sm" aria-label="Redo" disabled={!previewIsCurrent || !selected || selected.stack.cursor >= selected.stack.commands.length || jobsLocked}
+                      onClick={() => selected && edit(selected, redo(selected.stack))}><Redo2 aria-hidden /></Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Redo (Ctrl/⌘ Shift Z)</TooltipContent>
+                </Tooltip>
+              </div>
             {entries.length > 1 && (
               <div className="preview-navigation">
                 <Button variant="ghost" size="icon-sm" aria-label="Previous image" title="Previous image" disabled={selectionIndex <= 0 || jobsLocked} onClick={() => selectAdjacent(-1)}>
@@ -521,7 +542,7 @@ export function ImageWorkspace() {
               </div>
             )}
             </div>
-          </div>
+          </PreviewToolbar>}
           <div
             ref={setStage}
             className={`preview-stage ${previewUrl ? 'checkerboard is-loaded' : ''} ${comparisonUrl ? 'is-comparing' : ''} ${viewport.panning ? 'is-panning' : ''}`}
@@ -562,38 +583,15 @@ export function ImageWorkspace() {
           </div>
           {comparisonPending && <JobProgress label="Comparison progress"
             update={{ message: 'Preparing the original preview', step: 1, totalSteps: 1 }} />}
-          {previewUrl && <div className="preview-footer">
-            {selected && selectedInfo && <div className="preview-facts">
+          {previewUrl && selected && selectedInfo && <div className="preview-footer">
+            <div className="preview-facts">
               <p><span className="preview-dimensions">{formatDimensions(selectedInfo)}</span> · {formatBytes(selected.stack.original.size)}</p>
-              <ImageDetails info={selectedInfo} />
-            </div>}
-            {previewUrl && <div className="zoom-controls" role="group" aria-label="Preview zoom">
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out" onClick={() => viewport.zoom(0.8)}><Minus aria-hidden /></Button>
-              <output aria-label="Zoom percentage">{viewport.percent}%</output>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in" onClick={() => viewport.zoom(1.25)}><Plus aria-hidden /></Button>
-              <Button type="button" variant="outline" size="sm" aria-pressed={viewport.atFit} onClick={viewport.reset}>Fit</Button>
-              <Button type="button" variant="outline" size="sm" aria-pressed={viewport.atActualSize} onClick={viewport.actual}>100%</Button>
-            </div>}
-            <div className="history-buttons" role="group" aria-label="Edit history">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Undo" disabled={!previewIsCurrent || !selected?.stack.cursor || jobsLocked}
-                    onClick={() => selected && edit(selected, undo(selected.stack))}><Undo2 aria-hidden /></Button>
-                </TooltipTrigger>
-                <TooltipContent>Undo (Ctrl/⌘ Z)</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Redo" disabled={!previewIsCurrent || !selected || selected.stack.cursor >= selected.stack.commands.length || jobsLocked}
-                    onClick={() => selected && edit(selected, redo(selected.stack))}><Redo2 aria-hidden /></Button>
-                </TooltipTrigger>
-                <TooltipContent>Redo (Ctrl/⌘ Shift Z)</TooltipContent>
-              </Tooltip>
+              <ImageDetails info={selectedInfo} compact />
             </div>
           </div>}
-        </Card>
+        </WorkspaceCard>
 
-        <FilesStrip listRef={fileStrip} locked={jobsLocked} onAdd={() => picker.current?.click()} addLabel="Add more images" empty="Added images appear here."
+        <FilesStrip layout="grid" listRef={fileStrip} locked={jobsLocked} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file" empty="Added images appear here."
           onMove={moveFile} announcement={fileAnnouncement} tiles={entries.map(entry => {
                 const applying = toolBusy && entry.id === activeId;
                 const tileCopyStatus = copyEntry?.id === entry.id ? copyStatus : undefined;
@@ -604,10 +602,11 @@ export function ImageWorkspace() {
                   : entry.id === work?.id ? previewProgress?.id === entry.id ? previewProgress.stage : 'Checking'
                   : applying ? 'Applying edit'
                   : entry.exportError ? 'Export failed'
-                  : entry.status === 'ready' ? 'Ready' : entry.status === 'pending' ? 'Queued'
+                  : entry.info && entry.status === 'ready' ? `${entry.info.format === 'jpeg' ? 'JPG' : entry.info.format === 'heic' ? 'HEIC' : outputFormats[entry.info.format].label} · ${formatDimensions(entry.info)}`
+                  : entry.status === 'pending' ? 'Queued'
                   : entry.status === 'paused' ? 'Canceled' : 'Could not open';
                 return {
-                  id: entry.id, name: fileName(entry), thumbnail: entry.thumbnail,
+                  id: entry.id, name: fileName(entry), thumbnail: entry.thumbnail, menuOnly: true, accent: 'green' as const,
                   baseName: entry.baseName ?? originalBaseName(entry.stack.original.name), extension: fileExtension(entry),
                   selected: entry.id === selected?.id, processing, status,
                   error: entry.error || entry.exportError, ready: entry.status === 'ready', disabled: jobsLocked,
@@ -618,49 +617,35 @@ export function ImageWorkspace() {
               })} />
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
-          <Card className="workspace-card settings-panel" role="region" aria-labelledby="tools-title">
-            <div className="panel-heading"><h2 id="tools-title">Tools</h2></div>
-            <ToolPanel registry={imageTools} disabled={toolsDisabled} onBusyChange={setToolBusy}
-              session={selected && selectedInfo ? {
+            <WorkspaceTools registry={imageTools} disabled={toolsDisabled} onBusyChange={setToolBusy}
+              session={selected && selectedInfo && selectedOutput ? {
                 revision: selected.stack,
                 context: {
                   original: selected.stack.original, editKey, aiResults, releaseImageMemory: () => client.releaseFullPreview(),
-                  originalFormat: selectedInfo.format, output: selectedInfo.output, estimator,
-                  hasAlpha: selectedInfo.hasAlpha, size: selectedInfo, previewUrl, previewBlob: shownPreview?.result.blob,
+                  output: selectedOutput, estimator,
+                  size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
                   previewTarget, setDraftSize, renderDraft, preparePreview, upscale: selectedInfo.upscale, disabled: toolsDisabled,
                 },
                 initialOptions: {
                   ...Object.fromEntries(activeCommands(selected.stack)
                     .filter(command => imageTools.get(command.toolId).rememberOptions)
                     .map(command => [command.toolId, command.options])),
-                  convert: selectedInfo.conversion,
+                  resize: { width: selectedInfo.width, height: selectedInfo.height },
                 },
                 onApply: (command: EditCommand) => edit(selected, recordEdit(selected.stack, command)),
               } : undefined} />
-          </Card>
 
-          <Card className="workspace-card export-panel" role="region" aria-labelledby="export-title">
-            <div className="panel-heading"><h2 id="export-title">Export</h2></div>
+          <WorkspaceCard title="Export" area="export">
             <div className="export-content">
-              {selectedInfo && <>
-                <p className="output-summary">
-                  {outputFormats[selectedInfo.output.format].label}
-                  {outputFormats[selectedInfo.output.format].lossy && ` · Quality ${selectedInfo.output.quality}%`}
-                </p>
-                <p className="section-note">
-                  {selectedInfo.output.format === 'ico'
-                    ? formatIconDimensions(selectedInfo.output.iconSizes ?? iconSizes)
-                    : formatDimensions(selectedInfo)}
-                </p>
-                <OutputEstimate estimator={estimator} preview={shownPreview?.result.blob} output={selectedInfo.output}
-                  size={selectedInfo} paused={!previewIsCurrent || jobsLocked} />
-              </>}
-              {selected && selectedInfo?.hasAlpha && !outputFormats[selectedInfo.output.format].alpha && (
-                <ColorField tip={imageOptionTips.export.fill} value={selectedInfo.output.background} disabled={toolsDisabled}
-                  onChange={background => edit(selected, recordEdit(selected.stack, {
-                    toolId: 'convert', options: { ...selectedInfo.conversion, background },
-                  }))} />
-              )}
+              {selected && selectedInfo && <ImageExportSettings info={selectedInfo}
+                value={selected.output ?? selectedInfo.conversion} estimator={estimator}
+                preview={shownPreview?.result.blob} disabled={toolsDisabled} onChange={output => {
+                  updateEntry(selected.id, { output, exportError: undefined });
+                  setDownload(undefined);
+                  setNotice('');
+                  setExportError('');
+                  setExportWarnings([]);
+                }} />}
               {warnings.length > 0 && (
                 <Notice variant="warning" announce={false}
                   onDismiss={() => setDismissedWarnings(previous => new Set([...previous, ...warnings]))}>
@@ -668,21 +653,26 @@ export function ImageWorkspace() {
                 </Notice>
               )}
               {completed.length > 0 ? <>
-              <p className="section-note">Uses original pixels. Removes EXIF metadata.</p>
               <div className="export-buttons">
                 <Button disabled={selected?.status !== 'ready' || !previewIsCurrent || jobsLocked}
                   onClick={() => selected && startExport('image', [selected])}>
                   <ArrowDownToLine aria-hidden /> Export image
                 </Button>
-                <Button variant="outline" disabled={!canCopySelected && !copying} aria-disabled={copying || undefined}
+                <Button variant="outline" title="Copy as PNG" disabled={!canCopySelected && !copying} aria-disabled={copying || undefined}
                   aria-keyshortcuts="Control+C Meta+C" onClick={() => selected && void copyImage(selected)}>
                   <Copy aria-hidden /> Copy image
                 </Button>
-                <Button className="export-zip" variant="outline" disabled={completed.length < 2 || jobsLocked || Boolean(work) || entries.some(({ status }) => status === 'paused')}
+                {completed.length < 2 ? <ButtonHint explanation="Add another image to export a ZIP.">
+                  <Button className="export-zip" variant="outline" aria-disabled="true">
+                    <Archive size={17} aria-hidden /> Export ZIP
+                  </Button>
+                </ButtonHint> : <Button className="export-zip" variant="outline"
+                  disabled={jobsLocked || Boolean(work) || entries.some(({ status }) => status === 'paused')}
                   onClick={() => startExport('zip', completed)}>
                   <Archive size={17} aria-hidden /> Export ZIP
-                </Button>
+                </Button>}
               </div>
+              <p className="section-note">Uses original pixels. Removes EXIF metadata.</p>
               </> : !work && <p className="section-note">Add an image to export it.</p>}
               <p className="copy-status section-note" role="status">
                 {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : ''}
@@ -722,7 +712,7 @@ export function ImageWorkspace() {
                 </Button>
               )}
             </div>
-          </Card>
+          </WorkspaceCard>
         </aside>
     </WorkspaceShell>
   );

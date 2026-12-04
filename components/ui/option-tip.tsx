@@ -9,6 +9,18 @@ export type OptionTipText = readonly [label: string, explanation: string];
 export function OptionTip({ tip: [label, explanation], descriptionId }: {
   tip: OptionTipText; descriptionId?: string;
 }) {
+  return <ButtonHint explanation={explanation} descriptionId={descriptionId}>
+    <button type="button" className="option-tip-button" aria-label={`About ${label}`}>
+      <Info size={14} aria-hidden />
+    </button>
+  </ButtonHint>;
+}
+
+export function ButtonHint({ children, explanation, descriptionId }: {
+  children: ReactElement<ComponentProps<'button'>>;
+  explanation: string;
+  descriptionId?: string;
+}) {
   const generatedId = useId();
   const id = descriptionId ?? generatedId;
   const trigger = useRef<HTMLButtonElement>(null);
@@ -39,23 +51,24 @@ export function OptionTip({ tip: [label, explanation], descriptionId }: {
     {/* Keep the same description available before focus and after dismissal. */}
     {!open && <span id={id} hidden>{explanation}</span>}
     <Popover.Anchor asChild>
-      <button ref={trigger} type="button" className="option-tip-button" aria-label={`About ${label}`} aria-describedby={id}
-        onPointerEnter={event => {
+      {cloneElement(children, {
+        ref: trigger,
+        'aria-describedby': id,
+        onPointerEnter: event => {
           if (event.pointerType !== 'mouse') return;
           cancelLeave();
           setMode(current => current ?? 'hover');
-        }}
-        onPointerLeave={event => { if (event.pointerType === 'mouse') leaveSoon(); }}
-        onFocus={event => {
+        },
+        onPointerLeave: event => { if (event.pointerType === 'mouse') leaveSoon(); },
+        onFocus: event => {
           if (event.currentTarget.matches(':focus-visible')) setMode(current => current === 'pinned' ? current : 'focus');
-        }}
-        onBlur={() => setMode(current => current === 'focus' ? undefined : current)}
-        onClick={() => {
+        },
+        onBlur: () => setMode(current => current === 'focus' ? undefined : current),
+        onClick: () => {
           cancelLeave();
           setMode(current => current === 'pinned' ? undefined : 'pinned');
-        }}>
-        <Info size={14} aria-hidden />
-      </button>
+        },
+      })}
     </Popover.Anchor>
     <Popover.Portal>
       <Popover.Content id={id} className="option-tip-content" data-option-tip-open role="tooltip" tabIndex={undefined}

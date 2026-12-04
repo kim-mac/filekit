@@ -14,8 +14,11 @@ import {
   type Bounds, type Orientation, type Size,
 } from './geometry';
 
-type Corner = 'top-left' | 'bottom-right';
-type Handle = Corner | 'move';
+const handles = {
+  'top-left': [-1, -1], top: [0, -1], 'top-right': [1, -1], right: [1, 0],
+  'bottom-right': [1, 1], bottom: [0, 1], 'bottom-left': [-1, 1], left: [-1, 0],
+} as const;
+type Handle = keyof typeof handles | 'move';
 
 const transformControls = [
   { label: 'Rotate left', shortcut: 'Shift+R', orientation: 8, Icon: RotateCcw },
@@ -46,16 +49,17 @@ function adjustBounds(bounds: Bounds, handle: Handle, dx: number, dy: number, si
     return { left: left + x, right: right + x, top: top + y, bottom: bottom + y };
   }
 
-  const reversed = handle === 'top-left';
-  const direction = reversed ? -1 : 1;
-  const maxWidth = reversed ? right : 1 - left;
-  const maxHeight = reversed ? bottom : 1 - top;
-  let width = right - left + direction * dx;
-  let height = bottom - top + direction * dy;
+  const [horizontal, vertical] = handles[handle];
+  const middleX = (left + right) / 2;
+  const middleY = (top + bottom) / 2;
+  const maxWidth = horizontal < 0 ? right : horizontal > 0 ? 1 - left : 2 * Math.min(middleX, 1 - middleX);
+  const maxHeight = vertical < 0 ? bottom : vertical > 0 ? 1 - top : 2 * Math.min(middleY, 1 - middleY);
+  let width = right - left + horizontal * dx;
+  let height = bottom - top + vertical * dy;
 
   if (aspect) {
     const ratio = aspect * size.height / size.width;
-    const desiredWidth = Math.abs(dx) >= Math.abs(dy * ratio) ? width : height * ratio;
+    const desiredWidth = horizontal && (!vertical || Math.abs(dx) >= Math.abs(dy * ratio)) ? width : height * ratio;
     width = clamp(desiredWidth, Math.max(1 / size.width, ratio / size.height), Math.min(maxWidth, maxHeight * ratio));
     height = width / ratio;
   } else {
@@ -63,9 +67,9 @@ function adjustBounds(bounds: Bounds, handle: Handle, dx: number, dy: number, si
     height = clamp(height, 1 / size.height, maxHeight);
   }
 
-  return reversed
-    ? { left: Math.max(0, right - width), top: Math.max(0, bottom - height), right, bottom }
-    : { left, top, right: Math.min(1, left + width), bottom: Math.min(1, top + height) };
+  const nextLeft = horizontal < 0 ? right - width : horizontal > 0 ? left : middleX - width / 2;
+  const nextTop = vertical < 0 ? bottom - height : vertical > 0 ? top : middleY - height / 2;
+  return { left: Math.max(0, nextLeft), top: Math.max(0, nextTop), right: Math.min(1, nextLeft + width), bottom: Math.min(1, nextTop + height) };
 }
 
 function CropEditor({ value, context, onChange }: PanelProps) {
@@ -162,7 +166,7 @@ function CropEditor({ value, context, onChange }: PanelProps) {
           onLostPointerCapture={finishDrag}
           onKeyDown={(event) => nudge(event, 'move')}
         >
-          {(['top-left', 'bottom-right'] as const).map((corner) => (
+          {(Object.keys(handles) as (keyof typeof handles)[]).map((corner) => (
             <button
               key={corner} className={`crop-handle ${corner}`} type="button"
               aria-label={`Resize crop from ${corner.replace('-', ' ')}`} disabled={context.disabled}
@@ -234,7 +238,7 @@ export default function CropOptionsPanel({ value, context, onChange }: PanelProp
           </Button>
         ))}
       </div>
-      <output className="crop-size" aria-label="Crop size">{dimension.width} × {dimension.height} px</output>
+      <p className="setting-row">Image size <output className="crop-size" aria-label="Crop size">{dimension.width} × {dimension.height} px</output></p>
       <OutputEstimate estimator={context.estimator} preview={context.previewBlob} output={context.output}
         size={dimension} crop={{ bounds, orientation }} paused={context.disabled} />
       <p className="section-note" id="crop-instructions">Drag the box or its corners. Use arrow keys to move the focused box or corner.</p>

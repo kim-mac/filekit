@@ -19,21 +19,22 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   await pick(page, 'transparent.png');
   await waitForImage(page, 'transparent.png');
   const tabs = page.getByRole('tablist', { name: 'Available tools' });
-  await expect(tabs).toHaveAttribute('aria-orientation', isMobile ? 'horizontal' : 'vertical');
+  const stacked = isMobile || page.viewportSize()!.width < 1366;
+  await expect(tabs).toHaveAttribute('aria-orientation', stacked ? 'horizontal' : 'vertical');
   const positions = await tabs.getByRole('tab').evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().top)));
-  if (isMobile) {
-    expect(new Set(positions).size).toBe(1);
-    expect(await tabs.evaluate(list => list.scrollWidth > list.clientWidth)).toBe(true);
+  if (stacked) {
+    expect(new Set(positions).size).toBeGreaterThan(1);
+    expect(await tabs.evaluate(list => list.scrollWidth <= list.clientWidth)).toBe(true);
   } else {
     expect(new Set(positions).size).toBe(positions.length);
-    await toolTab(page, 'Convert').press('ArrowDown');
+    await toolTab(page, 'Resize').press('ArrowDown');
     await expect(toolTab(page, 'Crop')).toBeFocused();
-    await toolTab(page, 'Convert').focus();
+    await toolTab(page, 'Resize').focus();
     await page.locator('h1').click();
   }
   await page.getByRole('img', { name: 'Preview of transparent.png' }).evaluate((image: HTMLImageElement) => image.decode());
-  const add = await page.getByRole('button', { name: 'Add more images' }).boundingBox();
-  const preview = (await page.getByRole('region', { name: 'Preview' }).boundingBox())!;
+  const add = await page.getByRole('button', { name: 'Add file' }).boundingBox();
+  const preview = (await page.getByRole('region', { name: 'Canvas' }).boundingBox())!;
   const tools = (await page.getByRole('region', { name: 'Tools' }).boundingBox())!;
   const files = (await page.getByRole('region', { name: 'Files' }).boundingBox())!;
   const output = (await page.getByRole('region', { name: 'Export' }).boundingBox())!;
@@ -73,7 +74,7 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   await waitForFonts(page);
   await waitForEstimates(page);
   if (usesSnapshots) {
-    await expect(isMobile ? page.getByRole('region', { name: 'Preview' }) : page).toHaveScreenshot('crop.png', {
+    await expect(isMobile ? page.getByRole('region', { name: 'Canvas' }) : page).toHaveScreenshot('crop.png', {
       fullPage: !isMobile, animations: 'disabled', maxDiffPixelRatio: 0.04,
     });
     if (isMobile) {

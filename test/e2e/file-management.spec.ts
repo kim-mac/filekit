@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import sharp from 'sharp';
-import { applyConversion, downloadResult, fileRow, openImageWorkspace, pick, toolTab, waitForImage } from './helpers';
+import { setImageOutput, downloadResult, fileRow, imageFileAction, openImageWorkspace, pick, toolTab, waitForImage } from './helpers';
 
 const names = ['oriented.png', 'transparent.png', 'reference.webp'];
 const fileNames = (page: Page) => page.locator('.file-tile .file-name');
@@ -44,6 +44,35 @@ test('drags thumbnails with a mouse or native touch', async ({ page, isMobile, b
   await waitForImage(page, names[1]);
 });
 
+test('drags an image into the next wrapped row', async ({ page, isMobile, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Pointer coverage uses Chromium mouse and native CDP touch input');
+  await page.setViewportSize({ width: 420, height: 900 });
+  await setupFiles(page);
+  const files = page.getByRole('region', { name: 'Files', exact: true });
+  await files.scrollIntoViewIfNeeded();
+  const start = (await fileRow(page, names[0]).locator('.file-thumbnail').boundingBox())!;
+  const end = (await fileRow(page, names[2]).locator('.file-thumbnail').boundingBox())!;
+  expect(end.y).toBeGreaterThan(start.y + start.height);
+  const from = { x: Math.round(start.x + start.width / 2), y: Math.round(start.y + start.height * .7) };
+  const to = { x: Math.round(end.x + end.width / 2), y: Math.round(end.y + end.height * .7) };
+  if (isMobile) {
+    const input = await page.context().newCDPSession(page);
+    try {
+      await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+      await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await input.detach();
+    }
+  } else {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+  }
+  await expect(fileNames(page)).toHaveText([names[1], names[2], names[0]]);
+});
+
 test('reorders by keyboard and file menu and keeps renamed ZIP entries in order', async ({ page, isMobile }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium' && testInfo.project.name !== 'android-chromium',
     'Covers desktop keyboard and touch menu controls');
@@ -68,7 +97,7 @@ test('reorders by keyboard and file menu and keeps renamed ZIP entries in order'
   async function openRename(name: string) {
     const row = fileRow(page, name);
     if (!isMobile) await row.hover();
-    await row.getByRole('button', { name: `Rename ${name}` }).click();
+    await imageFileAction(page, name, 'Rename');
     const input = page.getByRole('textbox', { name: 'File name' });
     await expect(input).toBeFocused();
     return input;
@@ -96,7 +125,7 @@ test('reorders by keyboard and file menu and keeps renamed ZIP entries in order'
 
   await page.locator('.file-tile').filter({ has: page.locator('[aria-current="true"]') }).locator('.select-file').focus();
   await toolTab(page, 'Crop').click();
-  await toolTab(page, 'Convert').click();
+  await toolTab(page, 'Resize').click();
   const zip = await downloadResult(page, 'Export ZIP');
   const entries = unzipSync(zip.bytes);
   const expectedNames = [renamed, `${sanitized} (2).png`];
@@ -106,7 +135,7 @@ test('reorders by keyboard and file menu and keeps renamed ZIP entries in order'
   expect(await sharp(entries[renamed]).metadata()).toMatchObject({ width: 96, height: 64 });
   expect(await sharp(entries[`${sanitized} (2).png`]).metadata()).toMatchObject({ width: 64, height: 96 });
 
-  await applyConversion(page, 'JPG');
+  await setImageOutput(page, 'JPG');
   await expect(fileNames(page).filter({ hasText: `${sanitized}.jpg` })).toHaveCount(1);
   expect((await downloadResult(page, 'Export image')).name).toBe(`${sanitized}.jpg`);
 });

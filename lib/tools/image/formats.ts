@@ -1,7 +1,7 @@
 import { originalBaseName, sanitizeBaseName } from '../../core/file-name';
 import type { BackgroundOptions } from './background-options';
 import type { BlurEdit } from './blur-options';
-import type { ImageGeometry } from './geometry';
+import type { ImageGeometry, Size } from './geometry';
 import type { UpscaleOptions } from './upscale-options';
 
 export const outputFormats = {
@@ -38,6 +38,7 @@ export interface ImageState {
   readonly backgroundAfterBlur?: number;
   readonly blurEdits?: readonly BlurEdit[];
   readonly upscaleEdit?: UpscaleOptions;
+  readonly resizeEdit?: Size;
   readonly output: ConvertOptions;
 }
 

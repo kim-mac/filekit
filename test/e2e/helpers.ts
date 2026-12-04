@@ -12,6 +12,31 @@ export const status = (page: Page) => page.locator('.job-status');
 export const savedLink = (page: Page) => page.getByRole('link', { name: 'Save to device' });
 export const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+function luminance(color: string) {
+  const value = color.trim();
+  const hex = value.slice(1);
+  const channels = value.startsWith('#')
+    ? (hex.length === 3 ? [...hex].map(channel => channel.repeat(2)) : hex.match(/../g)!).map(channel => Number.parseInt(channel, 16))
+    : value.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  const [red, green, blue] = channels.map(value => {
+    const srgb = value / 255;
+    return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4;
+  });
+  return red * .2126 + green * .7152 + blue * .0722;
+}
+
+export function expectContrast(colors: Record<string, [string, string, number]>) {
+  for (const [name, [foreground, background, minimum]] of Object.entries(colors)) {
+    const [low, high] = [luminance(foreground), luminance(background)].sort((a, b) => a - b);
+    expect((high + .05) / (low + .05), name).toBeGreaterThanOrEqual(minimum);
+  }
+}
+
+export async function imageFileAction(page: Page, name: string, action: string) {
+  await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
 export async function openImageWorkspace(page: Page) {
   await page.goto('/images/');
   await expect(page.getByRole('heading', { name: 'Images', level: 1 })).toBeVisible();
@@ -63,11 +88,10 @@ export async function setSlider(slider: Locator, value: number) {
   await expect(slider).toHaveAttribute('aria-valuenow', String(value));
 }
 
-export async function applyConversion(page: Page, format: string, quality?: number, fill?: string) {
+export async function setImageOutput(page: Page, format: string, quality?: number, fill?: string) {
   await selectFormat(page, format);
   if (quality !== undefined) await setSlider(page.getByRole('slider', { name: 'Quality' }), quality);
-  if (fill) await page.getByRole('region', { name: 'Tools' }).getByLabel('Fill transparent areas with', { exact: true }).fill(fill);
-  await page.getByRole('button', { name: 'Apply convert' }).click();
+  if (fill) await page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true }).fill(fill);
   await expect(page.getByRole('button', { name: 'Export image' })).toBeEnabled();
 }
 

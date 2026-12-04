@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { parseTime } from '../../lib/audio/settings';
-import { fileRow, fixtureBytes, fixturePath, savedLink, toolTab, waitForFonts } from './helpers';
+import { expectContrast, fileRow, fixtureBytes, fixturePath, savedLink, toolTab, waitForFonts } from './helpers';
 
 async function pickAudio(page: Page, ...names: string[]) {
   await page.getByLabel('Audio and video files').setInputFiles(names.map(name => fixturePath(`audio/${name}`)));
@@ -17,19 +17,6 @@ async function waitForPlayback(page: Page, timeout = 30_000) {
 async function fileAction(page: Page, file: string, action: string) {
   await fileRow(page, file).getByRole('button', { name: `Actions for ${file}` }).click();
   await page.getByRole('menuitem', { name: action, exact: true }).click();
-}
-
-function luminance(color: string) {
-  const value = color.trim();
-  const hex = value.slice(1);
-  const channels = value.startsWith('#')
-    ? (hex.length === 3 ? [...hex].map(channel => channel.repeat(2)) : hex.match(/../g)!).map(channel => Number.parseInt(channel, 16))
-    : value.match(/[\d.]+/g)!.slice(0, 3).map(Number);
-  const [red, green, blue] = channels.map(value => {
-    const srgb = value / 255;
-    return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4;
-  });
-  return red * .2126 + green * .7152 + blue * .0722;
 }
 
 async function checkAccentContrast(page: Page) {
@@ -71,10 +58,7 @@ async function checkAccentContrast(page: Page) {
       'Checked checkbox boundary': [check.backgroundColor, surface, 3],
     } satisfies Record<string, [string, string, number]>;
   });
-  for (const [name, [foreground, background, minimum]] of Object.entries(colors)) {
-    const [low, high] = [luminance(foreground), luminance(background)].sort((a, b) => a - b);
-    expect((high + .05) / (low + .05), name).toBeGreaterThanOrEqual(minimum);
-  }
+  expectContrast(colors);
 }
 
 async function exportFile(page: Page, action: 'Export audio' | 'Export ZIP', timeout = 30_000) {

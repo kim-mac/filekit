@@ -1,11 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown, Layers, ShieldCheck } from 'lucide-react';
+import { AudioLines, ChevronDown, FileText, Image, Layers, ShieldCheck, Video } from 'lucide-react';
 import { DropdownMenu, Popover } from 'radix-ui';
 import { categories } from '../lib/core/categories';
 import type { Category } from '../lib/core/contracts';
 import { Button } from './ui/button';
+
+const categoryIcons = { image: Image, pdf: FileText, audio: AudioLines, video: Video } satisfies Record<Category, typeof Image>;
+
+function CategoryIcon({ id }: { id: Category }) {
+  const Icon = categoryIcons[id];
+  return <Icon size={17} aria-hidden />;
+}
 
 function CategorySwitcher({ current, accent }: { current: Category; accent?: 'green' }) {
   const currentName = categories.find(({ id }) => id === current)?.name;
@@ -14,26 +21,26 @@ function CategorySwitcher({ current, accent }: { current: Category; accent?: 'gr
     <nav aria-label="Tool categories">
       <div className="category-segments">
         {categories.map(({ id, name, href }) => href ? (
-          <Link key={id} href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}>{name}</Link>
+          <Link key={id} href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}><CategoryIcon id={id} />{name}</Link>
         ) : (
-          <button key={id} type="button" disabled>{name}<span className="category-soon">Soon</span></button>
+          <button key={id} type="button" disabled><CategoryIcon id={id} />{name}<span className="category-soon">Soon</span></button>
         ))}
       </div>
       <div className="category-dropdown">
         <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <Button variant="outline" aria-label={`Switch category, current: ${currentName}`}>
-              {currentName} <ChevronDown aria-hidden />
+              <CategoryIcon id={current} />{currentName} <ChevronDown aria-hidden />
             </Button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content className="category-menu" data-accent={accent} align="start" sideOffset={8}>
               {categories.map(({ id, name, href }) => href ? (
                 <DropdownMenu.Item key={id} asChild>
-                  <Link href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}>{name}</Link>
+                  <Link href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}><CategoryIcon id={id} />{name}</Link>
                 </DropdownMenu.Item>
               ) : (
-                <DropdownMenu.Item key={id} disabled>{name}<span className="category-soon">Soon</span></DropdownMenu.Item>
+                <DropdownMenu.Item key={id} disabled><CategoryIcon id={id} />{name}<span className="category-soon">Soon</span></DropdownMenu.Item>
               ))}
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
@@ -43,7 +50,7 @@ function CategorySwitcher({ current, accent }: { current: Category; accent?: 'gr
   );
 }
 
-export function SiteHeader({ current, accent }: { current?: Category; accent?: 'green' }) {
+export function SiteHeader({ current, accent = current ? 'green' : undefined }: { current?: Category; accent?: 'green' }) {
   return (
     <header className="site-header page-container" data-accent={accent}>
       <div className="site-brand">

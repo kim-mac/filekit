@@ -112,9 +112,8 @@ test('Lite removal cancels, retries, caches weights, and replays background, cro
     'Step 1 of 3: Preparing image', 'Step 2 of 3: Finding the subject', 'Step 3 of 3: Refining edges',
   ]));
   await expect(button('Undo')).toBeEnabled();
-  await toolTab(page, 'Convert').click();
+  await toolTab(page, 'Resize').click();
   await selectFormat(page, 'PNG');
-  await button('Apply convert').click();
   expect(await calls()).toBe(2);
   const transparent = await downloadResult(page, 'Export image');
   expect(await calls()).toBe(2);
@@ -196,9 +195,8 @@ test('iPhone WebKit uses the quantized Lite worker and shows its output cap', as
   await expect(select).toHaveValue('full');
   await expect(page.getByText('The longest side of the exported image is limited to 1,280 px on this device.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#ffffff');
-  await toolTab(page, 'Convert').tap();
+  await toolTab(page, 'Resize').tap();
   await selectFormat(page, 'PNG');
-  await page.getByRole('button', { name: 'Apply convert' }).tap();
   const result = await downloadResult(page, 'Export image');
   expect(await sharp(result.bytes).metadata()).toMatchObject({ format: 'png', hasAlpha: true });
   expect(requests).toContain('/bg-runtime/ios/int8-full-512.ort.json');

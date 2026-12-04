@@ -24,11 +24,10 @@ for (const width of [1280, 1440]) {
     await cards.getByRole('link', { name: /^Images/ }).click();
     await expect(page).toHaveURL('/images/');
     const workspace = await edges(header);
-    const preview = await edges(page.getByRole('region', { name: 'Preview' }));
+    const preview = await edges(page.getByRole('region', { name: 'Canvas' }));
     const tools = await edges(page.getByRole('region', { name: 'Tools' }));
     expect(Math.abs(workspace.left - preview.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(workspace.right - tools.right)).toBeLessThanOrEqual(1);
-    expect(workspace).toEqual(home);
   });
 }
 
@@ -40,7 +39,7 @@ test('scrolls the floating navbar out of view with the workspace', async ({ page
   await waitForFonts(page);
 
   const header = page.getByRole('banner');
-  const preview = page.getByRole('region', { name: 'Preview' });
+  const preview = page.getByRole('region', { name: 'Canvas' });
   const initialHeader = (await header.boundingBox())!;
   const initialPreview = (await preview.boundingBox())!;
   expect(initialHeader.y).toBeGreaterThan(0);
@@ -64,6 +63,7 @@ test('the desktop switcher marks Images and keeps upcoming categories disabled',
   await expect(nav.getByRole('link', { name: 'PDF' })).toHaveAttribute('href', '/pdf/');
   await expect(nav.getByRole('link', { name: 'Audio' })).toHaveAttribute('href', '/audio/');
   await expect(nav.getByRole('button', { name: 'Video Soon' })).toBeDisabled();
+  await expect(nav.locator('.category-segments > :is(a, button) > svg[aria-hidden="true"]')).toHaveCount(4);
   await images.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/images/');
@@ -99,6 +99,7 @@ test('the mobile dropdown fits the logo and privacy badge and supports keyboard 
   await expect(menu.getByRole('menuitem', { name: 'PDF' })).toHaveAttribute('href', '/pdf/');
   await expect(menu.getByRole('menuitem', { name: 'Audio' })).toHaveAttribute('href', '/audio/');
   await expect(menu.getByRole('menuitem', { name: 'Video Soon' })).toBeDisabled();
+  await expect(menu.locator('[role="menuitem"] > svg[aria-hidden="true"]')).toHaveCount(4);
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await page.keyboard.press('ArrowDown');

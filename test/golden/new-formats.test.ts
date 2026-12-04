@@ -35,9 +35,8 @@ it('keeps GIF and exports exactly the first frame of animated input', async () =
 
 it('writes an opaque 24-bit BMP using the selected transparency fill', async () => {
   const original = await fixture('transparent.png');
-  const change = conversion('bmp');
   const result = await exportImage({
-    id: 'bmp', original, commands: [{ ...change, options: { ...change.options, background: '#104e32' } }],
+    id: 'bmp', original, commands: [], output: { ...defaultConvertOptions, format: 'bmp', background: '#104e32' },
   }, silent);
   const bytes = Buffer.from(await result.blob.arrayBuffer());
   expect(result.name).toBe('transparent.bmp');
@@ -67,9 +66,8 @@ it('writes a TIFF with dimensions and alpha preserved', async () => {
 it('writes the requested sizes into one ICO with centered, decodable PNG entries', async () => {
   const original = await fixture('reference.webp');
   for (const sizes of [iconSizes, [32, 128] as const, [48] as const]) {
-    const change = conversion('ico');
     const { name, blob } = await exportImage({
-      id: 'ico', original, commands: [{ ...change, options: { ...change.options, iconSizes: sizes } }],
+      id: 'ico', original, commands: [], output: { ...defaultConvertOptions, format: 'ico', iconSizes: sizes },
     }, silent);
     const bytes = Buffer.from(await blob.arrayBuffer());
     expect(name).toBe('reference.ico');

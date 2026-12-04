@@ -5,14 +5,14 @@ import { sameBackground, type BackgroundOptions } from '../../tools/image/backgr
 import { compositeBackground } from './background';
 import { imageTools } from '../../tools/image';
 import { defaultConvertOptions, keepOriginalOptions, outputFormats, outputName, resolveOutput, type ImageState } from '../../tools/image/formats';
-import { fullGeometry, geometrySize, sameGeometry, scaleGeometry, type ImageGeometry, type Size } from '../../tools/image/geometry';
+import { fitWithinEdge, fullGeometry, geometrySize, sameGeometry, scaleGeometry, type ImageGeometry, type Size } from '../../tools/image/geometry';
 import { parseUpscale, type UpscaleQuality } from '../../tools/image/upscale-options';
 import { upscaleCacheBudget } from '../upscale/cache-budget';
 import models from '../upscale/models.json';
 import { mapSource, projectMatte, sourceMapping, type SourceMapping } from '../upscale/matte';
 import { applyRegionBlur } from './blur';
 import { decodeImage, encodeImage } from './codecs';
-import { hasTransparency, previewMaxEdge, renderGeometry, resizePreview } from './pixels';
+import { hasTransparency, previewMaxEdge, renderGeometry, resizePreview, resizeRaster } from './pixels';
 import type {
   ComparisonRequest, FileFailure, ImageExport, ImageExportRequest, ImageProgress, ImageRequest, ImageStage,
   PreviewRequest, PreviewResult, ProgressCallback, ZipResult,
@@ -34,29 +34,30 @@ interface PreviewSource {
   rendered?: { geometry: ImageGeometry; edit?: BackgroundOptions; blurKey: string; blob: Blob; hasAlpha: boolean };
 }
 
-interface UpscaledRaster {
+interface RasterCheckpoint {
   readonly size: Size;
   readonly frame: ImageData;
   readonly mapping: SourceMapping;
-  readonly quality: UpscaleQuality;
+  readonly quality?: UpscaleQuality;
   readonly format: DecodedImage['format'];
   readonly details?: DecodedImage['details'];
 }
 
 let activeFile: string | undefined;
 let activePreview: PreviewSource | undefined;
-let activeUpscaled: {
+let activeCheckpoint: {
   key: string;
   maxEdge: number;
-  raster: UpscaledRaster;
-  full?: UpscaledRaster;
+  raster: RasterCheckpoint;
 } | undefined;
+let activeAI: { key: string; raster: RasterCheckpoint } | undefined;
 
 export function retainPreview(id: string) {
   if (activeFile === id) return;
   activeFile = id;
   activePreview = undefined;
-  activeUpscaled = undefined;
+  activeCheckpoint = undefined;
+  activeAI = undefined;
 }
 
 async function decodeOriginal(original: File, report: ReportStage, normalize = true, details = false) {
@@ -148,12 +149,12 @@ export async function renderComparison(request: ComparisonRequest) {
 }
 
 export async function renderDraft({ id, commands }: Pick<ImageRequest, 'id' | 'commands'>) {
-  const upscale = upscaleProgram(commands);
-  if (upscale) {
-    const cached = activeUpscaled;
-    if (activeFile !== id || cached?.key !== upscale.key) return;
-    const { frame } = await finishUpscale(cached.raster, upscale, true);
-    if (activeUpscaled !== cached) return;
+  const program = rasterProgram(commands);
+  if (program) {
+    const cached = activeCheckpoint;
+    if (activeFile !== id || cached?.key !== program.key) return;
+    const { frame } = await finishCheckpoint(cached.raster, program, true);
+    if (activeCheckpoint !== cached) return;
     return frame === cached.raster.frame ? new ImageData(frame.data.slice(), frame.width, frame.height) : frame;
   }
   const source = activePreview;
@@ -167,15 +168,15 @@ export async function renderDraft({ id, commands }: Pick<ImageRequest, 'id' | 'c
 
 export async function renderPreview(request: PreviewRequest, progress: ProgressCallback): Promise<PreviewResult> {
   const report: ReportStage = (stage, detail, tiles, download) => progress({ id: request.id, stage, detail, tiles, download, index: 1, total: 1 });
-  const upscale = upscaleProgram(request.commands);
-  if (upscale) return renderUpscaledPreview(request, upscale, report);
+  const program = rasterProgram(request.commands);
+  if (program) return renderCheckpointPreview(request, program, report);
   const source = await previewSource(request, report);
   report('Rendering preview');
   const state = await previewState(source, request.commands);
   const { geometry, output: conversion, backgroundEdit, blurEdits } = state;
   const { format } = source;
   const maxEdge = backgroundEdit?.mask?.outputMaxEdge;
-  const outputGeometry = maxEdge ? scaleGeometry(geometry, source, cappedSize(source, maxEdge)) : geometry;
+  const outputGeometry = maxEdge ? scaleGeometry(geometry, source, fitWithinEdge(source, maxEdge)) : geometry;
   const blurKey = blurEdits ? JSON.stringify([state.backgroundAfterBlur, blurEdits]) : '';
   let rendered = source.rendered;
   let thumbnail: Blob | undefined;
@@ -190,13 +191,9 @@ export async function renderPreview(request: PreviewRequest, progress: ProgressC
   return {
     blob: rendered.blob, thumbnail,
     mapping: mapSource(sourceMapping, source, geometry),
-    info: { ...geometrySize(outputGeometry), hasAlpha: rendered.hasAlpha, details: source.details, format, conversion, output: resolveOutput(format, conversion) },
+    info: { ...geometrySize(outputGeometry), exportMaxEdge: maxEdge, hasAlpha: rendered.hasAlpha,
+      details: source.details, format, conversion, output: resolveOutput(format, conversion) },
   };
-}
-
-function cappedSize(frame: { width: number; height: number }, edge: number) {
-  const scale = Math.min(1, edge / Math.max(frame.width, frame.height));
-  return { width: Math.max(1, Math.floor(frame.width * scale)), height: Math.max(1, Math.floor(frame.height * scale)) };
 }
 
 async function applyRasterEdits(frame: ImageData, original: Size, state: ImageState) {
@@ -211,27 +208,32 @@ async function applyRasterEdits(frame: ImageData, original: Size, state: ImageSt
   return frame;
 }
 
-// An upscale consumes the edited raster at that point in history. Geometry
-// and region edits after it are expressed in the new pixel coordinate space.
-function upscaleProgram(commands: readonly EditCommand[]) {
-  const lastUpscale = commands.findLastIndex(({ toolId }) => toolId === 'upscale');
-  if (lastUpscale < 0) return;
+// Resize and Upscale consume the edited raster at their position in history.
+// Later geometry and regions are expressed in the new pixel coordinate space.
+const isRasterStage = ({ toolId }: EditCommand) => toolId === 'upscale' || toolId === 'resize';
+
+function rasterProgram(commands: readonly EditCommand[]) {
+  const lastStage = commands.findLastIndex(isRasterStage);
+  if (lastStage < 0) return;
   const background = commands.findLast(({ toolId }) => toolId === 'remove-background');
   const conversion = commands.findLast(({ toolId }) => toolId === 'convert');
   const removeSuperseded = (command: EditCommand) =>
     command.toolId !== 'convert' && (command.toolId !== 'remove-background' || command === background);
-  const prefix = commands.slice(0, lastUpscale + 1).filter(removeSuperseded);
-  const suffix = commands.slice(lastUpscale + 1).filter(removeSuperseded);
-  const firstUpscale = commands.findIndex(({ toolId }) => toolId === 'upscale');
-  const initialBackground = commands.slice(0, firstUpscale).findLast(({ toolId }) => toolId === 'remove-background');
+  const prefix = commands.slice(0, lastStage + 1).filter(removeSuperseded);
+  const suffix = commands.slice(lastStage + 1).filter(removeSuperseded);
+  const initialBackground = commands.slice(0, commands.findIndex(isRasterStage))
+    .findLast(({ toolId }) => toolId === 'remove-background');
   const maxEdge = (initialBackground?.options as BackgroundOptions | undefined)?.mask?.outputMaxEdge;
   const upscales = prefix.filter(({ toolId }) => toolId === 'upscale').map(({ options }) => parseUpscale(options));
+  const lastUpscale = prefix.findLastIndex(({ toolId }) => toolId === 'upscale');
+  const exportMaxEdge = upscales.length ? undefined : (background?.options as BackgroundOptions | undefined)?.mask?.outputMaxEdge;
   const modelIds = upscales.map(({ mode }) => models[mode === 'photo' ? 'general' : 'anime'].sha256);
-  const key = JSON.stringify([maxEdge, prefix, modelIds]);
-  return { prefix, suffix, conversion, maxEdge, key, mobile: upscales.at(-1)!.mobile };
+  const key = JSON.stringify([maxEdge, exportMaxEdge, prefix, modelIds]);
+  const aiKey = lastUpscale < 0 ? undefined : JSON.stringify([maxEdge, prefix.slice(0, lastUpscale + 1), modelIds]);
+  return { prefix, suffix, conversion, maxEdge, exportMaxEdge, key, aiKey, lastUpscale, mobile: upscales.at(-1)?.mobile ?? false };
 }
 
-type UpscaleProgram = NonNullable<ReturnType<typeof upscaleProgram>>;
+type RasterProgram = NonNullable<ReturnType<typeof rasterProgram>>;
 
 async function rasterStage(
   frame: ImageData, size: Size, state: ImageState, mapping: SourceMapping,
@@ -247,46 +249,71 @@ async function rasterStage(
   return renderGeometry(frame, scaleGeometry(state.geometry, size, frame), mode);
 }
 
-async function upscalePrefix(
-  request: ImageRequest, program: UpscaleProgram, report: ReportStage, preview = false,
-): Promise<UpscaledRaster> {
-  releaseFullPreview();
+async function renderCheckpoint(
+  request: ImageRequest, program: RasterProgram, report: ReportStage, previewEdge?: number, retainAI = false,
+): Promise<RasterCheckpoint> {
+  const bounded = previewEdge !== undefined && !program.aiKey;
+  const reused = activeFile === request.id && activeAI?.key === program.aiKey ? activeAI?.raster : undefined;
+  if (retainAI && program.aiKey && !reused) activeAI = undefined;
   const originalDetails = activePreview?.id === request.id ? activePreview.details : undefined;
-  const original = await decodeOriginal(request.original, report, true, preview && !originalDetails);
+  if (!bounded) releaseFullPreview();
+  const original = reused ?? (bounded
+    ? await previewSource({ ...request, maxEdge: previewEdge }, report)
+    : await decodeOriginal(request.original, report, true, previewEdge !== undefined && !originalDetails));
+  if (bounded) releaseFullPreview();
   const { format, details = originalDetails } = original;
-  let { frame } = original;
-  let mapping = sourceMapping;
-  let quality: UpscaleQuality | undefined;
-  let state: ImageState = { geometry: fullGeometry(frame), output: keepOriginalOptions };
-  const { runUpscale } = await import('../upscale/inference');
-  for (const command of program.prefix) {
+  let frame = 'base' in original ? original.base : original.frame;
+  let size = reused?.size ?? ('base' in original ? original : frame);
+  let mapping = reused?.mapping ?? sourceMapping;
+  let quality = reused?.quality;
+  let state: ImageState = { geometry: fullGeometry(size), output: keepOriginalOptions };
+  let first = !reused;
+  for (let index = reused ? program.lastUpscale + 1 : 0; index < program.prefix.length; index++) {
+    const command = program.prefix[index];
     state = await imageTools.get(command.toolId).apply(state, command.options);
-    if (!state.upscaleEdit) continue;
-    // Preserve the existing iOS matte cap on the original raster when
-    // background removal precedes the first upscale.
-    const size = { width: frame.width, height: frame.height };
-    if (!quality && program.maxEdge) frame = resizePreview(frame, program.maxEdge);
-    const nextMapping = mapSource(mapping, frame, scaleGeometry(state.geometry, size, frame));
-    frame = await rasterStage(frame, size, state, mapping, 'orient');
-    const result = await runUpscale(frame, state.upscaleEdit, (detail, tiles, download) => report('Upscaling', detail, tiles, download));
-    frame = result.frame;
-    quality = result.quality;
+    if (!state.upscaleEdit && !state.resizeEdit) continue;
+    if (first && program.maxEdge) frame = resizePreview(frame, program.maxEdge);
+    first = false;
+    const nextMapping = mapSource(mapping, size, state.geometry);
+    frame = await rasterStage(frame, size, state, mapping, bounded || frame === reused?.frame ? 'preserve' : 'orient');
+    if (state.resizeEdit) {
+      report('Applying edits');
+      size = state.resizeEdit;
+      const edge = Math.min(bounded ? previewEdge : Infinity, program.exportMaxEdge ?? Infinity);
+      frame = resizeRaster(frame, fitWithinEdge(size, edge));
+    } else if (state.upscaleEdit) {
+      const { runUpscale } = await import('../upscale/inference');
+      const result = await runUpscale(frame, state.upscaleEdit, (detail, tiles, download) => report('Upscaling', detail, tiles, download));
+      frame = result.frame;
+      quality = result.quality;
+      size = { width: frame.width, height: frame.height };
+    }
     mapping = nextMapping;
-    state = { geometry: fullGeometry(frame), output: state.output };
+    state = { geometry: fullGeometry(size), output: state.output };
+    if (program.aiKey && retainAI && index === program.lastUpscale && activeFile === request.id) {
+      const memory = (globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined)?.deviceMemory;
+      if (frame.data.byteLength <= upscaleCacheBudget(program.mobile, memory)) {
+        activeAI = { key: program.aiKey, raster: { frame, size, format, details, mapping, quality } };
+      }
+    }
   }
-  if (!quality) throw new Error('An upscale edit is required.');
-  return { frame, size: { width: frame.width, height: frame.height }, format, details, mapping, quality };
+  return { frame, size, format, details, mapping, quality };
 }
 
-async function finishUpscale(
-  raster: UpscaledRaster, program: UpscaleProgram, preview: boolean,
-  cached = preview, format?: ImageExportRequest['format'],
+function exportOutput(format: DecodedImage['format'], fallback: ImageState['output'], request?: ImageExportRequest) {
+  const selected = request?.output ? imageTools.get('convert').parseOptions(request.output) as ImageState['output'] : fallback;
+  return resolveOutput(format, request?.format ? { ...selected, format: request.format } : selected);
+}
+
+async function finishCheckpoint(
+  raster: RasterCheckpoint, program: RasterProgram, preview: boolean,
+  cached = preview, request?: ImageExportRequest,
 ) {
   let state = await imageTools.replay({
     geometry: fullGeometry(raster.size), output: keepOriginalOptions,
   }, program.suffix);
   if (program.conversion) state = await imageTools.get('convert').apply(state, program.conversion.options);
-  const output = resolveOutput(raster.format, format ? { ...state.output, format } : state.output);
+  const output = exportOutput(raster.format, state.output, request);
   const mode = cached ? 'preserve' : output.format === 'avif' ? 'orient' : 'compact';
   let frame = await rasterStage(raster.frame, raster.size, state, raster.mapping, mode);
   const hasAlpha = preview && hasTransparency(frame);
@@ -295,45 +322,43 @@ async function finishUpscale(
   if (!preview && !outputFormats[output.format].alpha && cached && frame === raster.frame && hasTransparency(frame)) {
     frame = new ImageData(frame.data.slice(), frame.width, frame.height);
   }
-  return { frame, output, hasAlpha, geometry: state.geometry, conversion: state.output };
+  const outputSize = program.exportMaxEdge ? fitWithinEdge(raster.size, program.exportMaxEdge) : raster.size;
+  const dimensions = geometrySize(scaleGeometry(state.geometry, raster.size, outputSize));
+  return { frame, output, hasAlpha, geometry: state.geometry, dimensions, conversion: state.output };
 }
 
-async function renderUpscaledPreview(request: PreviewRequest, program: UpscaleProgram, report: ReportStage): Promise<PreviewResult> {
+async function renderCheckpointPreview(request: PreviewRequest, program: RasterProgram, report: ReportStage): Promise<PreviewResult> {
   const maxEdge = Math.max(1, Math.min(previewMaxEdge, Math.floor(request.maxEdge ?? previewMaxEdge)));
   const { key } = program;
   const cache = request.cache !== false;
   if (cache) retainPreview(request.id);
-  const cached = cache && activeUpscaled?.key === key ? activeUpscaled : undefined;
+  const cached = cache && activeCheckpoint?.key === key ? activeCheckpoint : undefined;
   let raster = cached?.maxEdge === maxEdge ? cached.raster : undefined;
   if (!raster) {
-    if (cache && !cached) activeUpscaled = undefined;
-    const full = cached?.full ?? await upscalePrefix(request, program, report, true);
+    if (cache && !cached) activeCheckpoint = undefined;
+    const full = await renderCheckpoint(request, program, report, maxEdge, cache);
     raster = { ...full, frame: resizePreview(full.frame, maxEdge) };
-    const memory = (globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined)?.deviceMemory;
     if (cache && activeFile === request.id) {
-      activeUpscaled = {
-        key, maxEdge, raster,
-        full: full.frame.data.byteLength <= upscaleCacheBudget(program.mobile, memory) ? full : undefined,
-      };
+      activeCheckpoint = { key, maxEdge, raster };
     }
   }
   report('Rendering preview');
-  const { frame, output, hasAlpha, geometry, conversion } = await finishUpscale(raster, program, true);
+  const { frame, output, hasAlpha, geometry, dimensions, conversion } = await finishCheckpoint(raster, program, true);
   const blob = await encodePreview(frame, hasAlpha, raster.format);
   return {
     blob, thumbnail: request.thumbnail ? await makeThumbnail(frame) : undefined,
     mapping: mapSource(raster.mapping, raster.size, geometry),
-    info: { ...geometrySize(geometry), hasAlpha, format: raster.format, details: raster.details, output, conversion, upscale: raster.quality },
+    info: { ...dimensions, exportMaxEdge: program.exportMaxEdge, hasAlpha, format: raster.format,
+      details: raster.details, output, conversion, upscale: raster.quality },
   };
 }
 
 async function prepareExport(request: ImageExportRequest, report: ReportStage) {
-  const upscale = upscaleProgram(request.commands);
-  if (upscale) {
-    const cached = activeFile === request.id && activeUpscaled?.key === upscale.key ? activeUpscaled.full : undefined;
-    const raster = cached ?? await upscalePrefix(request, upscale, report);
+  const program = rasterProgram(request.commands);
+  if (program) {
+    const raster = await renderCheckpoint(request, program, report);
     report('Applying edits');
-    return finishUpscale(raster, upscale, false, Boolean(cached), request.format);
+    return finishCheckpoint(raster, program, false, raster.frame === activeAI?.raster.frame, request);
   }
   releaseFullPreview();
   // The matte is stored in EXIF-normalized source coordinates. Keep the
@@ -344,7 +369,7 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage) {
     geometry: fullGeometry(original, hasBackground ? 1 : orientation), output: keepOriginalOptions,
   }, request.commands);
   const { geometry, output: conversion, backgroundEdit, blurEdits } = state;
-  const output = resolveOutput(format, request.format ? { ...conversion, format: request.format } : conversion);
+  const output = exportOutput(format, conversion, request);
   // The AVIF wrapper reads the entire backing buffer, so crops need a dense raster.
   const mode = output.format === 'avif' ? 'orient' : 'compact';
   report('Applying edits');
@@ -381,7 +406,7 @@ function uniqueName(name: string, names: Set<string>) {
   return candidate;
 }
 
-export async function exportZip(requests: readonly ImageRequest[], progress: ProgressCallback): Promise<ZipResult> {
+export async function exportZip(requests: readonly ImageExportRequest[], progress: ProgressCallback): Promise<ZipResult> {
   const zip = createBlobZip();
   const names = new Set<string>();
   const failures: FileFailure[] = [];

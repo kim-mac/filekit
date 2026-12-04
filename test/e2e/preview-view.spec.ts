@@ -11,9 +11,9 @@ test('updates estimates as lossy quality and output format change', async ({ pag
   await openImageWorkspace(page);
   await pick(page, 'oriented.jpg');
   await waitForImage(page, 'oriented.jpg');
-  const tools = page.getByRole('region', { name: 'Tools' });
-  const estimate = tools.locator('.output-estimate strong');
-  const slider = tools.getByRole('slider', { name: 'Quality' });
+  const output = page.getByRole('region', { name: 'Export' });
+  const estimate = output.locator('.output-estimate strong');
+  const slider = output.getByRole('slider', { name: 'Quality' });
   await expect(slider).toHaveAccessibleDescription(/Higher keeps more detail/);
   await expect(estimate).toHaveText(/^≈ /, { timeout: 15_000 });
   const at85 = await estimate.textContent();
@@ -31,11 +31,7 @@ test('updates estimates as lossy quality and output format change', async ({ pag
     await expect(slider).toHaveCount(0);
     await expect(estimate).toHaveText(/^≈ /, { timeout: 15_000 });
   }
-  await expect(tools.getByText(/256 × 256 px in one file/)).toBeVisible();
-  const original = page.getByRole('region', { name: 'Export' });
-  await expect(original.getByText(/JPG \(JPEG\) · Quality 85%/)).toBeVisible();
-  await tools.getByRole('button', { name: 'Apply convert' }).click();
-  await expect(original.getByText(/256 × 256 px/)).toBeVisible();
+  await expect(output.getByText(/256 × 256 px/)).toBeVisible();
 });
 
 test('reads original metadata locally, strips GPS on export and captures dark mode', async ({ page }, testInfo) => {
@@ -46,7 +42,7 @@ test('reads original metadata locally, strips GPS on export and captures dark mo
   await waitForImage(page, 'location-metadata.jpg');
   const facts = page.locator('.preview-facts');
   await expect(facts).toContainText('96 × 64 px · 1.2 kB');
-  await facts.getByRole('button', { name: 'Details' }).click();
+  await facts.getByRole('button', { name: 'Original image information' }).click();
   const details = page.getByRole('dialog', { name: 'Original image details' });
   for (const text of ['JPG (JPEG)', 'RGB', '8 bit', 'No', 'FileKit Test Camera', 'Sample One', '2024-06-15 12:30:00 +00:00',
     'sRGB', 'Contains location data — removed on export.']) {

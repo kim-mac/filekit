@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { applyConversion, downloadResult, openImageWorkspace, pick, waitForImage, toolTab } from './helpers';
+import { setImageOutput, downloadResult, openImageWorkspace, pick, waitForImage, toolTab } from './helpers';
 
 async function dragCorner(page: Page, corner: Locator, isMobile: boolean, browserName: string) {
   await corner.scrollIntoViewIfNeeded();
@@ -47,7 +47,7 @@ test('crops, rotates, flips, and replays edits using each device’s controls', 
   await openImageWorkspace(page);
   await pick(page, 'oriented.png');
   await waitForImage(page, 'oriented.png');
-  await applyConversion(page, 'JPG', 70);
+  await setImageOutput(page, 'JPG', 70);
   await action(toolTab(page, 'Crop'));
   await expect(cropBox).toBeVisible();
 
@@ -80,7 +80,7 @@ test('crops, rotates, flips, and replays edits using each device’s controls', 
 
   await action(button('Apply crop'));
   await expect(actualSize).toHaveText('80 × 64 px');
-  await expect(page.getByText('JPG (JPEG) · Quality 70%')).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', '70');
   await expect(button('Undo')).toBeEnabled();
   if (isMobile) await action(button('Undo'));
   else await page.keyboard.press('ControlOrMeta+z');
@@ -90,8 +90,8 @@ test('crops, rotates, flips, and replays edits using each device’s controls', 
   else await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(actualSize).toHaveText('80 × 64 px');
 
-  await action(toolTab(page, 'Convert'));
-  await applyConversion(page, 'PNG');
+  await action(toolTab(page, 'Resize'));
+  await setImageOutput(page, 'PNG');
   const { name, bytes } = await downloadResult(page, 'Export image');
   expect(name).toBe('oriented.png');
   const image = sharp(bytes);

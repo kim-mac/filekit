@@ -3,11 +3,18 @@ import type { OptionTipText } from '../../../components/ui/option-tip';
 const transparencyFill = ['Fill transparent areas with', 'Replaces see-through parts with a solid color in JPG or BMP. Use white for a plain background, or match the color where you’ll place the image.'] as const;
 
 export const imageOptionTips = {
-  convert: {
+  export: {
     format: ['Output format', 'Chooses the type of image file you save. Keep the original for everyday edits, use JPG for photos you want to share widely, or PNG when you need a transparent background.'],
     quality: ['Quality', 'Higher keeps more detail but makes the file bigger. Start at 85 for photos and lower it if you need a smaller file.'],
     fill: transparencyFill,
     sizes: ['Icon sizes', 'Saves several square sizes in one Windows icon file so the system can pick a good fit. Keep all sizes for general use, or select just the sizes your app asks for.'],
+  },
+  resize: {
+    preset: ['Preset', 'Sets both dimensions for a common use. Choose Custom to enter your own size.'],
+    units: ['Units', 'Choose pixels to set an exact size, or percent to scale from the current image.'],
+    width: ['Width', 'Sets how wide the image will be. With aspect ratio locked, the height changes with it.'],
+    height: ['Height', 'Sets how tall the image will be. With aspect ratio locked, the width changes with it.'],
+    lock: ['Lock aspect ratio', 'Keeps the image’s current proportions when you change either dimension. Turn it off to set width and height independently.'],
   },
   crop: {
     ratio: ['Crop ratio', 'Locks the shape of the crop box without setting its final size. Use Free for any shape, 1:1 for a square, 4:5 for a portrait post, 16:9 for a wide screen, or 9:16 for a phone story.'],
@@ -29,5 +36,4 @@ export const imageOptionTips = {
     scale: ['Scale', 'Doubles or quadruples both the width and the height. Start at 2×, or use 4× when you need a much larger result and can wait longer.'],
     mode: ['Image mode', 'Uses a different method to add detail when enlarging the image. Pick Photo for camera images or Graphics for logos, illustrations, screenshots, and text.'],
   },
-  export: { fill: transparencyFill },
 } as const satisfies Record<string, Record<string, OptionTipText>>;

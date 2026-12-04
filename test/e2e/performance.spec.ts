@@ -60,13 +60,15 @@ test('times first and subsequent previews and full-resolution export for a 6000Ã
   expect(previewDimensions).toEqual([2048, 1365]);
   await expect(page.locator('.preview-dimensions')).toHaveText('6000 Ã— 4000 px');
 
-  const subsequentPreviewMs = [];
+  const outputEstimateMs = [];
+  const source = await preview.getAttribute('src');
+  const estimate = page.getByRole('region', { name: 'Export' }).locator('.output-estimate strong');
   for (const quality of [80, 75, 70]) {
+    const start = timer.now();
     await setSlider(page.getByRole('slider', { name: 'Quality' }), quality);
-    await observePreview(page, 'click');
-    await page.getByRole('button', { name: 'Apply convert' }).click();
-    subsequentPreviewMs.push(await previewTiming(page));
-    await expect(page.getByText(`JPG (JPEG) Â· Quality ${quality}%`)).toBeVisible();
+    await expect(estimate).toHaveText(/^â‰ˆ /, { timeout: exportTimeout });
+    outputEstimateMs.push(Math.round(timer.now() - start));
+    await expect(preview).toHaveAttribute('src', source!);
   }
 
   const exportStart = timer.now();
@@ -104,7 +106,7 @@ test('times first and subsequent previews and full-resolution export for a 6000Ã
     rotatedPeakKiB = await rendererPeakKiB(browser, browserName);
   }
   const timings = {
-    project: testInfo.project.name, format: 'JPG', quality: 70, firstPreviewMs, subsequentPreviewMs,
+    project: testInfo.project.name, format: 'JPG', quality: 70, firstPreviewMs, outputEstimateMs,
     rotatedPreviewMs, exportMs, rotatedExportMs, uiFrameMs: Math.round(uiFrameMs),
   };
   const sourceRgbaBytes = metadata.width! * metadata.height! * 4;

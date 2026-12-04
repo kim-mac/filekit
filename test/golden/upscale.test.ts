@@ -110,6 +110,32 @@ it('uses only the full-resolution cropped raster as the model input', async () =
   expect(await a.blob.arrayBuffer()).toEqual(await b.blob.arrayBuffer());
 });
 
+it('feeds the resized dimensions into Upscale and applies later Resize to the model output', async () => {
+  const original = new File([await encodeImage(pattern(13, 9), defaultConvertOptions)], 'resize-upscale.png');
+  const resize = { toolId: 'resize', options: { width: 6, height: 4 } };
+  const scale = upscale(2);
+  const run = vi.mocked(runUpscale);
+  const first = await exportImage({ id: 'resize-first', original, commands: [resize, scale] }, silent);
+  expect(run.mock.lastCall?.[0]).toMatchObject({ width: 6, height: 4 });
+  expect((await decodeImage(first.blob)).frame).toMatchObject({ width: 12, height: 8 });
+  const last = await exportImage({ id: 'resize-last', original, commands: [scale, resize] }, silent);
+  expect(run.mock.lastCall?.[0]).toMatchObject({ width: 13, height: 9 });
+  expect((await decodeImage(last.blob)).frame).toMatchObject({ width: 6, height: 4 });
+});
+
+it('resizes and exports an already rendered AI raster without running the model again', async () => {
+  const original = new File([await encodeImage(pattern(13, 9), defaultConvertOptions)], 'retained.png');
+  const initial = { id: 'retained', original, commands: [upscale(2)] };
+  await renderPreview(initial, silent);
+  const calls = vi.mocked(runUpscale).mock.calls.length;
+  const resize = { toolId: 'resize', options: { width: 13, height: 9 } };
+  const changed = { ...initial, commands: [...initial.commands, resize] };
+  expect((await renderPreview(changed, silent)).info).toMatchObject({ width: 13, height: 9 });
+  expect((await decodeImage((await exportImage(changed, silent)).blob)).frame).toMatchObject({ width: 13, height: 9 });
+  expect((await renderPreview(initial, silent)).info).toMatchObject({ width: 26, height: 18 });
+  expect(vi.mocked(runUpscale)).toHaveBeenCalledTimes(calls);
+});
+
 it('projects a source-space matte after crop and upscale, with working blur drafts', async () => {
   const size = { width: 24, height: 20 };
   const original = new File([await encodeImage(pattern(size.width, size.height), defaultConvertOptions)], 'matte.png');
