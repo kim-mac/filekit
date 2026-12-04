@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import sharp from 'sharp';
-import { setImageOutput, downloadResult, fileRow, imageFileAction, openImageWorkspace, pick, toolTab, waitForImage } from './helpers';
+import { setImageOutput, downloadResult, fileRow, fixtureBytes, imageFileAction, openImageWorkspace, pick, sha256, toolTab, waitForImage } from './helpers';
 
 const names = ['oriented.png', 'transparent.png', 'reference.webp'];
 const fileNames = (page: Page) => page.locator('.file-tile .file-name');
@@ -133,7 +133,7 @@ test('reorders by keyboard and file menu and keeps renamed ZIP entries in order'
   else expectedNames.unshift('reference.webp');
   expect(Object.keys(entries)).toEqual(expectedNames);
   expect(await sharp(entries[renamed]).metadata()).toMatchObject({ width: 96, height: 64 });
-  expect(await sharp(entries[`${sanitized} (2).png`]).metadata()).toMatchObject({ width: 64, height: 96 });
+  expect(sha256(entries[`${sanitized} (2).png`])).toBe(sha256(await fixtureBytes('oriented.png')));
 
   await setImageOutput(page, 'JPG');
   await expect(fileNames(page).filter({ hasText: `${sanitized}.jpg` })).toHaveCount(1);

@@ -12,10 +12,17 @@ test.describe.configure({ timeout: 110_000 });
 const ocrCompletionTimeout = 90_000;
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const action = async (page: Page, name: string) => {
-  if (name === 'Search' && await button(page, 'More').isVisible()) {
-    await button(page, 'More').click();
-    await page.getByRole('menuitem', { name, exact: true }).click();
-  } else await button(page, name).click();
+  const direct = button(page, name);
+  if (name === 'Search') {
+    const more = button(page, 'More');
+    await expect(direct.or(more)).toBeVisible();
+    if (await more.isVisible()) {
+      await more.click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+      return;
+    }
+  }
+  await direct.click();
 };
 const pick = (page: Page, name: string) => page.getByLabel('PDF and image files').setInputFiles(fixturePath(`pdf/${name}.pdf`));
 

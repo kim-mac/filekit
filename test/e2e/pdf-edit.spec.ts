@@ -29,10 +29,17 @@ test('opens a focused editor and virtualizes a 320-page document', async ({ page
 });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const choose = async (page: Page, name: string) => {
-  if (name === 'Redact' && await button(page, 'More').isVisible()) {
-    await button(page, 'More').click();
-    await page.getByRole('menuitem', { name, exact: true }).click();
-  } else await button(page, name).click();
+  const direct = button(page, name);
+  if (name === 'Redact') {
+    const more = button(page, 'More');
+    await expect(direct.or(more)).toBeVisible();
+    if (await more.isVisible()) {
+      await more.click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+      return;
+    }
+  }
+  await direct.click();
 };
 const surface = (page: Page, number = 1) => page.locator(`[data-editor-page="${number}"]`);
 const properties = (page: Page) => page.getByRole('complementary', { name: 'Object and tool properties' });
