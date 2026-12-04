@@ -331,7 +331,7 @@ export function PageGrid({ pages, selected, locked, currentPage, thumbnailSize, 
                 onClick={() => onRotate(page.id)}><RotateCw aria-hidden /></Button>
               <Button className="pdf-quick-action" variant="ghost" size="icon-sm" type="button"
                 aria-label={`Delete page ${index + 1}`} title={pages.length === 1 ? 'Keep at least one page in the PDF.' : `Delete page ${index + 1}`}
-                disabled={locked || pages.length === 1} onClick={() => onDelete(page.id)}><Trash2 aria-hidden /></Button>
+                data-tone="danger" disabled={locked || pages.length === 1} onClick={() => onDelete(page.id)}><Trash2 aria-hidden /></Button>
             </div>
           </div>;
         })}

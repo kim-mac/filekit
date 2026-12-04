@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { Button } from '../../../components/ui/button';
+import { SiteHeader } from '../../../components/site-header';
 import { Card } from '../../../components/ui/card';
 
 export const metadata: Metadata = { title: 'Licenses · FileKit' };
@@ -14,8 +13,9 @@ const licenses = [
 
 export default function LicensesPage() {
   return (
-    <main className="home licenses page-container">
-      <Button asChild variant="link"><Link href="/" prefetch={false}>FileKit home</Link></Button>
+    <>
+      <SiteHeader />
+      <main className="home licenses page-container">
       <Card className="license-card">
         <h1>Licenses</h1>
         <p>FileKit is available under the MIT license.</p>
@@ -98,6 +98,7 @@ export default function LicensesPage() {
         <p><a href="/licenses/ONNX-Runtime-ThirdPartyNotices.txt">ONNX Runtime third-party notices</a></p>
         <p><a href="/licenses/FileKit-MIT.txt">FileKit license</a></p>
       </Card>
-    </main>
+      </main>
+    </>
   );
 }

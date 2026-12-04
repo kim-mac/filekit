@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { OfflineApp } from '../components/pwa/offline-app';
+import { TouchFeedback } from '../components/touch-feedback';
 import './globals.css';
 import '../components/workspace/workspace-cards.css';
 
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
+        <TouchFeedback />
         <OfflineApp>{children}</OfflineApp>
       </body>
     </html>

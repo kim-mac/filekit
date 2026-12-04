@@ -19,6 +19,7 @@ import { ControlHint } from '../../ui/control-hint';
 import { FilesStrip } from '../files-strip';
 import { ToolPanel } from '../tool-panel';
 import { useObjectUrl } from '../use-object-url';
+import { useToolSelection } from '../use-tool-selection';
 import { WorkspaceCard } from '../workspace-cards';
 import { WorkspaceShell } from '../workspace-shell';
 import { InlineWorkspaceProgress, workerProgress, WorkspacePreviewProgress } from '../workspace-progress';
@@ -114,7 +115,7 @@ export function VideoWorkspace() {
   const [selection, setSelection] = useState<VideoRange>();
   const [time, setTime] = useState(0);
   const [download, setDownload] = useState<VideoResult>();
-  const [activeTool, setActiveTool] = useState('trim');
+  const [activeTool, setActiveTool] = useToolSelection(videoTools, 'trim');
   const [theater, setTheater] = useState(false);
   const sidebars = useWorkspaceSidebars('video', theater);
 

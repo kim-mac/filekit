@@ -33,6 +33,7 @@ import { lazyEngine } from '../../ui/lazy-engine';
 import { FilesStrip } from '../files-strip';
 import { ToolPanel } from '../tool-panel';
 import { useObjectUrl } from '../use-object-url';
+import { useToolSelection } from '../use-tool-selection';
 import { WorkspaceShell } from '../workspace-shell';
 import { InlineWorkspaceProgress, WorkspacePreviewProgress, WorkspacePreviewStage } from '../workspace-progress';
 import { useWorkspaceSidebars, WorkspaceOptionsSidebar, WorkspaceToolSidebar } from '../workspace-sidebars';
@@ -90,7 +91,7 @@ export function PdfWorkspace() {
   const [strip, setStrip] = useState(false);
   const [editableHighlights, setEditableHighlights] = useState(false);
   const [flattenFields, setFlattenFields] = useState(false);
-  const [activeTool, setActiveTool] = useState('organize');
+  const [activeTool, setActiveTool] = useToolSelection(pdfTools, 'organize');
   const [draftStamp, setDraftStamp] = useState<DraftStamp>();
   const [readMetadata, setReadMetadata] = useState<{ primary: Blob; value?: PdfMetadata; failed?: boolean }>();
   const [zoomControls, setZoomControls] = useState<HTMLDivElement | null>(null);

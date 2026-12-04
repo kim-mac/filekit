@@ -1,0 +1,55 @@
+'use client';
+
+import Link from 'next/link';
+import { ArrowUpRight, AudioLines, FileText, Image, Video } from 'lucide-react';
+import { categories } from '../lib/core/categories';
+import type { ToolDefinition } from '../lib/core/contracts';
+import { audioTools } from '../lib/tools/audio';
+import { imageTools } from '../lib/tools/image';
+import { pdfTools } from '../lib/tools/pdf';
+import { videoTools } from '../lib/tools/video';
+import { Card } from './ui/card';
+
+const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video };
+const registries = { image: imageTools, pdf: pdfTools, audio: audioTools, video: videoTools };
+const initialToolCount = 8;
+
+type ToolChip = Pick<ToolDefinition<unknown, unknown, unknown>, 'id' | 'name' | 'icon'> & { href: string };
+
+function ToolChips({ tools }: { tools: readonly ToolChip[] }) {
+  return <ul className="category-tools" role="list">
+    {tools.map(({ id, name, icon: Icon, href }) => <li key={id}>
+      <Link className="tool-chip" href={href} prefetch={false}><Icon size={14} aria-hidden />{name}</Link>
+    </li>)}
+  </ul>;
+}
+
+export function CategoryGrid() {
+  return <section className="category-grid" aria-label="Tool categories">
+    {categories.map(({ id, name, href }) => {
+      const Icon = icons[id];
+      const registry = registries[id];
+      const tools: ToolChip[] = registry.list().map(({ id, name, icon }) => ({
+        id, name, icon, href: `${href}?tool=${encodeURIComponent(id)}`,
+      }));
+      if (id === 'image' || id === 'audio') {
+        const { icon } = registry.get('convert');
+        tools.push({ id: 'convert', name: 'Convert via Export', icon, href: `${href}#export` });
+      }
+      const remaining = tools.slice(initialToolCount);
+      return <Card key={id} className="category-card">
+        <Link className="category-link" data-stretched-link href={href} prefetch={false}>
+          <div className="category-top" aria-hidden="true">
+            <span className="category-icon"><Icon size={22} /></span><ArrowUpRight size={20} />
+          </div>
+          <h2>{name}</h2>
+        </Link>
+        <ToolChips tools={tools.slice(0, initialToolCount)} />
+        {remaining.length > 0 && <details className="category-more">
+          <summary>+{remaining.length} more</summary>
+          <ToolChips tools={remaining} />
+        </details>}
+      </Card>;
+    })}
+  </section>;
+}

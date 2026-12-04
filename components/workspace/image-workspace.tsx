@@ -29,6 +29,7 @@ import { useObjectUrl } from './use-object-url';
 import { WorkspaceShell } from './workspace-shell';
 import { InlineWorkspaceProgress, WorkspacePreviewStage } from './workspace-progress';
 import { PreviewToolbar, WorkspaceCard, WorkspaceTools } from './workspace-cards';
+import { useToolSelection } from './use-tool-selection';
 
 interface Entry {
   readonly id: string;
@@ -98,6 +99,7 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
 }
 
 export function ImageWorkspace() {
+  const [activeTool, setActiveTool] = useToolSelection(imageTools, 'resize');
   const [client] = useState(() => new ImageWorkerClient());
   const [estimator] = useState(() => new SizeEstimator());
   const [entries, setEntries] = useState<readonly Entry[]>([]);
@@ -653,7 +655,8 @@ export function ImageWorkspace() {
               })} />
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
-            <WorkspaceTools registry={imageTools} disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
+            <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
+              disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
               emptyContext={{
                 editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
                 estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,

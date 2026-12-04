@@ -10,9 +10,12 @@
 
 ## Accent
 
-- Opt in with `data-accent="green"` on the workspace. The shared category navbar and the Images and Audio workspaces use it. Carry the attribute to portaled menus that use the theme.
+- The green accent tokens in `app/globals.css` apply to all pages and portaled controls in light and dark mode.
 - Use `--accent` for primary fills, active text, selected borders, focus outlines, checkbox fills, slider ranges, and timeline markers. Use `--accent-hover` for hovered primary fills and `--accent-foreground` for text and icons on either fill.
 - Use `--accent-subtle` for the selected file, active tool and category, and waveform range. Pair it with `--ink` for ordinary content or `--accent` for active labels. Keep unselected surfaces grayscale.
+- Use the shared interactive styles for links, buttons, form controls, tabs, sliders, and menu items. Enabled controls get an `--accent-subtle` fill and an `--accent` edge and label on fine-pointer hover, keyboard focus, and press. Filled primary buttons use `--accent-hover` with `--accent-foreground`. Touch uses the pressed state. Keyboard focus adds a solid two-pixel outline.
+- Mark destructive actions with `data-tone="danger"` or the destructive button variant to use the red interaction tokens. Disabled controls skip the interaction highlight. Unavailable controls that remain focusable for their tooltip keep a visible focus ring.
+- Use the shared 120 ms color transition and honor `prefers-reduced-motion`.
 - Check text against its immediate background at 4.5:1 or higher. Check focus indicators, selection borders, playback markers, and other control graphics against adjacent colors at 3:1 or higher. Verify both color schemes and visible hover and focus states.
 
 ## Shared workspace components

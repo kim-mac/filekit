@@ -14,7 +14,7 @@ const offlineTools = {
   video: 'Trim, edit, and export video',
 };
 
-export function PrivacyStatus({ accent }: { accent?: 'green' }) {
+export function PrivacyStatus() {
   const { status, enabled, installed, installPrompt, refreshStatus } = useOfflineApp();
   const [installHelp, setInstallHelp] = useState(false);
   const imageModels = status?.models.filter(model => model.category === 'image') ?? [];
@@ -33,7 +33,7 @@ export function PrivacyStatus({ accent }: { accent?: 'green' }) {
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} aria-label="File privacy" className="privacy-status" data-accent={accent}>
+        <Popover.Content align="end" sideOffset={8} aria-label="File privacy" className="privacy-status">
           <p>Files stay on this device</p>
           {enabled && <>
             <ul className="offline-categories">

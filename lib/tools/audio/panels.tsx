@@ -126,7 +126,7 @@ export function TrimPanel({ value, context: { duration, selection, onSelection, 
     <p className="section-note">Drag on the waveform to select a region. Arrow keys move a focused time by one sample.</p>
     <Button type="button" data-apply-action disabledReason={selectionFrames < 1 ? 'Select part of the waveform first.' : undefined}
       onClick={event => apply('keep', event.currentTarget)}>Keep selection</Button>
-    <Button type="button" data-apply-action variant="outline" disabledReason={selectionFrames < 1 || selectionFrames >= Math.round(duration * timelineRate)
+    <Button type="button" data-apply-action variant="outline" data-tone="danger" disabledReason={selectionFrames < 1 || selectionFrames >= Math.round(duration * timelineRate)
       ? 'Select a portion to remove and leave some audio outside the selection.' : undefined}
       onClick={event => apply('remove', event.currentTarget)}>Remove selection</Button>
   </div>;

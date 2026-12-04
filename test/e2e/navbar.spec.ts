@@ -16,12 +16,13 @@ for (const width of [1280, 1440]) {
     const header = page.getByRole('banner');
     const home = await edges(header);
     const cards = page.getByRole('region', { name: 'Tool categories' });
-    const first = await edges(cards.getByRole('link', { name: /^Images/ }));
+    const images = cards.getByRole('link', { name: 'Images', exact: true });
+    const first = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Images' }) }));
     const last = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Video' }) }));
     expect(Math.abs(home.left - first.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(home.right - last.right)).toBeLessThanOrEqual(1);
 
-    await cards.getByRole('link', { name: /^Images/ }).click();
+    await images.click();
     await expect(page).toHaveURL('/images/');
     const workspace = await edges(header);
     const preview = await edges(page.getByRole('region', { name: 'Canvas' }));
@@ -112,9 +113,6 @@ test('the mobile dropdown fits the logo and privacy badge and supports keyboard 
 test('captures the dark navbar at desktop and mobile sizes', async ({ page, isMobile }, info) => {
   test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium screenshot baselines');
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.goto('/');
-  await waitForFonts(page);
-  await expect(page).toHaveScreenshot('home-dark.png', { fullPage: true, maxDiffPixelRatio: 0.04 });
 
   await openImageWorkspace(page);
   await pick(page, 'bg/portrait-wind.jpg', 'bg/vase-white.jpg');

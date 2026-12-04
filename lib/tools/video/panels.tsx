@@ -73,7 +73,7 @@ export function TrimPanel({ value, context, onChange, onApply }: PanelProps<Trim
       {value.ranges.length > 0 && <ul className="grid gap-1">
         {value.ranges.map(([a, b], index) => <li className="flex items-center justify-between gap-1" key={index}>
           <span>{formatTime(a)} – {formatTime(b)}</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove cut segment ${index + 1}`}
+          <Button type="button" variant="ghost" size="icon-sm" data-tone="danger" aria-label={`Remove cut segment ${index + 1}`}
             title={`Remove cut segment ${index + 1}`} onClick={() => onChange({ ...value, ranges: value.ranges.filter((_, i) => i !== index) })}><X aria-hidden /></Button>
         </li>)}
       </ul>}
