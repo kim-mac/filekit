@@ -583,9 +583,10 @@ test('keeps intake, details and export on-device and strips camera location by d
     if (request.url().startsWith('blob:')) return false;
     const url = new URL(request.url());
     urls.add(url.href);
-    const staticAsset = /^\/(?:_next\/|fonts\/|workers\/)/.test(url.pathname);
+    const staticAsset = ['/video/', '/manifest.webmanifest'].includes(url.pathname) ||
+      /^\/(?:_next|fonts|icons|workers)\//.test(url.pathname);
     const invalid = url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
-      (!staticAsset && url.pathname !== '/video/') || privateValues.some(value => decodeURIComponent(url.href).includes(value));
+      !staticAsset || privateValues.some(value => decodeURIComponent(url.href).includes(value));
     if (invalid) violations.add(url.href);
     return invalid;
   }
