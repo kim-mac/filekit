@@ -30,10 +30,10 @@ test('opens a focused editor and virtualizes a 320-page document', async ({ page
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const choose = async (page: Page, name: string) => {
   const direct = button(page, name);
-  if (name === 'Redact') {
+  if (['Redact', 'Undo', 'Redo'].includes(name)) {
     const more = button(page, 'More');
-    await expect(direct.or(more)).toBeVisible();
-    if (await more.isVisible()) {
+    await expect(direct.or(more).first()).toBeVisible();
+    if (!await direct.isVisible()) {
       await more.click();
       await page.getByRole('menuitem', { name, exact: true }).click();
       return;
