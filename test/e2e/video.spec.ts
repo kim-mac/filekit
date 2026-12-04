@@ -644,7 +644,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const longName = 'a very long camera recording filename for the responsive video workspace check.webm';
     await picker(page).setInputFiles({ name: longName, mimeType: 'video/webm', buffer: await videoBytes('bars.webm') });
     await expect(exportVideo(page)).toBeEnabled({ timeout: processTimeout });
-    await toolTab(page, 'Trim & cut').click();
+    await expect(toolTab(page, 'Trim & cut')).toHaveAttribute('aria-selected', 'true');
     await waitForFonts(page);
     for (const width of isMobile ? [360, original.width] : [360, 768, 1024, 1280, 1366, 1440]) {
       await page.setViewportSize({ width, height: original.height });
