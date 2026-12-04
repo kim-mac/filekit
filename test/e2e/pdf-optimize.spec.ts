@@ -19,8 +19,8 @@ async function open(page: Page, file: string) {
 }
 
 async function exportPdf(page: Page, name: string) {
-  await page.evaluate(() => {
-    const progress = '[role="progressbar"][aria-label="Export progress"]';
+  await page.evaluate(label => {
+    const progress = `[role="progressbar"][aria-label="${label}"]`;
     document.body.removeAttribute('data-pdf-export-progress');
     const observer = new MutationObserver(records => {
       if (records.some(record => [...record.addedNodes].some(node =>
@@ -30,7 +30,7 @@ async function exportPdf(page: Page, name: string) {
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
-  });
+  }, name === 'Export PDF' ? 'Export progress' : 'Tool progress');
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 25_000 }), action(page, name)]);
   await expect(page.locator('body')).toHaveAttribute('data-pdf-export-progress', 'shown');
   await expect(sizeResult(page)).toHaveText(/\d.+ → \d/);

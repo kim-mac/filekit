@@ -5,6 +5,7 @@ import { sanitizeBaseName } from '../../lib/core/file-name';
 import { Button } from '../ui/button';
 import { Notice } from '../ui/notice';
 import { useObjectUrl } from './use-object-url';
+import { InlineWorkspaceProgress, type WorkspaceJob } from './workspace-progress';
 
 export interface FileTileProps {
   id: string;
@@ -14,6 +15,7 @@ export interface FileTileProps {
   thumbnail?: Blob;
   thumbnailContent?: ReactNode;
   preview?: ReactNode;
+  exportProgress?: WorkspaceJob;
   fallbackIcon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
   selected: boolean;
   status: string;
@@ -40,7 +42,7 @@ export interface FileTileProps {
 
 export function FileTile({
   id, name, baseName, extension, thumbnail, thumbnailContent, preview, fallbackIcon: Icon = Image, selected, status, processing, error, disabled, ready,
-  menuOnly, accent,
+  menuOnly, accent, exportProgress,
   canMoveLeft, canMoveRight, dragSource, dropTarget, onSelect, onDownload, onCopy, copyLabel, onRemove, onRename, onMove, onDrag, onDragEnd,
 }: FileTileProps) {
   const url = useObjectUrl(thumbnail);
@@ -198,6 +200,7 @@ export function FileTile({
           </form>
         )}
       </div>
+      {exportProgress && <InlineWorkspaceProgress job={exportProgress} />}
       {error && <Notice variant="error">{error}</Notice>}
     </li>
   );

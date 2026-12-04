@@ -4,6 +4,7 @@ import { OptionLabel } from '../../../components/ui/option-tip';
 import { isMobileDevice } from '../../core/device';
 import { Select } from '../../../components/ui/select';
 import { ColorField } from '../../../components/ui/color-field';
+import { DisabledOptions } from '../../../components/ui/control-hint';
 import { RadioGroup, RadioGroupItem } from '../../../components/ui/radio-group';
 import { backgroundModel, isBackgroundModel, rememberBackgroundModel } from './background-model';
 import type { BackgroundOptions } from './background-options';
@@ -24,13 +25,13 @@ export default function RemoveBackgroundOptionsPanel({ value, onChange, context 
   const [model, setModel] = useState(backgroundModel);
   const [autoUsesFast, setAutoUsesFast] = useState(isMobileDevice);
   useEffect(() => {
-    if (model !== 'full') return;
+    if (model !== 'full' || !context.original) return;
     let current = true;
     void import('../../workers/bg0/client').then(({ autoBackgroundModel }) => autoBackgroundModel()).then(result => {
       if (current) setAutoUsesFast(result === 'lite');
     }, () => { if (current) setAutoUsesFast(true); });
     return () => { current = false; };
-  }, [model]);
+  }, [model, context.original]);
   const [liteDismissed, setLiteDismissed] = useState(() => {
     try { return sessionStorage.getItem('filekit-lite-notice-dismissed') === '1'; }
     catch { return false; }
@@ -79,10 +80,10 @@ export default function RemoveBackgroundOptionsPanel({ value, onChange, context 
           ))}
         </RadioGroup>
       </fieldset>
-      {value.mode === 'solid' && (
+      <DisabledOptions reason={value.mode !== 'solid' ? 'Choose Color to set a solid background.' : undefined}>
         <ColorField tip={imageOptionTips['remove-background'].color} value={value.color} disabled={context.disabled}
           onChange={color => onChange({ ...value, color })} />
-      )}
+      </DisabledOptions>
     </div>
   );
 }

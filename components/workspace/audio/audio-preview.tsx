@@ -10,6 +10,7 @@ import { Toggle } from '../../ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import { useObjectUrl } from '../use-object-url';
 import { PreviewToolbar } from '../workspace-cards';
+import { WorkspacePreviewStage } from '../workspace-progress';
 import { limit, zoomTimeline, type AudioSelection, type AudioTimeline } from './preview-view';
 import { usePreviewVolume } from './use-preview-volume';
 import { WaveformTimeline } from './waveform-timeline';
@@ -186,10 +187,12 @@ export function AudioPreview({ info, original, edited, selection, showSelection,
         {history}
       </div>
     </PreviewToolbar>
+    <WorkspacePreviewStage>
     {current && duration > 0 ? <WaveformTimeline peaks={current.peaks} duration={duration} sampleRate={current.timelineRate}
       view={view} onView={setView} time={now} onSeek={seek} selection={selection} onSelection={onSelection}
       showSelection={!showOriginal && showSelection} selectable={canSelect} disabled={unavailable} />
       : <div className={styles.waiting} role="status">Preparing waveform…</div>}
+    </WorkspacePreviewStage>
     {view.length < duration && <div className={styles.scroll}>
       <span>Timeline position</span>
       <Slider aria-label="Timeline position" min={0} max={duration - view.length} step={view.length / 100}

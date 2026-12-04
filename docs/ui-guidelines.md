@@ -21,11 +21,13 @@
 - Use `WorkspaceCard` for the Canvas or Preview region and the Export region. Place the `PreviewToolbar` above the image or waveform. Use the footer for file facts or playback controls.
 - Use `FilesStrip` with a default grid or list view. The shared card provides the view switch and file ordering. Pass thumbnail content, metadata, and the category’s file action handlers.
 - Use `WorkspaceTools` with the category registry and selected file’s edit session. At 1,366 px and wider with a fine pointer the tool list sits beside the options. At other widths the buttons wrap into a grid above the options.
+- On desktop, PDF and Video share one row for their three cards. Keep the sidebar rails the full height of the row. Let tall options and long page lists scroll inside their cards and keep the preview controls below the growing stage.
 
 ## Controls and feedback
 
 - Use the shared buttons, tabs, choice controls, progress bars, and notices. Use one filled primary action per panel and outline or ghost buttons for other actions. Give remove actions an explicit name and a distinct icon.
 - Give icon-only controls an accessible name and tooltip. Keep keyboard focus visible and restore it after inline editing or closing menus. Provide a keyboard equivalent for pointer actions. Use a minimum 44 px touch target and honor reduced motion.
+- Keep tool tabs available before a file is added. Show the usual options and explain what makes them unavailable. Keep the info tips active, and make unavailable controls focusable when they carry a tooltip. Use a tooltip for button help and reserve info icons for settings.
 - Use an info notice for temporary context, a warning for output changes or device limits, and an error for a failed action. State what happened, what to expect, or what to try in plain language. Show progress for running work. Keep one notice per issue and offer dismissal when the information remains available elsewhere.
 - Report model downloads with bytes, percentage, and an estimated time remaining. Show tile counts or named steps for processing and keep elapsed time out of the live announcement.
 - Check 360, 768, 1024, 1280, and 1440 px in both themes. Include empty, loaded, busy, and error states when a layout or control changes.

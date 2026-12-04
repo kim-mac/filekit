@@ -27,7 +27,8 @@ export function usePreviewVolume(audio: RefObject<HTMLAudioElement | null>) {
   const prepareVolume = useCallback((element: HTMLAudioElement) => {
     if (nativeVolume.current === undefined) {
       element.volume = .5;
-      nativeVolume.current = element.volume === .5;
+      // Native audio sinks can round the requested gain before reporting it.
+      nativeVolume.current = Math.abs(element.volume - .5) < .01;
       // iOS may reserve the element's volume control for the device buttons.
       // Route only playback through a gain node in that case.
       if (!nativeVolume.current && typeof AudioContext !== 'undefined') {

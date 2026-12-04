@@ -1,0 +1,160 @@
+import { PanelLeft, PanelRight, Settings2, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type Ref } from 'react';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import './workspace-sidebars.css';
+
+const expandedQuery = '(width >= 1280px)';
+
+function subscribeToWideLayout(change: () => void) {
+  const media = window.matchMedia(expandedQuery);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+}
+
+export function useWorkspaceSidebars(category: 'pdf' | 'video', theater = false, shortcutsDisabled = false) {
+  const storageKey = `filekit:${category}:sidebars`;
+  const [preferences, setPreferences] = useState<{ left?: boolean; right?: boolean }>({});
+  const [toolList, setToolList] = useState<HTMLDivElement | null>(null);
+  const optionsToggle = useRef<HTMLButtonElement>(null);
+  const wide = useSyncExternalStore(subscribeToWideLayout, () => window.matchMedia(expandedQuery).matches, () => true);
+  const leftCollapsed = preferences.left ?? !wide;
+  const rightCollapsed = preferences.right ?? false;
+  const optionsId = useId();
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+      setPreferences({
+        left: typeof saved?.left === 'boolean' ? saved.left : undefined,
+        right: typeof saved?.right === 'boolean' ? saved.right : undefined,
+      });
+    } catch { /* Layout controls remain available when storage is blocked. */ }
+  }, [storageKey]);
+
+  const change = useCallback((side: 'left' | 'right', value: boolean) => {
+    const next = { ...preferences, [side]: value };
+    setPreferences(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Keep the in-memory preference. */ }
+  }, [preferences, storageKey]);
+
+  useEffect(() => {
+    if (theater || shortcutsDisabled) return;
+    function shortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+        event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role=dialog], [role=menu]')) return;
+      if (event.key === '[') change('left', !leftCollapsed);
+      else if (event.key === ']') {
+        if (!rightCollapsed && event.target instanceof Node && optionsToggle.current?.parentElement?.contains(event.target)) {
+          optionsToggle.current.focus({ preventScroll: true });
+        }
+        change('right', !rightCollapsed);
+      }
+      else return;
+      event.preventDefault();
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [change, leftCollapsed, rightCollapsed, shortcutsDisabled, theater]);
+
+  return {
+    layout: { leftCollapsed, rightCollapsed, theater },
+    toolList, setToolList, optionsId, optionsToggle, leftCollapsed, rightCollapsed,
+    toggleLeft: () => change('left', !leftCollapsed),
+    toggleRight: () => change('right', !rightCollapsed),
+    openOptions: () => { if (rightCollapsed) change('right', false); },
+  };
+}
+
+type Sidebars = ReturnType<typeof useWorkspaceSidebars>;
+
+function SidebarButton({ label, shortcut, expanded, controls, onClick, buttonRef, children }: {
+  label: string;
+  shortcut: '[' | ']';
+  expanded: boolean;
+  controls: string;
+  onClick: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+  children: ReactNode;
+}) {
+  return <Tooltip>
+    <TooltipTrigger asChild>
+      <Button ref={buttonRef} className="workspace-sidebar-toggle" size="icon" variant="ghost" type="button"
+        aria-label={label} aria-keyshortcuts={shortcut} aria-expanded={expanded} aria-controls={controls} onClick={onClick}>
+        {children}
+      </Button>
+    </TooltipTrigger>
+    <TooltipContent>{label} ({shortcut})</TooltipContent>
+  </Tooltip>;
+}
+
+export function WorkspaceToolSidebar({ title, sidebars }: { title: string; sidebars: Sidebars }) {
+  const titleId = useId();
+  const listId = useId();
+  const { leftCollapsed, toggleLeft, setToolList } = sidebars;
+  return <Card className="workspace-card workspace-tool-sidebar" role="region" aria-labelledby={titleId}>
+    <div className="panel-heading">
+      <h2 id={titleId}>{title}</h2>
+      <SidebarButton label={`${leftCollapsed ? 'Expand' : 'Collapse'} ${title}`} shortcut="["
+        expanded={!leftCollapsed} controls={listId} onClick={toggleLeft}><PanelLeft aria-hidden /></SidebarButton>
+    </div>
+    <div className="workspace-tool-list" id={listId} ref={setToolList} />
+  </Card>;
+}
+
+export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children }: {
+  sidebars: Sidebars;
+  icon: ComponentType<{ 'aria-hidden'?: boolean }>;
+  children: ReactNode;
+}) {
+  const { optionsId, optionsToggle, rightCollapsed, toggleRight } = sidebars;
+  const [sheet, setSheet] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const aside = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    if (rightCollapsed && sheet) {
+      setSheet(false);
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }, [rightCollapsed, sheet]);
+
+  useEffect(() => {
+    if (!sheet) return;
+    close.current?.focus({ preventScroll: true });
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Element &&
+        !aside.current?.contains(event.target) && !trigger.current?.contains(event.target) &&
+        !event.target.closest('[data-option-tip-open], [data-slot="tooltip-content"]')) setSheet(false);
+    }
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [sheet]);
+
+  function closeSheet() {
+    setSheet(false);
+    trigger.current?.focus();
+  }
+
+  return <>
+    <div className="workspace-sheet-trigger">
+      <Button ref={trigger} type="button" variant="outline" aria-controls={optionsId}
+        aria-expanded={sheet} onClick={() => { sidebars.openOptions(); setSheet(true); }}><Settings2 aria-hidden /> Tool options</Button>
+    </div>
+    <aside ref={aside} className="workspace-card workspace-context" aria-label="Editing and export" data-sheet-open={sheet}
+      onBlur={event => {
+        if (sheet && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setSheet(false);
+      }}
+      onKeyDown={event => { if (sheet && event.key === 'Escape' && !event.defaultPrevented) closeSheet(); }}>
+      <SidebarButton label={rightCollapsed ? 'Expand tool options' : 'Collapse tool options'} shortcut="]"
+        expanded={!rightCollapsed} controls={optionsId} onClick={toggleRight} buttonRef={optionsToggle}>
+        {rightCollapsed ? <Icon aria-hidden /> : <PanelRight aria-hidden />}
+      </SidebarButton>
+      {sheet && <Button ref={close} className="workspace-sheet-close" size="icon" variant="outline"
+        aria-label="Close tool options" title="Close tool options" onClick={closeSheet}><X aria-hidden /></Button>}
+      <div className="workspace-context-content" id={optionsId}>{children}</div>
+    </aside>
+  </>;
+}

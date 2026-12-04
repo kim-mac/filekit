@@ -27,8 +27,9 @@ export const ocrTool: PdfTool<OcrOptions> = {
           {Object.entries(ocrLanguages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
         </Select>
       </OptionField>
-      {value.language !== 'eng' && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.ocr.english} checked={value.alsoEnglish}
-        onChange={event => onChange({ ...value, alsoEnglish: event.target.checked })} />}
+      <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.ocr.english} checked={value.language !== 'eng' && value.alsoEnglish}
+        disabledReason={value.language === 'eng' ? 'English is already selected as the primary language.' : undefined}
+        onChange={event => onChange({ ...value, alsoEnglish: event.target.checked })} />
       <OptionField className="field pdf-field" tip={pdfOptionTips.ocr.quality}>
         <Select value={quality} onChange={event => onChange({ ...value, quality: event.target.value as OcrOptions['quality'] })}>
           <option value="fast">Fast</option><option value="accurate">Accurate</option>
@@ -62,24 +63,23 @@ export const convertPdfTool: PdfTool<ConversionOptions> = {
           <option value="txt">Plain text (.txt)</option><option value="md">Markdown (.md)</option><option value="docx">Word (.docx)</option>
         </Select>
       </OptionField>
-      {!word && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].breaks} checked={value.pageBreaks}
-        onChange={event => onChange({ ...value, pageBreaks: event.target.checked })} />}
-      {word && <>
-        <OptionField className="field pdf-field" tip={pdfOptionTips['pdf-convert'].layout}>
+      <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].breaks} checked={value.pageBreaks}
+        disabledReason={word ? 'Choose plain text or Markdown to set page breaks.' : undefined}
+        onChange={event => onChange({ ...value, pageBreaks: event.target.checked })} />
+        <OptionField className="field pdf-field" tip={pdfOptionTips['pdf-convert'].layout}
+          disabledReason={!word ? 'Choose Word to set the document layout.' : undefined}>
           <Select value={value.wordMode} onChange={event => onChange({ ...value, wordMode: event.target.value as ConversionOptions['wordMode'] })}>
             <option value="editable">Editable</option><option value="exact">Exact look</option>
           </Select>
         </OptionField>
-        {value.wordMode === 'editable'
+        <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].exactText} checked={value.exactText}
+          disabledReason={!word || value.wordMode !== 'exact' ? 'Choose Word and Exact look to add selectable text behind the page images.' : undefined}
+          onChange={event => onChange({ ...value, exactText: event.target.checked })} />
+        {word && (value.wordMode === 'editable'
           ? <Notice announce={false}>Best for text documents. Complex layouts (columns, forms, designed pages) may not convert perfectly.</Notice>
-          : <>
-            <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].exactText} checked={value.exactText}
-              onChange={event => onChange({ ...value, exactText: event.target.checked })} />
-            <p className="section-note">Each PDF page becomes a full-page image.
-              {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>
-          </>}
-      </>}
-      <Button className="apply" type="button" variant="outline" onClick={() => onApply(value)}>
+          : <p className="section-note">Each PDF page becomes a full-page image.
+              {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>)}
+      <Button className="apply" type="button" variant="outline" data-apply-action onClick={() => onApply(value)}>
         Export {word ? 'Word' : value.format === 'md' ? 'Markdown' : 'text'}
       </Button>
     </div>;

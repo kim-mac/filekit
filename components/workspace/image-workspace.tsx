@@ -10,14 +10,13 @@ import { activeCommands, createEditStack, recordEdit, redo, undo, type EditStack
 import { imageTools } from '../../lib/tools/image';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
-import { outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
+import { keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
 import { formatBytes, formatDimensions } from '../../lib/tools/image/size-estimate';
 import { ImageWorkerClient } from '../../lib/workers/image-client';
 import type { ImageExport, ImageInfo, ImageProgress, PreviewResult } from '../../lib/workers/image/types';
 import { Button } from '../ui/button';
 import { JobProgress } from '../ui/job-progress';
 import { Notice } from '../ui/notice';
-import { ButtonHint } from '../ui/option-tip';
 import { Toggle } from '../ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { FilesStrip } from './files-strip';
@@ -28,6 +27,7 @@ import { SizeEstimator } from './output-estimate';
 import { usePreviewView } from './use-preview-view';
 import { useObjectUrl } from './use-object-url';
 import { WorkspaceShell } from './workspace-shell';
+import { InlineWorkspaceProgress, WorkspacePreviewStage } from './workspace-progress';
 import { PreviewToolbar, WorkspaceCard, WorkspaceTools } from './workspace-cards';
 
 interface Entry {
@@ -105,6 +105,7 @@ export function ImageWorkspace() {
   const [preview, setPreview] = useState<Preview>();
   const [previewProgress, setPreviewProgress] = useState<ImageProgress>();
   const [toolBusy, setToolBusy] = useState(false);
+  const [applying, setApplying] = useState<{ base: EditStack; next: EditStack }>();
   const [exportJob, setExportJob] = useState<ExportJob>();
   const [exportProgress, setExportProgress] = useState<ImageProgress>();
   const [copyFeedback, setCopyFeedback] = useState<CopyFeedback>();
@@ -135,6 +136,8 @@ export function ImageWorkspace() {
   const copying = copyFeedback?.status === 'copying';
   const jobsLocked = Boolean(exportJob) || toolBusy || copying;
   const work = jobsLocked ? undefined : shouldPreviewSelection ? selected : entries.find((entry) => entry.status === 'pending');
+  const activeApply = applying && work?.stack === applying.next ? applying : undefined;
+  const workspaceLocked = jobsLocked || Boolean(activeApply);
   const copyEntry = entries.find(({ id }) => id === copyFeedback?.id);
   const copyStatus = copyEntry ? copyFeedback?.status : undefined;
   const canCopy = !jobsLocked && !work;
@@ -232,10 +235,12 @@ export function ImageWorkspace() {
       pending = false;
       if (shouldPreviewSelection) setPreview({ id: workId, stack: workStack, result });
       updateEntry(workId, { status: 'ready', info: result.info, thumbnail: result.thumbnail ?? workThumbnail, error: undefined });
+      setApplying(previous => previous?.next === workStack ? undefined : previous);
     }, (error: unknown) => {
       if (!pending) return;
       pending = false;
       updateEntry(workId, { status: 'error', error: processingMessage(error) });
+      setApplying(previous => previous?.next === workStack ? undefined : previous);
     });
     return () => {
       if (!pending) return;
@@ -390,6 +395,7 @@ export function ImageWorkspace() {
 
   useLayoutEffect(() => {
     const paste = (event: ClipboardEvent) => {
+      if (workspaceLocked) return;
       const clipboard = event.clipboardData;
       if (!clipboard) return;
       const files = Array.from(clipboard.files);
@@ -404,7 +410,7 @@ export function ImageWorkspace() {
       addFiles(files);
     };
     const keydown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || (!event.metaKey && !event.ctrlKey) || event.altKey || jobsLocked) return;
+      if (event.defaultPrevented || (!event.metaKey && !event.ctrlKey) || event.altKey || workspaceLocked) return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('textarea, [role="textbox"]'))) return;
       const key = event.key.toLowerCase();
@@ -431,11 +437,11 @@ export function ImageWorkspace() {
       window.removeEventListener('paste', paste);
       window.removeEventListener('keydown', keydown);
     };
-  }, [addFiles, canCopySelected, copyImage, edit, jobsLocked, previewIsCurrent, selected]);
+  }, [addFiles, canCopySelected, copyImage, edit, workspaceLocked, previewIsCurrent, selected]);
 
   function selectAdjacent(direction: number) {
     const next = entries[selectionIndex + direction];
-    if (next && !jobsLocked) selectFile(next.id);
+    if (next && !workspaceLocked) selectFile(next.id);
   }
 
   function selectFile(id: string) {
@@ -490,9 +496,30 @@ export function ImageWorkspace() {
     updateEntry(entry.id, { status: 'paused' });
   }
 
+  const previewUpdate = work && previewJob(activeCommands(work.stack).some(command => command.toolId === 'upscale'),
+    previewProgress?.id === work.id ? previewProgress : undefined);
+  const applyJob = activeApply && work && previewUpdate ? {
+    update: previewUpdate, label: 'Tool progress', cancelLabel: 'Cancel edit',
+    cancel: () => {
+      setApplying(undefined);
+      updateEntry(work.id, { stack: activeApply.base });
+      setNotice('Edit canceled.');
+    },
+  } : undefined;
+  const exportFeedback = exportJob && {
+    update: exportJobProgress(exportJob.kind === 'zip', exportProgress),
+    label: 'Export progress', statusClass: 'job-status', cancelLabel: 'Cancel export',
+    file: exportProgress ?? { index: 1, total: exportJob.entries.length },
+    cancel: () => {
+      setExportJob(undefined);
+      setExportProgress(undefined);
+      setNotice('Export canceled.');
+    },
+  };
+
   return (
     <WorkspaceShell title="Images" description="Edit, convert, and enhance images" icon={Image}
-      locked={jobsLocked} onFiles={addFiles}
+      locked={workspaceLocked} onFiles={addFiles}
       picker={<input ref={picker} aria-label="Image files" type="file" multiple accept={inputFormats} hidden
         onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
         <WorkspaceCard title="Canvas" area="preview"
@@ -543,6 +570,7 @@ export function ImageWorkspace() {
             )}
             </div>
           </PreviewToolbar>}
+          <WorkspacePreviewStage>
           <div
             ref={setStage}
             className={`preview-stage ${previewUrl ? 'checkerboard is-loaded' : ''} ${comparisonUrl ? 'is-comparing' : ''} ${viewport.panning ? 'is-panning' : ''}`}
@@ -581,8 +609,13 @@ export function ImageWorkspace() {
               <Button variant="outline" className="retry-overlay" onClick={() => updateEntry(selected.id, { status: 'pending' })}>Retry preview</Button>
             )}
           </div>
+          </WorkspacePreviewStage>
           {comparisonPending && <JobProgress label="Comparison progress"
             update={{ message: 'Preparing the original preview', step: 1, totalSteps: 1 }} />}
+          {work && previewUpdate && !applyJob && <>
+            <JobProgress key={work.id} update={previewUpdate} label="Preview progress" statusClass="job-status" />
+            <Button variant="outline" onClick={() => cancelPreview(work)}>Cancel preview</Button>
+          </>}
           {previewUrl && selected && selectedInfo && <div className="preview-footer">
             <div className="preview-facts">
               <p><span className="preview-dimensions">{formatDimensions(selectedInfo)}</span> · {formatBytes(selected.stack.original.size)}</p>
@@ -591,7 +624,7 @@ export function ImageWorkspace() {
           </div>}
         </WorkspaceCard>
 
-        <FilesStrip layout="grid" listRef={fileStrip} locked={jobsLocked} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file" empty="Added images appear here."
+        <FilesStrip layout="grid" listRef={fileStrip} locked={workspaceLocked} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file" empty="Added images appear here."
           onMove={moveFile} announcement={fileAnnouncement} tiles={entries.map(entry => {
                 const applying = toolBusy && entry.id === activeId;
                 const tileCopyStatus = copyEntry?.id === entry.id ? copyStatus : undefined;
@@ -609,7 +642,8 @@ export function ImageWorkspace() {
                   id: entry.id, name: fileName(entry), thumbnail: entry.thumbnail, menuOnly: true, accent: 'green' as const,
                   baseName: entry.baseName ?? originalBaseName(entry.stack.original.name), extension: fileExtension(entry),
                   selected: entry.id === selected?.id, processing, status,
-                  error: entry.error || entry.exportError, ready: entry.status === 'ready', disabled: jobsLocked,
+                  error: entry.error || entry.exportError, ready: entry.status === 'ready', disabled: workspaceLocked,
+                  exportProgress: exportJob?.direct && exportJob.entries[0].id === entry.id ? exportFeedback : undefined,
                   copyLabel: 'Copy image', onCopy: canCopy && entry.status === 'ready' ? () => void copyImage(entry) : undefined,
                   onRename: name => renameFile(entry, name), onSelect: () => selectFile(entry.id), onRemove: () => remove(entry),
                   onDownload: () => startExport('image', [entry], true),
@@ -617,7 +651,12 @@ export function ImageWorkspace() {
               })} />
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
-            <WorkspaceTools registry={imageTools} disabled={toolsDisabled} onBusyChange={setToolBusy}
+            <WorkspaceTools registry={imageTools} disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
+              emptyContext={{
+                editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
+                estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,
+                renderDraft, preparePreview, disabled: true,
+              }}
               session={selected && selectedInfo && selectedOutput ? {
                 revision: selected.stack,
                 context: {
@@ -632,48 +671,51 @@ export function ImageWorkspace() {
                     .map(command => [command.toolId, command.options])),
                   resize: { width: selectedInfo.width, height: selectedInfo.height },
                 },
-                onApply: (command: EditCommand) => edit(selected, recordEdit(selected.stack, command)),
+                onApply: (command: EditCommand) => {
+                  const next = recordEdit(selected.stack, command);
+                  setApplying({ base: selected.stack, next });
+                  edit(selected, next);
+                },
               } : undefined} />
 
           <WorkspaceCard title="Export" area="export">
             <div className="export-content">
-              {selected && selectedInfo && <ImageExportSettings info={selectedInfo}
-                id={selected.id} stack={selected.stack}
-                value={selected.output ?? selectedInfo.conversion} estimator={estimator}
+              <ImageExportSettings info={selectedInfo}
+                id={selected?.id} stack={selected?.stack}
+                value={selected?.output ?? selectedInfo?.conversion ?? keepOriginalOptions} estimator={estimator}
                 preview={shownPreview?.result.blob} disabled={toolsDisabled} onChange={output => {
+                  if (!selected) return;
                   updateEntry(selected.id, { output, exportError: undefined });
                   setDownload(undefined);
                   setNotice('');
                   setExportError('');
                   setExportWarnings([]);
-                }} />}
+                }} />
               {warnings.length > 0 && (
                 <Notice variant="warning" announce={false}
                   onDismiss={() => setDismissedWarnings(previous => new Set([...previous, ...warnings]))}>
                   {warnings.map(warning => <p key={warning}>{warning}</p>)}
                 </Notice>
               )}
-              {completed.length > 0 ? <>
+              {exportFeedback && !exportJob?.direct ? <InlineWorkspaceProgress job={exportFeedback} /> :
               <div className="export-buttons">
                 <Button disabled={selected?.status !== 'ready' || !previewIsCurrent || jobsLocked}
+                  disabledReason={!selectedInfo ? 'Add a file to export' : undefined}
                   onClick={() => selected && startExport('image', [selected])}>
                   <ArrowDownToLine aria-hidden /> Export image
                 </Button>
                 <Button variant="outline" title="Copy as PNG" disabled={!canCopySelected && !copying} aria-disabled={copying || undefined}
+                  disabledReason={!selectedInfo ? 'Add an image to copy it.' : undefined}
                   aria-keyshortcuts="Control+C Meta+C" onClick={() => selected && void copyImage(selected)}>
                   <Copy aria-hidden /> Copy image
                 </Button>
-                {completed.length < 2 ? <ButtonHint explanation="Add another image to export a ZIP.">
-                  <Button className="export-zip" variant="outline" aria-disabled="true">
-                    <Archive size={17} aria-hidden /> Export ZIP
-                  </Button>
-                </ButtonHint> : <Button className="export-zip" variant="outline"
+                <Button className="export-zip" variant="outline"
+                  disabledReason={!completed.length ? 'Add a file to export' : completed.length < 2 ? 'Add another image to export a ZIP.' : undefined}
                   disabled={jobsLocked || Boolean(work) || entries.some(({ status }) => status === 'paused')}
                   onClick={() => startExport('zip', completed)}>
                   <Archive size={17} aria-hidden /> Export ZIP
-                </Button>}
-              </div>
-              </> : !work && <p className="section-note">Add an image to export it.</p>}
+                </Button>
+              </div>}
               <p className="copy-status section-note" role="status">
                 {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : ''}
               </p>
@@ -690,20 +732,8 @@ export function ImageWorkspace() {
                   </div>
                 </div>
               )}
-              {exportJob ? <JobProgress update={exportJobProgress(exportJob.kind === 'zip', exportProgress)}
-                label="Export progress" statusClass="job-status"
-                file={exportProgress ?? { index: 1, total: exportJob.entries.length }} />
-                : work ? <JobProgress key={work.id} update={previewJob(activeCommands(work.stack).some(command => command.toolId === 'upscale'),
-                    previewProgress?.id === work.id ? previewProgress : undefined)}
-                  label="Preview progress" statusClass="job-status" />
-                : <p className="job-status" role="status">{notice}</p>}
+              {!exportJob && !work && <p className="job-status" role="status">{notice}</p>}
               {exportError && <Notice variant="error" onDismiss={() => setExportError('')}>{exportError}</Notice>}
-              {exportJob && <Button variant="outline" onClick={() => {
-                setExportJob(undefined);
-                setExportProgress(undefined);
-                setNotice('Export canceled.');
-              }}>Cancel export</Button>}
-              {!exportJob && work && <Button variant="outline" onClick={() => cancelPreview(work)}>Cancel preview</Button>}
               {download && downloadUrl && (
                 <Button asChild variant="secondary">
                   <a ref={save} href={downloadUrl} download={download.name}>

@@ -2,6 +2,7 @@ import { pdfOptionTips } from './option-tips';
 import { Hash, Stamp as StampIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Notice } from '../../../components/ui/notice';
+import { DisabledOptions } from '../../../components/ui/control-hint';
 import type { PdfTool, PdfToolContext } from './index';
 import { Checkbox, Choice, Field, Numeric } from './optimize-fields';
 import { fontFaces, textFonts } from './overlay';
@@ -66,16 +67,19 @@ function WatermarkPanel({ value, context, onChange }: {
   return <div className="option-fields">
     <Choice tip={pdfOptionTips.watermark.type} choices={{ text: 'Text', image: 'Image' }} value={value.mode}
       onChange={mode => onChange({ ...value, mode: mode as WatermarkOptions['mode'] })} />
-    {value.mode === 'text' ? <>
+    <DisabledOptions reason={value.mode !== 'text' ? 'Choose a text watermark to set its text and font.' : undefined}>
       <Field tip={pdfOptionTips.watermark.text} value={value.text} maxLength={160} onChange={event => onChange({ ...value, text: event.target.value })} />
       <Choice tip={pdfOptionTips.watermark.font} value={value.font} choices={fonts} onChange={font => onChange({ ...value, font: font as WatermarkOptions['font'] })} />
-    </> : <>
+    </DisabledOptions>
+    <DisabledOptions reason={value.mode !== 'image' ? 'Choose an image watermark to select an image.' : undefined}>
       <Field tip={pdfOptionTips.watermark.image} type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif"
         onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
           if (file) void chooseImage(file);
         }} />
+    </DisabledOptions>
+    {value.mode === 'image' && <>
       {loading && <p className="section-note" role="status">Preparing watermark image…</p>}
       {value.imageName && <p className="section-note">{value.imageName}</p>}
       {error && <Notice variant="error">{error}</Notice>}
@@ -88,15 +92,19 @@ function WatermarkPanel({ value, context, onChange }: {
     </div>
     <div className="pdf-field-pair">
       <Numeric tip={pdfOptionTips.watermark.opacity} value={value.opacity} min={1} max={100} onChange={opacity => onChange({ ...value, opacity })} />
-      {value.mode === 'text' && <Field tip={pdfOptionTips.watermark.color} type="color" value={value.color}
-        onChange={event => onChange({ ...value, color: event.target.value })} />}
+      <DisabledOptions reason={value.mode !== 'text' ? 'Choose a text watermark to change its color.' : undefined}>
+        <Field tip={pdfOptionTips.watermark.color} type="color" value={value.color}
+          onChange={event => onChange({ ...value, color: event.target.value })} />
+      </DisabledOptions>
     </div>
     <Choice tip={pdfOptionTips.watermark.position} value={value.position} choices={watermarkPositions}
       onChange={position => onChange({ ...value, position: position as WatermarkOptions['position'] })} />
     <Choice tip={pdfOptionTips.watermark.scope} value={value.scope} choices={pageScopes}
       onChange={scope => onChange({ ...value, scope: scope as WatermarkOptions['scope'] })} />
-    {value.scope === 'range' && <Field tip={pdfOptionTips.watermark.range} value={value.range} placeholder="1–3, 5"
-      onChange={event => onChange({ ...value, range: event.target.value })} />}
+    <DisabledOptions reason={value.scope !== 'range' ? 'Choose a page range to enter page numbers.' : undefined}>
+      <Field tip={pdfOptionTips.watermark.range} value={value.range} placeholder="1–3, 5"
+        onChange={event => onChange({ ...value, range: event.target.value })} />
+    </DisabledOptions>
     {problem && !(loading && value.mode === 'image') && <p className="section-note">{problem}</p>}
   </div>;
 }

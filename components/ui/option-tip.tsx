@@ -3,13 +3,15 @@
 import { Info } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { cloneElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactElement } from 'react';
+import { DisabledOptions, NativeOption, OptionInput, useDisabledReason } from './control-hint';
 
 export type OptionTipText = readonly [label: string, explanation: string];
 
 export function OptionTip({ tip: [label, explanation], descriptionId }: {
   tip: OptionTipText; descriptionId?: string;
 }) {
-  return <ButtonHint explanation={explanation} descriptionId={descriptionId}>
+  const reason = useDisabledReason();
+  return <ButtonHint explanation={reason ? `${explanation} ${reason}` : explanation} descriptionId={descriptionId}>
     <button type="button" className="option-tip-button" aria-label={`About ${label}`}>
       <Info size={14} aria-hidden />
     </button>
@@ -94,22 +96,23 @@ export function OptionLabel({ tip, htmlFor, id, descriptionId }: {
   </span>;
 }
 
-export function OptionField({ tip, className = 'field', children }: {
-  tip: OptionTipText; className?: string; children: ReactElement<{ id?: string }>;
+export function OptionField({ tip, className = 'field', children, disabledReason }: {
+  tip: OptionTipText; className?: string; children: ReactElement<{ id?: string }>; disabledReason?: string;
 }) {
   const generatedId = useId();
   const id = children.props.id ?? generatedId;
-  return <div className={className}>
+  const control = cloneElement(children, { id });
+  return <DisabledOptions reason={disabledReason}><div className={className}>
     <OptionLabel tip={tip} htmlFor={id} />
-    {cloneElement(children, { id })}
-  </div>;
+    {typeof children.type === 'string' ? <NativeOption>{control}</NativeOption> : control}
+  </div></DisabledOptions>;
 }
 
-export function OptionCheckbox({ tip, className, ...props }: Omit<ComponentProps<'input'>, 'type'> & {
-  tip: OptionTipText;
+export function OptionCheckbox({ tip, className, disabledReason, ...props }: Omit<ComponentProps<'input'>, 'type'> & {
+  tip: OptionTipText; disabledReason?: string;
 }) {
-  return <span className="option-checkbox">
-    <label className={className}><input {...props} type="checkbox" /> {tip[0]}</label>
+  return <DisabledOptions reason={disabledReason}><span className="option-checkbox">
+    <label className={className}><OptionInput {...props} type="checkbox" /> {tip[0]}</label>
     <OptionTip tip={tip} />
-  </span>;
+  </span></DisabledOptions>;
 }

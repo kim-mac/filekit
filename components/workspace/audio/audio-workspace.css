@@ -38,3 +38,4 @@ input.audio-input {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+.audio-page .select-field { display: block; }

@@ -86,11 +86,13 @@ async function* silence(frames: number, channels: number): AsyncIterable<AudioCh
   }
 }
 
-async function* readSamples(track: InputAudioTrack, start: number, stream: Pick<AudioStream, 'frames' | 'sampleRate' | 'channels'>) {
+async function* readSamples(track: InputAudioTrack, start: number, stream: Pick<AudioStream, 'frames' | 'sampleRate' | 'channels'>, windowed = false) {
   const { frames, sampleRate, channels } = stream;
   let cursor = 0;
   let decoded = false;
-  for await (const sample of new AudioSampleSink(track).samples()) {
+  const sink = new AudioSampleSink(track);
+  const samples = windowed ? sink.samples(start - 0.12, start + frames / sampleRate) : sink.samples();
+  for await (const sample of samples) {
     // Decode preroll for the codec but skip frames before the requested timeline.
     let data: AudioChunk | undefined;
     let gap = 0;
@@ -118,7 +120,7 @@ async function* readSamples(track: InputAudioTrack, start: number, stream: Pick<
     if (data) yield data;
     if (cursor === frames) break;
   }
-  if (!decoded) throw new Error('There are no decodable audio samples in this file.');
+  if (!decoded && !windowed) throw new Error('There are no decodable audio samples in this file.');
   if (cursor < frames) yield* silence(frames - cursor, channels);
 }
 
@@ -131,7 +133,7 @@ function displayTags(metadata: MetadataTags): AudioInfo['tags'] {
     ? { title: title?.slice(0, 16384), artist: artist?.slice(0, 16384), album: album?.slice(0, 16384), cover: coverArt } : undefined;
 }
 
-export async function openAudio(file: File): Promise<{ info: AudioInfo; stream: AudioStream; dispose: () => void }> {
+export async function openAudio(file: File, window?: { start: number; duration: number }): Promise<{ info: AudioInfo; stream: AudioStream; dispose: () => void }> {
   const input = new Input({ source: new BlobSource(file, { maxCacheSize: 4 * 2 ** 20 }), formats: inputFormats });
   try {
     const { format, track, video, codec } = await openTrack(input);
@@ -141,13 +143,14 @@ export async function openAudio(file: File): Promise<{ info: AudioInfo; stream: 
       format === MP3 ? readMp3EndPadding(file) : 0,
       format === OGG && codec === 'opus' ? readOpusOggEnd(file) : undefined,
     ]);
-    const start = Math.max(0, first);
-    const frames = Math.round(((oggEnd === undefined ? end : Math.min(end, oggEnd)) - start) * sampleRate) - endPadding;
+    const start = window?.start ?? Math.max(0, first);
+    const frames = window ? Math.max(1, Math.round(window.duration * sampleRate)) :
+      Math.round(((oggEnd === undefined ? end : Math.min(end, oggEnd)) - start) * sampleRate) - endPadding;
     if (!Number.isSafeInteger(frames) || frames < 1 || !Number.isInteger(channels) || channels < 1 || channels > 32) {
       throw new Error('The audio track is empty or reports an invalid duration or channel count.');
     }
     const duration = frames / sampleRate;
-    const stream: AudioStream = { sampleRate, channels, frames, chunks: () => readSamples(track, start, stream) };
+    const stream: AudioStream = { sampleRate, channels, frames, chunks: () => readSamples(track, start, stream, Boolean(window)) };
     const info: AudioInfo = {
       format: format.name, originalFormat: video ? undefined : originalFormat(format, codec), codec, duration,
       sampleRate, channels, bitrate: bitrate ?? (video ? (await track.computePacketStats(128)).averageBitrate
@@ -162,7 +165,7 @@ export async function openAudio(file: File): Promise<{ info: AudioInfo; stream: 
 
 // Container muxers seek back to patch headers. Keep the finished byte ranges as
 // immutable blobs so patching never copies the full output into a JS array.
-class BlobOutput {
+export class BlobOutput {
   private tail: Blob[] = [];
   private parts: Blob[] = [];
   private size = 0;
@@ -265,6 +268,26 @@ async function encodeMp3(stream: AudioStream, options: AudioConvert, tags: Audio
   }
 }
 
+export async function ensureAudioEncoder(codec: AudioCodec, options: {
+  sampleRate: number; channels: number; bitrate?: number; bitrateMode: AudioConvert['bitrateMode'];
+}) {
+  const { sampleRate, channels, bitrate, bitrateMode } = options;
+  const configure = { numberOfChannels: channels, sampleRate, bitrate, bitrateMode };
+  const supported = await canEncodeAudio(codec, configure);
+  const usable = supported && (codec !== 'flac' || softwareFlac || await canEncodeNativeFlac(sampleRate, channels, bitrateMode));
+  if (!usable) {
+    if (codec === 'aac') (await import('@mediabunny/aac-encoder')).registerAacEncoder();
+    if (codec === 'flac') {
+      (await import('@mediabunny/flac-encoder')).registerFlacEncoder();
+      softwareFlac = true;
+    }
+    if (codec === 'opus') (await import('./opus-encoder')).enableOpusEncoder();
+  }
+  if (!await canEncodeAudio(codec, configure)) {
+    throw new Error(`This device cannot encode ${codec.toUpperCase()} with these settings. Choose a different sample rate or use WAV.`);
+  }
+}
+
 export async function encodeAudio(
   stream: AudioStream,
   format: AudioFormat,
@@ -279,20 +302,7 @@ export async function encodeAudio(
   const { codec, container, mime } = formats[format];
   const bitrateMode = options.bitrateMode;
   const bitrate = codec === 'pcm-s16' || codec === 'flac' ? undefined : options.bitrate * 1000;
-  const configure = { numberOfChannels: channels, sampleRate, bitrate, bitrateMode };
-  const supported = await canEncodeAudio(codec, configure);
-  const usable = supported && (codec !== 'flac' || softwareFlac || await canEncodeNativeFlac(sampleRate, channels, bitrateMode));
-  if (!usable) {
-    if (codec === 'aac') (await import('@mediabunny/aac-encoder')).registerAacEncoder();
-    if (codec === 'flac') {
-      (await import('@mediabunny/flac-encoder')).registerFlacEncoder();
-      softwareFlac = true;
-    }
-    if (codec === 'opus') (await import('./opus-encoder')).enableOpusEncoder();
-  }
-  if (!await canEncodeAudio(codec, configure)) {
-    throw new Error(`This device cannot encode ${format.toUpperCase()} with these settings. Choose a different sample rate or use WAV.`);
-  }
+  await ensureAudioEncoder(codec, { channels, sampleRate, bitrate, bitrateMode });
 
   const bytes = new BlobOutput();
   const target = new StreamTarget(new WritableStream({ write: chunk => bytes.write(chunk.data, chunk.position) }),

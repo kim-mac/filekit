@@ -47,6 +47,18 @@
 .editor-page .tool-description p { color: var(--muted); margin-bottom: var(--space-3); }
 .editor-page .tool-controls .option-fields { gap: var(--space-2); }
 .editor-page .tool-panel .apply { min-height: 44px; border-radius: 9px; }
+.tool-empty-hint { margin-bottom: var(--space-2); }
+.editor-page [data-slot="button"][aria-disabled="true"],
+.editor-page [data-slot="toggle"][aria-disabled="true"] {
+  background: var(--stage);
+  color: var(--muted);
+  border-color: var(--line);
+  opacity: 1;
+}
+.editor-page :is(input, select, textarea)[aria-disabled="true"] {
+  opacity: .65;
+  cursor: default;
+}
 
 .editor-page .file-panel .panel-heading { justify-content: start; }
 .editor-page .file-view { margin-inline-start: auto; }

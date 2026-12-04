@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { isMobileDevice } from '../../core/device';
 import { OptionLabel } from '../../../components/ui/option-tip';
+import { OptionInput } from '../../../components/ui/control-hint';
 import { Select } from '../../../components/ui/select';
 import type { ImageToolContext } from './context';
 import { fitWithinEdge, type Size } from './geometry';
@@ -24,7 +25,7 @@ function DimensionField({ axis, units, amount, onChange }: {
   const id = `resize-${axis}`;
   return <div>
     <OptionLabel htmlFor={id} tip={imageOptionTips.resize[axis]} />
-    <input type="number" id={id} required min={units === 'px' ? 1 : .000001} step={units === 'px' ? 1 : 'any'}
+    <OptionInput type="number" id={id} required min={units === 'px' ? 1 : .000001} step={units === 'px' ? 1 : 'any'}
       value={text ?? amount} onBlur={() => setText(undefined)} onChange={event => {
         setText(event.currentTarget.value);
         onChange(event.currentTarget.valueAsNumber);
@@ -87,11 +88,11 @@ export default function ResizePanel({ value, context, onChange }: {
         onChange={amount => change(axis, amount)} />)}
     </div>
     <div className="resize-lock">
-      <input id="resize-lock" type="checkbox" checked={locked} onChange={event => setLocked(event.target.checked)} />
+      <OptionInput id="resize-lock" type="checkbox" checked={locked} onChange={event => setLocked(event.target.checked)} />
       <OptionLabel htmlFor="resize-lock" tip={tips.lock} />
     </div>
-    <p className="setting-row">Resulting dimensions <output aria-label="Resulting dimensions">{result.width.toLocaleString('en-US')} × {result.height.toLocaleString('en-US')} px</output></p>
-    {(error || cap || isMobileDevice()) && <p className="section-note" role="status">
+    {context.original && <p className="setting-row">Resulting dimensions <output aria-label="Resulting dimensions">{result.width.toLocaleString('en-US')} × {result.height.toLocaleString('en-US')} px</output></p>}
+    {context.original && (error || cap || isMobileDevice()) && <p className="section-note" role="status">
       {error ?? (cap ? `Background removal limits this image to ${cap.toLocaleString('en-US')} px on the longest side.` : 'Resize supports up to 16 MP and 8,192 px per side on mobile.')}
     </p>}
   </div>;

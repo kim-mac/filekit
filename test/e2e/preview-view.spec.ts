@@ -29,7 +29,7 @@ test('updates estimates as lossy quality and output format change', async ({ pag
   }
   for (const label of ['PNG', 'GIF', 'BMP', 'TIFF', 'ICO']) {
     await selectFormat(page, label);
-    await expect(slider).toHaveCount(0);
+    await expect(slider).toBeDisabled();
     await expect(estimate).toHaveText(/^(?:≈ )?[\d,.]+ (?:B|kB|MB)$/, { timeout: 15_000 });
   }
   await expect(output.getByText(/256 × 256 px/)).toBeVisible();

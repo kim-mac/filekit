@@ -19,6 +19,7 @@ import { FilesStrip } from '../files-strip';
 import { WorkspaceCard, WorkspaceTools } from '../workspace-cards';
 import { useObjectUrl } from '../use-object-url';
 import { WorkspaceShell } from '../workspace-shell';
+import { InlineWorkspaceProgress, workerProgress, WorkspacePreviewProgress } from '../workspace-progress';
 import { AudioPreview } from './audio-preview';
 import { MiniWaveform } from './mini-waveform';
 import './audio-workspace.css';
@@ -80,7 +81,7 @@ export function AudioWorkspace() {
   const [editError, setEditError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
   const [selection, setSelection] = useState<readonly [number, number]>();
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<{ file?: string }>();
   const [exportProgress, setExportProgress] = useState<Parameters<AudioProgress>[0]>();
   const [download, setDownload] = useState<AudioExport>();
   const [status, setStatus] = useState('');
@@ -96,7 +97,8 @@ export function AudioWorkspace() {
   const current = preview?.id === selectedId && preview.stack === targetStack;
   const activePreview = preview?.id === selectedId ? preview : undefined;
   const previewPending = Boolean(info && !current && !previewError);
-  const locked = inspecting || exporting;
+  const locked = inspecting || Boolean(exporting);
+  const filesLocked = locked || Boolean(staged);
   const toolsDisabled = locked || !current;
   const duration = activePreview?.edited.duration ?? info?.duration ?? 0;
   const range = selection ? [Math.min(selection[0], duration), Math.min(selection[1], duration)] as const : [0, duration] as const;
@@ -182,7 +184,8 @@ export function AudioWorkspace() {
         if (!active) return;
         if (staged) {
           setPendingEdit(undefined);
-          setEditError(audioError(error, 'The edit could not be applied. Try different settings.'));
+          if (error instanceof Error && error.name === 'AbortError') setStatus('Edit canceled.');
+          else setEditError(audioError(error, 'The edit could not be applied. Try different settings.'));
         } else setPreviewError(audioError(error, 'Playback preparation failed. Try again or undo the last edit.'));
       } finally {
         running = false;
@@ -197,7 +200,7 @@ export function AudioWorkspace() {
   }, [exporting, info, inspecting, retryCount, selectedId, staged, targetStack, worker]);
 
   const addFiles = useCallback(async (files: File[]) => {
-    if (!files.length || locked || intakeJob.current) return;
+    if (!files.length || filesLocked || intakeJob.current) return;
     const job = Symbol();
     intakeJob.current = job;
     const active = () => intakeJob.current === job;
@@ -237,18 +240,18 @@ export function AudioWorkspace() {
         setIntakeProgress(undefined);
       }
     }
-  }, [clearOutput, intakeWorker, locked]);
+  }, [clearOutput, filesLocked, intakeWorker]);
 
   useEffect(() => {
     function paste(event: ClipboardEvent) {
       const files = Array.from(event.clipboardData?.files ?? []);
-      if (!files.length || locked) return;
+      if (!files.length || filesLocked) return;
       event.preventDefault();
       void addFiles(files);
     }
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
-  }, [addFiles, locked]);
+  }, [addFiles, filesLocked]);
 
   function edit(entry: Entry, next: EditStack) {
     if (entry.stack === next) return;
@@ -280,10 +283,10 @@ export function AudioWorkspace() {
     (tile instanceof HTMLButtonElement ? tile : emptyPicker.current)?.focus();
   }, [entries]);
 
-  async function startExport(items: Entry[], zip = false) {
+  async function startExport(items: Entry[], zip = false, fromFile = false) {
     if (!items.length || locked || previewPending) return;
     const requests: AudioExportRequest[] = items.map(entry => ({ ...sourceOf(entry), baseName: entry.baseName }));
-    setExporting(true);
+    setExporting({ file: fromFile ? items[0].id : undefined });
     clearOutput();
     setExportProgress({ message: 'Preparing export', step: 1, totalSteps: zip ? 3 : 2 });
     try {
@@ -296,7 +299,7 @@ export function AudioWorkspace() {
       if (error instanceof Error && error.name === 'AbortError') setStatus('Export canceled.');
       else setExportError(audioError(error, 'Audio could not be exported. Try a different format.'));
     } finally {
-      setExporting(false);
+      setExporting(undefined);
       setExportProgress(undefined);
     }
   }
@@ -360,13 +363,21 @@ export function AudioWorkspace() {
       resetSelection: command.toolId === 'trim' || command.toolId === 'merge' });
   }
 
-  const latest = exportProgress ?? intakeProgress ?? (previewPending ? previewProgress : undefined);
+  const previewWork = intakeProgress ?? (previewPending && !staged ? previewProgress : undefined);
+  const exportJob = exportProgress && {
+    ...workerProgress(exportProgress), label: 'Export progress', cancelLabel: 'Cancel export', cancel: () => worker.stop(),
+  };
+  const applyJob = staged && {
+    ...workerProgress(previewProgress ?? { message: 'Preparing playback', step: 1, totalSteps: 2 }),
+    label: 'Tool progress', cancelLabel: 'Cancel edit', cancel: () => worker.stop(),
+  };
 
-  return <WorkspaceShell title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={locked}
+  return <WorkspaceShell title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Audio and video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
     <WorkspaceCard title="Preview" area="preview">
+      {!info && <WorkspacePreviewProgress />}
       {!selected && <div className="preview-stage">
         <button ref={emptyPicker} type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
           <span className="empty-icon"><FileUp size={30} aria-hidden /></span>
@@ -391,6 +402,8 @@ export function AudioWorkspace() {
           <Button variant="outline" onClick={() => { setPreviewError(''); setRetryCount(count => count + 1); }}>Retry preview</Button>
         </div>
       </div>}
+      {previewWork && <JobProgress {...workerProgress(previewWork)} label={inspecting ? 'File progress' : 'Preview progress'} />}
+      {!locked && previewPending && !staged && <Button variant="outline" onClick={() => worker.stop()}>Cancel preview</Button>}
       {info?.video && <Notice announce={false}>The video’s primary audio track is ready to edit.</Notice>}
       {info && isMobileDevice() && duration > 900 && <Notice variant="warning" announce={false}>
         This recording is longer than 15 minutes. Playback uses a smaller mono preview on this device. Export uses the original audio.
@@ -409,18 +422,21 @@ export function AudioWorkspace() {
         status: entry.error ? 'Unable to open' : entry.info
           ? `${entry.info.originalFormat ? audioFormats[entry.info.originalFormat] : entry.info.format} · ${formatTime(entry.info.duration, 1)} · ${formatAudioSize(entry.info.size)}`
           : 'Reading audio',
-        disabled: locked, ready: Boolean(entry.info && !previewPending),
-        onSelect: () => select(entry.id), onDownload: () => void startExport([entry]), onRemove: () => remove(entry.id),
+        disabled: filesLocked, ready: Boolean(entry.info && !previewPending),
+        exportProgress: exporting?.file === entry.id ? exportJob : undefined,
+        onSelect: () => select(entry.id), onDownload: () => void startExport([entry], false, true), onRemove: () => remove(entry.id),
         copyLabel: 'Copy file', onCopy: entry.info ? () => copy(entry) : undefined,
         onRename: baseName => {
           clearOutput();
           setEntries(previous => previous.map(item => item.id === entry.id ? { ...item, baseName } : item));
         },
       };
-    })} locked={locked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files" addText="Add file"
+    })} locked={filesLocked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files" addText="Add file"
       empty="Added audio and video files will appear here." onMove={move} announcement={announcement} listRef={filesList} />
     <aside className="workspace-sidebar">
-        <WorkspaceTools registry={audioTools} disabled={toolsDisabled} emptyMessage="Add an audio or video file to start"
+        <WorkspaceTools registry={audioTools} disabled={toolsDisabled} actionProgress={applyJob} addFileHint="Add an audio or video file"
+          emptyContext={{ duration: 0, timelineRate: 48000, timelineChannels: 2, selection: [0, 0],
+            onSelection: setSelection, otherSources: [], position: 0 }}
           feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
           session={selected && info ? {
             context: { info, duration, timelineRate: activePreview?.edited.timelineRate ?? info.sampleRate,
@@ -433,22 +449,18 @@ export function AudioWorkspace() {
         <div className="option-fields">
           {info && rate ? <p className="section-note">
             {`${audioFormats[format]} · ${ready.length} ${ready.length === 1 ? 'file' : 'files'} · ${rate.toLocaleString('en-US')} Hz`}
-          </p> :
-            <p className="section-note">Add audio to export it.</p>}
-          <div className="export-buttons">
-            <Button disabled={locked || previewPending || !selected?.info} onClick={() => selected && void startExport([selected])}>
+          </p> : null}
+          {exportJob && !exporting?.file ? <InlineWorkspaceProgress job={exportJob} /> : <div className="export-buttons">
+            <Button disabled={locked || previewPending || !selected?.info}
+              disabledReason={!info ? 'Add a file to export' : undefined} onClick={() => selected && void startExport([selected])}>
               <ArrowDownToLine aria-hidden /> Export audio
             </Button>
-            <Button variant="outline" disabled={locked || previewPending || ready.length < 2} onClick={() => void startExport(ready, true)}>
+            <Button variant="outline" disabled={locked || previewPending}
+              disabledReason={!ready.length ? 'Add a file to export' : ready.length < 2 ? 'Add another file to export a ZIP.' : undefined}
+              onClick={() => void startExport(ready, true)}>
               <Archive aria-hidden /> Export ZIP
             </Button>
-          </div>
-          {latest && <JobProgress update={{ ...latest, fraction: latest.fraction === undefined ? undefined :
-            (latest.step - 1 + latest.fraction) / latest.totalSteps }}
-            label={exporting ? 'Export progress' : inspecting ? 'File progress' : 'Preview progress'}
-            file={latest.index && latest.count ? { index: latest.index, total: latest.count } : undefined} />}
-          {exporting && <Button variant="outline" onClick={() => worker.stop()}>Cancel export</Button>}
-          {!locked && previewPending && <Button variant="outline" onClick={() => worker.stop()}>Cancel preview</Button>}
+          </div>}
           {status && <p className="section-note" role="status">{status}</p>}
           {exportError && <Notice variant="error" onDismiss={() => setExportError('')}>{exportError}</Notice>}
           {download && downloadUrl && <Button asChild variant="secondary">

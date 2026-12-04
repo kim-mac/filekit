@@ -20,10 +20,8 @@ function CategorySwitcher({ current, accent }: { current: Category; accent?: 'gr
   return (
     <nav aria-label="Tool categories">
       <div className="category-segments">
-        {categories.map(({ id, name, href }) => href ? (
+        {categories.map(({ id, name, href }) => (
           <Link key={id} href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}><CategoryIcon id={id} />{name}</Link>
-        ) : (
-          <button key={id} type="button" disabled><CategoryIcon id={id} />{name}<span className="category-soon">Soon</span></button>
         ))}
       </div>
       <div className="category-dropdown">
@@ -35,12 +33,10 @@ function CategorySwitcher({ current, accent }: { current: Category; accent?: 'gr
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content className="category-menu" data-accent={accent} align="start" sideOffset={8}>
-              {categories.map(({ id, name, href }) => href ? (
+              {categories.map(({ id, name, href }) => (
                 <DropdownMenu.Item key={id} asChild>
                   <Link href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}><CategoryIcon id={id} />{name}</Link>
                 </DropdownMenu.Item>
-              ) : (
-                <DropdownMenu.Item key={id} disabled><CategoryIcon id={id} />{name}<span className="category-soon">Soon</span></DropdownMenu.Item>
               ))}
             </DropdownMenu.Content>
           </DropdownMenu.Portal>

@@ -62,7 +62,7 @@ for (const [label, format, extension] of [
     await expect(page.getByRole('checkbox', { name: 'Keep metadata' })).not.toBeChecked();
     await expect(outputFormat(page)).toHaveValue('original');
     await expect(outputFormat(page).locator('option:checked')).toHaveText('Keep original format (PNG)');
-    await expect(page.getByRole('slider', { name: 'Quality' })).toHaveCount(0);
+    await expect(page.getByRole('slider', { name: 'Quality' })).toBeDisabled();
 
     const quality = label === 'PNG' ? undefined : 60;
     await setImageOutput(page, label, quality, label === 'JPG' ? '#000000' : undefined);
@@ -147,7 +147,7 @@ test('reports progress and cancels a worker export before a successful retry', a
   try {
     await expect(status(page)).toHaveText('Step 3 of 3: Encoding image');
     await expect(page.getByRole('progressbar', { name: 'Export progress' })).toHaveAttribute('aria-valuenow', '66');
-    await expect(page.getByText(/\ds elapsed/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Export', exact: true }).getByText(/\ds elapsed/)).toBeVisible();
     await page.getByRole('button', { name: 'Cancel export' }).click();
     await expect(status(page)).toHaveText('Export canceled.');
     await expect(page.getByRole('link', { name: 'Save to device' })).toHaveCount(0);
@@ -173,7 +173,7 @@ test('cancels preview intake and retries the same file', async ({ page, context 
     await expect(status(page)).toHaveText('Step 1 of 2: Preparing image');
     await page.getByRole('button', { name: 'Cancel preview' }).click();
     await expect(page.getByText('Preview canceled.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Export image' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Export image' })).toBeDisabled();
   } finally {
     release();
     await context.unroute(workerUrl);

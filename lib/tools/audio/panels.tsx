@@ -1,5 +1,6 @@
 import { useId, useState, type ComponentProps } from 'react';
 import { Button } from '../../../components/ui/button';
+import { OptionInput } from '../../../components/ui/control-hint';
 import { Notice } from '../../../components/ui/notice';
 import { OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
 import { audioFormats, estimateAudioBytes, formatAudioSize, formatBitrate, formatChannels,
@@ -13,7 +14,7 @@ import { audioOptionTips } from './option-tips';
 import type { audioTrimTool } from './trim';
 
 export function ConvertPanel({ value, onChange, context: { info, duration, timelineRate, timelineChannels } }: ComponentProps<typeof audioConvertTool.OptionsPanel>) {
-  const format = outputFormat(value.format, info.originalFormat);
+  const format = outputFormat(value.format, info?.originalFormat);
   const rate = formatRate(format, value.sampleRate || timelineRate);
   const channels = formatChannels(format, value.channels || timelineChannels);
   const bitrate = formatBitrate(format, rate, value.bitrate, channels);
@@ -24,31 +25,34 @@ export function ConvertPanel({ value, onChange, context: { info, duration, timel
   const approximate = format === 'flac' || (variable && value.bitrateMode === 'variable');
   return <div className="option-fields">
     <AudioSelect tip={audioOptionTips.convert.format} value={value.format} onChange={format => onChange({ ...value, format: format as AudioConvert['format'] })}>
-      {info.originalFormat && <option value="original">Keep original format ({audioFormats[info.originalFormat]})</option>}
+      {(!info || info.originalFormat) && <option value="original">
+        Keep original format{info?.originalFormat && ` (${audioFormats[info.originalFormat]})`}
+      </option>}
       {Object.entries(audioFormats).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
     </AudioSelect>
-    {!lossless && <>
-      <AudioSelect tip={audioOptionTips.convert.bitrate} value={bitrate} onChange={bitrate => onChange({ ...value, bitrate: Number(bitrate) })}>
-        {presets.map(preset => <option key={preset} value={preset}>{preset} kbps</option>)}
-      </AudioSelect>
-      {variable && <AudioCheck tip={audioOptionTips.convert.variable} checked={value.bitrateMode === 'variable'}
-        onChange={vbr => onChange({ ...value, bitrateMode: vbr ? 'variable' : 'constant' })} />}
-    </>}
+    <AudioSelect tip={audioOptionTips.convert.bitrate} value={bitrate}
+      disabledReason={lossless ? 'Choose a compressed format such as MP3 to set a bitrate.' : undefined}
+      onChange={bitrate => onChange({ ...value, bitrate: Number(bitrate) })}>
+      {presets.map(preset => <option key={preset} value={preset}>{preset} kbps</option>)}
+    </AudioSelect>
+    <AudioCheck tip={audioOptionTips.convert.variable} checked={variable && value.bitrateMode === 'variable'}
+      disabledReason={!variable ? 'Choose a format that supports variable bitrate, such as MP3.' : undefined}
+      onChange={vbr => onChange({ ...value, bitrateMode: vbr ? 'variable' : 'constant' })} />
     <AudioSelect tip={audioOptionTips.convert.sampleRate} value={value.sampleRate} onChange={sampleRate => onChange({ ...value, sampleRate: Number(sampleRate) })}>
-      <option value={0}>Source ({timelineRate.toLocaleString('en-US')} Hz)</option>
+      <option value={0}>Source{info && ` (${timelineRate.toLocaleString('en-US')} Hz)`}</option>
       {sampleRates.filter(sampleRate => sampleRate === formatRate(format, sampleRate)).map(sampleRate =>
         <option key={sampleRate} value={sampleRate}>{sampleRate.toLocaleString('en-US')} Hz</option>)}
       {value.sampleRate > 0 && formatRate(format, value.sampleRate) !== value.sampleRate &&
         <option value={value.sampleRate}>{value.sampleRate.toLocaleString('en-US')} Hz</option>}
     </AudioSelect>
     <AudioSelect tip={audioOptionTips.convert.channels} value={value.channels} onChange={channels => onChange({ ...value, channels: Number(channels) as AudioConvert['channels'] })}>
-      <option value={0}>Source ({timelineChannels})</option><option value={1}>Mono</option><option value={2}>Stereo</option>
+      <option value={0}>Source{info && ` (${timelineChannels})`}</option><option value={1}>Mono</option><option value={2}>Stereo</option>
     </AudioSelect>
     <AudioCheck tip={audioOptionTips.convert.metadata} checked={value.keepMetadata}
       onChange={keepMetadata => onChange({ ...value, keepMetadata })} />
     {(rate !== (value.sampleRate || timelineRate) || channels !== (value.channels || timelineChannels)) &&
       <Notice variant="warning" announce={false}>This format exports at {rate.toLocaleString('en-US')} Hz with {channels} {channels === 1 ? 'channel' : 'channels'}.</Notice>}
-    <p className="section-note">Estimated size <strong>{formatAudioSize(estimateAudioBytes(format, duration, rate, channels, bitrate))}</strong>{approximate ? ' · depends on the recording' : ''}</p>
+    {info && <p className="section-note">Estimated size <strong>{formatAudioSize(estimateAudioBytes(format, duration, rate, channels, bitrate))}</strong>{approximate ? ' · depends on the recording' : ''}</p>}
   </div>;
 }
 
@@ -70,14 +74,17 @@ export function VolumePanel({ value, onChange }: ComponentProps<typeof audioVolu
       onChange={mode => onChange({ ...value, mode: mode as AudioVolume['mode'] })}>
       <option value="gain">Gain</option><option value="peak">Normalize peak</option><option value="loudness">Normalize loudness</option>
     </AudioSelect>
-    {value.mode === 'gain' && <AudioNumber key="gain" tip={audioOptionTips.volume.gain} min={-60} max={36} step={.1} value={value.gain}
-      onChange={gain => onChange({ ...value, gain })} />}
-    {value.mode === 'peak' && <AudioNumber key="peak" tip={audioOptionTips.volume.peak} min={-30} max={0} step={.1} value={value.peak}
-      onChange={peak => onChange({ ...value, peak })} />}
-    {value.mode === 'loudness' && <AudioSelect tip={audioOptionTips.volume.loudness} value={value.loudness}
+    <AudioNumber tip={audioOptionTips.volume.gain} min={-60} max={36} step={.1} value={value.gain}
+      disabledReason={value.mode !== 'gain' ? 'Choose Gain to adjust this setting.' : undefined}
+      onChange={gain => onChange({ ...value, gain })} />
+    <AudioNumber tip={audioOptionTips.volume.peak} min={-30} max={0} step={.1} value={value.peak}
+      disabledReason={value.mode !== 'peak' ? 'Choose Normalize peak to set the peak level.' : undefined}
+      onChange={peak => onChange({ ...value, peak })} />
+    <AudioSelect tip={audioOptionTips.volume.loudness} value={value.loudness}
+      disabledReason={value.mode !== 'loudness' ? 'Choose Normalize loudness to set the loudness target.' : undefined}
       onChange={loudness => onChange({ ...value, loudness: Number(loudness) })}>
       <option value={-14}>−14 LUFS · Streaming</option><option value={-16}>−16 LUFS · Podcasts</option>
-    </AudioSelect>}
+    </AudioSelect>
   </div>;
 }
 
@@ -96,7 +103,7 @@ export function MergePanel({ value, context, onChange, onApply }: ComponentProps
       `Join ${count} files in Files order. The result uses the selected file’s name.`}</p>
     <AudioNumber tip={audioOptionTips.merge.crossfade} min={0} max={10} step={.01} value={value.crossfade}
       onChange={crossfade => onChange({ ...value, crossfade })} />
-    <Button type="button" disabled={count < 2} onClick={event => {
+    <Button type="button" data-apply-action disabledReason={count < 2 ? 'Add another audio or video file to merge.' : undefined} onClick={event => {
       if (event.currentTarget.form?.reportValidity()) {
         onApply({ ...value, sources: context.otherSources, position: context.position });
       }
@@ -122,7 +129,7 @@ function TimeField({ tip, value, duration, step, onChange }: {
   }
   return <div className="field">
     <OptionLabel htmlFor={id} tip={tip} />
-    <input id={id} className="audio-input" inputMode="decimal" value={draft ?? formatTime(value, 6)}
+    <OptionInput id={id} className="audio-input" inputMode="decimal" value={draft ?? formatTime(value, 6)}
       aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
       onChange={event => {
         const text = event.target.value;
@@ -163,8 +170,10 @@ export function TrimPanel({ value, context: { duration, selection, onSelection, 
       onChange={time => onSelection([Math.min(start, time), time])} />
     <AudioCheck tip={audioOptionTips.trim.snap} checked={value.snap} onChange={snap => onChange({ ...value, snap })} />
     <p className="section-note">Drag on the waveform to select a region. Arrow keys move a focused time by one sample.</p>
-    <Button type="button" disabled={selectionFrames < 1} onClick={event => apply('keep', event.currentTarget)}>Keep selection</Button>
-    <Button type="button" variant="outline" disabled={selectionFrames < 1 || selectionFrames >= Math.round(duration * timelineRate)}
+    <Button type="button" data-apply-action disabledReason={selectionFrames < 1 ? 'Select part of the waveform first.' : undefined}
+      onClick={event => apply('keep', event.currentTarget)}>Keep selection</Button>
+    <Button type="button" data-apply-action variant="outline" disabledReason={selectionFrames < 1 || selectionFrames >= Math.round(duration * timelineRate)
+      ? 'Select a portion to remove and leave some audio outside the selection.' : undefined}
       onClick={event => apply('remove', event.currentTarget)}>Remove selection</Button>
   </div>;
 }

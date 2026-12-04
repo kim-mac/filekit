@@ -8,7 +8,7 @@ export interface AudioState {
 }
 
 export interface AudioToolContext {
-  info: AudioInfo;
+  info?: AudioInfo;
   duration: number;
   timelineRate: number;
   timelineChannels: number;

@@ -1,6 +1,7 @@
 import { OptionCheckbox, OptionLabel } from '../../../components/ui/option-tip';
 import { imageOptionTips } from './option-tips';
 import { Button } from '../../../components/ui/button';
+import { DisabledOptions } from '../../../components/ui/control-hint';
 import { ChoiceGroup } from '../../../components/ui/choice-group';
 import { Slider } from '../../../components/ui/slider';
 import { Toggle } from '../../../components/ui/toggle';
@@ -210,34 +211,41 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
           ))}
         </div>
       </fieldset>
-      {(mode === 'brush' || mode === 'eraser') && (
+      <DisabledOptions reason={mode !== 'brush' && mode !== 'eraser' ? 'Choose the brush or eraser to change its size.' : undefined}>
         <div className="quality-field">
           <div className="option-value-label"><OptionLabel tip={imageOptionTips.blur.brushSize} /><output>{brushSize}%</output></div>
           <Slider className="h-9" aria-label="Brush size" aria-keyshortcuts="[ ]" min={1} max={50} value={[brushSize]}
             onValueChange={([size]) => setBrushSize(size)} disabled={disabled} />
         </div>
-      )}
+      </DisabledOptions>
       <fieldset>
         <legend><OptionLabel tip={imageOptionTips.blur.effect} /></legend>
         <ChoiceGroup label="Effect" className="blur-effects"
           items={[{ value: 'gaussian', label: 'Gaussian blur' }, { value: 'pixelate', label: 'Pixelate' }]}
           value={value.effect} disabled={disabled} onChange={effect => onChange({ ...value, effect })} />
       </fieldset>
+      <DisabledOptions reason={value.effect !== 'gaussian' ? 'Choose Gaussian blur to set its strength.' : undefined}>
       <div className="quality-field">
         <div className="option-value-label">
-          <OptionLabel tip={value.effect === 'gaussian' ? imageOptionTips.blur.strength : imageOptionTips.blur.blockSize} />
-          <output>{value.effect === 'gaussian' ? value.strength : value.blockSize}</output>
+          <OptionLabel tip={imageOptionTips.blur.strength} />
+          <output>{value.strength}</output>
         </div>
-        <Slider className="h-9" aria-label={value.effect === 'gaussian' ? 'Strength' : 'Block size'}
-          min={value.effect === 'gaussian' ? 1 : 2} max={100}
-          value={[value.effect === 'gaussian' ? value.strength : value.blockSize]} disabled={disabled}
-          onValueChange={([amount]) => onChange(value.effect === 'gaussian' ? { ...value, strength: amount } : { ...value, blockSize: amount })}
-        />
+        <Slider className="h-9" aria-label="Strength" min={1} max={100} value={[value.strength]} disabled={disabled}
+          onValueChange={([strength]) => onChange({ ...value, strength })} />
       </div>
+      </DisabledOptions>
+      <DisabledOptions reason={value.effect !== 'pixelate' ? 'Choose Pixelate to set the block size.' : undefined}>
+        <div className="quality-field">
+          <div className="option-value-label"><OptionLabel tip={imageOptionTips.blur.blockSize} /><output>{value.blockSize}</output></div>
+          <Slider className="h-9" aria-label="Block size" min={2} max={100} value={[value.blockSize]} disabled={disabled}
+            onValueChange={([blockSize]) => onChange({ ...value, blockSize })} />
+        </div>
+      </DisabledOptions>
       <OptionCheckbox className="blur-invert" tip={imageOptionTips.blur.invert} checked={value.inverted}
         onChange={event => onChange({ ...value, inverted: event.currentTarget.checked })} />
       <div className="blur-actions">
-        <Button variant="outline" type="button" disabled={finding || !previewBlob} onClick={() => void findFaces()}>
+        <Button variant="outline" type="button" disabled={finding}
+          disabledReason={!previewBlob ? 'Wait for the image preview to load.' : undefined} onClick={() => void findFaces()}>
           <ScanFace size={17} aria-hidden />Detect faces
         </Button>
         {selectedShape && (
