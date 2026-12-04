@@ -42,7 +42,7 @@ test('lazy codec, face detection, and upscale assets stay same origin and files 
   context.on('request', inspect);
   await context.route('**/*', (route) => inspect(route.request()) ? route.abort() : route.continue());
   await page.goto('/');
-  await page.getByRole('link', { name: /Images/ }).click();
+  await page.getByRole('link', { name: 'Images', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Images', level: 1, exact: true })).toBeVisible();
   expect([...requests].filter((url) => /\.wasm$|\/bg-runtime\/|\/bg-models\/|\/upscale-models\/|\/face-models\//.test(url))).toEqual([]);
   expect([...requests].filter((url) => /\.worker\.js$/.test(url)).every(url => url.endsWith('/workers/image.worker.js'))).toBe(true);

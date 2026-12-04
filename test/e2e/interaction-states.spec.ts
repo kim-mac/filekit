@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator } from '@playwright/test';
-import { fixturePath, pick, waitForFonts, waitForImage } from './helpers';
+import { fixturePath, pick, waitForEstimates, waitForFonts, waitForImage } from './helpers';
 
 async function color(control: Locator, token: string) {
   return control.evaluate((element, property) => {
@@ -19,8 +19,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 
     async function highlight(control: Locator) {
-      await control.hover();
-      await expect(control).toHaveCSS('background-color', await color(control, '--accent-subtle'));
+      const tint = await color(control, '--accent-subtle');
+      await expect.poll(async () => {
+        await control.hover();
+        return control.evaluate(node => getComputedStyle(node).backgroundColor);
+      }).toBe(tint);
       await page.mouse.move(0, 0);
       await page.keyboard.press('Tab');
       await control.focus();
@@ -64,6 +67,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto('/images/');
     await pick(page, 'transparent.png');
     await waitForImage(page, 'transparent.png');
+    await waitForFonts(page);
+    await waitForEstimates(page);
     const primary = page.getByRole('button', { name: 'Export image' });
     await primary.hover();
     await expect(primary).toHaveCSS('background-color', await color(primary, '--accent-hover'));
