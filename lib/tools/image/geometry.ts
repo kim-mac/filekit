@@ -3,6 +3,11 @@ export interface Size {
   readonly height: number;
 }
 
+export function fitWithinEdge({ width, height }: Size, maxEdge: number): Size {
+  const scale = Math.min(1, maxEdge / Math.max(width, height));
+  return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+}
+
 export interface Bounds {
   readonly left: number;
   readonly top: number;

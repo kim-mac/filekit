@@ -4,7 +4,7 @@ import { outputFormats } from '../../lib/tools/image/formats';
 import type { ImageInfo } from '../../lib/workers/image/types';
 import { Button } from '../ui/button';
 
-export function ImageDetails({ info }: { info: ImageInfo }) {
+export function ImageDetails({ info, compact = false }: { info: ImageInfo; compact?: boolean }) {
   const details = info.details;
   const data = [
     ['Format', info.format === 'heic' ? 'HEIC' : outputFormats[info.format].label],
@@ -19,10 +19,13 @@ export function ImageDetails({ info }: { info: ImageInfo }) {
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <Button type="button" variant="outline" size="sm"><Info aria-hidden /> Details</Button>
+        <Button type="button" variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon-sm' : 'sm'}
+          aria-label={compact ? 'Original image information' : undefined} title={compact ? 'Original image information' : undefined}>
+          <Info aria-hidden />{!compact && ' Details'}
+        </Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="image-details" aria-label="Original image details" align="start" sideOffset={8} collisionPadding={12}>
+        <Popover.Content className="image-details" data-accent="green" aria-label="Original image details" align="start" sideOffset={8} collisionPadding={12}>
           <dl>
             {data.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>

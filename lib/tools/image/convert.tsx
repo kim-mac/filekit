@@ -1,17 +1,16 @@
 import { Repeat2 } from 'lucide-react';
-import { lazy } from 'react';
 import type { ToolDefinition } from '../../core/contracts';
 import type { ImageToolContext } from './context';
 import { iconSizes, keepOriginalOptions, outputFormats, type ConvertOptions, type IconSize, type ImageState, type OutputSelection } from './formats';
 
-const ConvertOptionsPanel = lazy(() => import('./convert-panel'));
-
+// Older edit histories can still replay a conversion. New output settings are
+// passed directly to the encoder from the Export card.
 export const convertTool: ToolDefinition<ImageState, ConvertOptions, ImageState, ImageToolContext> = {
   id: 'convert',
   name: 'Convert',
   category: 'image',
   icon: Repeat2,
-  OptionsPanel: ConvertOptionsPanel,
+  OptionsPanel: () => null,
   defaultOptions: keepOriginalOptions,
   parseOptions(value) {
     if (typeof value !== 'object' || value === null) throw new Error('Invalid conversion options.');

@@ -19,6 +19,7 @@ export interface CropOptions {
 export const cropTool: ToolDefinition<ImageState, CropOptions, ImageState, ImageToolContext> = {
   id: 'crop',
   name: 'Crop',
+  description: 'Trim the image to a specific area or aspect ratio.',
   category: 'image',
   icon: Crop,
   OptionsPanel: CropOptionsPanel,

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { applyConversion, fileRow, openImageWorkspace, pick, savedLink, toolTab, waitForImage } from './helpers';
+import { setImageOutput, fileRow, imageFileAction, openImageWorkspace, pick, savedLink, toolTab, waitForImage } from './helpers';
 
 const copyButton = (page: Page) => page.getByRole('button', { name: 'Copy image', exact: true });
 const copyStatus = (page: Page) => page.getByRole('region', { name: 'Export' }).getByRole('status').filter({ hasText: /^Copied$/ });
@@ -29,7 +29,7 @@ test('copies edited full-resolution PNG pixels, supports the file action and sho
   } }).png().toBuffer();
   await page.getByLabel('Image files').setInputFiles({ name, mimeType: 'image/png', buffer });
   await waitForImage(page, name);
-  await applyConversion(page, 'JPG', 80);
+  await setImageOutput(page, 'JPG', 80);
   await toolTab(page, 'Crop').click();
   await page.getByRole('radio', { name: '4:5', exact: true }).check();
   await page.getByRole('button', { name: 'Apply crop' }).click();
@@ -56,7 +56,7 @@ test('copies edited full-resolution PNG pixels, supports the file action and sho
   const image = sharp(await readPng(page));
   expect(await image.metadata()).toMatchObject({ format: 'png', width: 1760, height: 2200, hasAlpha: true });
   expect((await image.extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer())[3]).toBe(128);
-  await expect(page.getByText('JPG (JPEG) · Quality 80%')).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', '80');
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.preview-dimensions')).toHaveText('3000 × 2200 px');
@@ -67,7 +67,7 @@ test('copies edited full-resolution PNG pixels, supports the file action and sho
 
   await pick(page, 'oriented.png');
   const second = fileRow(page, 'oriented.png');
-  await expect(second).toContainText('Ready');
+  await expect(second.locator('.file-thumbnail img')).toBeVisible();
   await second.hover();
   const fileActions = second.getByRole('button', { name: 'Actions for oriented.png' });
   await fileActions.click();
@@ -76,13 +76,13 @@ test('copies edited full-resolution PNG pixels, supports the file action and sho
   await expect(fileActions).toBeFocused();
   expect(await sharp(await readPng(page)).metadata()).toMatchObject({ width: 64, height: 96 });
 
-  await page.getByRole('button', { name: 'Add more images' }).focus();
+  await page.getByRole('button', { name: 'Add file' }).focus();
   await page.keyboard.press('ControlOrMeta+v');
-  await expect(fileRow(page, 'image.png')).toContainText('Ready');
+  await expect(fileRow(page, 'image.png').locator('.file-thumbnail img')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Added files' }).locator('.file-tile')).toHaveCount(3);
 
   await second.hover();
-  await second.getByRole('button', { name: 'Rename oriented.png' }).click();
+  await imageFileAction(page, 'oriented.png', 'Rename');
   const filename = page.getByRole('textbox', { name: 'File name' });
   await expect(filename).toBeFocused();
   await page.keyboard.press('ControlOrMeta+c');

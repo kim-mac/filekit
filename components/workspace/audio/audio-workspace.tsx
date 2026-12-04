@@ -13,11 +13,10 @@ import { audioTools } from '../../../lib/tools/audio';
 import { AudioWorkerClient } from '../../../lib/workers/audio/client';
 import type { AudioExport, AudioExportRequest, AudioProgress } from '../../../lib/workers/audio/protocol';
 import { Button } from '../../ui/button';
-import { Card } from '../../ui/card';
 import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
 import { FilesStrip } from '../files-strip';
-import { ToolPanel } from '../tool-panel';
+import { WorkspaceCard, WorkspaceTools } from '../workspace-cards';
 import { useObjectUrl } from '../use-object-url';
 import { WorkspaceShell } from '../workspace-shell';
 import { AudioPreview } from './audio-preview';
@@ -367,17 +366,7 @@ export function AudioWorkspace() {
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Audio and video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
-    <Card className="workspace-card preview-panel" role="region" aria-labelledby="audio-preview-title">
-      <div className="panel-heading">
-        <h2 id="audio-preview-title">Preview</h2>
-        {stack && info && <div className="preview-controls">
-          <Button variant="outline" size="icon-sm" aria-label="Undo audio edit" title="Undo audio edit"
-            aria-keyshortcuts="Control+Z Meta+Z" disabled={locked || Boolean(staged) || !stack.cursor} onClick={() => selected && edit(selected, undo(stack))}><Undo2 aria-hidden /></Button>
-          <Button variant="outline" size="icon-sm" aria-label="Redo audio edit" title="Redo audio edit"
-            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled={locked || Boolean(staged) || stack.cursor === stack.commands.length}
-            onClick={() => selected && edit(selected, redo(stack))}><Redo2 aria-hidden /></Button>
-        </div>}
-      </div>
+    <WorkspaceCard title="Preview" area="preview">
       {!selected && <div className="preview-stage">
         <button ref={emptyPicker} type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
           <span className="empty-icon"><FileUp size={30} aria-hidden /></span>
@@ -389,7 +378,13 @@ export function AudioWorkspace() {
       {selected && !info && !selected.error && <p className="section-note">Reading audio track…</p>}
       {info && <AudioPreview key={selectedId} info={info} original={activePreview?.original}
         edited={activePreview?.edited} selection={range} showSelection={Boolean(selection)} onSelection={setSelection}
-        selectionEnabled={current} disabled={toolsDisabled} />}
+        selectionEnabled={current} disabled={toolsDisabled} history={stack && <div className="history-buttons" role="group" aria-label="Edit history">
+          <Button variant="outline" size="icon-sm" aria-label="Undo audio edit" title="Undo audio edit"
+            aria-keyshortcuts="Control+Z Meta+Z" disabled={locked || Boolean(staged) || !stack.cursor} onClick={() => selected && edit(selected, undo(stack))}><Undo2 aria-hidden /></Button>
+          <Button variant="outline" size="icon-sm" aria-label="Redo audio edit" title="Redo audio edit"
+            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled={locked || Boolean(staged) || stack.cursor === stack.commands.length}
+            onClick={() => selected && edit(selected, redo(stack))}><Redo2 aria-hidden /></Button>
+        </div>} />}
       {previewError && <div className="option-fields">
         <Notice variant="error">{previewError}</Notice>
         <div className="audio-actions">
@@ -403,8 +398,8 @@ export function AudioWorkspace() {
       {info && isMobileDevice() && duration > 60 && duration <= 900 && <p className="section-note">
         Compact mono playback. Export uses the original audio.
       </p>}
-    </Card>
-    <FilesStrip tiles={entries.map(entry => {
+    </WorkspaceCard>
+    <FilesStrip layout="list" tiles={entries.map(entry => {
       const extension = originalExtension(entry.stack.original.name);
       const name = entry.baseName + extension;
       return {
@@ -425,10 +420,8 @@ export function AudioWorkspace() {
     })} locked={locked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files" addText="Add file"
       empty="Added audio and video files will appear here." onMove={move} announcement={announcement} listRef={filesList} />
     <aside className="workspace-sidebar">
-      <Card className="workspace-card tools-card" role="region" aria-labelledby="audio-tools-title">
-        <div className="panel-heading"><h2 id="audio-tools-title">Tools</h2></div>
-        <ToolPanel registry={audioTools} disabled={toolsDisabled} emptyMessage="Add an audio or video file to start"
-          verticalLayout="(width > 1280px) and (not (any-pointer: coarse))"
+        <WorkspaceTools registry={audioTools} disabled={toolsDisabled} emptyMessage="Add an audio or video file to start"
+          feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
           session={selected && info ? {
             context: { info, duration, timelineRate: activePreview?.edited.timelineRate ?? info.sampleRate,
               timelineChannels: activePreview?.edited.timelineChannels ?? info.channels, selection: range, onSelection: setSelection,
@@ -436,10 +429,7 @@ export function AudioWorkspace() {
               position: ready.findIndex(entry => entry.id === selectedId) },
             initialOptions: { convert: conversion }, revision: selected.stack, onApply: apply,
           } : undefined} />
-        {editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
-      </Card>
-      <Card className="workspace-card export-panel" role="region" aria-labelledby="audio-export-title">
-        <div className="panel-heading"><h2 id="audio-export-title">Export</h2></div>
+      <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
           {info && rate ? <p className="section-note">
             {`${audioFormats[format]} · ${ready.length} ${ready.length === 1 ? 'file' : 'files'} · ${rate.toLocaleString('en-US')} Hz`}
@@ -465,7 +455,7 @@ export function AudioWorkspace() {
             <a ref={save} href={downloadUrl} download={download.name}>Save to device</a>
           </Button>}
         </div>
-      </Card>
+      </WorkspaceCard>
     </aside>
   </WorkspaceShell>;
 }

@@ -11,6 +11,7 @@ const RemoveBackgroundOptionsPanel = lazy(() => import('./remove-background-pane
 export const removeBackgroundTool: ToolDefinition<ImageState, BackgroundOptions, ImageState, ImageToolContext> = {
   id: 'remove-background',
   name: 'Remove background',
+  description: 'Keep the subject and change what appears behind it.',
   category: 'image',
   icon: Scissors,
   rememberOptions: true,

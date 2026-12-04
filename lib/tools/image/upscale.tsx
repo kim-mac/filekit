@@ -11,6 +11,7 @@ const UpscaleOptionsPanel = lazy(() => import('./upscale-panel'));
 export const upscaleTool: ToolDefinition<ImageState, UpscaleOptions, ImageState, ImageToolContext> = {
   id: 'upscale',
   name: 'Upscale',
+  description: 'Enlarge the image with a model that restores fine detail.',
   category: 'image',
   icon: Maximize,
   defaultOptions: defaultUpscale,

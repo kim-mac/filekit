@@ -3,16 +3,24 @@
 ## Layout and type
 
 - Use a 4 px spacing scale. Use 4–8 px within controls, 8–12 px between related fields, and 16 px for card padding and gaps between cards.
-- Keep the preview and thumbnail strip in the wider desktop column. Stack cards on small screens. Keep the thumbnail strip horizontally scrollable and let important labels and filenames wrap.
+- Keep Canvas or Preview and Files in the wider desktop column. Stack cards on small screens in the order Preview, Tools, Files, Export.
+- Let file cards, including the Add file card, wrap to the next row. Use a single-line filename with ellipsis and expose the full name on the file button. Keep metadata and actions reachable at every width.
 - Use Inter at 14 px for body text and controls, 12 px for helper text, and 16 px for card headings. Use 27–39 px for the workspace title. Set body line height to 1.5. Align values at the trailing edge of label–value pairs and use tabular figures for dimensions, counts, and percentages.
 - Use the grayscale surface and text tokens in `app/globals.css`. Reserve red for errors. Check WCAG AA contrast in both color schemes.
 
 ## Accent
 
-- Opt in with `data-accent="green"` on the workspace and its shared navbar. Carry the attribute to portaled menus that use the theme. Audio uses it now.
+- Opt in with `data-accent="green"` on the workspace. The shared category navbar and the Images and Audio workspaces use it. Carry the attribute to portaled menus that use the theme.
 - Use `--accent` for primary fills, active text, selected borders, focus outlines, checkbox fills, slider ranges, and timeline markers. Use `--accent-hover` for hovered primary fills and `--accent-foreground` for text and icons on either fill.
 - Use `--accent-subtle` for the selected file, active tool and category, and waveform range. Pair it with `--ink` for ordinary content or `--accent` for active labels. Keep unselected surfaces grayscale.
 - Check text against its immediate background at 4.5:1 or higher. Check focus indicators, selection borders, playback markers, and other control graphics against adjacent colors at 3:1 or higher. Verify both color schemes and visible hover and focus states.
+
+## Shared workspace components
+
+- Use `WorkspaceShell` for the workspace header, file picker, drag-and-drop target, and responsive card grid. Supply the category icon, title, subtitle, and intake handler.
+- Use `WorkspaceCard` for the Canvas or Preview region and the Export region. Place the `PreviewToolbar` above the image or waveform. Use the footer for file facts or playback controls.
+- Use `FilesStrip` with a default grid or list view. The shared card provides the view switch and file ordering. Pass thumbnail content, metadata, and the category’s file action handlers.
+- Use `WorkspaceTools` with the category registry and selected file’s edit session. At 1,366 px and wider with a fine pointer the tool list sits beside the options. At other widths the buttons wrap into a grid above the options.
 
 ## Controls and feedback
 

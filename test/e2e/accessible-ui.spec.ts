@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { holdRequest, openImageWorkspace, outputFormat, pick, selectFormat, status, toolTab, waitForImage } from './helpers';
+import { holdRequest, imageFileAction, openImageWorkspace, outputFormat, pick, selectFormat, status, toolTab, waitForImage } from './helpers';
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`main screens and states meet axe serious and critical rules in ${colorScheme}`, async ({ page }, info) => {
@@ -55,7 +55,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await selectFormat(page, 'JPG');
     const text = "JPG doesn't support transparency — transparent areas will be filled with white.";
     await expect(page.getByText(text, { exact: true })).toHaveCount(1);
-    await page.getByRole('button', { name: 'Apply convert' }).click();
     await waitForImage(page, 'transparent.png');
     await expect(region.getByText(text, { exact: true })).toBeVisible();
     await expect(page.getByText(text, { exact: true })).toHaveCount(1);
@@ -83,7 +82,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     const first = page.locator('.file-tile').first();
     if (info.project.name === 'desktop-chromium') await first.hover();
-    await first.getByRole('button', { name: 'Rename transparent.png' }).click();
+    await imageFileAction(page, 'transparent.png', 'Rename');
     const name = page.getByRole('textbox', { name: 'File name' });
     await name.fill('');
     await name.press('Enter');

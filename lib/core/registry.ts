@@ -5,10 +5,11 @@ type RegisteredTool<State, Context> = ToolDefinition<State, unknown, State, Cont
 
 export class CategoryRegistry<State, Context = undefined> {
   private readonly tools = new Map<string, RegisteredTool<State, Context>>();
+  private readonly hidden = new Set<string>();
 
   constructor(readonly category: Category) {}
 
-  register<Options>(tool: ToolDefinition<State, Options, State, Context>) {
+  register<Options>(tool: ToolDefinition<State, Options, State, Context>, { visible = true } = {}) {
     if (tool.category !== this.category) {
       throw new Error(`Tool "${tool.id}" belongs to ${tool.category}, not ${this.category}.`);
     }
@@ -31,10 +32,11 @@ export class CategoryRegistry<State, Context = undefined> {
       } : {}),
       apply: (input, options) => tool.apply(input, tool.parseOptions(options)),
     });
+    if (!visible) this.hidden.add(tool.id);
   }
 
   list(): readonly RegisteredTool<State, Context>[] {
-    return [...this.tools.values()];
+    return [...this.tools.values()].filter(({ id }) => !this.hidden.has(id));
   }
 
   get(id: string): RegisteredTool<State, Context> {

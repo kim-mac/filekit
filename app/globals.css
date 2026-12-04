@@ -398,8 +398,6 @@ button, a, label { touch-action: manipulation; }
 .select-field select:hover:enabled { background: var(--stage); }
 .select-field select:disabled { opacity: .52; }
 .select-field svg { position: absolute; inset-inline-end: var(--space-2); top: 50%; translate: 0 -50%; pointer-events: none; }
-.original-format { color: var(--muted); }
-.original-format strong { color: var(--ink); }
 .quality-field { display: grid; }
 .option-value-label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; }
 .preview-dimensions, .preview-navigation { font-variant-numeric: tabular-nums; }

@@ -19,6 +19,7 @@ export interface PreviewRequest extends ImageRequest {
 
 export interface ImageExportRequest extends ImageRequest {
   readonly format?: 'png';
+  readonly output?: ConvertOptions;
 }
 
 export interface ComparisonRequest extends Pick<ImageRequest, 'id' | 'original'> {
@@ -32,6 +33,7 @@ export interface ImageInfo {
   readonly hasAlpha: boolean;
   readonly details?: ImageDetails;
   readonly upscale?: UpscaleQuality;
+  readonly exportMaxEdge?: number;
   readonly output: ResolvedOutput;
   readonly conversion: ConvertOptions;
 }
@@ -80,5 +82,5 @@ export interface ImageWorkerApi {
   renderPreview(request: PreviewRequest, onProgress: ProgressCallback): Promise<PreviewResult>;
   renderComparison(request: ComparisonRequest): Promise<Blob>;
   exportImage(request: ImageExportRequest, onProgress: ProgressCallback): Promise<ImageExport>;
-  exportZip(requests: readonly ImageRequest[], onProgress: ProgressCallback): Promise<ZipResult>;
+  exportZip(requests: readonly ImageExportRequest[], onProgress: ProgressCallback): Promise<ZipResult>;
 }

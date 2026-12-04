@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import sharp from 'sharp';
 import {
-  applyConversion, downloadResult, fileRow, fixturePath, outputFormat, openImageWorkspace, pick, sendFiles, sha256,
+  setImageOutput, downloadResult, fileRow, fixturePath, imageFileAction, outputFormat, openImageWorkspace, pick, sendFiles, sha256,
   status, toolTab, waitForImage,
 } from './helpers';
 
@@ -22,7 +22,7 @@ test('intake through picker, drop, and paste isolates corrupt and unsupported fi
   await expect(fileRow(page, 'broken.jpg')).toContainText('could not be decoded');
   await expect(fileRow(page, 'unsupported.txt')).toContainText('Unsupported image');
   for (const name of ['reference.heic', 'reference.avif', 'animated.gif', 'reference.webp', 'transparent.png']) {
-    await expect(fileRow(page, name)).toContainText('Ready');
+    await expect(fileRow(page, name).locator('.file-thumbnail img')).toBeVisible();
   }
 
   if (isMobile) {
@@ -36,7 +36,7 @@ test('intake through picker, drop, and paste isolates corrupt and unsupported fi
   await waitForImage(page, 'reference.heic');
   await expect(page.locator('.preview-dimensions')).toHaveText('96 × 64 px');
   if (!isMobile) await fileRow(page, 'broken.jpg').locator('.file-row').hover();
-  await page.getByRole('button', { name: 'Remove broken.jpg' }).click();
+  await imageFileAction(page, 'broken.jpg', 'Remove');
   await expect(fileRow(page, 'broken.jpg')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Export ZIP' })).toBeEnabled();
 });
@@ -58,17 +58,16 @@ for (const [label, format, extension] of [
     await openImageWorkspace(page);
     await pick(page, 'transparent.png');
     await waitForImage(page, 'transparent.png');
-    await expect(toolTab(page, 'Convert')).toHaveAttribute('aria-selected', 'true');
+    await expect(toolTab(page, 'Resize')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Uses original pixels. Removes EXIF metadata.')).toBeVisible();
     await expect(outputFormat(page)).toHaveValue('original');
-    await expect(page.getByText('Original format: PNG')).toBeVisible();
+    await expect(outputFormat(page).locator('option:checked')).toHaveText('Keep original format (PNG)');
     await expect(page.getByRole('slider', { name: 'Quality' })).toHaveCount(0);
 
     const quality = label === 'PNG' ? undefined : 60;
-    await applyConversion(page, label, quality, label === 'JPG' ? '#000000' : undefined);
+    await setImageOutput(page, label, quality, label === 'JPG' ? '#000000' : undefined);
     if (quality) await expect(page.getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', String(quality));
     if (label === 'JPG') {
-      await expect(page.getByText('JPG (JPEG) · Quality 60%')).toBeVisible();
       await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#000000');
     }
     const result = await downloadResult(page, 'Export image');
@@ -97,21 +96,24 @@ test('undo and redo are per file and ZIP uses each active edit history', async (
   await openImageWorkspace(page);
   await pick(page, 'oriented.jpg', 'transparent.png', 'unsupported.txt');
   await waitForImage(page, 'oriented.jpg');
-  await applyConversion(page, 'WebP', 67);
-  await applyConversion(page, 'PNG');
+  await setImageOutput(page, 'WebP', 92);
+  await toolTab(page, 'Resize').click();
+  await page.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('half');
+  await page.getByRole('button', { name: 'Apply resize' }).click();
+  await expect(page.locator('.preview-dimensions')).toHaveText('32 × 48 px');
 
   if (isMobile) await page.getByRole('button', { name: 'Undo' }).click();
   else await page.keyboard.press('Control+z');
-  await expect(page.getByText('WebP · Quality 67%')).toBeVisible();
+  await expect(page.locator('.preview-dimensions')).toHaveText('64 × 96 px');
+  await expect(outputFormat(page)).toHaveValue('webp');
   await page.getByRole('button', { name: 'Redo' }).click();
-  await expect(outputFormat(page)).toHaveValue('png');
+  await expect(page.locator('.preview-dimensions')).toHaveText('32 × 48 px');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(outputFormat(page)).toHaveValue('webp');
+  await expect(page.locator('.preview-dimensions')).toHaveText('64 × 96 px');
 
-  await applyConversion(page, 'JPG', 92);
-  await expect(page.getByRole('button', { name: 'Redo' })).toBeDisabled();
-  await fileRow(page, 'transparent.png').getByRole('button', { name: /transparent.png.*Ready/ }).click();
+  await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled();
+  await fileRow(page, 'transparent.png').locator('.select-file').click();
   await waitForImage(page, 'transparent.png');
   await expect(outputFormat(page)).toHaveValue('original');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
@@ -120,9 +122,9 @@ test('undo and redo are per file and ZIP uses each active edit history', async (
   expect(result.name).toBe('filekit-images.zip');
   await expect(status(page)).toHaveText('ZIP ready to save with 2 images.');
   const entries = unzipSync(result.bytes);
-  expect(Object.keys(entries)).toEqual(['oriented.jpg', 'transparent.png']);
-  const oriented = await sharp(entries['oriented.jpg']).metadata();
-  expect(oriented).toMatchObject({ format: 'jpeg', width: 64, height: 96 });
+  expect(Object.keys(entries)).toEqual(['oriented.webp', 'transparent.png']);
+  const oriented = await sharp(entries['oriented.webp']).metadata();
+  expect(oriented).toMatchObject({ format: 'webp', width: 64, height: 96 });
   expect(oriented.exif).toBeUndefined();
   expect(oriented.orientation).toBeUndefined();
   expect(await sharp(entries['transparent.png']).metadata()).toMatchObject({ format: 'png', width: 96, height: 64, hasAlpha: true });
@@ -132,7 +134,7 @@ test('reports progress and cancels a worker export before a successful retry', a
   await openImageWorkspace(page);
   await pick(page, 'transparent.png');
   await waitForImage(page, 'transparent.png');
-  await applyConversion(page, 'JPG', 60, '#000000');
+  await setImageOutput(page, 'JPG', 60, '#000000');
 
   let release!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });

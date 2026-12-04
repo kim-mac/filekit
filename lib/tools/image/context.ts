@@ -1,7 +1,7 @@
 import type { EditCommand, ToolProgress } from '../../core/contracts';
 import type { ImageAIResults } from './ai-results';
 import type { SizeEstimator } from '../../../components/workspace/output-estimate';
-import type { InputFormat, ResolvedOutput } from './formats';
+import type { ResolvedOutput } from './formats';
 import type { Size } from './geometry';
 import type { UpscaleQuality } from './upscale-options';
 
@@ -10,11 +10,10 @@ export interface ImageToolContext {
   readonly editKey: string;
   readonly aiResults: ImageAIResults;
   readonly releaseImageMemory: () => Promise<void> | undefined;
-  readonly originalFormat: InputFormat;
   readonly output: ResolvedOutput;
   readonly estimator: SizeEstimator;
-  readonly hasAlpha: boolean;
   readonly size: Size;
+  readonly exportMaxEdge?: number;
   readonly previewUrl?: string;
   readonly previewBlob?: Blob;
   readonly upscale?: UpscaleQuality;

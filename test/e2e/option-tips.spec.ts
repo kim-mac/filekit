@@ -34,7 +34,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
 
     if (touch) {
-      await page.getByText(/^Original format:/).tap();
+      await page.getByText('Estimated output size', { exact: false }).tap();
       await expect(tip).toBeHidden();
       await trigger.tap();
       await expect(tip).toBeVisible();

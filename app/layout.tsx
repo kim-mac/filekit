@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
+import '../components/workspace/workspace-cards.css';
 
 export const metadata: Metadata = {
   title: 'FileKit',

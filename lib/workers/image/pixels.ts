@@ -158,7 +158,10 @@ function previewSize({ width, height }: ImageData, maxEdge: number) {
 }
 
 export function resizePreview(frame: ImageData, maxEdge: number): ImageData {
-  const { width, height } = previewSize(frame, maxEdge);
+  return resizeRaster(frame, previewSize(frame, maxEdge));
+}
+
+export function resizeRaster(frame: ImageData, { width, height }: { width: number; height: number }): ImageData {
   const { width: sourceWidth, height: sourceHeight, data } = frame;
   if (width === sourceWidth && height === sourceHeight) return frame;
   const preview = new ImageData(width, height);

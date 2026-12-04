@@ -6,9 +6,9 @@ export const metadata: Metadata = { title: 'Images · FileKit' };
 
 export default function ImagesPage() {
   return (
-    <>
+    <div className="images-page editor-page">
       <SiteHeader current="image" />
-      <ImageWorkspace />
-    </>
+      <div data-accent="green"><ImageWorkspace /></div>
+    </div>
   );
 }

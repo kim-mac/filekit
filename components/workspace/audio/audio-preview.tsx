@@ -1,6 +1,6 @@
 import { Info, Maximize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { formatAudioSize, formatTime } from '../../../lib/audio/settings';
 import type { AudioInfo, AudioPreviewData } from '../../../lib/audio/types';
 import { Button } from '../../ui/button';
@@ -9,12 +9,13 @@ import { Slider } from '../../ui/slider';
 import { Toggle } from '../../ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import { useObjectUrl } from '../use-object-url';
+import { PreviewToolbar } from '../workspace-cards';
 import { limit, zoomTimeline, type AudioSelection, type AudioTimeline } from './preview-view';
 import { usePreviewVolume } from './use-preview-volume';
 import { WaveformTimeline } from './waveform-timeline';
 import styles from './audio-preview.module.css';
 
-export function AudioPreview({ info, original, edited, selection, showSelection, onSelection, selectionEnabled, disabled }: {
+export function AudioPreview({ info, original, edited, selection, showSelection, onSelection, selectionEnabled, disabled, history }: {
   info: AudioInfo;
   original?: AudioPreviewData;
   edited?: AudioPreviewData;
@@ -23,6 +24,7 @@ export function AudioPreview({ info, original, edited, selection, showSelection,
   onSelection: (range: AudioSelection) => void;
   selectionEnabled: boolean;
   disabled: boolean;
+  history?: ReactNode;
 }) {
   const [before, setBefore] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -167,7 +169,7 @@ export function AudioPreview({ info, original, edited, selection, showSelection,
           setPlaying(false);
         }
       }} />
-    <div className={styles.tools}>
+    <PreviewToolbar>
       <div className={styles.zoom} role="group" aria-label="Waveform zoom">
         <Button type="button" variant="outline" size="sm" title="Fit waveform" aria-pressed={view.length >= duration}
           disabled={!current || disabled} onClick={() => setView(fitted)}><Maximize aria-hidden /> Fit</Button>
@@ -181,8 +183,9 @@ export function AudioPreview({ info, original, edited, selection, showSelection,
         {canCompare && <Toggle type="button" variant="outline" size="sm" pressed={showOriginal} disabled={unavailable}
           onPressedChange={switchComparison}>Play original</Toggle>}
         <AudioDetails info={info} />
+        {history}
       </div>
-    </div>
+    </PreviewToolbar>
     {current && duration > 0 ? <WaveformTimeline peaks={current.peaks} duration={duration} sampleRate={current.timelineRate}
       view={view} onView={setView} time={now} onSeek={seek} selection={selection} onSelection={onSelection}
       showSelection={!showOriginal && showSelection} selectable={canSelect} disabled={unavailable} />

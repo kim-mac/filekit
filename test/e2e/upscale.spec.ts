@@ -94,6 +94,29 @@ test('blocks over-limit output before requesting a model', async ({ page, contex
   await expect(button(page, 'Apply upscale')).toBeEnabled();
 });
 
+test('resizes the raster before and after Upscale in the same edit history', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Runs a real Upscale model in Chromium');
+  await openImageWorkspace(page);
+  await pick(page, 'transparent.png');
+  await waitForImage(page, 'transparent.png');
+  const half = async () => {
+    await toolTab(page, 'Resize').click();
+    await page.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('half');
+    await button(page, 'Apply resize').click();
+    await expect(dimensions(page)).toHaveText('48 × 32 px');
+  };
+  await half();
+  await toolTab(page, 'Upscale').click();
+  await page.getByRole('radio', { name: 'Graphics', exact: true }).check();
+  await button(page, 'Apply upscale').click();
+  await expect(dimensions(page)).toHaveText('96 × 64 px', { timeout: 30_000 });
+  await half();
+  const { bytes } = await downloadResult(page, 'Export image');
+  expect(await sharp(bytes).metadata()).toMatchObject({ width: 48, height: 32, format: 'png', hasAlpha: true });
+  await button(page, 'Undo').click();
+  await expect(dimensions(page)).toHaveText('96 × 64 px');
+});
+
 test('cancels tile inference and reuses verified chunks across workers', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Exercise the desktop Photo model');
   test.setTimeout(60_000);

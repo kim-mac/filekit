@@ -1,91 +1,15 @@
 .audio-page {
   --audio-waveform-selected: var(--ink);
-  --audio-slider-track: #c6c6c6;
 }
 
-.audio-page .workspace { padding-block: 16px 48px; }
-.audio-page .workspace-heading { margin-bottom: 24px; }
-.audio-page .workspace-title p { display: block; }
-.audio-page .workspace-icon { flex: none; color: var(--ink); background: var(--stage); }
-.audio-page .workspace-card[data-slot="card"] { box-shadow: none; }
-.audio-page .panel-heading h2 { font-size: 18px; }
-.audio-page .tools-card { grid-area: tools; }
-.audio-page .preview-controls button { min-width: 38px; min-height: 38px; }
-.audio-page .export-buttons button { min-height: 44px; border-radius: 9px; }
-
-.audio-page .tool-panel[data-slot="tabs"] { display: grid; gap: var(--space-3); }
-.audio-page .tool-panel[data-orientation="vertical"] {
-  grid-template-columns: minmax(128px, .57fr) minmax(0, 1fr);
-  align-items: start;
-}
-.audio-page .tool-panel[data-orientation="vertical"] [data-slot="tabs-content"] {
-  border-inline-start: 1px solid var(--line);
-  padding-inline-start: var(--space-4);
-}
-.audio-page .tool-bar[data-slot="tabs-list"] { padding: 4px; background: transparent; }
-.audio-page .tool-bar [data-slot="tabs-trigger"] { border-radius: 8px; color: var(--ink); box-shadow: none; }
-.audio-page .tool-panel[data-orientation="vertical"] [data-slot="tabs-trigger"] { padding-inline: 8px; }
-.audio-page .tool-bar [data-state="active"],
-.audio-page .tool-bar [data-state="active"]:hover:enabled {
-  background: var(--accent-subtle);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.audio-page .tool-description h3 { font-size: 20px; font-weight: 720; letter-spacing: -.035em; }
-.audio-page .tool-description p { color: var(--muted); margin-bottom: var(--space-3); }
-.audio-page .tool-controls .option-fields { gap: var(--space-2); }
-.audio-page .tool-panel .apply { min-height: 44px; border-radius: 9px; }
-
-.audio-page .file-list { gap: var(--space-3); }
-.audio-page .file-list .file-tile { flex: 0 0 min(320px, 100% - 64px); }
-.audio-page .file-row { min-height: 100px; padding: 0; border-radius: 12px; }
-.audio-page .file-row[data-selected] {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-}
-.audio-page .file-row .select-file {
-  grid-template-columns: 44px minmax(0, 1fr);
-  grid-template-rows: auto auto auto;
-  column-gap: var(--space-3);
-  padding: 12px 48px 10px 12px;
-  min-height: 100px;
-  align-content: center;
-  border-radius: inherit;
-}
-.audio-page .file-thumbnail {
-  grid-row: span 2;
-  align-self: center;
-  height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--ink);
-}
-.audio-page .file-name, .audio-page .select-file small { padding: 0; }
-.audio-page .select-file:focus-visible { outline-offset: -4px; }
 .audio-file-waveform {
-  grid-column: 2;
   display: block;
   width: 100%;
   height: 16px;
   color: var(--muted);
 }
+.file-list[data-view="list"] .audio-file-waveform { grid-column: 2; }
 .audio-page [data-selected] .audio-file-waveform { color: var(--accent); }
-.audio-page .file-list .file-actions {
-  position: absolute; inset: 8px 4px auto auto; display: flex; padding: 0;
-}
-.audio-page .file-list .file-actions [data-slot="button"] {
-  width: 44px; height: 44px; pointer-events: auto; box-shadow: none; background: transparent;
-}
-.audio-page .file-actions [data-slot="button"]:hover { background: var(--stage); }
-.audio-page .file-rename { padding: var(--space-2); }
-.audio-page .file-rename-actions button { min-width: 44px; min-height: 44px; }
-.audio-page .add-tile { flex: 0 0 clamp(94px, 12vw, 152px); }
-.audio-page .file-list .add-tile [data-slot="button"] {
-  flex-direction: column; height: 100px; border-radius: 12px; background: transparent; color: var(--ink);
-}
-.audio-page .add-tile svg { width: 23px; height: 23px; }
-.file-menu[data-accent="green"] [role="menuitem"] { min-height: 44px; }
-
 .audio-input,
 .select-field .audio-input {
   width: 100%;
@@ -109,47 +33,13 @@ input.audio-input {
   cursor: pointer;
 }
 
-.audio-check input {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  appearance: none;
-  border: 1px solid var(--control-line);
-  border-radius: 4px;
-  background: var(--surface);
-}
-.audio-check input:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-.audio-check input:checked::after {
-  content: '';
-  width: 9px;
-  height: 5px;
-  border: solid var(--accent-foreground);
-  border-width: 0 0 2px 2px;
-  transform: translateY(-1px) rotate(-45deg);
-}
-@media (forced-colors: active) {
-  .audio-check input { appearance: auto; }
-  .audio-check input::after { display: none; }
-}
-
 .audio-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-@media (prefers-color-scheme: dark) {
-  .audio-page { --audio-slider-track: #575757; }
-  .audio-page [data-accent="green"] { --surface: #1c1c1c; --stage: #222; --line: #393939; }
-}
-
 @media (width >= 840px) {
-  .audio-page .page-container { width: min(100% - 56px, 1560px); }
   .audio-page .site-header {
     width: 100%; margin-top: 0; min-height: 76px;
     padding-inline: max(36px, (100% - 1544px) / 2);
@@ -160,17 +50,4 @@ input.audio-input {
   .audio-page .wordmark svg { width: 28px; height: 28px; }
   .audio-page .category-segments > * { min-height: 42px; padding-inline: 16px; font-size: 15px; }
   .audio-page .privacy { border: 1px solid var(--line); padding: 10px 14px; border-radius: 10px; }
-  .audio-page .workspace-title { padding-inline: 8px; }
-  .audio-page .workspace-title h1 { font-size: 30px; }
-  .audio-page .workspace-icon { width: 56px; height: 56px; border-radius: 12px; }
-  .audio-page .workspace-icon svg { width: 27px; height: 27px; }
-  .audio-page .workspace-grid { grid-template-columns: minmax(0, 1.86fr) minmax(334px, 1fr); gap: 20px 22px; }
-  .audio-page .workspace-card[data-slot="card"] { padding: 20px; gap: 16px; }
-  .audio-page .workspace-sidebar { gap: 20px; }
-  .audio-page .workspace-sidebar > .tools-card { grid-area: auto; }
-  .audio-page .file-panel { min-height: 184px; }
-}
-
-@media (width < 840px) {
-  .audio-page .preview-controls button { min-width: 44px; min-height: 44px; }
 }
