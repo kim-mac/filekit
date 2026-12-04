@@ -132,8 +132,15 @@ test('reorders by keyboard and file menu and keeps renamed ZIP entries in order'
   if (isMobile) expectedNames.push('reference.webp');
   else expectedNames.unshift('reference.webp');
   expect(Object.keys(entries)).toEqual(expectedNames);
-  expect(await sharp(entries[renamed]).metadata()).toMatchObject({ width: 96, height: 64 });
-  expect(sha256(entries[`${sanitized} (2).png`])).toBe(sha256(await fixtureBytes('oriented.png')));
+  expect(sha256(entries[renamed])).toBe(sha256(await fixtureBytes('transparent.png')));
+  const orientedEntry = sharp(entries[`${sanitized} (2).png`]);
+  const metadata = await orientedEntry.metadata();
+  expect(metadata).toMatchObject({ width: 64, height: 96 });
+  expect(metadata.exif).toBeUndefined();
+  const orientedOriginal = await fixtureBytes('oriented.png');
+  expect(sha256(await orientedEntry.ensureAlpha().raw().toBuffer())).toBe(
+    sha256(await sharp(orientedOriginal).autoOrient().ensureAlpha().raw().toBuffer()),
+  );
 
   await setImageOutput(page, 'JPG');
   await expect(fileNames(page).filter({ hasText: `${sanitized}.jpg` })).toHaveCount(1);
