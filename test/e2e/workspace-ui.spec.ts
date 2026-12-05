@@ -61,8 +61,8 @@ test('selects the HEIC fallback and exports new formats through the same-origin 
   await openImageWorkspace(page);
   await pick(page, 'reference.heic', 'transparent.png');
   await waitForImage(page, 'reference.heic');
-  await expect(outputFormat(page).locator('option:checked')).toHaveText('Keep original format (HEIC)');
-  await expect(outputFormat(page)).toHaveValue('original');
+  await expect(outputFormat(page)).toHaveText('Keep original format (HEIC)');
+  await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'original');
   await expect(page.getByText('HEIC input is exported as JPG.')).toBeVisible();
   expect((await downloadResult(page, 'Export image')).name).toBe('reference.jpg');
   expect(codecRequests).toBe(0);
@@ -74,7 +74,7 @@ test('selects the HEIC fallback and exports new formats through the same-origin 
   expect(codecRequests).toBe(1);
   await selectFormat(page, 'ICO');
   const controls = page.getByRole('region', { name: 'Export' });
-  await expect(controls.getByLabel('Fill transparent areas with', { exact: true })).toBeDisabled();
+  await expect(controls.getByLabel('Fill transparent areas with', { exact: true })).toBeHidden();
   await controls.getByRole('button', { name: '16 px', exact: true }).click();
   const ico = await downloadResult(page, 'Export image');
   expect(ico.name).toBe('transparent.ico');

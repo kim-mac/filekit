@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { formatBytes } from '../../lib/tools/image/size-estimate';
 import {
-  downloadResult, fixtureBytes, openImageWorkspace, pick, selectFormat, setSlider, sha256, toolTab,
+  downloadResult, fixtureBytes, fixturePath, openImageWorkspace, pick, selectFormat, setSlider, sha256, toolTab,
   waitForEstimates, waitForFonts, waitForImage,
 } from './helpers';
 
@@ -29,7 +29,7 @@ test('updates estimates as lossy quality and output format change', async ({ pag
   }
   for (const label of ['PNG', 'GIF', 'BMP', 'TIFF', 'ICO']) {
     await selectFormat(page, label);
-    await expect(slider).toBeDisabled();
+    await expect(slider).toHaveCount(0);
     await expect(estimate).toHaveText(/^(?:≈ )?[\d,.]+ (?:B|kB|MB)$/, { timeout: 15_000 });
   }
   await expect(output.getByText(/256 × 256 px/)).toBeVisible();
@@ -86,17 +86,34 @@ test('zooms, pans, compares and maps drawing coordinates in the shared desktop v
   await expect(percent).toHaveText('100%');
   await stage.dblclick();
   await expect(stage).toHaveAttribute('data-zoom', '1');
-  await stage.hover();
+  const bounds = (await stage.boundingBox())!;
+  const anchor = { x: bounds.x + bounds.width * .55, y: bounds.y + bounds.height * .44 };
+  const fit = (await image.boundingBox())!;
+  const at = (box: typeof fit) => (anchor.x - box.x) / box.width;
+  await page.mouse.move(anchor.x, anchor.y);
+  await page.keyboard.down('Control');
   await page.mouse.wheel(0, -90);
+  await page.keyboard.up('Control');
   await expect.poll(async () => Number(await stage.getAttribute('data-zoom'))).toBeGreaterThan(1);
+  expect(at((await image.boundingBox())!)).toBeCloseTo(at(fit), 2);
+  const zoom = (await stage.getAttribute('data-zoom'))!;
   const before = (await image.boundingBox())!;
-  const center = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
-  await mouseDrag(center, { x: center.x + 28, y: center.y + 17 });
-  await expect.poll(async () => (await image.boundingBox())!.x).toBeCloseTo(before.x + 28, 0);
+  await page.mouse.wheel(16, -9);
+  await expect.poll(async () => (await image.boundingBox())!.x).toBeCloseTo(before.x - 16, 0);
+  expect((await image.boundingBox())!.y).toBeCloseTo(before.y + 9, 0);
+  await expect(stage).toHaveAttribute('data-zoom', zoom);
 
   await toolTab(page, 'Blur').click();
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  const pan = page.getByRole('button', { name: 'Pan', exact: true });
+  await pan.click();
+  await expect(pan).toHaveAttribute('aria-pressed', 'true');
   const frame = page.locator('.blur-frame');
+  const panFrame = (await frame.boundingBox())!;
+  const center = { x: panFrame.x + panFrame.width / 2, y: panFrame.y + panFrame.height / 2 };
+  await mouseDrag(center, { x: center.x + 28, y: center.y + 17 });
+  await expect.poll(async () => (await frame.boundingBox())!.x).toBeCloseTo(panFrame.x + 28, 0);
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await expect(pan).toHaveAttribute('aria-pressed', 'false');
   const imageFrame = (await frame.boundingBox())!;
   const point = (x: number, y: number, box = imageFrame) => ({ x: box.x + box.width * x, y: box.y + box.height * y });
   const start = point(0.45, 0.45);
@@ -133,4 +150,78 @@ test('zooms, pans, compares and maps drawing coordinates in the shared desktop v
   await expect.poll(async () => (await box.boundingBox())!.width).toBeLessThan(oldCrop.width - 15);
   await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await expect(stage).toHaveAttribute('data-zoom', '1');
+});
+
+test('shows the drawing pan hint for only the first three zoom sessions', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium' && info.project.name !== 'android-chromium', 'Checks pointer and touch hint wording');
+  const hint = page.getByText(info.project.name === 'android-chromium'
+    ? 'Use two fingers to move around' : 'Hold Space and drag to move around', { exact: true });
+  await openImageWorkspace(page);
+  for (let session = 0; session < 4; session++) {
+    if (session === 3) await page.reload();
+    if (session === 0 || session === 3) {
+      await pick(page, 'oriented.png');
+      await waitForImage(page, 'oriented.png');
+      await toolTab(page, 'Blur').click();
+    }
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    if (session < 3) await expect(hint).toBeVisible();
+    else await expect(hint).toHaveCount(0);
+    await page.getByRole('button', { name: 'Fit', exact: true }).click();
+    await expect(hint).toHaveCount(0);
+  }
+});
+
+test('uses two fingers for pan and pinch while one finger still draws', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'android-chromium', 'Uses Chromium native multi-touch events');
+  await openImageWorkspace(page);
+  await pick(page, 'oriented.png');
+  await waitForImage(page, 'oriented.png');
+  await toolTab(page, 'Blur').tap();
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).tap();
+  const stage = page.locator('.preview-stage');
+  await stage.scrollIntoViewIfNeeded();
+  const frame = page.locator('.blur-frame');
+  const initial = (await frame.boundingBox())!;
+  const center = { x: Math.round(initial.x + initial.width / 2), y: Math.round(initial.y + initial.height / 2) };
+  const session = await context.newCDPSession(page);
+  const touches = (offset: number, dx = 0, dy = 0) => [-offset, offset].map((x, id) => ({
+    id, x: center.x + x + dx, y: center.y + dy,
+  }));
+  const rectangle = page.getByRole('group', { name: 'Blur rectangle 1' });
+  try {
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches(30) });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches(30, 15, -10) });
+    await expect.poll(async () => (await frame.boundingBox())!.x).toBeCloseTo(initial.x + 15, 0);
+    await expect(stage).toHaveAttribute('data-zoom', '1');
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches(42, 15, -10) });
+    await expect.poll(async () => Number(await stage.getAttribute('data-zoom'))).toBeCloseTo(1.4, 1);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(rectangle).toHaveCount(0);
+
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 0, ...center }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 0, x: center.x + 44, y: center.y + 36 }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(rectangle).toBeVisible();
+  } finally {
+    await session.detach();
+  }
+});
+
+test('pans the PDF single-page preview with the shared Pan tool', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Covers the second workspace using the shared canvas');
+  await page.goto('/pdf/');
+  await page.getByLabel('PDF and image files', { exact: true }).setInputFiles(fixturePath('pdf/mixed.pdf'));
+  await page.getByRole('button', { name: 'Single page', exact: true }).click();
+  const preview = page.getByRole('img', { name: 'Preview of page 1', exact: true });
+  await expect(preview).toBeVisible();
+  const pan = page.getByRole('button', { name: 'Pan', exact: true });
+  await pan.click();
+  await expect(pan).toHaveAttribute('aria-pressed', 'true');
+  const { x, y, width, height } = (await preview.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2 + 24, y + height / 2 + 12, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await preview.boundingBox())!.x).toBeCloseTo(x + 24, 0);
 });

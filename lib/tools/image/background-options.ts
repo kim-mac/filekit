@@ -15,16 +15,21 @@ export interface BackgroundMask {
 export interface BackgroundOptions {
   readonly mode: 'transparent' | 'solid' | 'blur';
   readonly color: string;
+  readonly blurStrength?: number;
   readonly mask?: BackgroundMask;
 }
 
 export const defaultBackground: BackgroundOptions = { mode: 'transparent', color: '#ffffff' };
+export const defaultBackgroundBlurStrength = 50;
 
 export function parseBackground(value: unknown): BackgroundOptions {
   if (!value || typeof value !== 'object') throw new Error('Invalid background options.');
-  const { mode, color, mask } = value as Partial<BackgroundOptions>;
+  const { mode, color, mask, blurStrength } = value as Partial<BackgroundOptions>;
   if (mode !== 'transparent' && mode !== 'solid' && mode !== 'blur') throw new Error('Choose a background.');
   if (typeof color !== 'string' || !/^#[a-f0-9]{6}$/i.test(color)) throw new Error('Choose a valid background color.');
+  if (blurStrength !== undefined && (!Number.isInteger(blurStrength) || blurStrength < 1 || blurStrength > 100)) {
+    throw new Error('Background blur strength must be between 1 and 100.');
+  }
   if (mask !== undefined && (typeof mask?.id !== 'string' ||
     !Number.isInteger(mask.width) || !Number.isInteger(mask.height) || mask.width < 1 || mask.height < 1 ||
     mask.width > 2048 || mask.height > 2048 || !(mask.alpha instanceof Blob) ||
@@ -35,9 +40,10 @@ export function parseBackground(value: unknown): BackgroundOptions {
     (mask.outputMaxEdge !== undefined && mask.outputMaxEdge !== 1280))) {
     throw new Error('Invalid background mask. Remove the background again.');
   }
-  return { mode, color: color.toLowerCase(), mask };
+  return { mode, color: color.toLowerCase(), mask, ...(blurStrength === undefined ? {} : { blurStrength }) };
 }
 
 export function sameBackground(a?: BackgroundOptions, b?: BackgroundOptions) {
-  return a?.mask?.id === b?.mask?.id && a?.mode === b?.mode && a?.color === b?.color;
+  return a?.mask?.id === b?.mask?.id && a?.mode === b?.mode && a?.color === b?.color &&
+    (a?.mode !== 'blur' || (a.blurStrength ?? defaultBackgroundBlurStrength) === (b?.blurStrength ?? defaultBackgroundBlurStrength));
 }

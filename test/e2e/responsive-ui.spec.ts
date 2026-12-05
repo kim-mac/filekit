@@ -20,30 +20,86 @@ for (const category of ['Images', 'Audio'] as const) {
     await expect(page.locator('.file-tile')).toHaveCount(4);
     await expect(page.locator('button:not(.option-tip-button) .lucide-info')).toHaveCount(0);
     await waitForFonts(page);
+    const toolsCard = page.getByRole('region', { name: 'Tools', exact: true });
+    const options = toolsCard.getByRole('tabpanel');
+    const collapse = toolsCard.getByRole('button', { name: 'Collapse tools', exact: true });
+    const expand = toolsCard.getByRole('button', { name: 'Expand tools', exact: true });
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
     for (const width of [1024, 1280, 1366, 1440]) {
       await page.setViewportSize({ width, height: 960 });
       await expect(tabs).toHaveAttribute('aria-orientation', width >= 1366 ? 'vertical' : 'horizontal');
-      const clipped = await page.evaluate(() => {
-        const inside = (outer: DOMRect, inner: DOMRect) => inner.left >= outer.left - 1 && inner.right <= outer.right + 1 &&
-          inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
-        const items = document.querySelectorAll<HTMLElement>('.tool-bar [role="tab"], .file-list > li, .workspace-card button');
-        return [...items].filter(item => {
-          const card = item.closest('.workspace-card')!;
-          const bounds = item.getBoundingClientRect();
-          if (!bounds.width || !bounds.height) return false;
-          const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
-          for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-            if (!text.textContent?.trim() || text.parentElement?.closest('.file-name, .sr-only')) continue;
-            const range = document.createRange();
-            range.selectNodeContents(text);
-            if ([...range.getClientRects()].some(rect => rect.width > 0 && !inside(bounds, rect))) return true;
-          }
-          return item.scrollWidth > item.clientWidth + 1 || !inside(card.getBoundingClientRect(), bounds);
-        }).map(item => item.getAttribute('aria-label') ?? item.textContent?.trim());
-      });
-      expect(clipped, `${category} at ${width}px`).toEqual([]);
-      await expect(page.getByRole('button', { name: 'Add file', exact: true })).toBeVisible();
+      const expandedWidth = (await options.boundingBox())!.width;
+      if (width >= 1366) {
+        const listWidth = (await tabs.boundingBox())!.width;
+        const panelWidth = (await toolsCard.locator('.tool-panel').boundingBox())!.width;
+        const previousListWidth = (panelWidth - 12) * .51 / 1.51;
+        expect(listWidth, `${category} tool column at ${width}px`).toBeLessThan(previousListWidth - 4);
+      }
+      for (const collapsed of [false, true]) {
+        if (collapsed) {
+          await collapse.click();
+          await expect(expand).toHaveAttribute('aria-expanded', 'false');
+          if (width >= 1366) expect((await options.boundingBox())!.width).toBeGreaterThan(expandedWidth + 52);
+        }
+        const clipped = await page.evaluate(() => {
+          const inside = (outer: DOMRect, inner: DOMRect) => inner.left >= outer.left - 1 && inner.right <= outer.right + 1 &&
+            inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
+          const items = document.querySelectorAll<HTMLElement>('.tool-bar [role="tab"], .file-list > li, .workspace-card button');
+          return [...items].filter(item => {
+            const card = item.closest('.workspace-card')!;
+            const bounds = item.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) return false;
+            const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+            for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+              if (!text.textContent?.trim() || text.parentElement?.closest('.file-name, .sr-only')) continue;
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              if ([...range.getClientRects()].some(rect => rect.width > 0 && !inside(bounds, rect))) return true;
+            }
+            return item.scrollWidth > item.clientWidth + 1 || !inside(card.getBoundingClientRect(), bounds);
+          }).map(item => item.getAttribute('aria-label') ?? item.textContent?.trim());
+        });
+        expect(clipped, `${category} at ${width}px with tools ${collapsed ? 'collapsed' : 'expanded'}`).toEqual([]);
+        await expect(page.getByRole('button', { name: 'Add file', exact: true })).toBeVisible();
+      }
+      await expand.click();
+      await expect(collapse).toHaveAttribute('aria-expanded', 'true');
     }
+  });
+
+  test(`${category} tool rail shows tooltips and persists its own preference`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Desktop tool rail interactions');
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const path = `/${category.toLowerCase()}/`;
+    await page.goto(path);
+    const collapse = page.getByRole('button', { name: 'Collapse tools', exact: true });
+    const expand = page.getByRole('button', { name: 'Expand tools', exact: true });
+    const name = category === 'Images' ? 'Crop' : 'Fade';
+    const tab = toolTab(page, name);
+    await tab.click();
+    await page.mouse.move(0, 0);
+    await expect(tab.getByText(name, { exact: true })).toBeVisible();
+    const activeBackground = await tab.evaluate(button => getComputedStyle(button).backgroundColor);
+    await expect(collapse).toHaveAttribute('aria-keyshortcuts', '[');
+    await collapse.click();
+    await expect(expand).toBeFocused();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(tab).toHaveCSS('background-color', activeBackground);
+    await expect(tab.getByText(name, { exact: true })).toBeHidden();
+    await tab.hover();
+    await expect(page.getByRole('tooltip', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
+    await page.reload();
+    await expect(expand).toBeVisible();
+    await page.goto(category === 'Images' ? '/audio/' : '/images/');
+    await expect(collapse).toBeVisible();
+    await page.goto(path);
+    await expect(expand).toBeVisible();
+    await page.keyboard.press('BracketLeft');
+    await expect(collapse).toBeVisible();
+    await page.reload();
+    await expect(collapse).toBeVisible();
   });
 }
 

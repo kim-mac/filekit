@@ -14,7 +14,8 @@
 - The green accent tokens in `app/globals.css` apply to all pages and portaled controls in light and dark mode.
 - Use `--accent` for primary fills, active text, selected borders, focus outlines, checkbox fills, slider ranges, and timeline markers. Use `--accent-hover` for hovered primary fills and `--accent-foreground` for text and icons on either fill.
 - Use `--accent-subtle` for the selected file, active tool and category, and waveform range. Pair it with `--ink` for ordinary content or `--accent` for active labels. Keep unselected surfaces grayscale.
-- Use the shared interactive styles for links, buttons, form controls, tabs, sliders, and menu items. Enabled controls get an `--accent-subtle` fill and an `--accent` edge and label on fine-pointer hover, keyboard focus, and press. Filled primary buttons use `--accent-hover` with `--accent-foreground`. Touch uses the pressed state. Keyboard focus adds a solid two-pixel outline.
+- Use the shared hover and pressed styles for box-like actions such as buttons, cards, tool list items, chips, file cards, menu items, and dropdown options. Use `--accent-subtle` for the fill or `--accent` for the edge. Filled primary buttons use `--accent-hover` with `--accent-foreground`. Touch uses the pressed state. Keyboard focus adds a solid two-pixel outline.
+- Keep checkboxes, radios, switches, and toggles free of hover boxes, outlines, and background tints. Use a pointer cursor and, if needed, a subtle change to the control itself. Reserve their green fill for the checked or on state.
 - Mark destructive actions with `data-tone="danger"` or the destructive button variant to use the red interaction tokens. Disabled controls skip the interaction highlight. Unavailable controls that remain focusable for their tooltip keep a visible focus ring.
 - Use the shared 120 ms color transition and honor `prefers-reduced-motion`.
 - Check text against its immediate background at 4.5:1 or higher. Check focus indicators, selection borders, playback markers, and other control graphics against adjacent colors at 3:1 or higher. Verify both color schemes and visible hover and focus states.
@@ -24,7 +25,8 @@
 - Use `WorkspaceShell` for the workspace header, file picker, drag-and-drop target, and responsive card grid. Supply the category icon, title, subtitle, and intake handler.
 - Use `WorkspaceCard` for the Canvas or Preview region and the Export region. Place the `PreviewToolbar` above the image or waveform. Use the footer for file facts or playback controls.
 - Use `FilesStrip` with a default grid or list view. The shared card provides the view switch and file ordering. Pass thumbnail content, metadata, and the category’s file action handlers.
-- Use `WorkspaceTools` with the category registry and selected file’s edit session. At 1,366 px and wider with a fine pointer the tool list sits beside the options. At other widths the buttons wrap into a grid above the options.
+- Use `WorkspaceTools` with the category registry and selected file’s edit session. At 1,366 px and wider with a fine pointer, size the tool column to its labels within a width limit and wrap long labels. At narrower widths the buttons wrap into a grid above the options. On desktop, the shared sidebar button and `[` shortcut collapse the list to icons with tooltips. Remember the preference for each category.
+- Give focused editing controls priority over workspace shortcuts. While focus is in the Blur editor or its controls, the bracket keys adjust brush size.
 - On desktop, PDF and Video share one row for their three cards. Keep the sidebar rails the full height of the row. Let tall options and long page lists scroll inside their cards and keep the preview controls below the growing stage.
 
 ## Controls and feedback
@@ -33,6 +35,8 @@
 - Give icon-only controls an accessible name and tooltip. Keep keyboard focus visible and restore it after inline editing or closing menus. Provide a keyboard equivalent for pointer actions. Use a minimum 44 px touch target and honor reduced motion.
 - Keep the GitHub, privacy, and theme controls aligned at the same height. Apply a saved Light or Dark preference before paint and follow the device color scheme when System is selected.
 - Keep tool tabs available before a file is added. Show the usual options and explain what makes them unavailable. Keep the info tips active, and make unavailable controls focusable when they carry a tooltip. Use a tooltip for button help and reserve info icons for settings.
+- Show a dependent option only when its prerequisite choice is selected. Place it directly below the choice that reveals it. Apply this rule before a file is added too, and disable the options that are visible in that state.
+- Use the shared Select for dropdowns. Give the trigger a chevron and the menu padding, rounded corners, and a shadow. Highlight the hovered or keyboard-focused option with `--accent-subtle` and mark the selected option with a checkmark. Let long labels wrap in the menu and expose the full text when the trigger truncates. Support arrow keys, type-ahead, and touch.
 - Use an info notice for temporary context, a warning for output changes or device limits, and an error for a failed action. State what happened, what to expect, or what to try in plain language. Show progress for running work. Keep one notice per issue and offer dismissal when the information remains available elsewhere.
 - Report model downloads with bytes, percentage, and an estimated time remaining. Show tile counts or named steps for processing and keep elapsed time out of the live announcement.
 - Check 360, 768, 1024, 1280, and 1440 px in both themes. Include empty, loaded, busy, and error states when a layout or control changes.

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { isMobileDevice } from '../../lib/core/device';
 import { processingMessage } from '../../lib/core/processing-error';
@@ -13,7 +13,7 @@ import { InlineWorkspaceProgress, type WorkspaceJob } from './workspace-progress
 
 const desktopTools = '(min-width: 840px) and (not (any-pointer: coarse))';
 
-function useVerticalTools(query: string) {
+export function useDesktopToolsLayout(query: string) {
   const subscribe = useCallback((update: () => void) => {
     const media = window.matchMedia(query);
     media.addEventListener('change', update);
@@ -23,8 +23,8 @@ function useVerticalTools(query: string) {
 }
 
 export function ToolPanel<State, Context>({
-  registry, session, emptyContext, onBusyChange, onToolChange, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
-  verticalLayout = desktopTools, navigation, actionProgress,
+  registry, session, emptyContext, onBusyChange, onToolChange, onToolActivate, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
+  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress,
 }: {
   registry: CategoryRegistry<State, Context>;
   emptyContext: Context;
@@ -36,12 +36,14 @@ export function ToolPanel<State, Context>({
   };
   onBusyChange?: (busy: boolean) => void;
   onToolChange?: (id: string) => void;
+  onToolActivate?: (id: string) => void;
   selectedTool?: string;
   disabled: boolean;
   allowedTools?: readonly string[];
   addFileHint?: string;
   verticalLayout?: string;
   actionProgress?: WorkspaceJob;
+  inlineToolList?: { id: string; collapsed: boolean; toggle: ReactNode };
   navigation?: {
     container: HTMLElement | null;
     groups: readonly { label: string; ids: readonly string[] }[];
@@ -50,7 +52,7 @@ export function ToolPanel<State, Context>({
   };
 }) {
   const revision = session?.revision;
-  const vertical = useVerticalTools(verticalLayout);
+  const vertical = useDesktopToolsLayout(verticalLayout);
   const tools = registry.list();
   const [localTool, setActiveId] = useState(tools[0]?.id);
   const selectedId = selectedTool ?? localTool;
@@ -121,15 +123,17 @@ export function ToolPanel<State, Context>({
   }
 
   const trigger = ({ id, name, icon: Icon }: typeof tool) => {
-    const button = <TabsTrigger key={id} value={id} aria-label={navigation ? name : undefined}
-      onClick={navigation?.onActivate}
-      onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') navigation?.onActivate?.(); }}
+    const activate = () => { onToolActivate?.(id); navigation?.onActivate?.(); };
+    const button = <TabsTrigger key={id} value={id} aria-label={navigation || inlineToolList ? name : undefined}
+      onClick={activate}
+      onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') activate(); }}
       disabled={Boolean(session && disabled) || busy || Boolean(allowedTools && !allowedTools.includes(id))}>
-      <Icon aria-hidden /> {navigation ? <span>{name}</span> : name}
+      <Icon aria-hidden /> {navigation || inlineToolList ? <span hidden={inlineToolList?.collapsed}>{name}</span> : name}
     </TabsTrigger>;
-    return navigation ? <ControlHint key={id} side={vertical ? 'right' : 'bottom'} text={name}>{button}</ControlHint> : button;
+    return navigation || inlineToolList ? <ControlHint key={id} side={vertical ? 'right' : 'bottom'} text={name}
+      enabled={Boolean(navigation || inlineToolList?.collapsed)}>{button}</ControlHint> : button;
   };
-  const list = <TabsList className="tool-bar" aria-label={navigation?.label ?? 'Available tools'}
+  const list = <TabsList id={inlineToolList?.id} className="tool-bar" aria-label={navigation?.label ?? 'Available tools'}
     {...(!vertical && (session && disabled || busy) ? { tabIndex: 0 } : {})}>
     {navigation ? navigation.groups.map(({ label, ids }) => <div className="tool-group" role="presentation" key={label}>
       <span aria-hidden>{label}</span>{ids.map(id => trigger(registry.get(id)))}
@@ -139,7 +143,8 @@ export function ToolPanel<State, Context>({
   return (
     <Tabs className="tool-panel" value={activeId} activationMode="manual" orientation={vertical ? 'vertical' : 'horizontal'}
       onValueChange={id => { setActiveId(id); setStatus(undefined); onToolChange?.(id); }}>
-      {navigation ? navigation.container && createPortal(list, navigation.container) : list}
+      {navigation ? navigation.container && createPortal(list, navigation.container) : inlineToolList ?
+        <div className="tool-navigation" data-collapsed={inlineToolList.collapsed}>{inlineToolList.toggle}{list}</div> : list}
       <TabsContent value={activeId}>
         {(navigation || tool.description) && <div className="tool-description">
           <h3>{navigation && <tool.icon aria-hidden />}{tool.name}</h3>{tool.description && <p>{tool.description}</p>}

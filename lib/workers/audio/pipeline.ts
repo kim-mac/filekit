@@ -21,11 +21,8 @@ export async function inspect(file: File, report: AudioProgress) {
 
 const thumbnailBins = 160;
 
-export async function thumbnail(file: File, report: AudioProgress) {
-  report({ message: 'Reading file waveform', step: 1, totalSteps: 1 });
-  const input = await openAudio(file);
-  const { stream } = input;
-  try {
+export function thumbnail(source: AudioSource, report: AudioProgress) {
+  return withAudio(source, report, async (_stream, _format, _options, _input, stream) => {
     const bins = Math.min(thumbnailBins, stream.frames);
     const peaks = new Float32Array(bins * 2);
     let offset = 0;
@@ -40,9 +37,7 @@ export async function thumbnail(file: File, report: AudioProgress) {
       offset += chunk[0].length;
     }
     return peaks;
-  } finally {
-    input.dispose();
-  }
+  });
 }
 
 async function withAudio<Result>(source: AudioRenderRequest, report: AudioProgress, execute: (
@@ -144,7 +139,7 @@ export function preview(source: AudioRenderRequest, mobile: boolean, report: Aud
     for (let i = 0; i < peaks.length; i++) {
       if (!Number.isFinite(peaks[i])) peaks[i] = 0;
     }
-    return { blob, peaks, thumbnail: source.commands.length ? undefined : compactPeaks(peaks),
+    return { blob, peaks, thumbnail: compactPeaks(peaks),
       duration, clipping, sampleRate: stream.sampleRate, timelineRate: timeline.sampleRate,
       timelineChannels: timeline.channels, channels: stream.channels };
   });

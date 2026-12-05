@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Locator, type Page, type Request, type
 import { unzipSync } from 'fflate';
 import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny';
 import sharp from 'sharp';
-import { fixtureBytes, fixturePath, toolTab, waitForFonts } from './helpers';
+import { chooseOption, fixtureBytes, fixturePath, toolTab, waitForFonts } from './helpers';
 
 const processTimeout = 45_000;
 const videoPath = (name: string) => fixturePath(`video/${name}`);
@@ -388,7 +388,7 @@ test('steps forward and back through variable frame timestamps', async ({ page }
 test('fast trims at a keyframe and preserves compressed video', async ({ page }) => {
   await openVideo(page, 'bars.mp4');
   await toolTab(page, 'Trim & cut').click();
-  await videoOption(page, 'Trim method').selectOption('fast');
+  await chooseOption(videoOption(page, 'Trim method'), 'fast');
   await selectSeconds(page, 0, 2);
   await videoAction(page, 'Apply trim').click();
   await expect(undo(page)).toBeEnabled();
@@ -426,7 +426,7 @@ test('keeps a range, compares and replays history, then removes multiple cuts', 
   await undo(page).click();
   await expect(compare).toHaveCount(0);
 
-  await videoOption(page, 'Trim action').selectOption('remove');
+  await chooseOption(videoOption(page, 'Trim action'), 'remove');
   await selectSeconds(page, 1, 2);
   await videoAction(page, 'Add selection').click();
   await selectSeconds(page, 4, 5);
@@ -443,11 +443,11 @@ test('exports crop, rotation, compression, speed and muted audio from the origin
   test.skip(!await canRenderVideo(page), 'This browser cannot decode and encode VP9 through WebCodecs.');
   await toolTab(page, 'Crop & rotate').click();
   await videoOption(page, 'Width (%)').fill('75');
-  await videoOption(page, 'Rotate').selectOption('90');
+  await chooseOption(videoOption(page, 'Rotate'), '90');
   await videoOption(page, 'Flip horizontally').check();
   await videoAction(page, 'Apply crop & rotate').click();
   await toolTab(page, 'Resize & compress').click();
-  await videoOption(page, 'Quality').selectOption('small');
+  await chooseOption(videoOption(page, 'Quality'), 'small');
   await videoOption(page, 'Target file size (MB)').fill('0.1');
   await expect(toolsPanel(page).getByText(/^Estimated size/)).toBeVisible();
   await videoAction(page, 'Apply resize & compress').click();
@@ -479,7 +479,7 @@ test('replaces and normalizes sound and downloads WAV without a video track', as
   await videoOption(page, 'Replace audio').setInputFiles(videoPath('quiet-stereo.wav'));
   await expect(toolsPanel(page).getByText('quiet-stereo.wav', { exact: true })).toBeVisible();
   await videoOption(page, 'Normalize loudness').check();
-  await videoOption(page, 'Extract audio').selectOption('wav');
+  await chooseOption(videoOption(page, 'Extract audio'), 'wav');
   await videoAction(page, 'Apply audio').click();
   const result = await download(page, exportAction(page, 'Export audio'));
   expect(result.name).toMatch(/\.wav$/);
@@ -509,7 +509,7 @@ test('makes animated GIF and WebP, a PNG frame and a ZIP of JPG frames', async (
   await videoOption(page, 'Frames per second').fill('4');
   await videoOption(page, 'Animation width (px)').fill('160');
   for (const format of ['gif', 'webp']) {
-    await videoOption(page, 'Animation format').selectOption(format);
+    await chooseOption(videoOption(page, 'Animation format'), format);
     await videoAction(page, 'Use animation settings').click();
     const animated = await download(page, exportAction(page, 'Export animation'));
     expect(animated.name).toBe(`bars.${format}`);
@@ -526,8 +526,8 @@ test('makes animated GIF and WebP, a PNG frame and a ZIP of JPG frames', async (
   const pixels = await sharp(single.bytes).resize(32, 18).ensureAlpha().raw().toBuffer();
   const meanError = reference.pixels.reduce((sum, value, index) => sum + Math.abs(value - pixels[index]), 0) / pixels.length;
   expect(meanError).toBeLessThan(12);
-  await videoOption(page, 'Image format').selectOption('jpg');
-  await videoOption(page, 'Frames to save').selectOption('interval');
+  await chooseOption(videoOption(page, 'Image format'), 'jpg');
+  await chooseOption(videoOption(page, 'Frames to save'), 'interval');
   await videoOption(page, 'Interval (seconds)').fill('2.1');
   await videoAction(page, 'Use frame settings').click();
   const archive = await download(page, exportAction(page, 'Export frames'));
@@ -561,7 +561,7 @@ test('merges different clip dimensions in file order with a crossfade', async ({
   await selectSeconds(page, 3, 5);
   await videoAction(page, 'Apply trim').click();
   await toolTab(page, 'Crop & rotate').click();
-  await videoOption(page, 'Crop shape').selectOption('1:1');
+  await chooseOption(videoOption(page, 'Crop shape'), '1:1');
   await videoAction(page, 'Apply crop & rotate').click();
   const cropped = await download(page);
   const trimmedInfo = await inspect(cropped.bytes);
@@ -707,7 +707,7 @@ test('reports bounded working memory on a thirty-minute video', async ({ page, b
   expect(metrics.peakRawBytes).toBeLessThan(160 * 90 * 4 * 60);
 
   test.skip(!await canRenderVideo(page, 'vp09.00.10.08', 160, 90), 'This Chromium host cannot transcode VP9 through WebCodecs.');
-  await exportPanel(page).getByLabel('Resolution', { exact: true }).selectOption('480');
+  await chooseOption(exportPanel(page).getByLabel('Resolution', { exact: true }), '480');
   const transcoded = await download(page, exportVideo(page), 90_000);
   const transcodedInfo = await inspect(transcoded.bytes);
   expect(transcodedInfo.duration).toBeCloseTo(1800, 0);
@@ -745,9 +745,9 @@ test('benchmarks a sixty-second full-resolution 1080p transcode in Chromium', as
   await expect(exportVideo(page)).toBeEnabled({ timeout: processTimeout });
   const loadMs = performance.now() - started;
   await toolTab(page, 'Resize & compress').click();
-  await videoOption(page, 'Quality').selectOption('balanced');
+  await chooseOption(videoOption(page, 'Quality'), 'balanced');
   await videoAction(page, 'Apply resize & compress').click();
-  await exportPanel(page).getByLabel('Format', { exact: true }).selectOption('mp4');
+  await chooseOption(exportPanel(page).getByLabel('Format', { exact: true }), 'mp4');
   await exportVideo(page).click();
   await expect(exportPanel(page).getByRole('progressbar', { name: 'Export progress' })).toBeVisible();
   await exportAction(page, 'Cancel export').click();

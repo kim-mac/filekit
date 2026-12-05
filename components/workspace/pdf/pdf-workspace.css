@@ -18,7 +18,7 @@
 .pdf-preview .pdf-single { height: clamp(320px, 55svh, 680px); }
 .pdf-zoom-field { display: flex; flex-direction: row-reverse; align-items: center; }
 .pdf-zoom-field .option-label label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-.pdf-zoom-field select { min-height: 44px; }
+.pdf-zoom-field [data-slot="select-trigger"] { min-height: 44px; }
 .pdf-page-navigation { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .pdf-thumbnail-size { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .pdf-thumbnail-size .option-label { font-size: var(--text-helper); }

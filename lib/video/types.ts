@@ -72,6 +72,7 @@ export interface VideoWorkerApi {
   inspect(file: File, report: VideoProgress): Promise<VideoInfo>;
   snapTrim(source: VideoSource, options: TrimOptions, report: VideoProgress): Promise<TrimOptions>;
   preview(source: VideoSource, report: VideoProgress): Promise<VideoPreview>;
+  thumbnail(source: VideoSource): Promise<Blob | undefined>;
   stepFrame(file: Blob, time: number, direction: -1 | 1): Promise<number>;
   exportVideo(request: VideoExportRequest, report: VideoProgress): Promise<VideoResult>;
   exportZip(requests: readonly VideoExportRequest[], report: VideoProgress): Promise<VideoResult>;

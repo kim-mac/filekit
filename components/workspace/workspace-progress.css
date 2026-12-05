@@ -1,8 +1,8 @@
 .workspace-progress-inline, .workspace-progress-overlay, .workspace-progress-toast {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0;
 }
-.workspace-progress-inline .job-progress, .workspace-progress-overlay .job-progress, .workspace-progress-toast .job-progress {
-  flex: 1 1 140px;
+.workspace-progress-content, .workspace-progress-toast .job-progress {
+  flex: 1 1 140px; min-width: 0;
 }
 .workspace-progress-inline button, .workspace-progress-overlay button, .workspace-progress-toast button { min-height: 44px; }
 .workspace-progress-host, .preview-panel:has(.workspace-progress-preview) { position: relative; min-width: 0; }

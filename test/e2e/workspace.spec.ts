@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import sharp from 'sharp';
-import {
+import { chooseOption,
   setImageOutput, downloadResult, fileRow, fixturePath, imageFileAction, outputFormat, openImageWorkspace, pick, sendFiles, sha256,
   status, toolTab, waitForImage,
 } from './helpers';
@@ -60,9 +60,9 @@ for (const [label, format, extension] of [
     await waitForImage(page, 'transparent.png');
     await expect(toolTab(page, 'Resize')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('checkbox', { name: 'Keep metadata' })).not.toBeChecked();
-    await expect(outputFormat(page)).toHaveValue('original');
-    await expect(outputFormat(page).locator('option:checked')).toHaveText('Keep original format (PNG)');
-    await expect(page.getByRole('slider', { name: 'Quality' })).toBeDisabled();
+    await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'original');
+    await expect(outputFormat(page)).toHaveText('Keep original format (PNG)');
+    await expect(page.getByRole('slider', { name: 'Quality' })).toBeHidden();
 
     const quality = label === 'PNG' ? undefined : 60;
     await setImageOutput(page, label, quality, label === 'JPG' ? '#000000' : undefined);
@@ -98,14 +98,14 @@ test('undo and redo are per file and ZIP uses each active edit history', async (
   await waitForImage(page, 'oriented.jpg');
   await setImageOutput(page, 'WebP', 92);
   await toolTab(page, 'Resize').click();
-  await page.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('half');
+  await chooseOption(page.getByRole('combobox', { name: 'Preset', exact: true }), 'half');
   await page.getByRole('button', { name: 'Apply resize' }).click();
   await expect(page.locator('.preview-dimensions')).toHaveText('32 × 48 px');
 
   if (isMobile) await page.getByRole('button', { name: 'Undo' }).click();
   else await page.keyboard.press('Control+z');
   await expect(page.locator('.preview-dimensions')).toHaveText('64 × 96 px');
-  await expect(outputFormat(page)).toHaveValue('webp');
+  await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'webp');
   await page.getByRole('button', { name: 'Redo' }).click();
   await expect(page.locator('.preview-dimensions')).toHaveText('32 × 48 px');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
@@ -115,7 +115,7 @@ test('undo and redo are per file and ZIP uses each active edit history', async (
   await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled();
   await fileRow(page, 'transparent.png').locator('.select-file').click();
   await waitForImage(page, 'transparent.png');
-  await expect(outputFormat(page)).toHaveValue('original');
+  await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'original');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 
   const result = await downloadResult(page, 'Export ZIP');

@@ -15,24 +15,32 @@ export interface WorkspaceJob {
 
 type ActiveJob = { anchor: HTMLDivElement; job: WorkspaceJob };
 const RegisterJob = createContext<Dispatch<SetStateAction<ActiveJob | undefined>> | null>(null);
+const RegisterOverlay = createContext<Dispatch<SetStateAction<HTMLDivElement | null>> | null>(null);
 const PreviewJob = createContext<WorkspaceJob | undefined>(undefined);
 
 export function WorkspaceProgress({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<ActiveJob>();
-  const [visibility, setVisibility] = useState<{ anchor: HTMLDivElement; visible: boolean }>();
+  const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
+  const [visibility, setVisibility] = useState<ReadonlyMap<Element, boolean>>(() => new Map());
   const anchor = active?.anchor;
   useEffect(() => {
     if (!anchor) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setVisibility({ anchor, visible: entry.intersectionRatio >= .5 });
-    }, { threshold: .5 });
+    // Observe the progress bar itself, including clipping by a collapsed panel.
+    const observed = new Map<Element, boolean>();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) observed.set(entry.target, entry.intersectionRatio > 0);
+      setVisibility(new Map(observed));
+    }, { threshold: [0, Number.EPSILON] });
     observer.observe(anchor);
+    if (overlay) observer.observe(overlay);
     return () => observer.disconnect();
-  }, [anchor]);
+  }, [anchor, overlay]);
 
   return <RegisterJob.Provider value={setActive}>
-    <PreviewJob.Provider value={active?.job}>{children}</PreviewJob.Provider>
-    {active && visibility?.anchor === anchor && !visibility?.visible && (
+    <RegisterOverlay.Provider value={setOverlay}>
+      <PreviewJob.Provider value={active?.job}>{children}</PreviewJob.Provider>
+    </RegisterOverlay.Provider>
+    {active && visibility.get(active.anchor) === false && (!overlay || visibility.get(overlay) === false) && (
       <div className="workspace-progress-toast">
         <JobProgress update={active.job.update} file={active.job.file} label="Floating operation progress" compact showElapsed={false} />
         <Button type="button" variant="outline" aria-label="Cancel floating operation" onClick={active.job.cancel}>Cancel</Button>
@@ -52,18 +60,31 @@ export function InlineWorkspaceProgress({ job }: { job: WorkspaceJob }) {
     return () => register?.(previous => previous?.anchor === node ? undefined : previous);
   }, [register]);
 
-  return <div className="workspace-progress-inline" ref={anchor}>
-    <JobProgress update={job.update} label={job.label} statusClass={job.statusClass} file={job.file} />
+  return <div className="workspace-progress-inline">
+    <div className="workspace-progress-content" ref={anchor}>
+      <JobProgress update={job.update} label={job.label} statusClass={job.statusClass} file={job.file} />
+    </div>
     <Button type="button" variant="outline" onClick={job.cancel}>{job.cancelLabel}</Button>
   </div>;
 }
 
 export function WorkspacePreviewProgress() {
   const job = useContext(PreviewJob);
+  const register = useContext(RegisterOverlay);
+  const bar = useRef<HTMLDivElement>(null);
+  const visible = Boolean(job);
+  useLayoutEffect(() => {
+    const node = bar.current;
+    if (!visible || !node) return;
+    register?.(node);
+    return () => register?.(previous => previous === node ? null : previous);
+  }, [register, visible]);
   if (!job) return null;
   return <div className="workspace-progress-preview">
     <div className="workspace-progress-overlay">
-      <JobProgress update={job.update} file={job.file} label="Preview operation progress" compact />
+      <div className="workspace-progress-content" ref={bar}>
+        <JobProgress update={job.update} file={job.file} label="Preview operation progress" compact />
+      </div>
       <Button type="button" variant="outline" aria-label="Cancel preview operation" onClick={job.cancel}>Cancel</Button>
     </div>
   </div>;

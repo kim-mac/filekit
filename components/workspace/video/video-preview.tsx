@@ -1,4 +1,5 @@
-import { ChevronDown, List, Maximize, Minimize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { List, Maximize, Minimize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { Select, SelectOption } from '../../ui/select';
 import { Popover } from 'radix-ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatAudioSize, formatTime } from '../../../lib/audio/settings';
@@ -175,7 +176,7 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const target = event.target;
-      if (target instanceof Element && target.closest('input, textarea, select, summary, a, [contenteditable], [role="menu"], [role="dialog"], [data-slot="slider"]')) return;
+      if (target instanceof Element && target.closest('input, textarea, select, summary, a, [contenteditable], [role="menu"], [role="dialog"], [role="combobox"], [role="listbox"], [data-slot="slider"]')) return;
       if (event.key === ',' || event.key === '.') {
         event.preventDefault();
         stepFrame(event.key === ',' ? -1 : 1);
@@ -319,12 +320,9 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
         </div>
         <div className={styles.speed}>
           <label className="sr-only" htmlFor={speedId}>{tips.playbackSpeed[0]}</label>
-          <div className="select-field">
-            <select id={speedId} value={speed} disabled={unavailable} onChange={event => setSpeed(Number(event.currentTarget.value))}>
-              {playbackRates.map(rate => <option key={rate} value={rate}>{rate}×</option>)}
-            </select>
-            <ChevronDown size={14} aria-hidden />
-          </div>
+          <Select id={speedId} value={speed} disabled={unavailable} onValueChange={selection => setSpeed(Number(selection))}>
+            {playbackRates.map(rate => <SelectOption key={rate} value={rate}>{rate}×</SelectOption>)}
+          </Select>
           <OptionTip tip={tips.playbackSpeed} />
         </div>
       </div>

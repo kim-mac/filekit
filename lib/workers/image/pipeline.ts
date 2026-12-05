@@ -32,7 +32,7 @@ interface PreviewSource {
   readonly base: ImageData;
   readonly hasAlpha: boolean;
   fullFrame?: ImageData;
-  rendered?: { geometry: ImageGeometry; edit?: BackgroundOptions; blurKey: string; blob: Blob; hasAlpha: boolean };
+  rendered?: { geometry: ImageGeometry; edit?: BackgroundOptions; blurKey: string; blob: Blob; hasAlpha: boolean; thumbnail?: Blob };
 }
 
 interface RasterCheckpoint {
@@ -183,17 +183,19 @@ export async function renderPreview(request: PreviewRequest, progress: ProgressC
   const outputGeometry = maxEdge ? scaleGeometry(geometry, source, fitWithinEdge(source, maxEdge)) : geometry;
   const blurKey = blurEdits ? JSON.stringify([state.backgroundAfterBlur, blurEdits]) : '';
   let rendered = source.rendered;
-  let thumbnail: Blob | undefined;
   if (!rendered || !sameGeometry(rendered.geometry, geometry) ||
     !sameBackground(rendered.edit, backgroundEdit) || rendered.blurKey !== blurKey) {
     const { frame, hasAlpha } = await previewRaster(source, state);
     const blob = await encodePreview(frame, hasAlpha, format);
-    if (request.thumbnail) thumbnail = await makeThumbnail(frame);
-    rendered = { geometry, edit: backgroundEdit, blurKey, hasAlpha, blob };
+    const thumbnail = request.thumbnail ? await makeThumbnail(frame) : undefined;
+    rendered = { geometry, edit: backgroundEdit, blurKey, hasAlpha, blob, thumbnail };
     source.rendered = rendered;
+  } else if (request.thumbnail && !rendered.thumbnail) {
+    const { frame } = await previewRaster(source, state);
+    rendered.thumbnail = await makeThumbnail(frame);
   }
   return {
-    blob: rendered.blob, thumbnail,
+    blob: rendered.blob, thumbnail: request.thumbnail ? rendered.thumbnail : undefined,
     mapping: mapSource(sourceMapping, source, geometry),
     info: { ...geometrySize(outputGeometry), exportMaxEdge: maxEdge, hasAlpha: rendered.hasAlpha,
       details: source.details, strippedBytes: source.strippedBytes, format, conversion, output: resolveOutput(format, conversion) },

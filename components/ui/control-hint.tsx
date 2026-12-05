@@ -15,12 +15,12 @@ export function useDisabledReason(reason?: string) {
   return useContext(DisabledReason) ?? reason;
 }
 
-export function ControlHint({ text, children, side }: {
-  text: string; children: ReactElement; side?: ComponentProps<typeof TooltipContent>['side'];
+export function ControlHint({ text, children, side, enabled = true }: {
+  text: string; children: ReactElement; side?: ComponentProps<typeof TooltipContent>['side']; enabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
-  return <Tooltip open={open || keyboardFocus} onOpenChange={setOpen}>
+  return <Tooltip open={enabled && (open || keyboardFocus)} onOpenChange={setOpen}>
     <TooltipTrigger asChild
       onFocus={event => setKeyboardFocus(event.currentTarget.matches(':focus-visible'))}
       onBlur={() => setKeyboardFocus(false)} onPointerDown={() => setKeyboardFocus(false)}>
@@ -31,7 +31,7 @@ export function ControlHint({ text, children, side }: {
   </Tooltip>;
 }
 
-type NativeControl = ComponentProps<'input'> | ComponentProps<'select'> | ComponentProps<'textarea'>;
+type NativeControl = ComponentProps<'input'> | ComponentProps<'textarea'>;
 
 export function NativeOption({ children }: { children: ReactElement<NativeControl> }) {
   const reason = useDisabledReason();
@@ -41,7 +41,7 @@ export function NativeOption({ children }: { children: ReactElement<NativeContro
       disabled: undefined,
       'aria-disabled': true,
       required: undefined,
-      readOnly: children.type === 'select' ? undefined : true,
+      readOnly: true,
       onBlur: undefined,
       onChange: undefined,
       onClick: (event: MouseEvent) => event.preventDefault(),

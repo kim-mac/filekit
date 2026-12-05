@@ -1,7 +1,6 @@
 import { OptionCheckbox, OptionLabel } from '../../../components/ui/option-tip';
 import { imageOptionTips } from './option-tips';
 import { Button } from '../../../components/ui/button';
-import { DisabledOptions } from '../../../components/ui/control-hint';
 import { ChoiceGroup } from '../../../components/ui/choice-group';
 import { Slider } from '../../../components/ui/slider';
 import { Toggle } from '../../../components/ui/toggle';
@@ -27,6 +26,12 @@ const modes = [
   { id: 'rectangle', label: 'Rectangle', Icon: RectangleHorizontal },
   { id: 'ellipse', label: 'Ellipse', Icon: Focus },
 ] as const;
+
+function ignoreBlurShortcut(event: KeyboardEvent) {
+  return event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+    event.target instanceof HTMLElement &&
+    (event.target.isContentEditable || event.target.matches('input:not([type=range]), textarea, select'));
+}
 
 interface Props {
   readonly context: ImageToolContext;
@@ -149,6 +154,7 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
           current.onChange({ ...current.value, regions: [...existing, ...added] });
           setSelected(existing.length);
         }
+        context.resumeDrawing?.();
         setMode('rectangle');
         setFaceStatus(faces.length === 1 ? '1 face detected.' : `${faces.length} faces detected.`);
         previewTarget?.scrollIntoView({ block: 'nearest' });
@@ -179,13 +185,7 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
   useEffect(() => {
     if (disabled) return;
     function keydown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-        (event.target instanceof HTMLElement &&
-          (event.target.isContentEditable || event.target.matches('input:not([type=range]), textarea, select')))) return;
-      if (event.key === '[' || event.key === ']') {
-        event.preventDefault();
-        setBrushSize(current => Math.min(50, Math.max(1, current + (event.key === ']' ? 1 : -1))));
-      } else if (event.key === 'Delete' && selectedShape) {
+      if (event.key === 'Delete' && selectedShape && !ignoreBlurShortcut(event)) {
         event.preventDefault();
         deleteShape();
       }
@@ -195,7 +195,11 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
   });
 
   return (
-    <div className="option-fields blur-options">
+    <div className="option-fields blur-options" onKeyDown={event => {
+      if (disabled || (event.key !== '[' && event.key !== ']') || ignoreBlurShortcut(event.nativeEvent)) return;
+      event.preventDefault();
+      setBrushSize(current => Math.min(50, Math.max(1, current + (event.key === ']' ? 1 : -1))));
+    }}>
       {previewTarget && previewUrl && createPortal(<BlurEditor
         key={previewUrl} regions={value.regions} src={previewUrl} size={size}
         draft={hasDraft && draft?.source === previewBlob ? draft?.frame : undefined} disabled={disabled}
@@ -210,6 +214,7 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
           {modes.map(({ id, label, Icon }) => (
             <Toggle key={id} variant="outline" pressed={mode === id} disabled={disabled}
               onPressedChange={() => {
+                context.resumeDrawing?.();
                 setMode(id);
                 if (id === 'brush' || id === 'eraser') setSelected(undefined);
               }}>
@@ -218,36 +223,29 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
           ))}
         </div>
       </fieldset>
-      <DisabledOptions reason={mode !== 'brush' && mode !== 'eraser' ? 'Choose the brush or eraser to change its size.' : undefined}>
-        <div className="quality-field">
-          <div className="option-value-label"><OptionLabel tip={imageOptionTips.blur.brushSize} /><output>{brushSize}%</output></div>
-          <Slider className="h-9" aria-label="Brush size" aria-keyshortcuts="[ ]" min={1} max={50} value={[brushSize]}
-            onValueChange={([size]) => setBrushSize(size)} disabled={disabled} />
-        </div>
-      </DisabledOptions>
+      {(mode === 'brush' || mode === 'eraser') && <div className="quality-field">
+        <div className="option-value-label"><OptionLabel tip={imageOptionTips.blur.brushSize} /><output>{brushSize}%</output></div>
+        <Slider className="h-9" aria-label="Brush size" aria-keyshortcuts="[ ]" min={1} max={50} value={[brushSize]}
+          onValueChange={([size]) => setBrushSize(size)} disabled={disabled} />
+      </div>}
       <fieldset>
         <legend><OptionLabel tip={imageOptionTips.blur.effect} /></legend>
         <ChoiceGroup label="Effect" className="blur-effects"
           items={[{ value: 'gaussian', label: 'Gaussian blur' }, { value: 'pixelate', label: 'Pixelate' }]}
           value={value.effect} disabled={disabled} onChange={effect => onChange({ ...value, effect })} />
       </fieldset>
-      <DisabledOptions reason={value.effect !== 'gaussian' ? 'Choose Gaussian blur to set its strength.' : undefined}>
-      <div className="quality-field">
+      {value.effect === 'gaussian' ? <div className="quality-field">
         <div className="option-value-label">
           <OptionLabel tip={imageOptionTips.blur.strength} />
           <output>{value.strength}</output>
         </div>
         <Slider className="h-9" aria-label="Strength" min={1} max={100} value={[value.strength]} disabled={disabled}
           onValueChange={([strength]) => onChange({ ...value, strength })} />
-      </div>
-      </DisabledOptions>
-      <DisabledOptions reason={value.effect !== 'pixelate' ? 'Choose Pixelate to set the block size.' : undefined}>
-        <div className="quality-field">
-          <div className="option-value-label"><OptionLabel tip={imageOptionTips.blur.blockSize} /><output>{value.blockSize}</output></div>
-          <Slider className="h-9" aria-label="Block size" min={2} max={100} value={[value.blockSize]} disabled={disabled}
-            onValueChange={([blockSize]) => onChange({ ...value, blockSize })} />
-        </div>
-      </DisabledOptions>
+      </div> : <div className="quality-field">
+        <div className="option-value-label"><OptionLabel tip={imageOptionTips.blur.blockSize} /><output>{value.blockSize}</output></div>
+        <Slider className="h-9" aria-label="Block size" min={2} max={100} value={[value.blockSize]} disabled={disabled}
+          onValueChange={([blockSize]) => onChange({ ...value, blockSize })} />
+      </div>}
       <OptionCheckbox className="blur-invert" tip={imageOptionTips.blur.invert} checked={value.inverted}
         onChange={event => onChange({ ...value, inverted: event.currentTarget.checked })} />
       <div className="blur-actions">

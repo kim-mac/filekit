@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { expectContrast, fixturePath, toolTab, waitForFonts } from './helpers';
+import { chooseOption, expectContrast, fixturePath, toolTab, waitForFonts } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const workspace = (page: Page) => page.getByRole('region', { name: 'Preview' });
@@ -80,7 +80,7 @@ test('page grid supports checkboxes, marquee, keyboard, size and footer navigati
   await button(page, 'Next page').click();
   await expect(workspace(page).getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
   await expect(page.getByLabel('Current page', { exact: true })).toHaveText('2 / 4');
-  await page.getByRole('combobox', { name: 'Page zoom' }).selectOption('100');
+  await chooseOption(page.getByRole('combobox', { name: 'Page zoom' }), '100');
   await button(page, 'Page grid').click();
   await expect(page.getByRole('checkbox', { name: 'Select page 2' })).toBeChecked();
   await expect(selection).toHaveText('4 selected');

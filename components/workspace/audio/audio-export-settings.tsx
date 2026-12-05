@@ -1,5 +1,6 @@
 import { audioFormats, estimateAudioBytes, formatAudioSize, formatBitrate, formatChannels,
   formatRate, outputFormat, sampleRates, supportsVariableBitrate } from '../../../lib/audio/settings';
+import { SelectOption } from '../../ui/select';
 import type { AudioConvert, AudioInfo } from '../../../lib/audio/types';
 import { AudioCheck, AudioSelect } from '../../../lib/tools/audio/fields';
 import { audioOptionTips } from '../../../lib/tools/audio/option-tips';
@@ -27,28 +28,26 @@ export function AudioExportSettings({ value, onChange, info, duration, timelineR
   return <DisabledOptions reason={!info ? 'Add a file to export' : disabled ? 'Wait for the current operation to finish.' : undefined}>
     <div className="audio-export-settings option-fields">
       <AudioSelect tip={audioOptionTips.export.format} value={value.format} onChange={format => onChange({ ...value, format: format as AudioConvert['format'] })}>
-        {(!info || info.originalFormat) && <option value="original">
+        {(!info || info.originalFormat) && <SelectOption value="original">
           Keep original format{info?.originalFormat && ` (${audioFormats[info.originalFormat]})`}
-        </option>}
-        {Object.entries(audioFormats).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </SelectOption>}
+        {Object.entries(audioFormats).map(([id, label]) => <SelectOption key={id} value={id}>{label}</SelectOption>)}
       </AudioSelect>
-      <AudioSelect tip={audioOptionTips.export.bitrate} value={bitrate}
-        disabledReason={lossless ? 'Choose a compressed format such as MP3 to set a bitrate.' : undefined}
+      {!lossless && <AudioSelect tip={audioOptionTips.export.bitrate} value={bitrate}
         onChange={bitrate => onChange({ ...value, bitrate: Number(bitrate) })}>
-        {presets.map(preset => <option key={preset} value={preset}>{preset} kbps</option>)}
-      </AudioSelect>
-      <AudioCheck tip={audioOptionTips.export.variable} checked={variable && value.bitrateMode === 'variable'}
-        disabledReason={!variable ? 'Choose a format that supports variable bitrate, such as MP3.' : undefined}
-        onChange={vbr => onChange({ ...value, bitrateMode: vbr ? 'variable' : 'constant' })} />
+        {presets.map(preset => <SelectOption key={preset} value={preset}>{preset} kbps</SelectOption>)}
+      </AudioSelect>}
+      {variable && <AudioCheck tip={audioOptionTips.export.variable} checked={value.bitrateMode === 'variable'}
+        onChange={vbr => onChange({ ...value, bitrateMode: vbr ? 'variable' : 'constant' })} />}
       <AudioSelect tip={audioOptionTips.export.sampleRate} value={value.sampleRate} onChange={sampleRate => onChange({ ...value, sampleRate: Number(sampleRate) })}>
-        <option value={0}>Source{info && ` (${timelineRate.toLocaleString('en-US')} Hz)`}</option>
+        <SelectOption value={0}>Source{info && ` (${timelineRate.toLocaleString('en-US')} Hz)`}</SelectOption>
         {sampleRates.filter(sampleRate => sampleRate === formatRate(format, sampleRate)).map(sampleRate =>
-          <option key={sampleRate} value={sampleRate}>{sampleRate.toLocaleString('en-US')} Hz</option>)}
+          <SelectOption key={sampleRate} value={sampleRate}>{sampleRate.toLocaleString('en-US')} Hz</SelectOption>)}
         {value.sampleRate > 0 && formatRate(format, value.sampleRate) !== value.sampleRate &&
-          <option value={value.sampleRate}>{value.sampleRate.toLocaleString('en-US')} Hz</option>}
+          <SelectOption value={value.sampleRate}>{value.sampleRate.toLocaleString('en-US')} Hz</SelectOption>}
       </AudioSelect>
       <AudioSelect tip={audioOptionTips.export.channels} value={value.channels} onChange={channels => onChange({ ...value, channels: Number(channels) as AudioConvert['channels'] })}>
-        <option value={0}>Source{info && ` (${timelineChannels})`}</option><option value={1}>Mono</option><option value={2}>Stereo</option>
+        <SelectOption value={0}>Source{info && ` (${timelineChannels})`}</SelectOption><SelectOption value={1}>Mono</SelectOption><SelectOption value={2}>Stereo</SelectOption>
       </AudioSelect>
       <AudioCheck tip={audioOptionTips.export.metadata} checked={value.keepMetadata}
         onChange={keepMetadata => onChange({ ...value, keepMetadata })} />

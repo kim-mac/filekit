@@ -56,13 +56,13 @@ export const compressTool: PdfTool<CompressionOptions> = {
           const preset = selection as CompressionOptions['preset'];
           onChange(preset === 'custom' ? { ...value, preset } : { ...value, ...compressionPresets[preset], preset, grayscale: false });
         }} />
-      <DisabledOptions reason={value.preset !== 'custom' ? 'Choose the Custom preset to change this setting.' : undefined}>
+      {value.preset === 'custom' && <>
         <div className="pdf-field-pair">
           <Numeric tip={pdfOptionTips.compress.dpi} value={value.dpi} min={72} max={300} onChange={dpi => onChange({ ...value, dpi })} />
           <Numeric tip={pdfOptionTips.compress.quality} value={value.quality} min={1} max={100} onChange={quality => onChange({ ...value, quality })} />
         </div>
         <Checkbox tip={pdfOptionTips.compress.grayscale} checked={value.grayscale} onChange={grayscale => onChange({ ...value, grayscale })} />
-      </DisabledOptions>
+      </>}
       <Checkbox tip={pdfOptionTips.compress.linearize} checked={value.linearize} onChange={linearize => onChange({ ...value, linearize })} />
       {context.mobile && <p className="section-note">Images above 16 MP keep their original encoding on mobile.</p>}
       <p className="section-note pdf-size-result" role="status">{before !== undefined && `${formatBytes(before)} → `}

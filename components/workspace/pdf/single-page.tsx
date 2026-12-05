@@ -7,9 +7,10 @@ import type { DraftStamp } from '../../../lib/tools/pdf/stamps';
 import type { PreviewResult } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { Select } from '../../ui/select';
+import { Select, SelectOption } from '../../ui/select';
 import { OptionField } from '../../ui/option-tip';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
+import { PreviewPanButton } from '../preview-pan';
 import { useObjectUrl } from '../use-object-url';
 import { usePreviewView } from '../use-preview-view';
 
@@ -46,7 +47,8 @@ export function SinglePage({ page, number, render, draft, controls }: {
     return () => { live = false; window.clearTimeout(timer); };
   }, [attempt, draft, key, page.stamps, render]);
   return <>
-    <div ref={setStage} className={`preview-stage pdf-single ${url ? 'is-loaded' : ''} ${viewport.panning ? 'is-panning' : ''}`}
+    <div ref={setStage}
+      className={`preview-stage pdf-single ${url ? 'is-loaded' : ''} ${viewport.panning ? 'is-panning' : ''} ${viewport.panTool ? 'is-pan-tool' : ''}`}
       aria-busy={!current}>
       {url && value && <div className="preview-plane" style={{
         transform: `translate(${viewport.view.x}px, ${viewport.view.y}px) scale(${viewport.view.scale})`,
@@ -65,16 +67,17 @@ export function SinglePage({ page, number, render, draft, controls }: {
       <Button type="button" size="icon" variant="ghost" aria-label="Zoom out" title="Zoom out" onClick={() => viewport.zoom(.8)}><Minus aria-hidden /></Button>
       <OptionField tip={pdfOptionTips.organize.zoom} className="pdf-zoom-field">
         <Select value={viewport.atFit ? 'fit' : viewport.atActualSize ? '100' : 'custom'}
-          onChange={event => {
-            if (event.target.value === 'fit') viewport.reset();
-            else if (event.target.value === '100') viewport.actual();
+          onValueChange={selection => {
+            if (selection === 'fit') viewport.reset();
+            else if (selection === '100') viewport.actual();
           }}>
-          <option value="fit">Fit page</option>
-          <option value="100">100%</option>
-          {!viewport.atFit && !viewport.atActualSize && <option value="custom">{viewport.percent}%</option>}
+          <SelectOption value="fit">Fit page</SelectOption>
+          <SelectOption value="100">100%</SelectOption>
+          {!viewport.atFit && !viewport.atActualSize && <SelectOption value="custom">{viewport.percent}%</SelectOption>}
         </Select>
       </OptionField>
       <Button type="button" size="icon" variant="ghost" aria-label="Zoom in" title="Zoom in" onClick={() => viewport.zoom(1.25)}><Plus aria-hidden /></Button>
+      <PreviewPanButton active={viewport.panTool} onChange={viewport.setPanTool} />
     </div>, controls)}
   </>;
 }

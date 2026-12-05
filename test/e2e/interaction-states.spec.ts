@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator } from '@playwright/test';
-import { fixturePath, pick, waitForEstimates, waitForFonts, waitForImage } from './helpers';
+import { chooseOption, fixturePath, pick, waitForEstimates, waitForFonts, waitForImage } from './helpers';
 
 async function color(control: Locator, token: string) {
   return control.evaluate((element, property) => {
@@ -30,6 +30,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(control).toHaveCSS('outline-color', await color(control, '--accent'));
       await expect(control).toHaveCSS('outline-style', 'solid');
       await control.blur();
+    }
+
+    async function noHoverBox(control: Locator, container = control) {
+      await page.mouse.move(0, 0);
+      const appearance = (element: Element) => {
+        const { backgroundColor, borderColor, boxShadow, outlineStyle } = getComputedStyle(element);
+        return { backgroundColor, borderColor, boxShadow, outlineStyle };
+      };
+      const idle = await container.evaluate(appearance);
+      await control.hover();
+      expect(await container.evaluate(appearance)).toEqual(idle);
     }
 
     await page.goto('/');
@@ -74,11 +85,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(primary).toHaveCSS('background-color', await color(primary, '--accent-hover'));
     const format = page.getByRole('combobox', { name: 'Output format', exact: true });
     await highlight(format);
-    await format.selectOption('jpeg');
-    await highlight(page.getByRole('slider', { name: 'Quality', exact: true }));
-    await highlight(page.getByRole('checkbox', { name: 'Keep metadata' }));
+    await chooseOption(format, 'jpeg');
+    const metadata = page.getByRole('checkbox', { name: 'Keep metadata' });
+    await noHoverBox(metadata);
+    await noHoverBox(metadata, metadata.locator('..'));
     await page.getByRole('tab', { name: 'Crop', exact: true }).click();
-    await highlight(page.getByRole('radio', { name: '4:5', exact: true }));
+    await noHoverBox(page.getByRole('radio', { name: '4:5', exact: true }));
+    await page.getByRole('tab', { name: 'Blur', exact: true }).click();
+    const invert = page.getByRole('checkbox', { name: 'Invert selected regions' });
+    await noHoverBox(invert);
+    await noHoverBox(invert, invert.locator('..'));
+    await chooseOption(format, 'ico');
+    await noHoverBox(page.getByRole('button', { name: '16 px', exact: true }));
     await highlight(page.locator('.select-file'));
     const menu = page.getByRole('button', { name: 'Actions for transparent.png' });
     await highlight(menu);
