@@ -359,6 +359,14 @@ button, a, label, summary { touch-action: manipulation; }
 .popover-scroll-area [data-slot="scroll-area-viewport"] {
   max-height: calc(var(--radix-popover-content-available-height, 90dvh) - 26px);
 }
+.image-metadata-scroll [data-slot="scroll-area-viewport"] {
+  /* Give Radix enough content height to detect a collision and flip to the roomier side.
+     The 46px accounts for the popover border/padding, collision padding, and trigger gap. */
+  max-height: max(
+    calc(var(--radix-popover-content-available-height, 90dvh) - 26px),
+    calc((100dvh - var(--radix-popover-trigger-height, 0px)) / 2 - 46px)
+  );
+}
 .menu-scroll-area:has([data-slot="scroll-area-scrollbar"]) [data-slot="scroll-area-viewport"],
 .popover-scroll-area:has([data-slot="scroll-area-scrollbar"]) [data-slot="scroll-area-viewport"] { padding-inline-end: 8px; }
 .file-menu [role="menuitem"], .category-menu :is([role="menuitem"], [role="menuitemradio"]) {

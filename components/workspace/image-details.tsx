@@ -26,8 +26,9 @@ export function ImageDetails({ info }: { info: ImageInfo }) {
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="image-details" data-accent="green" aria-label="Original image details" align="start" sideOffset={8} collisionPadding={12}>
-          <ScrollArea className="popover-scroll-area">
+        <Popover.Content className="image-details" data-accent="green" aria-label="Original image details"
+          side="top" align="start" sideOffset={8} collisionPadding={12}>
+          <ScrollArea className="popover-scroll-area image-metadata-scroll">
             <dl>
               {data.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
             </dl>
