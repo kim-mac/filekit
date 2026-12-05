@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fixturePath, toolTab } from './helpers';
+import { chooseOption, fixturePath, toolTab } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const overlay = (page: Page) => page.getByRole('progressbar', { name: 'Preview operation progress' });
@@ -52,6 +52,7 @@ async function checkProgress(page: Page, action: string, inlineLabel: string, me
   await overlay(page).scrollIntoViewIfNeeded();
   await expect(overlay(page)).toBeInViewport();
   await expect(overlay(page)).toHaveAttribute('aria-valuenow', /^\d+$/);
+  await expect(toast(page)).toBeHidden();
 }
 
 async function start(page: Page, name: string) {
@@ -67,13 +68,14 @@ for (const workspace of workspaces) {
     await toolTab(page, workspace.tool).click();
     if (workspace.path === 'images') await page.getByRole('spinbutton', { name: 'Width', exact: true }).fill('72');
     if (workspace.path === 'audio') await page.getByLabel('Gain (dB)', { exact: true }).fill('3');
-    if (workspace.path === 'video') await page.getByLabel('Trim method', { exact: true }).selectOption('fast');
+    if (workspace.path === 'video') await chooseOption(page.getByLabel('Trim method', { exact: true }), 'fast');
     await holdWorkerCall(page, workspace.applyMethod);
     await start(page, workspace.apply);
     await checkProgress(page, workspace.apply, 'Tool progress', workspace.applyMethod);
     if (workspace.path === 'video' && info.project.name === 'desktop-chromium') {
       await page.keyboard.press('BracketRight');
-      await expect(toast(page)).toBeInViewport();
+      await expect(overlay(page)).toBeInViewport();
+      await expect(toast(page)).toBeHidden();
       await page.keyboard.press('BracketRight');
     }
     await page.getByRole('button', { name: 'Cancel preview operation', exact: true }).click();
@@ -96,11 +98,18 @@ for (const workspace of workspaces) {
     }
     await page.evaluate(() => {
       const spacer = document.createElement('div');
+      spacer.id = 'offscreen-progress-test-spacer';
       spacer.style.height = '100vh';
       document.body.append(spacer);
       spacer.scrollIntoView();
     });
     await expect(page.getByRole('progressbar', { name: 'Export progress', exact: true })).not.toBeInViewport();
+    await expect(overlay(page)).not.toBeInViewport();
+    await expect(toast(page)).toBeInViewport();
+    await overlay(page).scrollIntoViewIfNeeded();
+    await expect(toast(page)).toBeHidden();
+    await page.locator('#offscreen-progress-test-spacer').scrollIntoViewIfNeeded();
+    await expect(overlay(page)).not.toBeInViewport();
     await expect(toast(page)).toBeInViewport();
     await page.getByRole('button', { name: 'Cancel floating operation', exact: true }).click();
     await expect(toast(page)).toBeHidden();

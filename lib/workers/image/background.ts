@@ -1,4 +1,4 @@
-import type { BackgroundOptions } from '../../tools/image/background-options';
+import { defaultBackgroundBlurStrength, type BackgroundOptions } from '../../tools/image/background-options';
 import { flatten, resizePreview } from './pixels';
 
 function distanceSquared(a: number, b: number, width: number) {
@@ -92,7 +92,7 @@ function matteAt(
 }
 
 function blurredBackground(
-  frame: ImageData, color: string, matte: { width: number; height: number },
+  frame: ImageData, color: string, strength: number, matte: { width: number; height: number },
   alpha: Uint8Array, guide: Uint8ClampedArray, nearest: Int32Array,
 ) {
   const small = resizePreview(frame, 256);
@@ -109,7 +109,7 @@ function blurredBackground(
       for (let c = 0; c < 3; c++) data[index + c] = guide[bg + c];
     }
   }
-  const radius = Math.max(1, Math.round(Math.max(width, height) * 0.055));
+  const radius = Math.max(1, Math.round(Math.max(width, height) * 0.055 * (strength / defaultBackgroundBlurStrength)));
   const spare = new Uint8ClampedArray(data.length);
   function pass(input: Uint8ClampedArray, output: Uint8ClampedArray, horizontal: boolean) {
     const length = horizontal ? width : height;
@@ -143,7 +143,9 @@ export async function compositeBackground(frame: ImageData, options: BackgroundO
   const guide = resizedGuide(frame, mask.width, mask.height);
   const nearest = nearestBackground(alpha, mask.width, mask.height, guide);
   const maxDistance = Math.max(8, Math.round(Math.min(mask.width, mask.height) * 0.06)) ** 2;
-  const blur = options.mode === 'blur' ? blurredBackground(frame, options.color, mask, alpha, guide, nearest) : undefined;
+  const blur = options.mode === 'blur'
+    ? blurredBackground(frame, options.color, options.blurStrength ?? defaultBackgroundBlurStrength, mask, alpha, guide, nearest)
+    : undefined;
   const painted = options.mode !== 'transparent';
   const color = Number.parseInt(options.color.slice(1), 16);
   const solid = [color >> 16, color >> 8 & 255, color & 255];

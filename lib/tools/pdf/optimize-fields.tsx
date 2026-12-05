@@ -1,13 +1,13 @@
 import type { ComponentProps } from 'react';
 import { OptionCheckbox, OptionField, type OptionTipText } from '../../../components/ui/option-tip';
-import { Select } from '../../../components/ui/select';
+import { Select, SelectOption } from '../../../components/ui/select';
 
 export function Choice({ tip, choices, value, onChange }: {
   tip: OptionTipText; choices: Readonly<Record<string, string>>; value: string; onChange: (value: string) => void;
 }) {
   return <OptionField className="field pdf-field" tip={tip}>
-    <Select value={value} onChange={event => onChange(event.target.value)}>
-      {Object.entries(choices).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    <Select value={value} onValueChange={onChange}>
+      {Object.entries(choices).map(([key, text]) => <SelectOption key={key} value={key}>{text}</SelectOption>)}
     </Select>
   </OptionField>;
 }

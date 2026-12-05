@@ -1,6 +1,7 @@
 import { createCapabilityToken, definePlugin } from '@embedpdf/core';
 import { useForm, type FieldControl, type FieldControlProps, type FormFieldRef } from '@embedpdf/react/form';
 import { createContext, useContext } from 'react';
+import { Select, SelectOption } from '../../ui/select';
 import styles from './embed-editor.module.css';
 
 interface SignatureFields {
@@ -32,7 +33,19 @@ function SignatureControl({ widget, native }: FieldControlProps) {
     onClick={() => sign(widget.fieldRef)}>Sign here</button>;
 }
 
-export const signatureFieldControls: readonly FieldControl[] = [{
-  for: widget => widget.control === 'signature' && !widget.signed,
-  component: SignatureControl,
-}];
+function FormDropdown({ widget, setValue }: FieldControlProps) {
+  if (widget.control !== 'choice') return null;
+  const selected = widget.options.findIndex(option => option.value === widget.selected[0]);
+  return <span className={styles.formDropdown}>
+    <Select aria-label={widget.label} value={selected} disabled={widget.disabled}
+      onValueChange={next => { void setValue({ value: widget.options[Number(next)]?.value ?? null }); }}>
+      {selected < 0 && <SelectOption value={-1} disabled>Choose an option</SelectOption>}
+      {widget.options.map((option, index) => <SelectOption key={index} value={index}>{option.label}</SelectOption>)}
+    </Select>
+  </span>;
+}
+
+export const formFieldControls: readonly FieldControl[] = [
+  { for: widget => widget.control === 'signature' && !widget.signed, component: SignatureControl },
+  { for: widget => widget.control === 'choice' && widget.kind === 'combo', component: FormDropdown },
+];

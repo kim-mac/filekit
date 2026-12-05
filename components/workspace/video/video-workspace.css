@@ -2,10 +2,10 @@
 .video-export-settings > * + * { border-top: 1px solid var(--line); }
 .video-export-settings > .option-checkbox { display: flex; }
 .video-setting-block { display: grid; gap: var(--space-2); padding-block: var(--space-2); }
-.video-page .video-setting-block select { min-height: 44px; }
+.video-page .video-setting-block [data-slot="select-trigger"] { min-height: 44px; }
 .video-page .select-field { display: block; }
 .video-page .file-list[data-view] .file-thumbnail img { object-fit: cover; }
-.video-page .workspace-card :is(.tool-controls input[type='number'], .tool-controls select) { min-height: 44px; }
+.video-page .workspace-card :is(.tool-controls input[type='number'], .tool-controls [data-slot="select-trigger"]) { min-height: 44px; }
 .video-page .is-dragging .preview-panel { border-color: var(--accent); }
 .video-page .export-buttons button:only-child { grid-column: 1 / -1; }
 .video-page .history-buttons button { flex: none; }

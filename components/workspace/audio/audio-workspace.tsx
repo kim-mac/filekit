@@ -36,6 +36,7 @@ interface Entry {
   output?: AudioConvert;
   info?: AudioInfo;
   peaks?: Float32Array | null;
+  waveformStack?: EditStack;
   error?: string;
 }
 
@@ -45,6 +46,10 @@ interface Preview {
   output: AudioConvert;
   original: AudioPreviewData;
   edited: AudioPreviewData;
+}
+
+function needsWaveform(entry: Entry) {
+  return entry.info && entry.waveformStack !== entry.stack;
 }
 
 function sourceOf({ stack }: Entry): AudioSource {
@@ -127,29 +132,40 @@ export function AudioWorkspace() {
     thumbnailWorker.stop();
   }, [worker, intakeWorker, thumbnailWorker]);
 
-  const thumbnailEntry = locked || previewPending ? undefined : entries.find(entry =>
-    entry.id !== selectedId && entry.info && entry.peaks === undefined);
+  const thumbnailEntry = locked || previewPending ? undefined
+    : selected && needsWaveform(selected) ? selected : entries.find(needsWaveform);
+  const previewPeaks = preview && preview.id === thumbnailEntry?.id && preview.stack === thumbnailEntry.stack
+    ? preview.edited.thumbnail : undefined;
   useEffect(() => {
     if (!thumbnailEntry) {
       thumbnailWorker.stop();
       return;
     }
-    const { id, stack: { original } } = thumbnailEntry;
+    const { id, stack } = thumbnailEntry;
     let active = true;
-    let running = true;
-    void thumbnailWorker.run((remote, report) => remote.thumbnail(original, report), () => {}).then(
-      peaks => finish(peaks),
-      () => finish(null),
-    );
+    let running = false;
+    const timer = window.setTimeout(() => {
+      if (previewPeaks) {
+        finish(previewPeaks);
+        return;
+      }
+      running = true;
+      void thumbnailWorker.run((remote, report) => remote.thumbnail(sourceOf(thumbnailEntry), report), () => {}).then(
+        finish,
+        () => finish(null),
+      );
+    }, 150);
     function finish(peaks: Float32Array | null) {
       running = false;
-      if (active) setEntries(previous => previous.map(entry => entry.id === id ? { ...entry, peaks } : entry));
+      if (active) setEntries(previous => previous.map(entry =>
+        entry.id === id && entry.stack === stack ? { ...entry, peaks, waveformStack: stack } : entry));
     }
     return () => {
       active = false;
+      window.clearTimeout(timer);
       if (running) thumbnailWorker.stop();
     };
-  }, [thumbnailEntry, thumbnailWorker]);
+  }, [previewPeaks, thumbnailEntry, thumbnailWorker]);
 
   const clearOutput = useCallback(() => {
     setDownload(undefined);
@@ -190,9 +206,9 @@ export function AudioWorkspace() {
           const result = { id: selectedId, stack: stackToRender, output: previewOutput, original, edited };
           rendered.current = result;
           setPreview(result);
-          setEntries(previous => previous.map(entry => entry.id === selectedId
-            ? { ...entry, peaks: entry.peaks ?? original.thumbnail, stack: staged ? stackToRender : entry.stack } : entry));
           if (staged) {
+            setEntries(previous => previous.map(entry => entry.id === selectedId && entry.stack === staged.base
+              ? { ...entry, stack: stackToRender } : entry));
             setPendingEdit(undefined);
             if (staged.resetSelection) setSelection(undefined);
           }

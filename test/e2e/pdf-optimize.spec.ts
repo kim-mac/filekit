@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Request, type TestInfo } from '@playwright/test';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { formatBytes } from '../../lib/tools/image/size-estimate';
-import { fixturePath, waitForFonts } from './helpers';
+import { chooseOption, fixturePath, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 90_000 });
 const select = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
@@ -50,7 +50,7 @@ async function auditThemes(page: Page, info: TestInfo) {
 test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, info) => {
   await open(page, 'image-heavy');
   await select(page, 'Compress');
-  await page.getByLabel('Compression preset', { exact: true }).selectOption('custom');
+  await chooseOption(page.getByLabel('Compression preset', { exact: true }), 'custom');
   await page.getByLabel('Image DPI cap', { exact: true }).fill('120');
   await page.getByLabel('JPEG quality', { exact: true }).fill('65');
   await page.getByLabel('Grayscale images', { exact: true }).check();
@@ -139,7 +139,7 @@ test('Watermark previews the current page and applies a page range', async ({ pa
   const original = canPreview ? await preview.getAttribute('src', { timeout: 15_000 }) : null;
   await page.getByLabel('Watermark text', { exact: true }).fill('For review');
   await page.getByLabel('Rotation (°)', { exact: true }).fill('0');
-  await page.getByLabel('Apply to', { exact: true }).selectOption('range');
+  await chooseOption(page.getByLabel('Apply to', { exact: true }), 'range');
   await page.getByLabel('Page range', { exact: true }).fill('1, 3');
   if (original) await expect(preview).not.toHaveAttribute('src', original);
   await auditThemes(page, info);
@@ -156,8 +156,8 @@ test('Page numbers update the preview and export with the original page count', 
   await select(page, 'Page numbers');
   const preview = page.getByRole('img', { name: 'Preview of page 1' });
   const original = canPreview ? await preview.getAttribute('src', { timeout: 15_000 }) : null;
-  await page.getByLabel('Position', { exact: true }).selectOption('top-right');
-  await page.getByLabel('Number format', { exact: true }).selectOption('page-total');
+  await chooseOption(page.getByLabel('Position', { exact: true }), 'top-right');
+  await chooseOption(page.getByLabel('Number format', { exact: true }), 'page-total');
   await page.getByLabel('Start number', { exact: true }).fill('7');
   if (original) await expect(preview).not.toHaveAttribute('src', original);
   await auditThemes(page, info);

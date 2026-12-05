@@ -43,7 +43,7 @@ export function useWorkspaceSidebars(category: 'pdf' | 'video', theater = false,
     if (theater || shortcutsDisabled) return;
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
-        event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role=dialog], [role=menu]')) return;
+        event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role=dialog], [role=menu], [role=combobox], [role=listbox]')) return;
       if (event.key === '[') change('left', !leftCollapsed);
       else if (event.key === ']') {
         if (!rightCollapsed && event.target instanceof Node && optionsToggle.current?.parentElement?.contains(event.target)) {
@@ -127,7 +127,7 @@ export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children }: {
     function dismissOutside(event: PointerEvent) {
       if (event.target instanceof Element &&
         !aside.current?.contains(event.target) && !trigger.current?.contains(event.target) &&
-        !event.target.closest('[data-option-tip-open], [data-slot="tooltip-content"]')) setSheet(false);
+        !event.target.closest('[data-option-tip-open], [data-slot="tooltip-content"], .select-menu')) setSheet(false);
     }
     document.addEventListener('pointerdown', dismissOutside);
     return () => document.removeEventListener('pointerdown', dismissOutside);
@@ -145,7 +145,8 @@ export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children }: {
     </div>
     <aside ref={aside} className="workspace-card workspace-context" aria-label="Editing and export" data-sheet-open={sheet}
       onBlur={event => {
-        if (sheet && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setSheet(false);
+        if (sheet && event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget) &&
+            !event.relatedTarget.closest('.select-menu')) setSheet(false);
       }}
       onKeyDown={event => { if (sheet && event.key === 'Escape' && !event.defaultPrevented) closeSheet(); }}>
       <SidebarButton label={rightCollapsed ? 'Expand tool options' : 'Collapse tool options'} shortcut="]"

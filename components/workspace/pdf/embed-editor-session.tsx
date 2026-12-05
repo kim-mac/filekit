@@ -21,7 +21,7 @@ import type { Overlay, Point } from '../../../lib/tools/pdf/overlay';
 import type { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { Select } from '../../ui/select';
+import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox } from '../../ui/option-tip';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import { useObjectUrl } from '../use-object-url';
@@ -29,7 +29,7 @@ import { InlineWorkspaceProgress, WorkspacePreviewProgress, WorkspaceProgress } 
 import { thumbnailsToken, type EditorProps } from './embed-editor';
 import { EditorToolBar, IconButton, type EditorPanel } from './embed-editor-toolbar';
 import { EditorProperties } from './embed-editor-properties';
-import { SignField, signatureFieldControls, signatureFieldsToken } from './embed-editor-form-fields';
+import { SignField, formFieldControls, signatureFieldsToken } from './embed-editor-form-fields';
 import { FormTypingLayer, formTextOverflow, useEditorFormTyping, type FormTyping, type Placement } from './embed-editor-form-typing';
 import { documentBaseName } from './use-pdf-documents';
 import styles from './embed-editor.module.css';
@@ -85,7 +85,7 @@ function EditorPage({ index, place, type, typing, spots, focusPage }: {
     <SearchLayer />
     <SelectionLayer />
     <AnnotationLayer />
-    <FormLayer controls={signatureFieldControls} />
+    <FormLayer controls={formFieldControls} />
     <FormTypingLayer typing={typing} spots={spots} focusPage={focusPage} place={spot => typeAt(spot.box, spot)} />
     {picture.slow && picture.status === 'loading' && <span className={styles.pageLoading}>Rendering page {index + 1}…</span>}
   </div>;
@@ -258,7 +258,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       }
       if (event.target instanceof Element) {
         if (event.target.closest('[role=dialog], [role=menu]')) return;
-        if (event.target.closest('input, select, textarea, [contenteditable=true]') && !(key === 'escape' && find)) return;
+        if (event.target.closest('input, select, textarea, [role=combobox], [role=listbox], [contenteditable=true]') && !(key === 'escape' && find)) return;
       }
       let action: (() => void) | undefined;
       if (shortcut) {
@@ -544,15 +544,15 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         <IconButton label="Zoom out" icon={Minus} onClick={() => stage.zoomOut()} />
         <Select aria-label="Page zoom" className={styles.zoom}
           value={zoomMode === 'fit-width' || zoomMode === 'fit-page' ? zoomMode : 'custom'}
-          onChange={event => {
-            const mode = event.target.value;
+          onValueChange={selection => {
+            const mode = selection;
             if (mode === 'fit-width') stage.fitWidth();
             else if (mode === 'fit-page') stage.fitPage();
             else if (mode !== 'custom') stage.zoomTo(Number(mode));
           }}>
-          <option value="custom">{Math.round(zoom * 100)}%</option>
-          <option value="fit-width">Fit width</option><option value="fit-page">Fit page</option>
-          {[.5, 1, 1.5, 2, 3].map(level => <option key={level} value={level}>{level * 100}%</option>)}
+          <SelectOption value="custom">{Math.round(zoom * 100)}%</SelectOption>
+          <SelectOption value="fit-width">Fit width</SelectOption><SelectOption value="fit-page">Fit page</SelectOption>
+          {[.5, 1, 1.5, 2, 3].map(level => <SelectOption key={level} value={level}>{level * 100}%</SelectOption>)}
         </Select>
         <IconButton label="Zoom in" icon={Plus} onClick={() => stage.zoomIn()} />
         <span className={styles.divider} />

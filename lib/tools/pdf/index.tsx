@@ -2,7 +2,7 @@ import { Combine, Copy, FileImage, FilePlus2, Files, ImagePlus, PanelsTopLeft, P
 import type { ComponentProps } from 'react';
 import { Button } from '../../../components/ui/button';
 import { OptionField, type OptionTipText } from '../../../components/ui/option-tip';
-import { Select } from '../../../components/ui/select';
+import { Select, SelectOption } from '../../../components/ui/select';
 import type { ToolDefinition } from '../../core/contracts';
 import { CategoryRegistry } from '../../core/registry';
 import type { RasterOptions } from '../../workers/pdf/types';
@@ -148,10 +148,10 @@ const merge: PdfTool<{ target: string }> = {
   OptionsPanel({ value, context, onChange }) {
     const message = merge.getApplyError?.(value, context);
     return <div className="option-fields">
-      <Choice tip={pdfOptionTips.merge.destination} value={value.target} onChange={event => onChange({ target: event.target.value })}>
-        <option value="">New PDF in Files order</option>
+      <Choice tip={pdfOptionTips.merge.destination} value={value.target} onValueChange={selection => onChange({ target: selection })}>
+        <SelectOption value="">New PDF in Files order</SelectOption>
         {context.documents.filter(file => file.id !== context.activeId && !file.image).map(file =>
-          <option value={file.id} key={file.id}>Append selected pages to {file.name}</option>)}
+          <SelectOption value={file.id} key={file.id}>Append selected pages to {file.name}</SelectOption>)}
       </Choice>
       <p className="section-note">{message ?? (value.target ? 'Selected pages will be copied to the end.' : 'Drag files to change the merge order.')}</p>
     </div>;
@@ -191,21 +191,19 @@ const split: PdfTool<SplitOptions> = {
   OptionsPanel({ value, onChange, context }) {
     const message = split.getApplyError?.(value, context);
     return <div className="option-fields">
-      <Choice tip={pdfOptionTips.split.method} value={value.mode} onChange={event => onChange({ ...value, mode: event.target.value as SplitOptions['mode'] })}>
-        <option value="selected">Extract selected pages</option>
-        <option value="extract-ranges">Extract ranges into one PDF</option>
-        <option value="split-ranges">Split by ranges</option>
-        <option value="every">Split every N pages</option>
-        <option value="each">One PDF per page (ZIP)</option>
+      <Choice tip={pdfOptionTips.split.method} value={value.mode} onValueChange={selection => onChange({ ...value, mode: selection as SplitOptions['mode'] })}>
+        <SelectOption value="selected">Extract selected pages</SelectOption>
+        <SelectOption value="extract-ranges">Extract ranges into one PDF</SelectOption>
+        <SelectOption value="split-ranges">Split by ranges</SelectOption>
+        <SelectOption value="every">Split every N pages</SelectOption>
+        <SelectOption value="each">One PDF per page (ZIP)</SelectOption>
       </Choice>
-      <OptionField className="field pdf-field" tip={pdfOptionTips.split.ranges}
-        disabledReason={value.mode !== 'extract-ranges' && value.mode !== 'split-ranges' ? 'Choose a page-range method to enter ranges.' : undefined}>
+      {(value.mode === 'extract-ranges' || value.mode === 'split-ranges') && <OptionField className="field pdf-field" tip={pdfOptionTips.split.ranges}>
         <input value={value.ranges} placeholder="1-3, 5, 8-10" onChange={event => onChange({ ...value, ranges: event.target.value })} />
-      </OptionField>
-      <OptionField className="field pdf-field" tip={pdfOptionTips.split.every}
-        disabledReason={value.mode !== 'every' ? 'Choose the page count method to set the group size.' : undefined}>
+      </OptionField>}
+      {value.mode === 'every' && <OptionField className="field pdf-field" tip={pdfOptionTips.split.every}>
         <input type="number" min={1} value={value.every || ''} onChange={event => onChange({ ...value, every: Number(event.target.value) })} />
-      </OptionField>
+      </OptionField>}
       {message && <p className="section-note">{message}</p>}
     </div>;
   },
@@ -241,16 +239,16 @@ const images: PdfTool<ImageOptions> = {
   OptionsPanel({ value, context, onChange }) {
     const message = images.getApplyError?.(value, context);
     return <div className="option-fields">
-      <Choice tip={pdfOptionTips.images.pages} value={value.mode} onChange={event => onChange({ ...value, mode: event.target.value as ImageOptions['mode'] })}>
-        <option value="new">New PDF from open images</option>
-        <option value="append">Add open images to this PDF</option>
-        <option value="selected">Update selected image pages</option>
+      <Choice tip={pdfOptionTips.images.pages} value={value.mode} onValueChange={selection => onChange({ ...value, mode: selection as ImageOptions['mode'] })}>
+        <SelectOption value="new">New PDF from open images</SelectOption>
+        <SelectOption value="append">Add open images to this PDF</SelectOption>
+        <SelectOption value="selected">Update selected image pages</SelectOption>
       </Choice>
-      <Choice tip={pdfOptionTips.images.size} value={value.size} onChange={event => onChange({ ...value, size: event.target.value as ImageLayout['size'] })}>
-        <option value="fit">Fit image</option><option value="a4">A4</option><option value="letter">Letter</option>
+      <Choice tip={pdfOptionTips.images.size} value={value.size} onValueChange={selection => onChange({ ...value, size: selection as ImageLayout['size'] })}>
+        <SelectOption value="fit">Fit image</SelectOption><SelectOption value="a4">A4</SelectOption><SelectOption value="letter">Letter</SelectOption>
       </Choice>
-      <Choice tip={pdfOptionTips.images.orientation} value={value.orientation} onChange={event => onChange({ ...value, orientation: event.target.value as ImageLayout['orientation'] })}>
-        <option value="auto">Auto</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option>
+      <Choice tip={pdfOptionTips.images.orientation} value={value.orientation} onValueChange={selection => onChange({ ...value, orientation: selection as ImageLayout['orientation'] })}>
+        <SelectOption value="auto">Auto</SelectOption><SelectOption value="portrait">Portrait</SelectOption><SelectOption value="landscape">Landscape</SelectOption>
       </Choice>
       <OptionField className="field pdf-field" tip={pdfOptionTips.images.margin}>
         <input type="number" min={0} max={144} step="any" value={value.margin} onChange={event => onChange({ ...value, margin: Number(event.target.value) })} />
@@ -281,11 +279,11 @@ const raster: PdfTool<RasterOptions> = {
   },
   OptionsPanel({ value, context, onChange }) {
     return <div className="option-fields">
-      <Choice tip={pdfOptionTips['page-images'].format} value={value.format} onChange={event => onChange({ ...value, format: event.target.value as RasterOptions['format'] })}>
-        <option value="png">PNG</option><option value="jpeg">JPG</option><option value="webp">WebP</option>
+      <Choice tip={pdfOptionTips['page-images'].format} value={value.format} onValueChange={selection => onChange({ ...value, format: selection as RasterOptions['format'] })}>
+        <SelectOption value="png">PNG</SelectOption><SelectOption value="jpeg">JPG</SelectOption><SelectOption value="webp">WebP</SelectOption>
       </Choice>
-      <Choice tip={pdfOptionTips['page-images'].dpi} value={value.dpi} onChange={event => onChange({ ...value, dpi: Number(event.target.value) as RasterOptions['dpi'] })}>
-        <option value={72}>72</option><option value={150}>150</option><option value={300}>300</option>
+      <Choice tip={pdfOptionTips['page-images'].dpi} value={value.dpi} onValueChange={selection => onChange({ ...value, dpi: Number(selection) as RasterOptions['dpi'] })}>
+        <SelectOption value={72}>72</SelectOption><SelectOption value={150}>150</SelectOption><SelectOption value={300}>300</SelectOption>
       </Choice>
       <p className="section-note">{context.canRender
         ? context.selected.length > 1 ? 'Multiple page images download as a ZIP.' : 'Choose the pages to export in Preview.'

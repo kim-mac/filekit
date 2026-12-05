@@ -60,7 +60,7 @@
   border-color: var(--line);
   opacity: 1;
 }
-.editor-page :is(input, select, textarea)[aria-disabled="true"] {
+.editor-page :is(input, textarea)[aria-disabled="true"] {
   opacity: .65;
   cursor: default;
 }
@@ -135,9 +135,6 @@
   .editor-page .workspace-sidebar { gap: 20px; }
 }
 
-@media (width >= 840px) {
-  .images-page .preview-stage { height: clamp(270px, calc(100dvh - 560px), 620px); }
-}
 .images-page .workspace [data-slot="checkbox"], .resize-lock input { accent-color: var(--accent); }
 .images-page :is(.choice-group [data-state="checked"], .choice-group label:has([data-state="checked"]) > span,
   .preview-controls [aria-pressed="true"], .icon-sizes [aria-pressed="true"]) { color: var(--accent); }

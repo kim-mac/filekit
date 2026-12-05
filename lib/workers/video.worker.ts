@@ -1,7 +1,7 @@
 import { expose, releaseProxy } from 'comlink';
 import type { VideoProgress, VideoWorkerApi } from '../video/types';
 import { inspect, stepVideoFrame } from './video/input';
-import { exportVideo, exportZip, preview } from './video/pipeline';
+import { exportVideo, exportZip, preview, thumbnail } from './video/pipeline';
 import { snapTrim } from './video/remux';
 
 const staticAsset = /^\/workers\/[\w.-]+\.(?:js|mjs|wasm)$/;
@@ -37,6 +37,7 @@ expose({
   inspect: (file, report) => run(report, publish => inspect(file, publish)),
   snapTrim: (source, options, report) => run(report, publish => snapTrim(source, options, publish)),
   preview: (source, report) => run(report, publish => preview(source, publish)),
+  thumbnail,
   stepFrame: stepVideoFrame,
   exportVideo: (request, report) => run(report, publish => exportVideo(request, publish)),
   exportZip: (requests, report) => run(report, publish => exportZip(requests, publish)),

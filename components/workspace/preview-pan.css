@@ -1,0 +1,13 @@
+.preview-pan-button { min-width: 38px; }
+@media (width < 840px), (any-pointer: coarse) {
+  .preview-pan-button { min-width: 44px; min-height: 44px; }
+}
+.preview-stage.is-pan-tool:not(.is-panning),
+.preview-stage.is-pan-tool:not(.is-panning) :is(.blur-editor, .crop-editor, .comparison-slider),
+.preview-stage.is-pan-tool:not(.is-panning) :is(.blur-editor, .crop-editor, .comparison-slider) * { cursor: grab; }
+.preview-stage:is(.is-pan-tool, .is-panning) .blur-cursor { visibility: hidden; }
+.preview-pan-hint {
+  position: absolute; inset: auto 12px 12px; z-index: 4; justify-self: center; width: max-content;
+  max-width: calc(100% - 24px); padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px;
+  color: var(--ink); background: var(--surface); font-size: var(--text-helper); pointer-events: none;
+}

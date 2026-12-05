@@ -23,7 +23,7 @@ function useVerticalTools(query: string) {
 }
 
 export function ToolPanel<State, Context>({
-  registry, session, emptyContext, onBusyChange, onToolChange, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
+  registry, session, emptyContext, onBusyChange, onToolChange, onToolActivate, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
   verticalLayout = desktopTools, navigation, actionProgress,
 }: {
   registry: CategoryRegistry<State, Context>;
@@ -36,6 +36,7 @@ export function ToolPanel<State, Context>({
   };
   onBusyChange?: (busy: boolean) => void;
   onToolChange?: (id: string) => void;
+  onToolActivate?: (id: string) => void;
   selectedTool?: string;
   disabled: boolean;
   allowedTools?: readonly string[];
@@ -121,9 +122,10 @@ export function ToolPanel<State, Context>({
   }
 
   const trigger = ({ id, name, icon: Icon }: typeof tool) => {
+    const activate = () => { onToolActivate?.(id); navigation?.onActivate?.(); };
     const button = <TabsTrigger key={id} value={id} aria-label={navigation ? name : undefined}
-      onClick={navigation?.onActivate}
-      onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') navigation?.onActivate?.(); }}
+      onClick={activate}
+      onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') activate(); }}
       disabled={Boolean(session && disabled) || busy || Boolean(allowedTools && !allowedTools.includes(id))}>
       <Icon aria-hidden /> {navigation ? <span>{name}</span> : name}
     </TabsTrigger>;

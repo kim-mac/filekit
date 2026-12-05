@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { countDownloadNotices, downloadResult, fileRow, holdRequest, openImageWorkspace, pick, waitForEstimates, waitForFonts, waitForImage, toolTab } from './helpers';
+import { chooseOption, countDownloadNotices, downloadResult, fileRow, holdRequest, openImageWorkspace, pick, waitForEstimates, waitForFonts, waitForImage, toolTab } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dimensions = (page: Page) => page.locator('.preview-dimensions');
@@ -101,7 +101,7 @@ test('resizes the raster before and after Upscale in the same edit history', asy
   await waitForImage(page, 'transparent.png');
   const half = async () => {
     await toolTab(page, 'Resize').click();
-    await page.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('half');
+    await chooseOption(page.getByRole('combobox', { name: 'Preset', exact: true }), 'half');
     await button(page, 'Apply resize').click();
     await expect(dimensions(page)).toHaveText('48 × 32 px');
   };

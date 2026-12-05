@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
-import { downloadResult, fixturePath, pick, selectFormat, toolTab, waitForFonts, waitForImage } from './helpers';
+import { chooseOption, downloadResult, fixturePath, pick, selectFormat, toolTab, waitForFonts, waitForImage } from './helpers';
 
 test.use({ serviceWorkers: 'allow' });
 test.describe.configure({ timeout: 90_000 });
@@ -90,7 +90,7 @@ test('installs a valid manifest and processes four categories from the offline s
     await page.getByLabel('Video files').setInputFiles(fixturePath('video/bars.mp4'));
     await expect(button(page, 'Export video')).toBeEnabled({ timeout: 20_000 });
     await toolTab(page, 'Trim & cut').click();
-    await page.getByLabel('Trim method', { exact: true }).selectOption('fast');
+    await chooseOption(page.getByLabel('Trim method', { exact: true }), 'fast');
     const end = page.getByRole('slider', { name: 'End of selection', exact: true });
     await end.press('Home');
     await end.press('Shift+ArrowRight');

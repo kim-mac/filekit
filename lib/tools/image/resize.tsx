@@ -18,7 +18,7 @@ export function resizeLimitError({ width, height }: Size, mobile: boolean) {
 export const resizeTool: ToolDefinition<ImageState, Size, ImageState, ImageToolContext> = {
   id: 'resize',
   name: 'Resize',
-  description: 'Change the image dimensions in pixels or percent.',
+  description: 'Change the image’s pixel dimensions for social posts, upload limits, smaller files, or exact sizes like 512 × 512.',
   category: 'image',
   icon: Scan,
   OptionsPanel: ResizePanel,
