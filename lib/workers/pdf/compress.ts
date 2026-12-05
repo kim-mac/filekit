@@ -247,10 +247,13 @@ function imagePredictor(image: PDFRawStream, flate: boolean, width: number, chan
 }
 
 function candidates(pdf: PDFDocument, { dpi }: CompressionOptions) {
+  const images = pdf.context.enumerateIndirectObjects().filter((entry): entry is [PDFRef, PDFRawStream] =>
+    isStream(entry[1], imageName));
+  if (!images.length) return [];
   const placements = imagePlacements(pdf);
   const limit = maxPixels();
-  return pdf.context.enumerateIndirectObjects().flatMap(([ref, image]) => {
-    if (!isStream(image, imageName) || !image.dict.keys().every(key => imageKeys.has(key.decodeText()))) return [];
+  return images.flatMap(([ref, image]) => {
+    if (!image.dict.keys().every(key => imageKeys.has(key.decodeText()))) return [];
     const placement = placements.get(image);
     if (!placement) return [];
     const width = number(image.dict.lookup(name('Width'))) ?? 0;

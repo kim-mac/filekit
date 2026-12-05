@@ -163,8 +163,13 @@ it('accounts for lossless savings on a large PDF without embedded images', async
   expect(input.size).toBeGreaterThan(16 * 1024 * 1024);
   const trial = await prepareCompressionTrials(input, wasmBinary);
   const options = parseCompressionOptions({ preset: 'balanced' });
+  const startTrial = performance.now();
   const estimated = await trial(options);
+  const startExport = performance.now();
   const { after } = await compressPdf(input, options, () => {}, wasmBinary);
+  if (process.env.FILEKIT_PDF_COMPRESSION_REPORT) {
+    console.log(`Large PDF: trial ${(startExport - startTrial).toFixed(0)} ms, export ${(performance.now() - startExport).toFixed(0)} ms`);
+  }
   expect(estimated).toBeLessThan(input.size / 10);
   expect(Math.abs(after - estimated) / estimated).toBeLessThanOrEqual(.1);
 });
