@@ -4,7 +4,57 @@ import { imagePage, pdfPages, replayPages, type PageRef } from '../../tools/pdf/
 import { mapImageMask, type PageSize } from '../../tools/pdf/layout';
 import { hasRedactions, isAppliedRedaction, type Box, type Overlay } from '../../tools/pdf/overlay';
 import type { PdfRenderer } from './render';
-import type { ExportRequest, ExportResult, ProcessPdf, ReportPdfProgress } from './types';
+import type { ExportRequest, ExportResult, PdfSourceSizes, PdfZipResult, ProcessPdf, ReportPdfProgress } from './types';
+
+export function estimatePdfBytes(pages: readonly PageRef[], sources: PdfSourceSizes) {
+  let bytes = 700;
+  const counted = new Set<string>();
+  for (const page of pages) {
+    bytes += 96 + (page.objects?.length ?? 0) * 256 + (page.stamps?.length ?? 0) * 256;
+    if (page.kind === 'blank') continue;
+    const key = page.kind === 'pdf' ? `${page.source}:${page.index}` : page.source;
+    if (counted.has(key)) continue;
+    counted.add(key);
+    const source = sources[page.source];
+    if (source) bytes += source.size / source.pages;
+  }
+  return Math.round(bytes);
+}
+
+export async function exportPdfZip(requests: readonly ExportRequest[], report: ReportPdfProgress,
+  renderer: () => Promise<PdfRenderer>, processPdf?: ProcessPdf): Promise<PdfZipResult> {
+  const zip = createBlobZip();
+  const names = new Set<string>();
+  const files: PdfZipResult['files'] = [];
+  const failures: string[] = [];
+  let limited = false;
+  let size = 22;
+  const totalSteps = requests.length + 1;
+  for (const [index, request] of requests.entries()) {
+    try {
+      const result = await exportPdf(request, update => report({
+        ...update, message: `File ${index + 1} of ${requests.length} · ${update.message}`,
+        step: index + 1, totalSteps,
+      }), renderer, processPdf);
+      let name = result.name;
+      for (let suffix = 2; names.has(name.toLowerCase()); suffix++) name = `${request.baseName} (${suffix}).pdf`;
+      const overhead = 92 + new TextEncoder().encode(name).length * 2;
+      if (size + result.blob.size + overhead > 0xffffffff || files.length >= 0xffff) {
+        throw new Error('This file would exceed the ZIP size limit. Export it individually.');
+      }
+      await zip.add(name, result.blob);
+      size += result.blob.size + overhead;
+      names.add(name.toLowerCase());
+      files.push({ index, bytes: result.blob.size });
+      limited ||= Boolean(result.limited);
+    } catch (error) {
+      failures.push(`${request.baseName} · ${error instanceof Error ? error.message : 'Could not export this file.'}`);
+    }
+  }
+  if (!files.length) throw new Error(failures[0] ?? 'There are no files to export.');
+  report({ message: 'Writing ZIP', step: totalSteps, totalSteps });
+  return { blob: zip.finish(), name: 'filekit-pdfs.zip', files, failures, limited };
+}
 
 export async function exportPdf(request: ExportRequest, report: ReportPdfProgress, renderer: () => Promise<PdfRenderer>,
   processPdf?: ProcessPdf): Promise<ExportResult> {

@@ -42,8 +42,8 @@ test('image canvas height supports drag, keyboard, persistence, and reset', asyn
 });
 
 test('dependent image options appear after their controlling choice', async ({ page }) => {
-  await openImageWorkspace(page);
-  await toolTab(page, 'Remove background').click();
+  await page.goto('/images/?tool=remove-background');
+  await expect(toolTab(page, 'Remove background')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByLabel('Background color', { exact: true })).toHaveCount(0);
   await pick(page, 'transparent.png', 'oriented.jpg');
   await waitForImage(page, 'transparent.png');

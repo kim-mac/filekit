@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Request, type TestInfo } from '@playwright/test';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { formatBytes } from '../../lib/tools/image/size-estimate';
-import { chooseOption, fixturePath, waitForFonts } from './helpers';
+import { chooseOption, downloadAfter, fixturePath, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 90_000 });
 const select = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
@@ -31,7 +31,7 @@ async function exportPdf(page: Page, name: string) {
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }, name === 'Export PDF' ? 'Export progress' : 'Tool progress');
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 25_000 }), action(page, name)]);
+  const download = await downloadAfter(page, () => action(page, name), 25_000);
   await expect(page.locator('body')).toHaveAttribute('data-pdf-export-progress', 'shown');
   await expect(sizeResult(page)).toHaveText(/\d.+ → \d/);
   return readFile((await download.path())!);
@@ -70,7 +70,7 @@ test('uses the exact original PDF size and bytes until metadata removal is enabl
   const original = await readFile(fixturePath('pdf/mixed.pdf'));
   await open(page, 'mixed');
   const output = page.getByRole('region', { name: 'Export' });
-  await expect(output.getByText(`4 pages · ${formatBytes(original.length)}`, { exact: true })).toBeVisible();
+  await expect(output.locator('.export-summary')).toHaveText(`This file: PDF · 4 pages · ${formatBytes(original.length)}`);
   expect((await exportPdf(page, 'Export PDF')).equals(original)).toBe(true);
 
   await page.getByRole('checkbox', { name: 'Remove PDF metadata' }).check();

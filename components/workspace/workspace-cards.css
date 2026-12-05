@@ -107,6 +107,21 @@
 }
 .editor-page .file-list[data-view] .file-name { padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-page .file-list[data-view] .select-file small { padding: 0; }
+.editor-page .select-file small { flex-wrap: wrap; }
+.file-size, .file-edited { white-space: nowrap; }
+.file-edited { background: var(--accent-subtle); color: var(--accent); border-radius: 4px; padding-inline: 4px; }
+.export-summary:empty { display: none; }
+.export-summary .output-estimate { display: block; }
+.export-summary strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.export-download { overflow-wrap: anywhere; }
+.file-export-result { margin-top: 4px; padding-inline: 4px; }
+.export-download a, .workspace-text-action { color: var(--accent); text-decoration: underline; }
+.merge-toast {
+  position: fixed; z-index: 30; inset: auto 16px max(16px, env(safe-area-inset-bottom)) auto;
+  border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--surface);
+  color: var(--ink); box-shadow: 0 4px 16px #0002;
+}
+.merge-toast button { min-height: 44px; min-width: 44px; cursor: pointer; }
 .editor-page .select-file:focus-visible { outline-offset: -4px; }
 .editor-page .file-list[data-view] .file-actions { position: absolute; inset: 4px 4px auto auto; display: flex; padding: 0; }
 .editor-page .file-list[data-view] .file-actions button { width: 44px; height: 44px; pointer-events: auto; box-shadow: none; }

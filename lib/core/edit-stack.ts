@@ -14,6 +14,11 @@ export function activeCommands(stack: EditStack): readonly EditCommand[] {
   return stack.commands.slice(0, stack.cursor);
 }
 
+export function hasUnexportedEdits(stack: EditStack, exported?: EditStack) {
+  return stack.cursor > 0 && (stack.cursor !== exported?.cursor ||
+    stack.commands[stack.cursor - 1] !== exported.commands[exported.cursor - 1]);
+}
+
 export function recordEdit(stack: EditStack, command: EditCommand): EditStack {
   return {
     ...stack,

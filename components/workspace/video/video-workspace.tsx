@@ -2,14 +2,15 @@
 
 import { Archive, ArrowDownToLine, FileUp, RectangleHorizontal, Redo2, Undo2, Video } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { formatAudioSize, formatTime } from '../../../lib/audio/settings';
+import { formatTime } from '../../../lib/audio/settings';
 import { isMobileDevice } from '../../../lib/core/device';
-import { activeCommands, createEditStack, recordEdit, redo, undo, type EditStack } from '../../../lib/core/edit-stack';
+import { activeCommands, createEditStack, hasUnexportedEdits, recordEdit, redo, undo, type EditStack } from '../../../lib/core/edit-stack';
+import type { EditCommand } from '../../../lib/core/contracts';
 import { originalBaseName } from '../../../lib/core/file-name';
 import { engineFailure, isMemoryError } from '../../../lib/core/processing-error';
 import { videoTools } from '../../../lib/tools/video';
 import { videoOptionTips } from '../../../lib/tools/video/option-tips';
-import { canCopyVideo, createVideoState, defaultVideoSettings, replayVideo, videoDuration, videoPreviewUsesOriginal, videoSettings, type VideoRange, type VideoState } from '../../../lib/video/model';
+import { canCopyVideo, createVideoState, defaultVideoSettings, replayVideo, videoDimensions, videoDuration, videoEstimate, videoPreviewUsesOriginal, videoSettings, type VideoRange, type VideoState } from '../../../lib/video/model';
 import type { VideoExportRequest, VideoExportSettings, VideoInfo, VideoJob, VideoPreview as PreviewData, VideoProgress, VideoResult, VideoSource } from '../../../lib/video/types';
 import { VideoWorkerClient } from '../../../lib/workers/video/client';
 import { Button } from '../../ui/button';
@@ -18,8 +19,9 @@ import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
 import { ControlHint } from '../../ui/control-hint';
 import { FilesStrip } from '../files-strip';
+import { ExportDownload, ExportSummary } from '../export-feedback';
+import { insertMergedFile, useMergeHistory, type MergeOrigin } from '../merge-history';
 import { ToolPanel } from '../tool-panel';
-import { useObjectUrl } from '../use-object-url';
 import { useToolSelection } from '../use-tool-selection';
 import { WorkspaceCard } from '../workspace-cards';
 import { WorkspaceShell } from '../workspace-shell';
@@ -47,6 +49,8 @@ interface Entry {
   state?: VideoState;
   thumbnail?: Blob | null;
   editedThumbnail?: { stack: EditStack; blob?: Blob };
+  merge?: MergeOrigin;
+  exported?: EditStack;
   error?: string;
 }
 
@@ -62,9 +66,20 @@ function sourceOf(stack: EditStack, info: VideoInfo): VideoSource {
   return { file: stack.original, info, commands: activeCommands(stack) };
 }
 
-function originalExtension(name: string) {
+function entryExtension(entry: Entry) {
+  if (entry.merge && entry.info) return `.${entry.info.format}`;
+  const name = entry.stack.original.name;
   const dot = name.lastIndexOf('.');
   return dot > 0 ? name.slice(dot) : '';
+}
+
+function fileSummary({ info, state, overrides }: ReadyEntry) {
+  const settings = videoSettings(state, overrides);
+  const format = settings.format === 'original' ? info.format : settings.format === 'av1' ? 'webm' : settings.format;
+  return {
+    format: format === 'mp4' ? 'MP4' : 'WebM', ...videoDimensions(state, settings),
+    duration: videoDuration(state), bytes: videoEstimate({ ...state, job: undefined }, settings),
+  };
 }
 
 function videoError(error: unknown, fallback: string) {
@@ -85,7 +100,6 @@ export function VideoWorkspace() {
   const emptyPicker = useRef<HTMLButtonElement>(null);
   const filesList = useRef<HTMLUListElement>(null);
   const focusNext = useRef<{ id?: string }>(null);
-  const save = useRef<HTMLAnchorElement>(null);
   const intakeId = useRef<symbol>(null);
   const cancelPreview = useRef<() => void>(null);
   const editing = useRef(false);
@@ -99,7 +113,7 @@ export function VideoWorkspace() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [preparingEdit, setPreparingEdit] = useState(false);
   const [applyingEdit, setApplyingEdit] = useState(false);
-  const [toolEdit, setToolEdit] = useState<{ entry: ReadyEntry; next: EditStack; selection?: VideoRange; time: number }>();
+  const [toolEdit, setToolEdit] = useState<{ entry: ReadyEntry; next: EditStack; selection?: VideoRange; time: number; merge?: boolean }>();
   const [selectedId, setSelectedId] = useState('');
   const [intakeProgress, setIntakeProgress] = useState<Progress>();
   const [previewProgress, setPreviewProgress] = useState<Progress>();
@@ -117,7 +131,8 @@ export function VideoWorkspace() {
   const [announcement, setAnnouncement] = useState('');
   const [selection, setSelection] = useState<VideoRange>();
   const [time, setTime] = useState(0);
-  const [download, setDownload] = useState<VideoResult>();
+  const [download, setDownload] = useState<VideoResult & { file?: string }>();
+  const mergeHistory = useMergeHistory<ReadyEntry>(addMerged);
   const [activeTool, setActiveTool] = useToolSelection(videoTools, 'trim');
   const [theater, setTheater] = useState(false);
   const sidebars = useWorkspaceSidebars('video', theater);
@@ -144,7 +159,6 @@ export function VideoWorkspace() {
   const selectionDuration = Math.min(duration, current?.edited.duration ?? duration);
   const range: VideoRange = selection ? [Math.min(selection[0], selectionDuration), Math.min(selection[1], selectionDuration)] : [0, selectionDuration];
   const settings = state && videoSettings(state, selected?.overrides);
-  const downloadUrl = useObjectUrl(download?.blob);
 
   const clearOutput = useCallback(() => {
     setDownload(undefined);
@@ -200,12 +214,13 @@ export function VideoWorkspace() {
         rendered.current = result;
         setPreview(result);
         const thumbnail = original.filmstrip[0];
-        const nativeEdit = !source.info.decodable && edited !== original;
-        const fallback = nativeEdit && edited.playback ? edited.filmstrip[0] : undefined;
-        if (thumbnail || nativeEdit) setEntries(previous => previous.map(entry =>
+        // The timeline filmstrip is letterboxed to 16:9. Use the thumbnail worker
+        // for the actual edited aspect ratio when the track can be decoded there.
+        const editedThumbnail = !source.info.decodable && edited !== original && edited.playback ? edited.filmstrip[0] : undefined;
+        if (thumbnail || editedThumbnail) setEntries(previous => previous.map(entry =>
           entry.id === selectedId && entry.stack === stack ? {
             ...entry, thumbnail: entry.thumbnail ?? thumbnail,
-            editedThumbnail: nativeEdit ? { stack, blob: fallback } : entry.editedThumbnail,
+            editedThumbnail: editedThumbnail ? { stack, blob: editedThumbnail } : entry.editedThumbnail,
           } : entry));
       } catch (error) {
         if (!active) return;
@@ -347,21 +362,30 @@ export function VideoWorkspace() {
     setSelectedId(id);
   }
 
-  const edit = useCallback(async (entry: ReadyEntry, next: EditStack, fromTool = false) => {
+  function addMerged(entry: ReadyEntry, sources: readonly string[]) {
+    setEntries(previous => insertMergedFile(previous, entry, sources));
+    select(entry.id);
+    setAnnouncement(`Created ${entry.baseName}${entryExtension(entry)}.`);
+  }
+
+  async function edit(entry: ReadyEntry, next: EditStack, fromTool = false, merged?: ReadyEntry) {
     if (next === entry.stack || locked || editing.current) return;
     editing.current = true;
     setApplyingEdit(true);
     if (fromTool) {
       applyToken.current = next;
-      setToolEdit({ entry, next, selection, time });
+      setToolEdit({ entry, next, selection, time, merge: Boolean(merged) });
     }
     setEditError('');
     try {
-      const state = await replayVideo(sourceOf(next, entry.info));
+      const state = await replayVideo(sourceOf(next, merged?.info ?? entry.info));
       if (fromTool && applyToken.current !== next) return;
-      setEntries(previous => previous.map(item => item.id === entry.id ? { ...item, stack: next, state } : item));
-      setPreviewFailure(undefined);
-      clearOutput();
+      if (merged) addMerged({ ...merged, state }, merged.merge!.sources);
+      else {
+        setEntries(previous => previous.map(item => item.id === entry.id ? { ...item, stack: next, state } : item));
+        setPreviewFailure(undefined);
+        clearOutput();
+      }
       if (videoDuration(state) !== videoDuration(entry.state)) {
         setSelection(undefined);
         setTime(0);
@@ -375,20 +399,50 @@ export function VideoWorkspace() {
       editing.current = false;
       setApplyingEdit(false);
     }
-  }, [clearOutput, locked, selection, time]);
+  }
+
+  function apply(entry: ReadyEntry, command: EditCommand) {
+    mergeHistory.clear();
+    if (command.toolId !== 'merge') {
+      void edit(entry, recordEdit(entry.stack, command), true);
+      return;
+    }
+    const first = ready[0];
+    const stack = recordEdit(createEditStack(first.stack.original), command);
+    const merged: ReadyEntry = {
+      id: crypto.randomUUID(), baseName: `Merged video (${ready.length} clips)`, stack,
+      info: first.info, state: first.state, overrides: {},
+      merge: { sources: ready.map(item => item.id), selected: entry.id },
+    };
+    void edit(entry, stack, true, merged);
+  }
+
+  function changeHistory(entry: ReadyEntry, direction: 'undo' | 'redo') {
+    if (direction === 'redo' && mergeHistory.removed?.origin.selected === entry.id) {
+      mergeHistory.redoMerge();
+      return;
+    }
+    if (direction === 'undo' && entry.merge && entry.stack.cursor === 1) {
+      const origin = entries.some(item => item.id === entry.merge?.selected) ? entry.merge
+        : { ...entry.merge, selected: entries.find(item => item.id !== entry.id)?.id ?? '' };
+      mergeHistory.rememberRemoved(entry, origin);
+      setEntries(previous => previous.filter(item => item.id !== entry.id));
+      select(origin.selected);
+      return;
+    }
+    void edit(entry, direction === 'undo' ? undo(entry.stack) : redo(entry.stack));
+  }
 
   useEffect(() => {
     function history(event: KeyboardEvent) {
       if ((!event.ctrlKey && !event.metaKey) || event.key.toLowerCase() !== 'z' || actionsLocked || !selected || !isReady(selected) ||
         (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return;
       event.preventDefault();
-      void edit(selected, event.shiftKey ? redo(selected.stack) : undo(selected.stack));
+      changeHistory(selected, event.shiftKey ? 'redo' : 'undo');
     }
     window.addEventListener('keydown', history);
     return () => window.removeEventListener('keydown', history);
-  }, [actionsLocked, edit, selected]);
-
-  useEffect(() => { if (downloadUrl) save.current?.click(); }, [downloadUrl]);
+  });
 
   useLayoutEffect(() => {
     const next = focusNext.current;
@@ -426,8 +480,8 @@ export function VideoWorkspace() {
   }
 
   function copy(entry: Entry) {
-    const extension = originalExtension(entry.stack.original.name);
-    const names = new Set(entries.map(item => (item.baseName + originalExtension(item.stack.original.name)).toLowerCase()));
+    const extension = entryExtension(entry);
+    const names = new Set(entries.map(item => (item.baseName + entryExtension(item)).toLowerCase()));
     const prefix = `${entry.baseName} copy`;
     let baseName = prefix;
     for (let index = 2; names.has((baseName + extension).toLowerCase()); index++) baseName = `${prefix} ${index}`;
@@ -448,8 +502,11 @@ export function VideoWorkspace() {
     try {
       const result = await exportWorker.run((remote, report) => zip ? remote.exportZip(requests, report) : remote.exportVideo(requests[0], report),
         setExportProgress);
-      setDownload(result);
-      setStatus(zip ? 'ZIP ready to save.' : 'Export ready to save.');
+      setDownload({ ...result, file: fromFile ? items[0].id : undefined });
+      if (videoOnly) {
+        const exported = new Set((result.exportedIndexes ?? [0]).map(index => items[index].id));
+        setEntries(previous => previous.map(entry => exported.has(entry.id) ? { ...entry, exported: entry.stack } : entry));
+      }
       if (result.failures?.length) setExportError(result.failures.join(' · '));
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') setStatus('Export canceled.');
@@ -479,7 +536,10 @@ export function VideoWorkspace() {
     cancel: () => {
       applyToken.current = null;
       setToolEdit(undefined);
-      setEntries(previous => previous.map(entry => entry.stack === toolEdit.next ?
+      if (toolEdit.merge) {
+        setEntries(previous => previous.filter(entry => entry.stack !== toolEdit.next));
+        select(toolEdit.entry.id);
+      } else setEntries(previous => previous.map(entry => entry.stack === toolEdit.next ?
         { ...entry, stack: toolEdit.entry.stack, state: toolEdit.entry.state } : entry));
       setSelection(toolEdit.selection);
       setTime(toolEdit.time);
@@ -487,6 +547,7 @@ export function VideoWorkspace() {
     },
   };
   const job = state?.job;
+  const summary = selected && isReady(selected) ? fileSummary(selected) : undefined;
   const fastTrim = source?.commands.some(command => command.toolId === 'trim') && state && settings && canCopyVideo(state, settings);
 
   return <WorkspaceShell title="Video" description="Trim, compress, and convert videos" icon={Video} locked={filesLocked}
@@ -516,10 +577,11 @@ export function VideoWorkspace() {
         history={<div className="history-buttons" role="group" aria-label="Edit history">
           <Button type="button" variant="outline" size="icon-sm" title="Undo video edit" aria-label="Undo video edit"
             aria-keyshortcuts="Control+Z Meta+Z" disabled={!canEdit || !selected.stack.cursor}
-            onClick={() => { if (isReady(selected)) void edit(selected, undo(selected.stack)); }}><Undo2 aria-hidden /></Button>
+            onClick={() => { if (isReady(selected)) changeHistory(selected, 'undo'); }}><Undo2 aria-hidden /></Button>
           <Button type="button" variant="outline" size="icon-sm" title="Redo video edit" aria-label="Redo video edit"
-            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled={!canEdit || selected.stack.cursor === selected.stack.commands.length}
-            onClick={() => { if (isReady(selected)) void edit(selected, redo(selected.stack)); }}><Redo2 aria-hidden /></Button>
+            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled={!canEdit ||
+              (selected.stack.cursor === selected.stack.commands.length && mergeHistory.removed?.origin.selected !== selectedId)}
+            onClick={() => { if (isReady(selected)) changeHistory(selected, 'redo'); }}><Redo2 aria-hidden /></Button>
         </div>} />}
       {previewFailure && <div className="option-fields">
         <Notice variant={previewFailure.canceled ? 'info' : 'error'}>{previewFailure.message}</Notice>
@@ -532,20 +594,25 @@ export function VideoWorkspace() {
       {info && current && isMobileDevice() && <p className="section-note">Compact preview on this device.</p>}
     </WorkspaceCard>
     <FilesStrip layout="grid" tiles={entries.map(entry => {
-      const extension = originalExtension(entry.stack.original.name);
+      const extension = entryExtension(entry);
       const edited = isReady(entry) && !videoPreviewUsesOriginal(entry.state, entry.info);
+      const summary = isReady(entry) ? fileSummary(entry) : undefined;
       return {
         id: entry.id, name: entry.baseName + extension, baseName: entry.baseName, extension, fallbackIcon: Video,
-        thumbnail: edited ? entry.editedThumbnail?.blob : entry.thumbnail ?? entry.info?.thumbnail,
+        thumbnail: edited && entry.editedThumbnail?.stack === entry.stack
+          ? entry.editedThumbnail.blob : entry.thumbnail ?? entry.info?.thumbnail,
         accent: 'green' as const, menuOnly: true,
         selected: entry.id === selectedId, processing: !entry.info && !entry.error, disabled: filesLocked, error: entry.error,
         onRetry: entry.error ? () => void inspectFiles([entry]) : undefined,
         ready: isReady(entry) && !actionsLocked,
-        status: entry.error ? 'Unable to open' : entry.info
-          ? `${entry.info.container} · ${formatTime(entry.info.duration, 1)} · ${formatAudioSize(entry.info.size)}` : 'Reading video',
+        status: entry.error ? 'Unable to open' : summary
+          ? `${summary.format} · ${formatTime(summary.duration, 1)} · ${summary.width} × ${summary.height}` : 'Reading video',
+        estimatedBytes: summary?.bytes, originalBytes: entry.merge ? undefined : entry.info?.size,
+        edited: hasUnexportedEdits(entry.stack, entry.exported),
         exportProgress: fileExport === entry.id ? exportJob : undefined,
+        exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
         onSelect: () => select(entry.id), onDownload: () => {
-          if (isReady(entry)) void startExport([entry], false, !entry.state.job, true);
+          if (isReady(entry)) void startExport([entry], false, true, true);
         },
         onRemove: () => remove(entry.id), copyLabel: 'Copy file', onCopy: isReady(entry) ? () => copy(entry) : undefined,
         onRename: baseName => {
@@ -572,13 +639,15 @@ export function VideoWorkspace() {
               finally { signal.removeEventListener('abort', abort); }
             },
           },
-          initialOptions, revision: selected.stack, onApply: command => void edit(selected, recordEdit(selected.stack, command), true),
+          initialOptions, revision: selected.stack, onApply: command => apply(selected, command),
         } : undefined} />
       {editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
       <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
           <VideoExportSettingsFields info={info} state={state} settings={settings ?? defaultVideoSettings} disabled={locked}
             onChange={changeSettings} />
+          <ExportSummary detail={summary && `${summary.format} · ${summary.width} × ${summary.height} px`}
+            bytes={summary?.bytes} files={ready.map(entry => fileSummary(entry).bytes)} />
           {fastTrim && <Notice announce={false}>Fast trim may move cuts to nearby keyframes.</Notice>}
           {exportJob && !fileExport ? <InlineWorkspaceProgress job={exportJob} /> : <>
           <div className="export-buttons">
@@ -597,15 +666,16 @@ export function VideoWorkspace() {
             <ArrowDownToLine aria-hidden /> {alternateAction(job)}
           </Button>}
           </>}
-          {status && <p className="section-note" role="status" data-video-export-elapsed-ms={download?.metrics?.elapsedMs}
-            data-video-export-peak-raw-bytes={download?.metrics?.peakRawBytes} data-video-export-mode={download?.metrics?.mode}>{status}</p>}
+          {status && <p className="section-note" role="status">{status}</p>}
           {exportError && <Notice variant="error" onDismiss={() => setExportError('')} onRetry={retryExport}>{exportError}</Notice>}
           {download?.notice && <Notice variant="warning">{download.notice}</Notice>}
-          {download && downloadUrl && <Button asChild variant="secondary">
-            <a ref={save} href={downloadUrl} download={download.name}>Save to device</a>
-          </Button>}
+          {download && !download.file && <div data-video-export-elapsed-ms={download.metrics?.elapsedMs}
+            data-video-export-peak-raw-bytes={download?.metrics?.peakRawBytes} data-video-export-mode={download?.metrics?.mode}>
+            <ExportDownload download={download} />
+          </div>}
         </div>
       </WorkspaceCard>
     </WorkspaceOptionsSidebar>
+    {mergeHistory.toast(actionsLocked)}
   </WorkspaceShell>;
 }

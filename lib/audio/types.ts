@@ -67,6 +67,14 @@ export interface AudioMerge {
   crossfade: number;
   sources: readonly AudioSource[];
   position: number;
+  primaryCommands?: readonly EditCommand[];
+}
+
+export interface AudioCardPreview {
+  peaks: Float32Array;
+  duration: number;
+  timelineRate: number;
+  timelineChannels: number;
 }
 
 export interface AudioPreviewData {

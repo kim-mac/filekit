@@ -63,6 +63,7 @@ export interface VideoResult {
   name: string;
   notice?: string;
   failures?: string[];
+  exportedIndexes?: number[];
   metrics?: { elapsedMs: number; peakRawBytes: number; mode: 'remux' | 'encode' | 'image' | 'audio' };
 }
 

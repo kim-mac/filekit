@@ -120,7 +120,8 @@ test('undo and redo are per file and ZIP uses each active edit history', async (
 
   const result = await downloadResult(page, 'Export ZIP');
   expect(result.name).toBe('filekit-images.zip');
-  await expect(status(page)).toHaveText('ZIP ready to save with 2 images.');
+  await expect(page.getByText('Downloaded filekit-images.zip', { exact: true }).or(
+    page.getByRole('link', { name: 'Save to device', exact: true }))).toBeVisible();
   const entries = unzipSync(result.bytes);
   expect(Object.keys(entries)).toEqual(['oriented.webp', 'transparent.png']);
   const oriented = await sharp(entries['oriented.webp']).metadata();

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export const fixturePath = (name: string) => resolve(__dirname, '../fixtures', name);
 export const fixtureBytes = (name: string) => readFile(fixturePath(name));
@@ -9,7 +9,8 @@ export const fileRow = (page: Page, name: string) => page.getByRole('listitem').
 export const outputFormat = (page: Page) => page.getByRole('combobox', { name: 'Output format' });
 export const toolTab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 export const status = (page: Page) => page.locator('.job-status');
-export const savedLink = (page: Page) => page.getByRole('link', { name: 'Save to device' });
+export const needsManualSave = () => test.info().project.name === 'iphone-webkit';
+export const savedLink = (page: Page) => page.getByRole('link', { name: needsManualSave() ? 'Save to device' : 'Save again', exact: true });
 export const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 function luminance(color: string) {
@@ -105,11 +106,35 @@ export async function setImageOutput(page: Page, format: string, quality?: numbe
 }
 
 export async function downloadResult(page: Page, action: 'Export image' | 'Export ZIP') {
-  await page.getByRole('button', { name: action }).click();
-  await expect(savedLink(page)).toBeVisible({ timeout: action === 'Export ZIP' ? 45_000 : 25_000 });
-  const [download] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
+  const download = await downloadAfter(page, () => page.getByRole('button', { name: action }).click(),
+    action === 'Export ZIP' ? 45_000 : 25_000);
   const path = await download.path();
   return { name: download.suggestedFilename(), bytes: await readFile(path!) };
+}
+
+export async function downloadAfter(page: Page, action: () => Promise<unknown>, timeout = 30_000) {
+  const download = page.waitForEvent('download', { timeout });
+  void download.catch(() => {});
+  await action();
+  if (needsManualSave()) await savedLink(page).click({ timeout });
+  return download;
+}
+
+export async function expectDownloadName(page: Page, actual: string, expected: string) {
+  await expect(savedLink(page)).toHaveAttribute('download', expected);
+  // Some WebKit builds replace spaces in suggested download names with underscores.
+  expect([expected, expected.replaceAll(' ', '_')]).toContain(actual);
+}
+
+export async function expectZipEstimate(page: Page, count: number) {
+  const row = page.getByText(new RegExp(`^ZIP: ${count} files · ≈`));
+  const sizes = page.getByRole('region', { name: 'Files' }).locator('.file-size[data-estimated-bytes]');
+  await expect(sizes).toHaveCount(count);
+  await expect.poll(async () => {
+    const cardBytes = await Promise.all((await sizes.all()).map(card => card.getAttribute('data-estimated-bytes')));
+    const sum = cardBytes.reduce((total, bytes) => total + Number(bytes), 0);
+    return Number(await row.getAttribute('data-estimated-bytes')) - sum;
+  }).toBe(0);
 }
 
 export async function waitForFonts(page: Page) {

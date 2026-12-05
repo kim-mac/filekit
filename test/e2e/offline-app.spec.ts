@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
-import { chooseOption, downloadResult, fixturePath, pick, selectFormat, toolTab, waitForFonts, waitForImage } from './helpers';
+import { chooseOption, downloadAfter, downloadResult, fixturePath, pick, selectFormat, toolTab, waitForFonts, waitForImage } from './helpers';
 
 test.use({ serviceWorkers: 'allow' });
 test.describe.configure({ timeout: 90_000 });
@@ -21,12 +21,9 @@ async function waitForOffline(page: Page) {
   expect(await page.evaluate(() => crossOriginIsolated && Boolean(navigator.serviceWorker.controller))).toBe(true);
 }
 
-async function save(page: Page, name: string, immediate = false) {
+async function save(page: Page, name: string) {
   await expect(button(page, name)).toBeEnabled({ timeout: 30_000 });
-  if (!immediate) await button(page, name).click();
-  const link = page.getByRole('link', { name: 'Save to device', exact: true });
-  if (!immediate) await expect(link).toBeVisible({ timeout: 30_000 });
-  const [download] = await Promise.all([page.waitForEvent('download'), (immediate ? button(page, name) : link).click()]);
+  const download = await downloadAfter(page, () => button(page, name).click());
   return readFile((await download.path())!);
 }
 
@@ -70,7 +67,7 @@ test('installs a valid manifest and processes four categories from the offline s
     await expect(button(page, 'Page 1')).toBeVisible({ timeout: 20_000 });
     await button(page, 'Page 1').click();
     await button(page, 'Rotate right').click();
-    const result = await PDFDocument.load(await save(page, 'Export PDF', true));
+    const result = await PDFDocument.load(await save(page, 'Export PDF'));
     expect(result.getPage(0).getRotation().angle).toBe(90);
   });
   await test.step('Audio trim and export', async () => {

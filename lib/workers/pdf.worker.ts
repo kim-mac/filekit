@@ -1,5 +1,5 @@
 import { expose, releaseProxy, transfer } from 'comlink';
-import { exportPdf } from './pdf/export';
+import { estimatePdfBytes, exportPdf, exportPdfZip } from './pdf/export';
 import type { PdfWorkerApi, ReportPdfProgress } from './pdf/types';
 
 let renderer: Promise<import('./pdf/render').PdfRenderer> | undefined;
@@ -38,6 +38,7 @@ expose({
     return 'pixels' in result ? transfer(result, [result.pixels.buffer]) : result;
   }),
   size: (page, source, mobile) => serial(async () => (await getRenderer()).size(page, source, mobile)),
+  estimate: async (documents, sources) => documents.map(pages => estimatePdfBytes(pages, sources)),
   prepareImage: (blob, removeBackground) => serial(async () => (await import('./pdf/editor-image')).prepareImage(blob, removeBackground)),
   sanitizeEditorPdf: (blob, pages) => serial(async () => (await import('./pdf/write')).sanitizeEditorPdf(blob, pages)),
   setFormSpotSource: blob => serial(async () => {
@@ -89,6 +90,13 @@ expose({
       return await exportPdf(request, report, getRenderer, processPdf);
     } finally {
       request.security?.password.fill(0);
+      (processPdf as typeof processPdf & { [releaseProxy]?: () => void })?.[releaseProxy]?.();
+    }
+  }),
+  exportZip: (requests, report, processPdf) => reportUntilDone(report, async () => {
+    try {
+      return await exportPdfZip(requests, report, getRenderer, processPdf);
+    } finally {
       (processPdf as typeof processPdf & { [releaseProxy]?: () => void })?.[releaseProxy]?.();
     }
   }),

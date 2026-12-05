@@ -77,6 +77,7 @@ for (const category of ['Images', 'Audio'] as const) {
     const expand = page.getByRole('button', { name: 'Expand tools', exact: true });
     const name = category === 'Images' ? 'Crop' : 'Fade';
     const tab = toolTab(page, name);
+    await expect(collapse).toBeVisible();
     await tab.click();
     await page.mouse.move(0, 0);
     await expect(tab.getByText(name, { exact: true })).toBeVisible();

@@ -192,6 +192,7 @@ export function MergePanel({ value, context, onChange, onApply }: PanelProps<Mer
   return <div className="option-fields">
     <Notice announce={false}>{context.sources.length < 2 ? 'Add two or more videos to merge.' :
       'Files join in the order shown below the preview. The first clip sets the output shape and frame rate.'}</Notice>
+    <p className="section-note">Creates a new file. Your originals stay unchanged.</p>
     <NumberField tip={tips.crossfade} value={value.crossfade} min={0} max={5} step={0.1}
       onChange={crossfade => onChange({ ...value, crossfade })} />
     <Button type="button" data-apply-action disabledReason={context.sources.length < 2 ? 'Add two or more videos to merge.' : undefined}

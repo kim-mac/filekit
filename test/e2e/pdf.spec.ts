@@ -4,7 +4,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
-import { chooseOption, fixturePath, waitForFonts } from './helpers';
+import { chooseOption, downloadAfter, expectDownloadName, expectZipEstimate, fixturePath, waitForFonts } from './helpers';
 
 const pageButton = (page: Page, number: number) => page.getByRole('button', { name: `Page ${number}`, exact: true });
 const selectTool = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
@@ -22,10 +22,7 @@ async function open(page: Page, ...names: string[]) {
 }
 
 async function download(page: Page, action: string) {
-  const [result] = await Promise.all([
-    page.waitForEvent('download', { timeout: 25_000 }),
-    page.getByRole('button', { name: action, exact: true }).click(),
-  ]);
+  const result = await downloadAfter(page, () => page.getByRole('button', { name: action, exact: true }).click(), 25_000);
   return { name: result.suggestedFilename(), bytes: await readFile((await result.path())!) };
 }
 
@@ -118,6 +115,9 @@ test('applies Organize buttons immediately and disables them without a selection
 
 test('shows page quick actions on hover or touch and edits only that page', async ({ page, isMobile }) => {
   await open(page, 'pdf/mixed.pdf');
+  const file = files(page).getByRole('button', { name: /^mixed\.pdf/ });
+  const estimate = file.locator('.file-size');
+  await expect(file).toContainText('4 pages');
   const rotate = page.getByRole('button', { name: 'Rotate page 2' });
   const remove = page.getByRole('button', { name: 'Delete page 3' });
   if (!isMobile) {
@@ -127,15 +127,20 @@ test('shows page quick actions on hover or touch and edits only that page', asyn
   await expect(rotate).toHaveCSS('pointer-events', 'auto');
   if (isMobile) await rotate.tap();
   else await rotate.click();
+  const beforeDelete = Number(await estimate.getAttribute('data-estimated-bytes'));
   if (!isMobile) await pageButton(page, 3).hover();
   await expect(remove).toHaveCSS('pointer-events', 'auto');
   if (isMobile) await remove.tap();
   else await remove.click();
+  await expect(file).toContainText('3 pages');
+  await expect.poll(async () => Number(await estimate.getAttribute('data-estimated-bytes'))).toBeLessThan(beforeDelete);
   await expect(pageButton(page, 1)).toHaveAttribute('aria-pressed', 'true');
   await history(page, 'Undo');
   await expect(pageButton(page, 4)).toBeVisible();
+  await expect(file).toContainText('4 pages');
   await history(page, 'Redo');
   await expect(pageButton(page, 4)).toHaveCount(0);
+  await expect(file).toContainText('3 pages');
   const { bytes } = await download(page, 'Export PDF');
   const pdf = await PDFDocument.load(bytes);
   expect(pdf.getPages().map(item => [item.getWidth(), item.getRotation().angle])).toEqual([[300, 0], [350, 180], [300, 0]]);
@@ -250,9 +255,12 @@ test('drags pages with a mouse or touch and copies pages between desktop files',
   const tile = files(page).getByRole('button', { name: /^scan\.pdf/ });
   await expect(page.getByRole('progressbar', { name: 'Open progress' })).toBeHidden({ timeout: 15_000 });
   await expect(tile).toContainText('1 page', { timeout: 15_000 });
-  await tile.scrollIntoViewIfNeeded();
-  const handle = (await page.getByRole('button', { name: 'Drag page 2' }).boundingBox())!;
-  const destination = (await tile.locator('.file-name').boundingBox())!;
+  await tile.evaluate(element => element.scrollIntoView({ block: 'end' }));
+  const dragHandle = page.getByRole('button', { name: 'Drag page 2' });
+  await expect(dragHandle).toBeInViewport({ ratio: 0.5 });
+  await expect(tile).toBeInViewport({ ratio: 0.5 });
+  const handle = (await dragHandle.boundingBox())!;
+  const destination = (await tile.boundingBox())!;
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(destination.x + destination.width / 2, destination.y + destination.height / 2, { steps: 8 });
@@ -261,24 +269,56 @@ test('drags pages with a mouse or touch and copies pages between desktop files',
 });
 
 test('merges in Files order and extracts a range', async ({ page }) => {
-  await open(page, 'pdf/mixed.pdf', 'pdf/scan.pdf');
+  await open(page, 'pdf/mixed.pdf', 'pdf/scan.pdf', 'transparent.png');
   const scan = files(page).getByRole('button', { name: /^scan\.pdf/ });
   await expect(scan).toContainText('1 page');
   await scan.focus();
   await page.keyboard.press('Alt+ArrowLeft');
   await selectTool(page, 'Merge');
   await page.getByRole('button', { name: 'Merge PDFs', exact: true }).click();
+  const merged = files(page).getByRole('button', { name: /^Merged PDF \(2 files\)\.pdf/ });
+  await expect(merged).toHaveAttribute('aria-current', 'true');
+  await expect(merged).toContainText('5 pages');
+  await expect(files(page).locator('[data-file-id]').nth(2)).toContainText('Merged PDF (2 files).pdf');
+  await expect(files(page).locator('[data-file-id]').nth(3)).toContainText('transparent.png');
+  await expect(scan).toContainText('1 page');
+  await history(page, 'Undo');
+  await expect(merged).toHaveCount(0);
+  const redoMerge = page.getByRole('button', { name: 'Redo merge', exact: true });
+  await redoMerge.click();
   await expect(pageButton(page, 5)).toBeVisible();
+  await page.getByRole('button', { name: 'Merge PDFs', exact: true }).click();
+  const second = files(page).getByRole('button', { name: /^Merged PDF \(3 files\)\.pdf/ });
+  await expect(second).toHaveAttribute('aria-current', 'true');
+  await history(page, 'Undo');
+  await expect(second).toHaveCount(0);
+  await history(page, 'Undo');
+  await expect(merged).toHaveCount(0);
+  await redoMerge.click();
+  await expect(merged).toHaveAttribute('aria-current', 'true');
+  await redoMerge.click();
+  await expect(second).toHaveAttribute('aria-current', 'true');
+  await history(page, 'Undo');
+  await expect(merged).toHaveAttribute('aria-current', 'true');
+  await expectZipEstimate(page, 4);
+  const archive = await download(page, 'Export ZIP');
+  expect(Object.keys(unzipSync(archive.bytes))).toEqual(['scan.pdf', 'mixed.pdf', 'Merged PDF (2 files).pdf', 'transparent.pdf']);
   await selectTool(page, 'Split / extract');
   await chooseOption(page.getByLabel('Split method', { exact: true }), 'extract-ranges');
   await page.getByLabel('Page ranges', { exact: true }).fill('1-2, 5');
   const result = await download(page, 'Export split or extract');
-  expect(result.name).toBe('Merged-extracted.pdf');
+  await expectDownloadName(page, result.name, 'Merged PDF (2 files)-extracted.pdf');
   const pdf = await PDFDocument.load(result.bytes);
   expect(pdf.getPages().map(item => item.getWidth())).toEqual([480, 300, 300]);
   await chooseOption(page.getByLabel('Split method', { exact: true }), 'each');
   const zip = await download(page, 'Export split or extract');
   expect(Object.keys(unzipSync(zip.bytes))).toHaveLength(5);
+  await files(page).getByRole('button', { name: 'Actions for Merged PDF (2 files).pdf' }).click();
+  await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+  await page.getByRole('textbox', { name: 'File name' }).fill('Joined pages');
+  await page.getByRole('button', { name: 'Save file name' }).click();
+  const renamed = await download(page, 'Export PDF');
+  await expectDownloadName(page, renamed.name, 'Joined pages.pdf');
 });
 
 test('creates PDF pages from images and exports at the selected DPI', async ({ page }) => {

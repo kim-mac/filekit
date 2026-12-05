@@ -19,11 +19,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 
     async function highlight(control: Locator) {
-      const tint = await color(control, '--accent-subtle');
       await expect.poll(async () => {
         await control.hover();
-        return control.evaluate(node => getComputedStyle(node).backgroundColor);
-      }).toBe(tint);
+        const tint = await color(control, '--accent-subtle');
+        return tint && await control.evaluate(node => getComputedStyle(node).backgroundColor) === tint;
+      }).toBe(true);
       await page.mouse.move(0, 0);
       await page.keyboard.press('Tab');
       await control.focus();

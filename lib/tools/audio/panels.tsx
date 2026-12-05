@@ -52,7 +52,8 @@ export function MergePanel({ value, context, onChange, onApply }: ComponentProps
   const count = context.otherSources.length + 1;
   return <div className="option-fields">
     <p className="section-note">{count < 2 ? 'Add another audio or video file to merge.' :
-      `Join ${count} files in Files order. The result uses the selected file’s name.`}</p>
+      `Join ${count} files in Files order.`}</p>
+    <p className="section-note">Creates a new file. Your originals stay unchanged.</p>
     <AudioNumber tip={audioOptionTips.merge.crossfade} min={0} max={10} step={.01} value={value.crossfade}
       onChange={crossfade => onChange({ ...value, crossfade })} />
     <Button type="button" data-apply-action disabledReason={count < 2 ? 'Add another audio or video file to merge.' : undefined} onClick={event => {
