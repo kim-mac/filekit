@@ -120,13 +120,19 @@ export async function downloadAfter(page: Page, action: () => Promise<unknown>, 
   return download;
 }
 
+export async function expectDownloadName(page: Page, actual: string, expected: string) {
+  await expect(savedLink(page)).toHaveAttribute('download', expected);
+  // Some WebKit builds replace spaces in suggested download names with underscores.
+  expect([expected, expected.replaceAll(' ', '_')]).toContain(actual);
+}
+
 export async function expectZipEstimate(page: Page, count: number) {
   const row = page.getByText(new RegExp(`^ZIP: ${count} files · ≈`));
   const sizes = page.getByRole('region', { name: 'Files' }).locator('.file-size[data-estimated-bytes]');
   await expect(sizes).toHaveCount(count);
   await expect.poll(async () => {
-    const sum = await sizes.evaluateAll(nodes => nodes.reduce((total, node) =>
-      total + Number((node as HTMLElement).dataset.estimatedBytes), 0));
+    const cardBytes = await Promise.all((await sizes.all()).map(card => card.getAttribute('data-estimated-bytes')));
+    const sum = cardBytes.reduce((total, bytes) => total + Number(bytes), 0);
     return Number(await row.getAttribute('data-estimated-bytes')) - sum;
   }).toBe(0);
 }

@@ -4,7 +4,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
-import { chooseOption, downloadAfter, expectZipEstimate, fixturePath, waitForFonts } from './helpers';
+import { chooseOption, downloadAfter, expectDownloadName, expectZipEstimate, fixturePath, waitForFonts } from './helpers';
 
 const pageButton = (page: Page, number: number) => page.getByRole('button', { name: `Page ${number}`, exact: true });
 const selectTool = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
@@ -304,7 +304,7 @@ test('merges in Files order and extracts a range', async ({ page }) => {
   await chooseOption(page.getByLabel('Split method', { exact: true }), 'extract-ranges');
   await page.getByLabel('Page ranges', { exact: true }).fill('1-2, 5');
   const result = await download(page, 'Export split or extract');
-  expect(result.name).toBe('Merged PDF (2 files)-extracted.pdf');
+  await expectDownloadName(page, result.name, 'Merged PDF (2 files)-extracted.pdf');
   const pdf = await PDFDocument.load(result.bytes);
   expect(pdf.getPages().map(item => item.getWidth())).toEqual([480, 300, 300]);
   await chooseOption(page.getByLabel('Split method', { exact: true }), 'each');
@@ -314,7 +314,8 @@ test('merges in Files order and extracts a range', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
   await page.getByRole('textbox', { name: 'File name' }).fill('Joined pages');
   await page.getByRole('button', { name: 'Save file name' }).click();
-  expect((await download(page, 'Export PDF')).name).toBe('Joined pages.pdf');
+  const renamed = await download(page, 'Export PDF');
+  await expectDownloadName(page, renamed.name, 'Joined pages.pdf');
 });
 
 test('creates PDF pages from images and exports at the selected DPI', async ({ page }) => {

@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Locator, type Page, type Request, type
 import { unzipSync } from 'fflate';
 import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny';
 import sharp from 'sharp';
-import { chooseOption, expectZipEstimate, fixtureBytes, fixturePath, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
+import { chooseOption, expectDownloadName, expectZipEstimate, fixtureBytes, fixturePath, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
 
 const processTimeout = 45_000;
 const videoPath = (name: string) => fixturePath(`video/${name}`);
@@ -581,7 +581,7 @@ test('merges different clip dimensions in file order with a crossfade', async ({
   await page.getByRole('textbox', { name: 'File name' }).fill('Joined clips');
   await page.getByRole('button', { name: 'Save file name' }).click();
   const cropped = await download(page);
-  expect(cropped.name).toMatch(/^Joined clips\./);
+  await expectDownloadName(page, cropped.name, 'Joined clips.webm');
   const trimmedInfo = await inspect(cropped.bytes);
   expect(trimmedInfo).toMatchObject({ width: 120, height: 120 });
   expect(trimmedInfo.fps).toBeCloseTo(8, 0);
