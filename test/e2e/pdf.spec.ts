@@ -255,9 +255,12 @@ test('drags pages with a mouse or touch and copies pages between desktop files',
   const tile = files(page).getByRole('button', { name: /^scan\.pdf/ });
   await expect(page.getByRole('progressbar', { name: 'Open progress' })).toBeHidden({ timeout: 15_000 });
   await expect(tile).toContainText('1 page', { timeout: 15_000 });
-  await tile.scrollIntoViewIfNeeded();
-  const handle = (await page.getByRole('button', { name: 'Drag page 2' }).boundingBox())!;
-  const destination = (await tile.locator('.file-name').boundingBox())!;
+  await tile.evaluate(element => element.scrollIntoView({ block: 'end' }));
+  const dragHandle = page.getByRole('button', { name: 'Drag page 2' });
+  await expect(dragHandle).toBeInViewport({ ratio: 0.5 });
+  await expect(tile).toBeInViewport({ ratio: 0.5 });
+  const handle = (await dragHandle.boundingBox())!;
+  const destination = (await tile.boundingBox())!;
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(destination.x + destination.width / 2, destination.y + destination.height / 2, { steps: 8 });
