@@ -288,7 +288,6 @@ button, a, label, summary { touch-action: manipulation; }
 }
 .file-scroll-area [data-slot="scroll-area-viewport"] { max-height: max(320px, 58dvh); }
 .file-scroll-area:has(.file-list:not([data-view])) [data-slot="scroll-area-viewport"] { padding-bottom: 8px; }
-.file-scroll-area:has([data-orientation="vertical"][data-state="visible"]) .file-list { padding-inline-end: 10px; }
 .file-tile { flex: 0 0 148px; min-width: 0; }
 .file-row {
   position: relative; border: 1px solid var(--line); border-radius: 9px;
@@ -367,8 +366,6 @@ button, a, label, summary { touch-action: manipulation; }
     calc((100dvh - var(--radix-popover-trigger-height, 0px)) / 2 - 46px)
   );
 }
-.menu-scroll-area:has([data-slot="scroll-area-scrollbar"]) [data-slot="scroll-area-viewport"],
-.popover-scroll-area:has([data-slot="scroll-area-scrollbar"]) [data-slot="scroll-area-viewport"] { padding-inline-end: 8px; }
 .file-menu [role="menuitem"], .category-menu :is([role="menuitem"], [role="menuitemradio"]) {
   display: flex; gap: var(--space-2); align-items: center; min-height: 36px;
   padding-inline: var(--space-2); border-radius: 4px; cursor: pointer;
@@ -444,7 +441,7 @@ button, a, label, summary { touch-action: manipulation; }
 .select-scroll-area, .select-scroll-area [data-slot="scroll-area-viewport"] {
   max-height: calc(var(--radix-select-content-available-height) - 2px);
 }
-.select-viewport { padding: 4px 10px 4px 4px; }
+.select-viewport { padding: 4px; }
 .select-option {
   display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 8px;
   min-height: 34px; padding: 6px 8px; border-radius: 5px; outline: none; cursor: pointer; overflow-wrap: anywhere;
@@ -724,7 +721,7 @@ button, a, label, summary { touch-action: manipulation; }
   height: clamp(320px, 50svh, 630px); border: 1px solid var(--line);
   border-radius: 10px; background: var(--stage);
 }
-.pdf-grid [data-slot="scroll-area-viewport"] { overscroll-behavior: contain; padding: 8px 12px 8px 8px; }
+.pdf-grid [data-slot="scroll-area-viewport"] { overscroll-behavior: contain; padding: 8px; }
 .pdf-track { position: relative; min-width: 0; }
 .pdf-cell { position: absolute; }
 .pdf-select-page {
@@ -755,7 +752,7 @@ button, a, label, summary { touch-action: manipulation; }
   .pdf-cell:not(:hover):not(:focus-within) .pdf-quick-action { opacity: 0; pointer-events: none; }
 }
 @media (width < 400px) {
-  .pdf-grid [data-slot="scroll-area-viewport"] { padding-inline: 4px 10px; }
+  .pdf-grid [data-slot="scroll-area-viewport"] { padding-inline: 4px; }
 }
 .pdf-cell[data-drop]::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
 .pdf-cell[data-drop="before"]::after { left: -5px; }

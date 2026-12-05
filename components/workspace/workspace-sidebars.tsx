@@ -134,11 +134,10 @@ export function WorkspaceToolSidebar({ title, sidebars }: { title: string; sideb
   </Card>;
 }
 
-export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children, exportCard }: {
+export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children }: {
   sidebars: Sidebars;
   icon: ComponentType<{ 'aria-hidden'?: boolean }>;
   children: ReactNode;
-  exportCard?: ReactNode;
 }) {
   const { optionsId, optionsToggle, rightCollapsed, toggleRight } = sidebars;
   const [sheet, setSheet] = useState(false);
@@ -171,7 +170,7 @@ export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children, export
   }
 
   const options = <aside ref={aside} className="workspace-card workspace-context"
-    aria-label={exportCard ? 'Tool options' : 'Editing and export'} data-sheet-open={sheet}
+    aria-label="Tool options" data-sheet-open={sheet}
     onBlur={event => {
       if (sheet && event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget) &&
           !event.relatedTarget.closest('.select-menu')) setSheet(false);
@@ -191,6 +190,6 @@ export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children, export
       <Button ref={trigger} type="button" variant="outline" aria-controls={optionsId}
         aria-expanded={sheet} onClick={() => { sidebars.openOptions(); setSheet(true); }}><Settings2 aria-hidden /> Tool options</Button>
     </div>
-    {exportCard ? <div className="workspace-right-column">{options}{exportCard}</div> : options}
+    {options}
   </>;
 }

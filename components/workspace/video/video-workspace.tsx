@@ -593,35 +593,6 @@ export function VideoWorkspace() {
         <Button variant="outline" onClick={() => cancelPreview.current?.()}>Cancel preview</Button>}
       {info && current && isMobileDevice() && <p className="section-note">Compact preview on this device.</p>}
     </WorkspaceCard>
-    <FilesStrip layout="grid" tiles={entries.map(entry => {
-      const extension = entryExtension(entry);
-      const edited = isReady(entry) && !videoPreviewUsesOriginal(entry.state, entry.info);
-      const summary = isReady(entry) ? fileSummary(entry) : undefined;
-      return {
-        id: entry.id, name: entry.baseName + extension, baseName: entry.baseName, extension, fallbackIcon: Video,
-        thumbnail: edited && entry.editedThumbnail?.stack === entry.stack
-          ? entry.editedThumbnail.blob : entry.thumbnail ?? entry.info?.thumbnail,
-        accent: 'green' as const, menuOnly: true,
-        selected: entry.id === selectedId, processing: !entry.info && !entry.error, disabled: filesLocked, error: entry.error,
-        onRetry: entry.error ? () => void inspectFiles([entry]) : undefined,
-        ready: isReady(entry) && !actionsLocked,
-        status: entry.error ? 'Unable to open' : summary
-          ? `${summary.format} · ${formatTime(summary.duration, 1)} · ${summary.width} × ${summary.height}` : 'Reading video',
-        estimatedBytes: summary?.bytes, originalBytes: entry.merge ? undefined : entry.info?.size,
-        edited: hasUnexportedEdits(entry.stack, entry.exported),
-        exportProgress: fileExport === entry.id ? exportJob : undefined,
-        exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
-        onSelect: () => select(entry.id), onDownload: () => {
-          if (isReady(entry)) void startExport([entry], false, true, true);
-        },
-        onRemove: () => remove(entry.id), copyLabel: 'Copy file', onCopy: isReady(entry) ? () => copy(entry) : undefined,
-        onRename: baseName => {
-          clearOutput();
-          setEntries(previous => previous.map(item => item.id === entry.id ? { ...item, baseName } : item));
-        },
-      };
-    })} locked={filesLocked} onAdd={() => picker.current?.click()} addLabel="Add more videos" addText="Add file"
-      empty="Added videos will appear here." onMove={move} announcement={announcement} listRef={filesList} />
     <WorkspaceOptionsSidebar sidebars={sidebars} icon={videoTools.get(activeTool).icon}>
       <ToolPanel registry={videoTools} disabled={!canEdit} onBusyChange={setPreparingEdit} addFileHint="Add a video"
         emptyContext={{ state: { segments: [], fast: true }, selection: [0, 0], time: 0, sources: [] }}
@@ -642,6 +613,37 @@ export function VideoWorkspace() {
           initialOptions, revision: selected.stack, onApply: command => apply(selected, command),
         } : undefined} />
       {editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
+    </WorkspaceOptionsSidebar>
+    <div className="workspace-files-row">
+      <FilesStrip layout="grid" tiles={entries.map(entry => {
+        const extension = entryExtension(entry);
+        const edited = isReady(entry) && !videoPreviewUsesOriginal(entry.state, entry.info);
+        const summary = isReady(entry) ? fileSummary(entry) : undefined;
+        return {
+          id: entry.id, name: entry.baseName + extension, baseName: entry.baseName, extension, fallbackIcon: Video,
+          thumbnail: edited && entry.editedThumbnail?.stack === entry.stack
+            ? entry.editedThumbnail.blob : entry.thumbnail ?? entry.info?.thumbnail,
+          accent: 'green' as const, menuOnly: true,
+          selected: entry.id === selectedId, processing: !entry.info && !entry.error, disabled: filesLocked, error: entry.error,
+          onRetry: entry.error ? () => void inspectFiles([entry]) : undefined,
+          ready: isReady(entry) && !actionsLocked,
+          status: entry.error ? 'Unable to open' : summary
+            ? `${summary.format} · ${formatTime(summary.duration, 1)} · ${summary.width} × ${summary.height}` : 'Reading video',
+          estimatedBytes: summary?.bytes, originalBytes: entry.merge ? undefined : entry.info?.size,
+          edited: hasUnexportedEdits(entry.stack, entry.exported),
+          exportProgress: fileExport === entry.id ? exportJob : undefined,
+          exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
+          onSelect: () => select(entry.id), onDownload: () => {
+            if (isReady(entry)) void startExport([entry], false, true, true);
+          },
+          onRemove: () => remove(entry.id), copyLabel: 'Copy file', onCopy: isReady(entry) ? () => copy(entry) : undefined,
+          onRename: baseName => {
+            clearOutput();
+            setEntries(previous => previous.map(item => item.id === entry.id ? { ...item, baseName } : item));
+          },
+        };
+      })} locked={filesLocked} onAdd={() => picker.current?.click()} addLabel="Add more videos" addText="Add file"
+        empty="Added videos will appear here." onMove={move} announcement={announcement} listRef={filesList} />
       <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
           <VideoExportSettingsFields info={info} state={state} settings={settings ?? defaultVideoSettings} disabled={locked}
@@ -675,7 +677,7 @@ export function VideoWorkspace() {
           </div>}
         </div>
       </WorkspaceCard>
-    </WorkspaceOptionsSidebar>
+    </div>
     {mergeHistory.toast(actionsLocked)}
   </WorkspaceShell>;
 }

@@ -24,6 +24,15 @@ export function compressionSummary(before: number, after: number) {
   return `${sizes}, ${percent}% smaller`;
 }
 
+function estimatedSavings({ before, after }: CompressionEstimate) {
+  return 100 * (1 - after / before);
+}
+
+function formatCompressionEstimate(estimate: CompressionEstimate) {
+  const savings = Math.min(99.9, Math.round(estimatedSavings(estimate) * 10) / 10);
+  return `≈ ${formatBytes(estimate.after)} (${savings > 0 ? '−' : ''}${savings}%)`;
+}
+
 export const compressTool: PdfTool<CompressionOptions> = {
   id: 'compress', name: 'Compress', category: 'pdf', icon: FileArchive, actionLabel: 'Compress PDF',
   description: 'Reduce file size by optimizing images and PDF objects.',
@@ -59,6 +68,13 @@ export const compressTool: PdfTool<CompressionOptions> = {
       return () => { window.clearTimeout(timer); controller.abort(); };
     }, [target, options]);
     const estimates = results?.target === target && results?.options === options ? results?.values : undefined;
+    const rows = target ? options.map(option => ({
+      option, result: cachedCompressionEstimate(target, option) ?? estimates?.[option.preset],
+    })) : [];
+    const [light, balanced, strong] = rows.map(row => row.result);
+    const sizes = light && balanced && strong ? [light.after, balanced.after, strong.after] : undefined;
+    const similar = sizes && Math.max(...sizes) - Math.min(...sizes) <= Math.max(...sizes) * .02;
+    const estimateRows = similar ? rows.filter(row => row.option.preset === 'custom') : rows;
     return <div className="option-fields">
       <Choice tip={pdfOptionTips.compress.preset} choices={presets} value={value.preset}
         onChange={selection => {
@@ -74,21 +90,20 @@ export const compressTool: PdfTool<CompressionOptions> = {
       </>}
       <Checkbox tip={pdfOptionTips.compress.linearize} checked={value.linearize} onChange={linearize => onChange({ ...value, linearize })} />
       {context.mobile && <p className="section-note">Images above 16 MP keep their original encoding on mobile.</p>}
-      {target && <dl className="pdf-compression-estimates section-note" aria-label="Compression estimates">
-        {options.map(option => {
-          const result = cachedCompressionEstimate(target, option) ?? estimates?.[option.preset];
-          const savings = result && 100 * (1 - result.after / result.before);
-          return <div key={option.preset}>
+      {target && <div role="status" aria-label="Compression estimates" className="section-note">
+        {similar && balanced && <p>This PDF is mostly text and vector graphics, so all presets give about the same result: {formatCompressionEstimate(balanced)}. Presets make a bigger difference on PDFs with photos or scans.</p>}
+        {estimateRows.length > 0 && <dl className="pdf-compression-estimates">
+          {estimateRows.map(({ option, result }) => <div key={option.preset}>
             <dt>{presets[option.preset].split(' · ')[0]}</dt>
-            <dd aria-live="polite" data-preset={option.preset} data-bytes={result?.after}>
-              {result ? savings! < 3 ? 'Already compact — little or no reduction expected'
-                : `≈ ${formatBytes(result.after)} (−${Math.min(99.9, Math.round(savings! * 10) / 10)}%)`
+            <dd data-preset={option.preset} data-bytes={result?.after}>
+              {result ? estimatedSavings(result) < 3 ? 'Already compact — little or no reduction expected'
+                : formatCompressionEstimate(result)
                 : result === null ? 'Estimate unavailable'
                 : <><LoaderCircle className="pdf-estimate-spinner" size={14} aria-hidden /> Estimating…</>}
             </dd>
-          </div>;
-        })}
-      </dl>}
+          </div>)}
+        </dl>}
+      </div>}
     </div>;
   },
   async apply(state, options) {

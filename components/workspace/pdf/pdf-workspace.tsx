@@ -25,7 +25,6 @@ import { Toggle } from '../../ui/toggle';
 import { DisabledOptions } from '../../ui/control-hint';
 import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox, OptionField, OptionLabel } from '../../ui/option-tip';
-import { ScrollArea } from '../../ui/scroll-area';
 import { Slider } from '../../ui/slider';
 import { SiteHeader } from '../../site-header';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
@@ -583,53 +582,6 @@ export function PdfWorkspace() {
     cancelLabel: exporting.ocr ? 'Cancel OCR' : 'Cancel export', cancel: cancelExport,
   };
 
-  const exportCard = <WorkspaceCard title="Export" area="export">
-    <ScrollArea className="pdf-export-scroll">
-      <div className="export-content">
-        <ExportSummary detail={ready ? `PDF · ${pageCount(pages.length)}` : undefined}
-          bytes={summary?.bytes ?? undefined} exact={summary?.exact} unavailable={summary?.bytes === null}
-          files={exportable.map(entry => fileEstimates.get(entry.id)?.bytes)} />
-        <DisabledOptions reason={!ready ? 'Add a file to export' : encrypted ? 'Unlock this PDF to change export settings.' : locked ? 'Wait for the current operation to finish.' : undefined}>
-          <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata} checked={strip} onChange={event => {
-              setStrip(event.target.checked);
-              clearOutput();
-            }} />
-          {(!ready || containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
-            <Select value={editableHighlights ? 'editable' : 'flatten'} onValueChange={selection => {
-              setEditableHighlights(selection === 'editable');
-              clearOutput();
-            }}><SelectOption value="flatten">Flatten everything</SelectOption><SelectOption value="editable">Keep annotations editable</SelectOption></Select>
-          </OptionField>}
-          {(!ready || containsForms && !appliedRedactions) && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
-            checked={flattenFields} onChange={event => {
-              setFlattenFields(event.target.checked);
-              clearOutput();
-            }} />}
-        </DisabledOptions>
-        {ready && selected && <>
-          {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
-          {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
-          {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
-          {appliedRedactions && !editing && <Notice variant="warning" announce={false}>{redactionWarning}</Notice>}
-          {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
-        </>}
-        {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
-          <div className="export-buttons">
-            <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
-              onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>
-            {exportable.length > 1 && <Button variant="outline" disabled={locked} onClick={() => void startZip()}>
-              <Archive aria-hidden /> Export ZIP
-            </Button>}
-          </div>}
-        {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
-        {download?.pdf && !download.file && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
-          {download.compression ? compressionSummary(download.compression.before, download.compression.after)
-            : `${formatBytes(download.originalBytes ?? download.blob.size)} → ${formatBytes(download.blob.size)}`}
-        </p>}
-        {!download?.file && <ExportDownload download={download} />}
-      </div>
-    </ScrollArea>
-  </WorkspaceCard>;
 
   return (
     <div className="pdf-workspace editor-page" data-accent="green">
@@ -735,8 +687,7 @@ export function PdfWorkspace() {
         {handle}
       </Card>
 
-      <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}
-        exportCard={exportCard}>
+      <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}>
         <div className="pdf-settings" ref={settings}>
           <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
             actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
@@ -771,54 +722,101 @@ export function PdfWorkspace() {
           </div>}
         </div>
       </WorkspaceOptionsSidebar>
-      <FilesStrip listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"
-        empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}
-        onMove={(id, index) => {
-          documents.move(id, index);
-          clearOutput();
-          if (index >= 0 && index < entries.length) setAnnouncement(`Moved file to position ${index + 1}.`);
-        }}
-        announcement={announcement} tiles={entries.map(entry => {
-          const file = openFiles.find(file => file.id === entry.id);
-          const count = file?.pages.length ?? 0;
-          const cover = file?.pages[0];
-          const thumbnail = entry.stack.cursor === 0 ? entry.thumbnail : undefined;
-          const index = entries.indexOf(entry);
-          const processing = exporting?.id === entry.id || work?.id === entry.id;
-          const status = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
-            : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
-              : entry.status === 'queued' ? 'Queued' : 'Could not open';
-          return {
-            id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf',
-            thumbnail,
-            fallbackIcon: file?.image ? undefined : FileText,
-            thumbnailContent: !thumbnail && cover && canRender
-              ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
-            accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, status,
-            estimatedBytes: fileEstimates.get(entry.id)?.bytes ?? undefined, originalBytes: entry.stack.original.size || undefined,
-            edited: hasUnexportedEdits(entry.stack, entry.exported?.stack),
-            processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
-            onRetry: entry.error ? () => documents.setEntry(entry.id, { status: 'queued', error: undefined }) : undefined,
-            onSelect: () => selectFile(entry), onRemove: () => {
-              const next = entries[index + 1] ?? entries[index - 1];
-              documents.remove(entry.id);
-              clearOutput();
-              setAnnouncement(`Removed ${documentName(entry)}.`);
-              requestAnimationFrame(() => {
-                const target = next && fileStrip.current?.querySelector<HTMLButtonElement>(`[data-file-id="${next.id}"] .select-file`);
-                (target || emptyPicker.current)?.focus();
-              });
-            },
-            onRename: name => {
-              documents.setEntry(entry.id, { baseName: name });
-              clearOutput();
-              setAnnouncement(`Renamed to ${name}.pdf.`);
-            },
-            exportProgress: exporting?.origin === 'file' && exporting.id === entry.id ? jobFeedback : undefined,
-            exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
-            onDownload: () => void startExport(entry, 'file'),
-          };
-        })} />
+      <div className="workspace-files-row">
+        <FilesStrip listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"
+          empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}
+          onMove={(id, index) => {
+            documents.move(id, index);
+            clearOutput();
+            if (index >= 0 && index < entries.length) setAnnouncement(`Moved file to position ${index + 1}.`);
+          }}
+          announcement={announcement} tiles={entries.map(entry => {
+            const file = openFiles.find(file => file.id === entry.id);
+            const count = file?.pages.length ?? 0;
+            const cover = file?.pages[0];
+            const thumbnail = entry.stack.cursor === 0 ? entry.thumbnail : undefined;
+            const index = entries.indexOf(entry);
+            const processing = exporting?.id === entry.id || work?.id === entry.id;
+            const status = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
+              : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
+                : entry.status === 'queued' ? 'Queued' : 'Could not open';
+            return {
+              id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf',
+              thumbnail,
+              fallbackIcon: file?.image ? undefined : FileText,
+              thumbnailContent: !thumbnail && cover && canRender
+                ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
+              accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, status,
+              estimatedBytes: fileEstimates.get(entry.id)?.bytes ?? undefined, originalBytes: entry.stack.original.size || undefined,
+              edited: hasUnexportedEdits(entry.stack, entry.exported?.stack),
+              processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
+              onRetry: entry.error ? () => documents.setEntry(entry.id, { status: 'queued', error: undefined }) : undefined,
+              onSelect: () => selectFile(entry), onRemove: () => {
+                const next = entries[index + 1] ?? entries[index - 1];
+                documents.remove(entry.id);
+                clearOutput();
+                setAnnouncement(`Removed ${documentName(entry)}.`);
+                requestAnimationFrame(() => {
+                  const target = next && fileStrip.current?.querySelector<HTMLButtonElement>(`[data-file-id="${next.id}"] .select-file`);
+                  (target || emptyPicker.current)?.focus();
+                });
+              },
+              onRename: name => {
+                documents.setEntry(entry.id, { baseName: name });
+                clearOutput();
+                setAnnouncement(`Renamed to ${name}.pdf.`);
+              },
+              exportProgress: exporting?.origin === 'file' && exporting.id === entry.id ? jobFeedback : undefined,
+              exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
+              onDownload: () => void startExport(entry, 'file'),
+            };
+          })} />
+        <WorkspaceCard title="Export" area="export">
+          <div className="export-content">
+            <ExportSummary detail={ready ? `PDF · ${pageCount(pages.length)}` : undefined}
+              bytes={summary?.bytes ?? undefined} exact={summary?.exact} unavailable={summary?.bytes === null}
+              files={exportable.map(entry => fileEstimates.get(entry.id)?.bytes)} />
+            <DisabledOptions reason={!ready ? 'Add a file to export' : encrypted ? 'Unlock this PDF to change export settings.' : locked ? 'Wait for the current operation to finish.' : undefined}>
+              <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata} checked={strip} onChange={event => {
+                  setStrip(event.target.checked);
+                  clearOutput();
+                }} />
+              {(!ready || containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
+                <Select value={editableHighlights ? 'editable' : 'flatten'} onValueChange={selection => {
+                  setEditableHighlights(selection === 'editable');
+                  clearOutput();
+                }}><SelectOption value="flatten">Flatten everything</SelectOption><SelectOption value="editable">Keep annotations editable</SelectOption></Select>
+              </OptionField>}
+              {(!ready || containsForms && !appliedRedactions) && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
+                checked={flattenFields} onChange={event => {
+                  setFlattenFields(event.target.checked);
+                  clearOutput();
+                }} />}
+            </DisabledOptions>
+            {ready && selected && <>
+              {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
+              {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
+              {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
+              {appliedRedactions && !editing && <Notice variant="warning" announce={false}>{redactionWarning}</Notice>}
+              {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
+            </>}
+            {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
+              <div className="export-buttons">
+                <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
+                  onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>
+                {exportable.length > 1 && <Button variant="outline" disabled={locked} onClick={() => void startZip()}>
+                  <Archive aria-hidden /> Export ZIP
+                </Button>}
+              </div>}
+            {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
+            {download?.pdf && !download.file && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
+              {download.compression ? compressionSummary(download.compression.before, download.compression.after)
+                : `${formatBytes(download.originalBytes ?? download.blob.size)} → ${formatBytes(download.blob.size)}`}
+            </p>}
+            {!download?.file && <ExportDownload download={download} />}
+          </div>
+        </WorkspaceCard>
+      </div>
 
       <PasswordDialog name={documents.lockedFile && documentName(documents.lockedFile)} error={documents.passwordError}
         unlocking={documents.unlocking} progress={work?.id === documents.lockedFile?.id ? work?.progress : undefined}

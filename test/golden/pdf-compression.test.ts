@@ -138,16 +138,20 @@ it('preserves a shared image when an annotation appearance reuses its resources'
   expect(output.getPage(0).node.Annots()?.size()).toBe(1);
 });
 
-it('estimates higher savings with stronger compression', async () => {
+it('produces progressively smaller image-heavy PDFs and estimates all three within 10%', async () => {
   const input = await fixture('image-heavy');
   const trial = await prepareCompressionTrials(input, wasmBinary);
-  const estimates = await Promise.all(presets.map(async preset => {
+  const outputs = await Promise.all(presets.map(async preset => {
     const options = parseCompressionOptions({ preset });
     const estimate = await trial(options);
-    const { after } = await compressPdf(input, options, () => {}, wasmBinary);
-    expect(Math.abs(after - estimate) / estimate).toBeLessThanOrEqual(.1);
-    return estimate;
+    const { blob } = await compressPdf(input, options, () => {}, wasmBinary);
+    expect(Math.abs(blob.size - estimate) / blob.size).toBeLessThanOrEqual(.1);
+    return { estimate, size: blob.size };
   }));
+  const [{ size: light }, { size: balanced }, { size: strong }] = outputs;
+  expect(light).toBeGreaterThan(balanced);
+  expect(balanced).toBeGreaterThan(strong);
+  const estimates = outputs.map(({ estimate }) => estimate);
   expect(estimates[0]).toBeLessThan(input.size / 4);
   expect(estimates[1]).toBeLessThan(estimates[0]);
   expect(estimates[2]).toBeLessThan(estimates[1]);

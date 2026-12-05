@@ -667,6 +667,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const height = panel.getByRole('spinbutton', { name: 'Height (pt)', exact: true });
       await height.scrollIntoViewIfNeeded();
       await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+      const track = panel.locator('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]');
+      await expect(track).toBeVisible();
+      const field = (await height.boundingBox())!;
+      expect((await track.boundingBox())!.x - (field.x + field.width)).toBeGreaterThanOrEqual(1);
       await scroll.evaluate(element => { element.scrollTop = 0; });
     }
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();

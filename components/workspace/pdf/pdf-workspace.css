@@ -43,9 +43,7 @@
 .pdf-workspace .workspace-context .pdf-organize-actions button { white-space: normal; }
 .pdf-workspace .workspace-context .pdf-organize-actions button:last-child { grid-column: 1 / -1; }
 .pdf-workspace .pdf-preview[data-slot="card"] { position: relative; min-height: 560px; padding-bottom: 24px; }
-.pdf-export-scroll { flex: 1; min-height: 0; }
-.pdf-export-scroll [data-slot="scroll-area-viewport"] { padding: 2px 8px 2px 2px; }
-.pdf-export-scroll .export-buttons > button:only-child { grid-column: 1 / -1; }
+.pdf-workspace .export-buttons > button:only-child { grid-column: 1 / -1; }
 @media (width < 840px) {
   .pdf-workspace .workspace-columns[data-custom-height] .pdf-preview {
     height: min(var(--workspace-custom-height), max(560px, 105dvh));

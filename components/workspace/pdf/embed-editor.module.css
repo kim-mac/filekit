@@ -3,6 +3,7 @@
 }
 
 .editor {
+  --stage-scroll-gutter: var(--scrollbar-gutter);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -163,10 +164,18 @@
 .thumbHeader { display: flex; align-items: center; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .thumbHeader h2 { flex: 1; min-width: 0; font-size: 14px; font-weight: 650; }
 .thumbStage { position: relative; flex: 1; min-height: 0; }
-.thumbList { padding: 4px 10px 4px 4px; }
-.stageScroll[data-slot="scroll-area"] { z-index: 3; pointer-events: none; }
-.stageScroll[data-scroll-direction="vertical"] { inset: 0 0 0 auto; width: 10px; }
-.stageScroll[data-scroll-direction="horizontal"] { inset: auto 0 0; height: 10px; }
+.thumbList { padding: 4px; }
+/* The virtualized stage and its scrollbar proxy share the same scrollable dimensions. */
+.thumbStage > .stage, .viewport > .stage { width: calc(100% - var(--stage-scroll-gutter)); }
+.viewport > .stage { height: calc(100% - var(--stage-scroll-gutter)); }
+.stageScroll[data-slot="scroll-area"] { z-index: 3; pointer-events: none; --scrollbar-gutter: 0px; }
+.stageScroll[data-scroll-direction="vertical"] {
+  inset-block: 0; inset-inline-end: 0; width: var(--scrollbar-track-size);
+}
+.viewport > .stageScroll[data-scroll-direction="vertical"] { inset-block-end: var(--stage-scroll-gutter); }
+.stageScroll[data-scroll-direction="horizontal"] {
+  inset-block-end: 0; inset-inline: 0 var(--stage-scroll-gutter); height: var(--scrollbar-track-size);
+}
 .stageScroll [data-slot="scroll-area-scrollbar"] { pointer-events: auto; }
 .thumbList button { width: 100%; min-height: 44px; justify-content: flex-start; }
 .thumbButton { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; width: 100%; border: 2px solid transparent; border-radius: 4px; color: var(--ink); cursor: pointer; font-size: 12px; }

@@ -75,11 +75,21 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   await expect(sizeResult(page)).toHaveCount(0);
 });
 
-test('Compress identifies an already compact text-only PDF', async ({ page }) => {
+test('Compress summarizes similar estimates for a text-only PDF', async ({ page }) => {
   await open(page, 'convert-columns');
   await select(page, 'Compress');
-  await expect(page.getByRole('tabpanel', { name: 'Compress' }).locator('[data-preset="balanced"]'))
-    .toHaveText('Already compact — little or no reduction expected');
+  const panel = page.getByRole('tabpanel', { name: 'Compress' });
+  await expect(panel.getByRole('status', { name: 'Compression estimates' })).toHaveText(
+    /^This PDF is mostly text and vector graphics, so all presets give about the same result: ≈ .+ \((?:−[\d.]+|0)%\)\. Presets make a bigger difference on PDFs with photos or scans\.$/,
+    { timeout: 25_000 },
+  );
+  await expect(panel.locator('[data-preset]')).toHaveCount(0);
+  const preset = panel.getByRole('combobox', { name: 'Compression preset' });
+  await expect(preset).toBeEnabled();
+  await chooseOption(preset, 'custom');
+  await expect(panel.getByRole('status', { name: 'Compression estimates' })).toContainText('all presets give about the same result');
+  await expect(panel.locator('[data-preset]')).toHaveCount(1);
+  await expect(panel.locator('[data-preset="custom"][data-bytes]')).toBeVisible();
 });
 
 test('uses the exact original PDF size and bytes until metadata removal is enabled', async ({ page }) => {
