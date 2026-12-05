@@ -27,6 +27,12 @@ const modes = [
   { id: 'ellipse', label: 'Ellipse', Icon: Focus },
 ] as const;
 
+function ignoreBlurShortcut(event: KeyboardEvent) {
+  return event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+    event.target instanceof HTMLElement &&
+    (event.target.isContentEditable || event.target.matches('input:not([type=range]), textarea, select'));
+}
+
 interface Props {
   readonly context: ImageToolContext;
   readonly value: BlurOptions;
@@ -179,13 +185,7 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
   useEffect(() => {
     if (disabled) return;
     function keydown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-        (event.target instanceof HTMLElement &&
-          (event.target.isContentEditable || event.target.matches('input:not([type=range]), textarea, select')))) return;
-      if (event.key === '[' || event.key === ']') {
-        event.preventDefault();
-        setBrushSize(current => Math.min(50, Math.max(1, current + (event.key === ']' ? 1 : -1))));
-      } else if (event.key === 'Delete' && selectedShape) {
+      if (event.key === 'Delete' && selectedShape && !ignoreBlurShortcut(event)) {
         event.preventDefault();
         deleteShape();
       }
@@ -195,7 +195,11 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
   });
 
   return (
-    <div className="option-fields blur-options">
+    <div className="option-fields blur-options" onKeyDown={event => {
+      if (disabled || (event.key !== '[' && event.key !== ']') || ignoreBlurShortcut(event.nativeEvent)) return;
+      event.preventDefault();
+      setBrushSize(current => Math.min(50, Math.max(1, current + (event.key === ']' ? 1 : -1))));
+    }}>
       {previewTarget && previewUrl && createPortal(<BlurEditor
         key={previewUrl} regions={value.regions} src={previewUrl} size={size}
         draft={hasDraft && draft?.source === previewBlob ? draft?.frame : undefined} disabled={disabled}

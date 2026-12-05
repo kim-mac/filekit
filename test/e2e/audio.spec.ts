@@ -28,7 +28,7 @@ async function checkAccentContrast(page: Page) {
     const primary = style('.preview-panel [data-variant="default"]');
     const region = style('[data-selection-region]');
     const marker = style('[data-playhead-marker]');
-    const activeTool = style('.tool-bar [data-state="active"]');
+    const activeTool = style('.tool-bar [aria-selected="true"]');
     const activeCategory = style('.site-header nav [aria-current="page"], .category-dropdown > button');
     const selected = style('.file-row[data-selected]');
     const check = style('.audio-export-settings .audio-check input:checked');
@@ -331,6 +331,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
           fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
         });
       }
+      await page.setViewportSize({ width: 1440, height: 1080 });
+      const tools = page.getByRole('region', { name: 'Tools', exact: true });
+      await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
+      await page.mouse.move(0, 0);
+      await expect(tools).toHaveScreenshot(`audio-tools-collapsed-${colorScheme}.png`, { animations: 'disabled', maxDiffPixelRatio: .018 });
     } else {
       const regions = ['Preview', 'Tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));
       const positions = await Promise.all(regions.map(async region => (await region.boundingBox())!.y));

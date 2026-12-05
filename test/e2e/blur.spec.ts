@@ -82,6 +82,13 @@ test('draws, erases, moves, resizes, deletes, and replays blur regions', async (
     await expect(page.getByRole('slider', { name: 'Brush size' })).toHaveAttribute('aria-valuenow', '13');
     await editor.press('[');
     await expect(page.getByRole('slider', { name: 'Brush size' })).toHaveAttribute('aria-valuenow', '12');
+    const collapse = button('Collapse tools');
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await collapse.press('[');
+    const expand = button('Expand tools');
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('slider', { name: 'Brush size' })).toHaveAttribute('aria-valuenow', '12');
+    await expand.press('[');
   }
   await draw([0.15, 0.26], [0.78, 0.26]);
   await expect(editor.locator('canvas')).toBeVisible();

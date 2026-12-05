@@ -25,7 +25,8 @@
 - Use `WorkspaceShell` for the workspace header, file picker, drag-and-drop target, and responsive card grid. Supply the category icon, title, subtitle, and intake handler.
 - Use `WorkspaceCard` for the Canvas or Preview region and the Export region. Place the `PreviewToolbar` above the image or waveform. Use the footer for file facts or playback controls.
 - Use `FilesStrip` with a default grid or list view. The shared card provides the view switch and file ordering. Pass thumbnail content, metadata, and the category’s file action handlers.
-- Use `WorkspaceTools` with the category registry and selected file’s edit session. At 1,366 px and wider with a fine pointer the tool list sits beside the options. At other widths the buttons wrap into a grid above the options.
+- Use `WorkspaceTools` with the category registry and selected file’s edit session. At 1,366 px and wider with a fine pointer, size the tool column to its labels within a width limit and wrap long labels. At narrower widths the buttons wrap into a grid above the options. On desktop, the shared sidebar button and `[` shortcut collapse the list to icons with tooltips. Remember the preference for each category.
+- Give focused editing controls priority over workspace shortcuts. While focus is in the Blur editor or its controls, the bracket keys adjust brush size.
 - On desktop, PDF and Video share one row for their three cards. Keep the sidebar rails the full height of the row. Let tall options and long page lists scroll inside their cards and keep the preview controls below the growing stage.
 
 ## Controls and feedback

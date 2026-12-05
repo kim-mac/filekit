@@ -143,6 +143,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.evaluate(() => scrollTo(0, 0));
         await expect(page).toHaveScreenshot(`images-workspace-${colorScheme}-${width}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018 });
       }
+      await page.setViewportSize({ width: 1440, height: 1080 });
+      const tools = page.getByRole('region', { name: 'Tools', exact: true });
+      await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
+      await page.mouse.move(0, 0);
+      await expect(tools).toHaveScreenshot(`images-tools-collapsed-${colorScheme}.png`, { animations: 'disabled', maxDiffPixelRatio: .018 });
+      await tools.getByRole('button', { name: 'Expand tools', exact: true }).click();
     } else {
       const cards = page.getByRole('region', { name: /^(Canvas|Tools|Files|Export)$/ });
       const position = async (name: string) => (await page.getByRole('region', { name, exact: true }).boundingBox())!.y;
@@ -158,7 +164,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expectContrast(await page.evaluate(() => {
       const style = (selector: string, pseudo?: string) => getComputedStyle(document.querySelector(selector)!, pseudo);
       const primary = style('.export-buttons [data-variant="default"]');
-      const tab = style('.tool-bar [data-state="active"]');
+      const tab = style('.tool-bar [aria-selected="true"]');
       const category = style('.category-dropdown > button, .category-segments [aria-current="page"]');
       const selected = style('.file-row[data-selected]');
       const ratio = style('.crop-ratios [data-state="checked"]');

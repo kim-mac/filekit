@@ -1,6 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { Card } from '../ui/card';
-import { ToolPanel } from './tool-panel';
+import { ToolPanel, useDesktopToolsLayout } from './tool-panel';
+import { useWorkspaceToolList, WorkspaceToolListToggle } from './workspace-sidebars';
 import type { CategoryRegistry } from '../../lib/core/registry';
 
 type CardArea = 'preview' | 'file' | 'settings' | 'export';
@@ -31,8 +32,13 @@ export function WorkspaceTools<State, Context>({ feedback, ...props }: Component
   registry: CategoryRegistry<State, Context>;
   feedback?: ReactNode;
 }) {
+  const desktop = useDesktopToolsLayout('(width >= 840px) and (not (any-pointer: coarse))');
+  const listId = useId();
+  const { collapsed, toggle } = useWorkspaceToolList(props.registry.category, desktop);
   return <WorkspaceCard title="Tools" area="settings">
-    <ToolPanel {...props} verticalLayout="(width >= 1366px) and (not (any-pointer: coarse))" />
+    <ToolPanel {...props} verticalLayout="(width >= 1366px) and (not (any-pointer: coarse))"
+      inlineToolList={desktop ? { id: listId, collapsed, toggle: <WorkspaceToolListToggle title="tools"
+        collapsed={collapsed} controls={listId} onClick={toggle} /> } : undefined} />
     {feedback}
   </WorkspaceCard>;
 }

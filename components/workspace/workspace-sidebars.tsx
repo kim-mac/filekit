@@ -1,5 +1,6 @@
 import { PanelLeft, PanelRight, Settings2, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type Ref } from 'react';
+import type { Category } from '../../lib/core/contracts';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
@@ -13,15 +14,9 @@ function subscribeToWideLayout(change: () => void) {
   return () => media.removeEventListener('change', change);
 }
 
-export function useWorkspaceSidebars(category: 'pdf' | 'video', theater = false, shortcutsDisabled = false) {
+function useSidebarPreferences(category: Category) {
   const storageKey = `filekit:${category}:sidebars`;
   const [preferences, setPreferences] = useState<{ left?: boolean; right?: boolean }>({});
-  const [toolList, setToolList] = useState<HTMLDivElement | null>(null);
-  const optionsToggle = useRef<HTMLButtonElement>(null);
-  const wide = useSyncExternalStore(subscribeToWideLayout, () => window.matchMedia(expandedQuery).matches, () => true);
-  const leftCollapsed = preferences.left ?? !wide;
-  const rightCollapsed = preferences.right ?? false;
-  const optionsId = useId();
 
   useEffect(() => {
     try {
@@ -38,31 +33,55 @@ export function useWorkspaceSidebars(category: 'pdf' | 'video', theater = false,
     setPreferences(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Keep the in-memory preference. */ }
   }, [preferences, storageKey]);
+  return { preferences, change };
+}
 
+function useSidebarShortcuts(enabled: boolean, toggleLeft: () => void, toggleRight?: (event: KeyboardEvent) => void) {
   useEffect(() => {
-    if (theater || shortcutsDisabled) return;
+    if (!enabled) return;
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
         event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role=dialog], [role=menu], [role=combobox], [role=listbox]')) return;
-      if (event.key === '[') change('left', !leftCollapsed);
-      else if (event.key === ']') {
-        if (!rightCollapsed && event.target instanceof Node && optionsToggle.current?.parentElement?.contains(event.target)) {
-          optionsToggle.current.focus({ preventScroll: true });
-        }
-        change('right', !rightCollapsed);
-      }
+      if (event.key === '[') toggleLeft();
+      else if (event.key === ']' && toggleRight) toggleRight(event);
       else return;
       event.preventDefault();
     }
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [change, leftCollapsed, rightCollapsed, shortcutsDisabled, theater]);
+  }, [enabled, toggleLeft, toggleRight]);
+}
+
+export function useWorkspaceToolList(category: Category, enabled: boolean) {
+  const { preferences, change } = useSidebarPreferences(category);
+  const collapsed = preferences.left ?? false;
+  const toggle = useCallback(() => change('left', !collapsed), [change, collapsed]);
+  useSidebarShortcuts(enabled, toggle);
+  return { collapsed, toggle };
+}
+
+export function useWorkspaceSidebars(category: 'pdf' | 'video', theater = false, shortcutsDisabled = false) {
+  const { preferences, change } = useSidebarPreferences(category);
+  const [toolList, setToolList] = useState<HTMLDivElement | null>(null);
+  const optionsToggle = useRef<HTMLButtonElement>(null);
+  const wide = useSyncExternalStore(subscribeToWideLayout, () => window.matchMedia(expandedQuery).matches, () => true);
+  const leftCollapsed = preferences.left ?? !wide;
+  const rightCollapsed = preferences.right ?? false;
+  const optionsId = useId();
+  const toggleLeft = useCallback(() => change('left', !leftCollapsed), [change, leftCollapsed]);
+  const toggleRight = useCallback(() => change('right', !rightCollapsed), [change, rightCollapsed]);
+  const toggleRightFromShortcut = useCallback((event: KeyboardEvent) => {
+    if (!rightCollapsed && event.target instanceof Node && optionsToggle.current?.parentElement?.contains(event.target)) {
+      optionsToggle.current.focus({ preventScroll: true });
+    }
+    toggleRight();
+  }, [rightCollapsed, toggleRight]);
+  useSidebarShortcuts(!theater && !shortcutsDisabled, toggleLeft, toggleRightFromShortcut);
 
   return {
     layout: { leftCollapsed, rightCollapsed, theater },
     toolList, setToolList, optionsId, optionsToggle, leftCollapsed, rightCollapsed,
-    toggleLeft: () => change('left', !leftCollapsed),
-    toggleRight: () => change('right', !rightCollapsed),
+    toggleLeft, toggleRight,
     openOptions: () => { if (rightCollapsed) change('right', false); },
   };
 }
@@ -89,6 +108,16 @@ function SidebarButton({ label, shortcut, expanded, controls, onClick, buttonRef
   </Tooltip>;
 }
 
+export function WorkspaceToolListToggle({ title, collapsed, controls, onClick }: {
+  title: string;
+  collapsed: boolean;
+  controls: string;
+  onClick: () => void;
+}) {
+  return <SidebarButton label={`${collapsed ? 'Expand' : 'Collapse'} ${title}`} shortcut="["
+    expanded={!collapsed} controls={controls} onClick={onClick}><PanelLeft aria-hidden /></SidebarButton>;
+}
+
 export function WorkspaceToolSidebar({ title, sidebars }: { title: string; sidebars: Sidebars }) {
   const titleId = useId();
   const listId = useId();
@@ -96,8 +125,7 @@ export function WorkspaceToolSidebar({ title, sidebars }: { title: string; sideb
   return <Card className="workspace-card workspace-tool-sidebar" role="region" aria-labelledby={titleId}>
     <div className="panel-heading">
       <h2 id={titleId}>{title}</h2>
-      <SidebarButton label={`${leftCollapsed ? 'Expand' : 'Collapse'} ${title}`} shortcut="["
-        expanded={!leftCollapsed} controls={listId} onClick={toggleLeft}><PanelLeft aria-hidden /></SidebarButton>
+      <WorkspaceToolListToggle title={title} collapsed={leftCollapsed} controls={listId} onClick={toggleLeft} />
     </div>
     <div className="workspace-tool-list" id={listId} ref={setToolList} />
   </Card>;
