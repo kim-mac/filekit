@@ -661,6 +661,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     }
     await page.setViewportSize(original);
+    if (info.project.name === 'android-chromium') {
+      const panel = properties(page);
+      const scroll = panel.locator('[data-slot="scroll-area-viewport"]');
+      const height = panel.getByRole('spinbutton', { name: 'Height (pt)', exact: true });
+      await height.scrollIntoViewIfNeeded();
+      await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+      await scroll.evaluate(element => { element.scrollTop = 0; });
+    }
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
     await expect(paper).toBeVisible();

@@ -57,10 +57,10 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   await page.getByLabel('JPEG quality', { exact: true }).fill('65');
   await page.getByLabel('Grayscale images', { exact: true }).check();
   await page.getByLabel('Fast web view', { exact: true }).check();
-  const estimates = page.getByRole('tabpanel', { name: 'Compress' }).locator('[data-preset]');
-  await expect(estimates).toHaveText(Array.from({ length: 4 }, () => /^≈ .+ \(−[\d.]+%\)$/), { timeout: 25_000 });
-  const [light, balanced, strong, custom] = await estimates.evaluateAll(items =>
-    items.map(item => Number(item.getAttribute('data-bytes'))));
+  const panel = page.getByRole('tabpanel', { name: 'Compress' });
+  await expect(panel.locator('[data-preset]')).toHaveText(Array.from({ length: 4 }, () => /^≈ .+ \(−[\d.]+%\)$/), { timeout: 25_000 });
+  const bytesFor = async (preset: string) => Number(await panel.locator(`[data-preset="${preset}"]`).getAttribute('data-bytes'));
+  const [light, balanced, strong, custom] = await Promise.all(['light', 'balanced', 'strong', 'custom'].map(bytesFor));
   expect(light).toBeGreaterThan(balanced);
   expect(balanced).toBeGreaterThan(strong);
   const bytes = await exportPdf(page, 'Compress PDF');
