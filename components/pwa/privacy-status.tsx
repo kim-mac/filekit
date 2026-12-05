@@ -1,5 +1,6 @@
 'use client';
 
+import { ScrollArea } from '../ui/scroll-area';
 import { Download, ShieldCheck } from 'lucide-react';
 import { Dialog, Popover } from 'radix-ui';
 import { useState } from 'react';
@@ -34,27 +35,29 @@ export function PrivacyStatus() {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={8} aria-label="File privacy" className="privacy-status">
-          <p>Files stay on this device</p>
-          {enabled && <>
-            <ul className="offline-categories">
-              {categories.map(({ id, name }) => <li key={id}>
-                <strong>{name} · {status?.ready ? 'Offline ready' : 'Preparing offline tools'}</strong>
-                {status?.ready && <p>{offlineTools[id]}</p>}
-                {id === 'image' && status?.ready && <details>
-                  <summary>Models and extra formats</summary>
-                  <ul>{imageModels.map(({ label, ready }) => <li key={label}>{label} · {ready ? 'Ready' : 'One-time download'}</li>)}</ul>
-                  <p>BMP, TIFF, ICO, and GIF export · {status.magickReady ? 'Ready' : 'One-time download'}</p>
-                </details>}
-                {id === 'pdf' && status?.ready && <details>
-                  <summary>OCR language packs</summary>
-                  {ocrPacks.length > 0 && <p>Available offline · {ocrPacks.map(pack => pack.label).join(', ')}</p>}
-                  <p>New languages and quality modes download the first time you use them.</p>
-                </details>}
-                {id === 'pdf' && status?.ready && !status.qpdfReady && <p>Protect and Unlock need a one-time download.</p>}
-              </li>)}
-            </ul>
-            {!installed && <Button type="button" variant="outline" onClick={install}><Download aria-hidden /> Install FileKit</Button>}
-          </>}
+          <ScrollArea className="popover-scroll-area">
+            <p>Files stay on this device</p>
+            {enabled && <>
+              <ul className="offline-categories">
+                {categories.map(({ id, name }) => <li key={id}>
+                  <strong>{name} · {status?.ready ? 'Offline ready' : 'Preparing offline tools'}</strong>
+                  {status?.ready && <p>{offlineTools[id]}</p>}
+                  {id === 'image' && status?.ready && <details>
+                    <summary>Models and extra formats</summary>
+                    <ul>{imageModels.map(({ label, ready }) => <li key={label}>{label} · {ready ? 'Ready' : 'One-time download'}</li>)}</ul>
+                    <p>BMP, TIFF, ICO, and GIF export · {status.magickReady ? 'Ready' : 'One-time download'}</p>
+                  </details>}
+                  {id === 'pdf' && status?.ready && <details>
+                    <summary>OCR language packs</summary>
+                    {ocrPacks.length > 0 && <p>Available offline · {ocrPacks.map(pack => pack.label).join(', ')}</p>}
+                    <p>New languages and quality modes download the first time you use them.</p>
+                  </details>}
+                  {id === 'pdf' && status?.ready && !status.qpdfReady && <p>Protect and Unlock need a one-time download.</p>}
+                </li>)}
+              </ul>
+              {!installed && <Button type="button" variant="outline" onClick={install}><Download aria-hidden /> Install FileKit</Button>}
+            </>}
+          </ScrollArea>
           <Popover.Arrow className="privacy-status-arrow" />
         </Popover.Content>
       </Popover.Portal>

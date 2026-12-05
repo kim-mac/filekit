@@ -1,4 +1,5 @@
 import { List, Maximize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
+import { ScrollArea } from '../../ui/scroll-area';
 import { Popover } from 'radix-ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { formatAudioSize, formatTime } from '../../../lib/audio/settings';
@@ -260,9 +261,11 @@ function AudioDetails({ info }: { info: AudioInfo }) {
       <Button type="button" variant="outline" size="sm"><List aria-hidden /> Details</Button>
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content className={`image-details ${styles.details}`} data-accent="green" aria-label="Original audio details" align="end" sideOffset={8} collisionPadding={12}>
-        <dl>{data.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        {cover && <img className={styles.cover} src={cover} alt="Cover art" />}
+      <Popover.Content className="image-details" data-accent="green" aria-label="Original audio details" align="end" sideOffset={8} collisionPadding={12}>
+        <ScrollArea className="popover-scroll-area">
+          <dl>{data.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          {cover && <img className={styles.cover} src={cover} alt="Cover art" />}
+        </ScrollArea>
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>;

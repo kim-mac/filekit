@@ -14,8 +14,9 @@ for (const { category, picker, file, tool } of [
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/${category.toLowerCase()}/`);
       const left = page.getByRole('region', { name: `${category} tools`, exact: true });
-      const right = page.getByRole('complementary', { name: 'Editing and export' });
-      const row = () => Promise.all([left.boundingBox(), preview(page).boundingBox(), right.boundingBox()]);
+      const right = page.getByRole('complementary', { name: category === 'PDF' ? 'Tool options' : 'Editing and export' });
+      const rail = category === 'PDF' ? page.locator('.workspace-right-column') : right;
+      const row = () => Promise.all([left.boundingBox(), preview(page).boundingBox(), rail.boundingBox()]);
       for (const loaded of [false, true]) {
         if (loaded) {
           await page.getByLabel(picker, { exact: true }).setInputFiles(fixturePath(file));
@@ -34,13 +35,13 @@ for (const { category, picker, file, tool } of [
       }
       await page.setViewportSize({ width, height: 680 });
       await page.getByRole('tab', { name: category === 'PDF' ? 'Metadata' : 'Crop & rotate', exact: true }).click();
-      const options = right.locator('.workspace-context-content');
+      const options = right.locator('.workspace-context-content [data-slot="scroll-area-viewport"]');
       await expect.poll(() => options.evaluate(card => card.scrollHeight - card.clientHeight)).toBeGreaterThan(0);
       const before = (await preview(page).boundingBox())!.height;
-      const action = right.getByRole('button', { name: category === 'PDF' ? 'Export PDF' : 'Export video', exact: true });
+      const action = rail.getByRole('button', { name: category === 'PDF' ? 'Export PDF' : 'Export video', exact: true });
       await action.scrollIntoViewIfNeeded();
       await expect(action).toBeInViewport();
-      expect(await options.evaluate(card => card.scrollTop)).toBeGreaterThan(0);
+      if (category === 'Video') expect(await options.evaluate(card => card.scrollTop)).toBeGreaterThan(0);
       expect((await preview(page).boundingBox())!.height).toBe(before);
     });
   }
@@ -54,7 +55,7 @@ for (const { category, picker, file, tool } of [
     const tab = page.getByRole('tab', { name: tool, exact: true });
     await expect(tab).toBeEnabled();
     const tools = page.getByRole('region', { name: `${category} tools`, exact: true });
-    const options = page.getByRole('complementary', { name: 'Editing and export' });
+    const options = page.getByRole('complementary', { name: category === 'PDF' ? 'Tool options' : 'Editing and export' });
     const panel = page.getByRole('tabpanel', { name: tool, exact: true });
     const expandTools = button(page, `Expand ${category} tools`);
     await expect(expandTools).toBeVisible();

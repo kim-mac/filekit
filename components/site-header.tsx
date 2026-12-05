@@ -1,5 +1,6 @@
 'use client';
 
+import { ScrollArea } from './ui/scroll-area';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AudioLines, ChevronDown, FileText, Image, Layers, Video } from 'lucide-react';
@@ -41,11 +42,13 @@ function CategorySwitcher({ current }: { current: Category }) {
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content className="category-menu" align="start" sideOffset={8}>
-              {categories.map(({ id, name, href }) => (
-                <DropdownMenu.Item key={id} asChild>
-                  <Link href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}><CategoryIcon id={id} />{name}</Link>
-                </DropdownMenu.Item>
-              ))}
+              <ScrollArea className="menu-scroll-area">
+                {categories.map(({ id, name, href }) => (
+                  <DropdownMenu.Item key={id} asChild>
+                    <Link href={href} prefetch={false} aria-current={id === current ? 'page' : undefined}><CategoryIcon id={id} />{name}</Link>
+                  </DropdownMenu.Item>
+                ))}
+              </ScrollArea>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>

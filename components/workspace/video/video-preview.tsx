@@ -1,4 +1,5 @@
 import { List, Maximize, Minimize, Minus, Pause, Play, Plus, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { ScrollArea } from '../../ui/scroll-area';
 import { Select, SelectOption } from '../../ui/select';
 import { Popover } from 'radix-ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -363,10 +364,12 @@ function VideoDetails({ info }: { info: VideoInfo }) {
   return <Popover.Root>
     <Popover.Trigger asChild><Button type="button" variant="outline" size="sm"><List aria-hidden /> Details</Button></Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content className={`image-details ${styles.details}`} data-accent="green" aria-label="Original video details"
+      <Popover.Content className="image-details" data-accent="green" aria-label="Original video details"
         align="end" sideOffset={8} collisionPadding={12}>
-        <dl>{data.map(([label, value], index) => <div key={`${label}-${index}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        {info.gps && <p className="section-note">Contains GPS location data. Exports remove it by default.</p>}
+        <ScrollArea className="popover-scroll-area">
+          <dl>{data.map(([label, value], index) => <div key={`${label}-${index}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          {info.gps && <p className="section-note">Contains GPS location data. Exports remove it by default.</p>}
+        </ScrollArea>
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>;

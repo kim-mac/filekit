@@ -1,4 +1,4 @@
-import { useAnnotation, useAnnotationEvent } from '@embedpdf/react/annotation';
+import { useAnnotation, useAnnotationList, useAnnotationState, type Annotation, type AnnotationRef } from '@embedpdf/react/annotation';
 import { usePage, type PageRef } from '@embedpdf/react/runtime';
 import { Check, Circle, TextCursorInput } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -8,8 +8,27 @@ import type { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import styles from './embed-editor.module.css';
 
 export type FormMark = 'text' | 'check' | 'dot' | 'cross' | 'date';
-export const formTextOverflow = 'This entry is too long for this space. Shorten it or put the rest in another text box.';
+export const formTextOverflow = 'This entry is too long for this space. Use a smaller font, shorten it, or put the rest in another box.';
 type TextFont = typeof textFonts[number];
+type TextEntry = Extract<Annotation, { subtype: 'free-text' }>;
+const minimumSize = 7;
+const maximumSize = 72;
+
+export function isFormText(item?: Annotation): item is TextEntry {
+  return item?.subtype === 'free-text' && Boolean(item.subject?.startsWith(flatFormSubject));
+}
+
+function entrySettings(item: TextEntry) {
+  const [marker, settings = ''] = (item.subject ?? `${flatFormSubject}text`).split('|');
+  const [size, override] = settings.split(',').map(Number);
+  const validSize = (value: number) => Number.isFinite(value) && value >= minimumSize && value <= maximumSize;
+  return { marker, size: validSize(size) ? size : validSize(item.fontSize) ? item.fontSize : 11,
+    override: validSize(override) ? override : undefined };
+}
+
+export function formTextSize(item: TextEntry) {
+  return entrySettings(item).override;
+}
 
 interface Draft {
   id: number;
@@ -28,6 +47,9 @@ interface Draft {
   flat: boolean;
   text: string;
   spot?: FormSpot;
+  fixed?: boolean;
+  override?: number;
+  entry?: TextEntry;
 }
 
 export interface Placement {
@@ -51,7 +73,7 @@ function turnPoint({ x, y }: Point, turn: number): Point {
 let measuringContext: CanvasRenderingContext2D | null | undefined;
 
 function textLayout(draft: Draft) {
-  const { font, maxWidth, maxHeight, text, bold, spot } = draft;
+  const { font, maxWidth, maxHeight, text, bold } = draft;
   measuringContext ??= document.createElement('canvas').getContext('2d');
   const measure = measuringContext;
   const lines = text.replaceAll('\r', '').split('\n');
@@ -61,7 +83,7 @@ function textLayout(draft: Draft) {
     const widthOf = (value: string) => measure?.measureText(value).width ?? Array.from(value).length * size * .6;
     const inset = 4;
     const longest = lines.reduce((maximum, line) => Math.max(maximum, widthOf(line)), 0);
-    const width = Math.min(maxWidth, Math.max(20, Math.ceil(longest) + inset + 2));
+    const width = draft.fixed ? maxWidth : Math.min(maxWidth, Math.max(20, Math.ceil(longest) + inset + 2));
     const limit = Math.max(2, width - inset);
     let lineCount = lines.length;
     for (const line of lines) {
@@ -79,10 +101,13 @@ function textLayout(draft: Draft) {
       }
     }
     const needed = Math.ceil(size * 1.2 * lineCount + 2);
-    return { width, height: Math.min(maxHeight, needed), cssFont, size, overflow: needed > maxHeight };
+    return { width, height: draft.fixed ? maxHeight : Math.min(maxHeight, needed), cssFont, size,
+      overflow: needed > maxHeight, wraps: longest > limit };
   }
-  let result = measureAt(draft.size);
-  while (spot?.kind === 'box' && result.overflow && result.size > 4) result = measureAt(Math.max(4, result.size - 1));
+  let result = measureAt(draft.override ?? draft.size);
+  while (draft.flat && !draft.override && result.wraps && result.size > minimumSize) {
+    result = measureAt(Math.max(minimumSize, result.size - .5));
+  }
   return result;
 }
 
@@ -101,6 +126,29 @@ function markSubject(kind: string, x: number, y: number) {
 function markerSubject({ kind, box }: FormSpot) {
   return markSubject(kind, box.x + box.width / 2, box.y + box.height / 2);
 }
+
+function resizeDraft(draft: Draft, rect: Box): Draft {
+  const far = turnPoint({ x: rect.width, y: rect.height }, -draft.turn);
+  const width = Math.abs(far.x);
+  const height = Math.abs(far.y);
+  const offset = turnPoint({ x: width, y: height }, draft.turn);
+  return { ...draft, fixed: true, maxWidth: width, maxHeight: height,
+    anchor: { x: rect.x - Math.min(offset.x, 0), y: rect.y - Math.min(offset.y, 0) } };
+}
+
+function placedDraft(item: TextEntry): Draft {
+  const { size, override } = entrySettings(item);
+  return resizeDraft({
+    id: 0, page: item.ref.page, turn: item.rotation ?? 0,
+    anchor: item.rect, maxWidth: 0, maxHeight: 0, pageWidth: 0, pageHeight: 0,
+    size, override, font: textFonts.find(face => face === item.fontFamily?.replace(/-bold$/, '')) ?? 'lato',
+    bold: Boolean(item.fontFamily?.endsWith('-bold')), color: item.fontColor || '#252525',
+    align: item.textAlign === 'center' || item.textAlign === 'right' ? item.textAlign : 'left',
+    flat: true, text: item.contents ?? '', entry: item,
+  }, item.rect);
+}
+
+const entryKey = (ref: AnnotationRef) => ref.kind === 'baseIndex' ? `index:${ref.baseIndex}` : `object:${ref.objectNumber}`;
 
 export function useEditorFormTyping(source: Blob, worker: PdfWorkerClient, enabled: boolean, current: number,
   run: (action: () => Promise<unknown>, message: string) => void) {
@@ -155,13 +203,16 @@ export function useEditorFormTyping(source: Blob, worker: PdfWorkerClient, enabl
     const { width, height, size, overflow } = textLayout(value);
     if (overflow) throw new Error(formTextOverflow);
     const rect = rotatedBox(value, width, height);
-    await annotation.create(value.page, {
-      subtype: 'free-text', rect, contents: value.text, strokeWidth: 0,
+    const marker = value.entry ? entrySettings(value.entry).marker : value.spot ? markerSubject(value.spot) : `${flatFormSubject}text`;
+    const patch = {
+      rect, contents: value.text, strokeWidth: 0,
       fontFamily: value.bold ? `${value.font}-bold` : value.font,
       fontSize: size, fontColor: value.color, textAlign: value.align,
-      rotation: (value.turn + 360) % 360,
-      subject: value.flat ? (value.spot ? markerSubject(value.spot) : `${flatFormSubject}text`) : undefined,
-    }, undefined, { tool: 'free-text', select: !value.flat });
+      subject: value.flat ? `${marker}|${value.size},${value.override ?? 0}` : undefined,
+    };
+    if (value.entry) await annotation.update(value.entry.ref, patch);
+    else await annotation.create(value.page, { subtype: 'free-text', ...patch, rotation: (value.turn + 360) % 360 },
+      undefined, { tool: 'free-text', select: true });
   }
 
   function finish(next = false, expected?: number) {
@@ -172,14 +223,15 @@ export function useEditorFormTyping(source: Blob, worker: PdfWorkerClient, enabl
     const offset = Math.max(height + 4, value.spot?.kind === 'box'
       ? value.spot.box.y + value.spot.box.height - value.anchor.y + 3 : 0);
     const delta = turnPoint({ x: 0, y: offset }, value.turn);
-    set(next && value.pageHeight > offset + value.size * 1.3 ? {
+    set(next && !value.entry && value.pageHeight > offset + value.size * 1.3 ? {
       ...value, id: ++revision.current, text: '', spot: undefined,
       anchor: { x: value.anchor.x + delta.x, y: value.anchor.y + delta.y },
       maxWidth: value.pageWidth,
       maxHeight: value.pageHeight - offset,
       pageHeight: value.pageHeight - offset,
+      fixed: false,
     } : undefined);
-    if (!value.text.trim()) return writes.current;
+    if (!value.text.trim()) return value.entry ? enqueue(() => annotation.delete(value.entry!.ref)) : writes.current;
     return enqueue(async () => {
       try {
         await writeText(value);
@@ -201,7 +253,7 @@ export function useEditorFormTyping(source: Blob, worker: PdfWorkerClient, enabl
     const defaults = annotation.tools.getDefaults('free-text');
     const defaultFont = textFonts.find(name => name === String(defaults.fontFamily).replace(/-bold$/, '')) ?? 'lato';
     const face = flat ? font : defaultFont;
-    const size = alignment ? alignment.fontSize : flat ? 11 : Number(defaults.fontSize ?? 18);
+    const size = alignment ? Math.max(minimumSize, alignment.fontSize) : flat ? 11 : Number(defaults.fontSize ?? 18);
     const limit = turnPoint({ x: width, y: height }, turn);
     const bounds = { width: Math.abs(limit.x), height: Math.abs(limit.y) };
     const relative = turnPoint(point, -turn);
@@ -225,7 +277,7 @@ export function useEditorFormTyping(source: Blob, worker: PdfWorkerClient, enabl
       size, color: flat ? '#252525' : String(defaults.fontColor ?? '#252525'),
       bold: !flat && (defaults.bold === true || String(defaults.fontFamily).endsWith('-bold')),
       align: flat ? 'left' : defaults.textAlign === 'center' || defaults.textAlign === 'right' ? defaults.textAlign : 'left',
-      flat, text: '', spot,
+      flat, text: '', spot, fixed: flat && spot?.kind === 'box',
     };
 
     function drawMark(kind: 'check' | 'cross' | 'dot', center: Point, subject: string, extent: number) {
@@ -272,7 +324,37 @@ export function useEditorFormTyping(source: Blob, worker: PdfWorkerClient, enabl
   }
 
   return {
-    draft, place, finish, font, setFont, mark, setMark, pageSpots, failed,
+    draft, place, finish, font, setFont, mark, setMark, pageSpots, failed, enabled,
+    fontSize: draft && textLayout(draft).size,
+    edit(item: TextEntry) {
+      if (hasOverflow()) return;
+      run(() => finish(), 'Could not save the text entry.');
+      annotation.selection.select([item.ref]);
+      set({ ...placedDraft(item), id: ++revision.current });
+    },
+    move(item: TextEntry, rect: Box, resize: boolean) {
+      const draft = live.current;
+      if (draft?.entry && entryKey(draft.entry.ref) === entryKey(item.ref) && draft.page.objectNumber === item.ref.page.objectNumber) {
+        set(resizeDraft(draft, rect));
+        return;
+      }
+      const value = resizeDraft(placedDraft(item), rect);
+      if (resize && textLayout(value).overflow) {
+        run(() => Promise.reject(new Error(formTextOverflow)), formTextOverflow);
+        return;
+      }
+      run(() => enqueue(() => resize ? writeText(value) : annotation.update(item.ref, { rect })), 'Could not move or resize the text entry.');
+    },
+    remove(item: TextEntry) {
+      run(() => enqueue(() => annotation.delete(item.ref)), 'Could not delete the text entry.');
+    },
+    resizeFont(item: TextEntry | undefined, override?: number) {
+      const size = override === undefined ? undefined : Math.max(minimumSize, Math.min(maximumSize, override));
+      if (live.current?.flat) set({ ...live.current, override: size });
+      else if (item) run(() => enqueue(() => writeText({ ...placedDraft(item), override: size })), 'Could not change the font size.');
+    },
+    select(ref: AnnotationRef) { annotation.selection.select([ref]); },
+    clearSelection() { annotation.selection.clear(); },
     hasOverflow,
     commit(next: boolean, id: number, text: string) {
       if (live.current?.id === id && live.current.text !== text) set({ ...live.current, text });
@@ -285,6 +367,131 @@ export function useEditorFormTyping(source: Blob, worker: PdfWorkerClient, enabl
 
 export type FormTyping = ReturnType<typeof useEditorFormTyping>;
 
+const corners = [
+  { name: 'top left', x: -1, y: -1 },
+  { name: 'top right', x: 1, y: -1 },
+  { name: 'bottom left', x: -1, y: 1 },
+  { name: 'bottom right', x: 1, y: 1 },
+] as const;
+type Corner = typeof corners[number];
+const bound = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
+
+function PlacedTextBox({ item, selected, draft, typing, focusPage }: {
+  item: TextEntry; selected: boolean; draft?: Draft; typing: FormTyping; focusPage: () => void;
+}) {
+  const page = usePage();
+  const { viewScale: scale, contentWidth, contentHeight, rotation } = page.transform;
+  const width = contentWidth / scale;
+  const height = contentHeight / scale;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<{ rect: Box; snapped?: boolean }>();
+  const drag = useRef<{ pointer: number; origin: Point; rect: Box; corner?: Corner }>(null);
+  const box = draft ? rotatedBox(draft, draft.maxWidth, draft.maxHeight) : item.rect;
+  const { x, y, width: w, height: h } = preview?.rect ?? box;
+
+  function change(rect: Box, dx: number, dy: number, corner?: Corner): Box {
+    if (!corner) return { ...rect, x: bound(rect.x + dx, 0, width - rect.width), y: bound(rect.y + dy, 0, height - rect.height) };
+    const minW = Math.min(16, rect.width);
+    const minH = Math.min(11, rect.height);
+    const left = corner.x < 0 ? bound(rect.x + dx, 0, rect.x + rect.width - minW) : rect.x;
+    const top = corner.y < 0 ? bound(rect.y + dy, 0, rect.y + rect.height - minH) : rect.y;
+    const right = corner.x > 0 ? bound(rect.x + rect.width + dx, rect.x + minW, width) : rect.x + rect.width;
+    const bottom = corner.y > 0 ? bound(rect.y + rect.height + dy, rect.y + minH, height) : rect.y + rect.height;
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
+  function position(event: PointerEvent, active: NonNullable<typeof drag.current>) {
+    const next = page.toPagePoint(event.clientX, event.clientY);
+    const rect = change(active.rect, next.x - active.origin.x, next.y - active.origin.y, active.corner);
+    if (active.corner || !event.shiftKey || item.rotation || (rect.x === active.rect.x && rect.y === active.rect.y)) return { rect };
+    const value = placedDraft(item);
+    let distance = 6 / scale;
+    let snapped: Box | undefined;
+    for (const spot of typing.pageSpots[page.pageIndex] ?? []) {
+      if (spot.kind !== 'line' && spot.kind !== 'box') continue;
+      const alignment = formTextPlacement(spot);
+      const top = alignment.baseline - formTextBaselineOffset(value.font, value.size);
+      const y = spot.kind === 'box' ? Math.max(spot.box.y + .5, top) : top;
+      const gap = Math.hypot(alignment.x - rect.x, y - rect.y);
+      if (gap < distance) {
+        distance = gap;
+        snapped = change(rect, alignment.x - rect.x, y - rect.y);
+      }
+    }
+    return snapped ? { rect: snapped, snapped: true } : { rect };
+  }
+
+  useLayoutEffect(() => {
+    const element = wrapper.current!;
+    // The Stage listens below React's delegated pointer handlers.
+    function down(event: PointerEvent) {
+      if (event.button !== 0 || !event.isPrimary || drag.current || !(event.target instanceof HTMLButtonElement)) return;
+      event.stopPropagation();
+      event.preventDefault();
+      const target = event.target;
+      typing.select(item.ref);
+      if (!draft) target.focus({ preventScroll: true });
+      target.setPointerCapture(event.pointerId);
+      const corner = corners.find(candidate => candidate.name === target.dataset.corner);
+      drag.current = { pointer: event.pointerId, origin: page.toPagePoint(event.clientX, event.clientY), rect: box, corner };
+    }
+    function move(event: PointerEvent) {
+      if (event.pointerId !== drag.current?.pointer) return;
+      event.stopPropagation();
+      setPreview(position(event, drag.current));
+    }
+    function up(event: PointerEvent) {
+      const active = drag.current;
+      if (event.pointerId !== active?.pointer) return;
+      event.stopPropagation();
+      const { rect } = position(event, active);
+      cancel();
+      if (rect.x !== active.rect.x || rect.y !== active.rect.y || rect.width !== active.rect.width || rect.height !== active.rect.height) {
+        typing.move(item, rect, Boolean(active.corner));
+      }
+    }
+    function cancel() { drag.current = null; setPreview(undefined); }
+    element.addEventListener('pointerdown', down);
+    element.addEventListener('pointermove', move);
+    element.addEventListener('pointerup', up);
+    element.addEventListener('lostpointercapture', cancel);
+    return () => {
+      element.removeEventListener('pointerdown', down);
+      element.removeEventListener('pointermove', move);
+      element.removeEventListener('pointerup', up);
+      element.removeEventListener('lostpointercapture', cancel);
+    };
+  });
+
+  return <div ref={wrapper} className={styles.placedText} data-selected={selected} data-snapped={preview?.snapped} data-form-text-box
+    data-editing-form-box={Boolean(draft) || undefined} data-filekit-placement-control
+    style={{ left: x * scale, top: y * scale, width: w * scale, height: h * scale }}
+    onKeyDown={event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const directions: Record<string, Point> = {
+        ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+      };
+      const direction = directions[event.key];
+      const corner = corners.find(candidate => event.target instanceof HTMLElement && candidate.name === event.target.dataset.corner);
+      if (direction) {
+        const delta = turnPoint(direction, -rotation);
+        const step = event.shiftKey ? 10 : 1;
+        typing.move(item, change(box, delta.x * step, delta.y * step, corner), Boolean(corner));
+      } else if (event.key === 'Enter' && !corner) typing.edit(item);
+      else if (event.key === 'Escape') { typing.clearSelection(); focusPage(); }
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    }}>
+    {!draft && <button type="button" className={styles.placedTextTarget} aria-label={`Form text: ${item.contents}`}
+      aria-pressed={selected} aria-keyshortcuts="Enter ArrowUp ArrowDown ArrowLeft ArrowRight Delete Escape"
+      title="Drag to move. Hold Shift to snap to a nearby form spot. Double-click to edit."
+      onFocus={() => typing.select(item.ref)} onDoubleClick={() => typing.edit(item)} />}
+    {selected && corners.map(corner => <button key={corner.name} type="button" className={styles.textCorner} data-corner={corner.name}
+      aria-label={`Resize form text from ${corner.name}`} />)}
+  </div>;
+}
+
 export function FormTypingLayer({ typing, spots, place, focusPage }: {
   typing: FormTyping;
   spots: readonly FormSpot[];
@@ -293,17 +500,22 @@ export function FormTypingLayer({ typing, spots, place, focusPage }: {
 }) {
   const page = usePage();
   const scale = page.transform.viewScale;
-  const annotation = useAnnotation();
-  const [, refresh] = useState(0);
-  const refreshSpots = () => { if (spots.length) refresh(value => value + 1); };
-  useAnnotationEvent(api => api.onCreated, refreshSpots);
-  useAnnotationEvent(api => api.onDeleted, refreshSpots);
-  useAnnotationEvent(api => api.onUpdated, refreshSpots);
+  const annotations = useAnnotationList({ pages: [page.ref] });
+  const selected = useAnnotationState(state => state.selected[0]);
   const draft = typing.draft?.page.objectNumber === page.ref.objectNumber ? typing.draft : undefined;
   const layout = draft && textLayout(draft);
   const input = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
-    if (draft?.id !== undefined) input.current?.focus({ preventScroll: true });
+    const editor = input.current;
+    if (!editor || draft?.id === undefined) return;
+    const stop = (event: Event) => event.stopPropagation();
+    editor.addEventListener('pointerdown', stop);
+    editor.addEventListener('wheel', stop);
+    editor.focus({ preventScroll: true });
+    return () => {
+      editor.removeEventListener('pointerdown', stop);
+      editor.removeEventListener('wheel', stop);
+    };
   }, [draft?.id]);
   const [, fontsReady] = useState(0);
   useEffect(() => {
@@ -312,8 +524,7 @@ export function FormTypingLayer({ typing, spots, place, focusPage }: {
     void document.fonts.load(layout.cssFont).then(() => { if (live) fontsReady(n => n + 1); }, () => {});
     return () => { live = false; };
   }, [layout?.cssFont]);
-  const annotations = spots.length ? annotation.list({ pages: [page.ref] }) : [];
-  const marked = new Set(annotations.flatMap(item => 'subject' in item && item.subject ? [item.subject] : []));
+  const marked = new Set(annotations.flatMap(item => 'subject' in item && item.subject ? [item.subject.split('|')[0]] : []));
   const totals = { box: 0, line: 0, checkbox: 0, radio: 0 };
 
   function pointFor({ kind, box }: FormSpot) {
@@ -353,6 +564,13 @@ export function FormTypingLayer({ typing, spots, place, focusPage }: {
           }, spot));
         }}><Icon aria-hidden /></button>;
     })}
+    {typing.enabled && annotations.filter(isFormText).map(item => {
+      const key = entryKey(item.ref);
+      const editing = draft?.entry && entryKey(draft.entry.ref) === key ? draft : undefined;
+      return <PlacedTextBox key={key} item={item} draft={editing}
+        selected={Boolean(editing || (!draft && selected && selected.ref.page.objectNumber === page.ref.objectNumber && entryKey(selected.ref) === key))}
+        typing={typing} focusPage={focusPage} />;
+    })}
     {draft && layout && <textarea key={draft.id} ref={input} data-filekit-placement-control className={styles.textDraft}
       aria-label="PDF text entry" value={draft.text} spellCheck={false}
       style={{
@@ -363,7 +581,11 @@ export function FormTypingLayer({ typing, spots, place, focusPage }: {
         fontSize: layout.size * scale, color: draft.color, textAlign: draft.align,
       }}
       onChange={event => typing.update(event.target.value)}
-      onBlur={event => typing.commit(false, draft.id, event.currentTarget.value)}
+      onBlur={event => {
+        if (!draft.flat || !(event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-form-text-properties], [data-editing-form-box]'))) {
+          typing.commit(false, draft.id, event.currentTarget.value);
+        }
+      }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Escape' || event.key === 'Tab' && draft.flat && !event.shiftKey) {

@@ -143,7 +143,6 @@
 
 .handle:focus-visible { outline: none; }
 .handle:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 3px; }
-.details { max-height: var(--radix-popover-content-available-height); overflow-y: auto; }
 
 @media (width < 840px), (any-pointer: coarse) {
   .group button[data-size='icon-sm'] { min-width: 44px; }

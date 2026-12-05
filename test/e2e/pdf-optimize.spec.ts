@@ -42,6 +42,8 @@ async function auditThemes(page: Page, info: TestInfo) {
   await waitForFonts(page);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await expect(page.locator('.workspace-context')).toHaveCSS('color',
+      colorScheme === 'dark' ? 'rgb(245, 245, 245)' : 'rgb(23, 23, 23)');
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
   }
@@ -55,8 +57,15 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   await page.getByLabel('JPEG quality', { exact: true }).fill('65');
   await page.getByLabel('Grayscale images', { exact: true }).check();
   await page.getByLabel('Fast web view', { exact: true }).check();
-  await expect(page.getByRole('tabpanel', { name: 'Compress' }).getByRole('status')).toHaveText(/MB → ≈ .+ estimated/);
+  const estimates = page.getByRole('tabpanel', { name: 'Compress' }).locator('[data-preset]');
+  await expect(estimates).toHaveText(Array.from({ length: 4 }, () => /^≈ .+ \(−[\d.]+%\)$/), { timeout: 25_000 });
+  const [light, balanced, strong, custom] = await estimates.evaluateAll(items =>
+    items.map(item => Number(item.getAttribute('data-bytes'))));
+  expect(light).toBeGreaterThan(balanced);
+  expect(balanced).toBeGreaterThan(strong);
   const bytes = await exportPdf(page, 'Compress PDF');
+  console.log(`PDF compression estimate ${custom} bytes, output ${bytes.length} bytes`);
+  expect(Math.abs(bytes.length - custom) / custom).toBeLessThanOrEqual(.1);
   expect(bytes.length).toBeLessThan(100_000);
   expect(bytes.subarray(0, 1000).includes('/Linearized')).toBe(true);
   await expect(sizeResult(page)).toHaveText(/MB → .+% smaller/);
@@ -64,6 +73,13 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   await auditThemes(page, info);
   await action(page, 'Undo');
   await expect(sizeResult(page)).toHaveCount(0);
+});
+
+test('Compress identifies an already compact text-only PDF', async ({ page }) => {
+  await open(page, 'convert-columns');
+  await select(page, 'Compress');
+  await expect(page.getByRole('tabpanel', { name: 'Compress' }).locator('[data-preset="balanced"]'))
+    .toHaveText('Already compact — little or no reduction expected');
 });
 
 test('uses the exact original PDF size and bytes until metadata removal is enabled', async ({ page }) => {

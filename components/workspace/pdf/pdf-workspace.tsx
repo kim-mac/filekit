@@ -10,6 +10,7 @@ import { engineFailure, isMemoryError } from '../../../lib/core/processing-error
 import { formatBytes } from '../../../lib/tools/image/size-estimate';
 import { pdfTools, type OrganizeAction, type PdfToolContext } from '../../../lib/tools/pdf';
 import type { CompressionOptions } from '../../../lib/tools/pdf/compression';
+import { cachedCompressionEstimate, type CompressionTarget } from '../../../lib/tools/pdf/compression-estimates';
 import { documentOptions, isDocumentOperation, type DocumentOperation, type SecurityRequest } from '../../../lib/tools/pdf/document-operations';
 import { compressionSummary } from '../../../lib/tools/pdf/document-tools';
 import { emptyPdfMetadata, type PdfMetadata } from '../../../lib/tools/pdf/metadata';
@@ -24,6 +25,7 @@ import { Toggle } from '../../ui/toggle';
 import { DisabledOptions } from '../../ui/control-hint';
 import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox, OptionField, OptionLabel } from '../../ui/option-tip';
+import { ScrollArea } from '../../ui/scroll-area';
 import { Slider } from '../../ui/slider';
 import { SiteHeader } from '../../site-header';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
@@ -33,6 +35,7 @@ import { Notice } from '../../ui/notice';
 import { lazyEngine } from '../../ui/lazy-engine';
 import { FilesStrip } from '../files-strip';
 import { ExportDownload, ExportSummary } from '../export-feedback';
+import { usePreviewHeight } from '../preview-height';
 import { ToolPanel } from '../tool-panel';
 import { useToolSelection } from '../use-tool-selection';
 import { WorkspaceShell } from '../workspace-shell';
@@ -79,6 +82,7 @@ export function PdfWorkspace() {
   const [device, setDevice] = useState<'desktop' | 'mobile'>();
   useEffect(() => setDevice(isMobileDevice() ? 'mobile' : 'desktop'), []);
   const mobile = device === 'mobile';
+  const { height, handle } = usePreviewHeight('filekit-pdf-preview-height', 560, 'Resize PDF preview', 'pdf-preview');
   const documents = usePdfDocuments(mobile);
   const { entries, selected, work, sources } = documents;
   const [exporter] = useState(() => new PdfWorkerClient());
@@ -159,9 +163,16 @@ export function PdfWorkspace() {
     : readMetadata?.primary === primaryBlob ? readMetadata?.value : undefined;
   const metadataError = readMetadata?.primary === primaryBlob && readMetadata?.failed
     ? 'Could not read this PDF’s metadata. You can still remove it.' : undefined;
+  const compressionTarget = useMemo<CompressionTarget | undefined>(() => {
+    if (!selected || !ready || encrypted || (activeTool !== 'compress' && !saved.compression)) return;
+    return {
+      revision: selected.stack, settings: JSON.stringify([exportSettings, mobile]), request: exportRequest(selected, pages),
+      flatten: containsEditorPages ? signal => annotationExporter(signal) : undefined,
+    };
+  }, [selected, ready, encrypted, activeTool, exportSettings, mobile, pages, sources, containsEditorPages, saved.compression]);
   const context = selected && (ready || encrypted)
     ? { activeId: selected.id, pages, selected: chosenPages, documents: openFiles.filter(file => !file.protected), mobile, canRender,
-      pageIndex, onDraftStamp: setDraftStamp, prepareImage: documents.prepareImage, originalBytes, compressionSource: primaryBlob,
+      pageIndex, onDraftStamp: setDraftStamp, prepareImage: documents.prepareImage, originalBytes, compressionTarget,
       metadata, metadataError, encrypted, requestUnlock: selected.status === 'locked' ? () => documents.select(selected) : undefined
     } satisfies PdfToolContext : undefined;
   const numbering = pages.find(page => page.stamps?.some(stamp => stamp.kind === 'number'))?.stamps?.find(stamp => stamp.kind === 'number');
@@ -412,15 +423,15 @@ export function PdfWorkspace() {
     };
   }
 
-  function annotationExporter(token: AbortController) {
+  function annotationExporter(signal: AbortSignal) {
     let engine: Awaited<ReturnType<typeof import('../../../lib/tools/pdf/embed-engine')['createPdfEditorEngine']>> | undefined;
     return {
       async flatten(blob: Blob) {
         const { createPdfEditorEngine, flattenEditorAnnotations } = await loadPageEngine('PDF',
           () => import('../../../lib/tools/pdf/embed-engine'));
-        if (exportToken.current !== token) throw new DOMException('Export canceled.', 'AbortError');
-        engine ??= await createPdfEditorEngine(token.signal);
-        return flattenEditorAnnotations(blob, engine.engine, editableHighlights, token.signal);
+        signal.throwIfAborted();
+        engine ??= await createPdfEditorEngine(signal);
+        return flattenEditorAnnotations(blob, engine.engine, editableHighlights, signal);
       },
       destroy() { if (engine) void engine.destroy().catch(() => {}); },
     };
@@ -429,7 +440,7 @@ export function PdfWorkspace() {
   async function startZip() {
     if (exportable.length < 2 || exportToken.current) return;
     const token = new AbortController();
-    const annotations = annotationExporter(token);
+    const annotations = annotationExporter(token.signal);
     exportToken.current = token;
     clearOutput();
     setExporting({ id: '', progress: exportStart, ocr: false, origin: 'card' });
@@ -466,7 +477,10 @@ export function PdfWorkspace() {
     }
     const final = documentPages(entry);
     const token = new AbortController();
-    const annotations = annotationExporter(token);
+    const annotations = annotationExporter(token.signal);
+    const compression = options?.compression ?? documentOptions(activeCommands(entry.stack)).compression;
+    const compressionEstimate = compression && compressionTarget?.revision === entry.stack && !options?.groups && !options?.raster
+      ? cachedCompressionEstimate(compressionTarget, compression) : undefined;
     exportToken.current = token;
     clearOutput();
     const text = options?.text;
@@ -516,7 +530,10 @@ export function PdfWorkspace() {
       if (!options?.groups && !options?.raster && !options?.archive) documents.markExported(entry.id, exportSettings, result.blob.size);
       setDownload({ ...result, file: origin === 'file' ? entry.id : undefined, pdf: !options?.raster && !options?.archive,
         originalBytes: entry.stack.original.size || fileEstimates.get(entry.id)?.bytes || result.blob.size });
-      if (result.compression && result.compression.after === result.compression.before) {
+      if (result.compression && compressionEstimate &&
+        Math.abs(result.compression.after - compressionEstimate.after) / compressionEstimate.after > .1) {
+        setNotice({ type: 'info', text: `The PDF is ${formatBytes(result.compression.after)}. The estimated size was ${formatBytes(compressionEstimate.after)}.` });
+      } else if (result.compression && result.compression.after === result.compression.before) {
         setNotice({ type: 'info', text: 'Compression did not reduce the size. The original PDF was kept.' });
       }
       if (command) setNotice({ type: 'info', text: command === 'protect'
@@ -566,18 +583,66 @@ export function PdfWorkspace() {
     cancelLabel: exporting.ocr ? 'Cancel OCR' : 'Cancel export', cancel: cancelExport,
   };
 
+  const exportCard = <WorkspaceCard title="Export" area="export">
+    <ScrollArea className="pdf-export-scroll">
+      <div className="export-content">
+        <ExportSummary detail={ready ? `PDF · ${pageCount(pages.length)}` : undefined}
+          bytes={summary?.bytes ?? undefined} exact={summary?.exact} unavailable={summary?.bytes === null}
+          files={exportable.map(entry => fileEstimates.get(entry.id)?.bytes)} />
+        <DisabledOptions reason={!ready ? 'Add a file to export' : encrypted ? 'Unlock this PDF to change export settings.' : locked ? 'Wait for the current operation to finish.' : undefined}>
+          <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata} checked={strip} onChange={event => {
+              setStrip(event.target.checked);
+              clearOutput();
+            }} />
+          {(!ready || containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
+            <Select value={editableHighlights ? 'editable' : 'flatten'} onValueChange={selection => {
+              setEditableHighlights(selection === 'editable');
+              clearOutput();
+            }}><SelectOption value="flatten">Flatten everything</SelectOption><SelectOption value="editable">Keep annotations editable</SelectOption></Select>
+          </OptionField>}
+          {(!ready || containsForms && !appliedRedactions) && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
+            checked={flattenFields} onChange={event => {
+              setFlattenFields(event.target.checked);
+              clearOutput();
+            }} />}
+        </DisabledOptions>
+        {ready && selected && <>
+          {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
+          {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
+          {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
+          {appliedRedactions && !editing && <Notice variant="warning" announce={false}>{redactionWarning}</Notice>}
+          {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
+        </>}
+        {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
+          <div className="export-buttons">
+            <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
+              onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>
+            {exportable.length > 1 && <Button variant="outline" disabled={locked} onClick={() => void startZip()}>
+              <Archive aria-hidden /> Export ZIP
+            </Button>}
+          </div>}
+        {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
+        {download?.pdf && !download.file && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
+          {download.compression ? compressionSummary(download.compression.before, download.compression.after)
+            : `${formatBytes(download.originalBytes ?? download.blob.size)} → ${formatBytes(download.blob.size)}`}
+        </p>}
+        {!download?.file && <ExportDownload download={download} />}
+      </div>
+    </ScrollArea>
+  </WorkspaceCard>;
+
   return (
     <div className="pdf-workspace editor-page" data-accent="green">
     <SiteHeader current="pdf" />
     <WorkspaceShell title="PDF" description="Organize, edit, convert, and secure PDFs" icon={FileText}
-      columns={{ category: 'pdf', ...sidebars.layout }}
+      columns={{ category: 'pdf', ...sidebars.layout, height }}
       locked={locked || !device} onFiles={documents.addFiles} picker={<input ref={picker} aria-label="PDF and image files" type="file"
         multiple accept={accepted} disabled={locked || !device} hidden onChange={event => {
           documents.addFiles(Array.from(event.currentTarget.files ?? []));
           event.currentTarget.value = '';
         }} />}>
       <WorkspaceToolSidebar title="PDF tools" sidebars={sidebars} />
-      <Card ref={preview} className="workspace-card preview-panel pdf-preview" role="region" aria-label="Preview">
+      <Card ref={preview} id="pdf-preview" className="workspace-card preview-panel pdf-preview" role="region" aria-label="Preview">
         {!ready && <WorkspacePreviewProgress />}
         <div className="panel-heading pdf-document-heading">
           <div className="pdf-document-title">
@@ -638,7 +703,7 @@ export function PdfWorkspace() {
         {ready && <WorkspacePreviewStage>
           {currentView === 'grid' && <PageGrid key={activeId} pages={pages} selected={chosen} locked={locked || encrypted} render={canRender ? documents.render : undefined}
             currentPage={pages[pageIndex]?.id} thumbnailSize={thumbnailSize} onMarquee={selectMarquee} onSelectAll={selectAll}
-            onSelect={selectPage} onRotate={id => organizePages('rotateRight', id)} onDelete={id => organizePages('delete', id)} onOpen={id => {
+            onSelect={selectPage} onDelete={id => organizePages('delete', id)} onOpen={id => {
               if (!canRender) return;
               focusPage(pages.findIndex(page => page.id === id));
               setView('single');
@@ -667,9 +732,11 @@ export function PdfWorkspace() {
         {large && <Notice announce={false}>Large document. Thumbnails load as you scroll. Exports can take longer on this device.</Notice>}
         {work && !documents.lockedFile && !exporting && <JobProgress label="Open progress" update={work.progress} />}
         {ready && !canRender && <Notice variant="warning">Page previews are unavailable in this browser. You can still organize and export PDFs.</Notice>}
+        {handle}
       </Card>
 
-      <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}>
+      <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}
+        exportCard={exportCard}>
         <div className="pdf-settings" ref={settings}>
           <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
             actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
@@ -703,51 +770,6 @@ export function PdfWorkspace() {
             </Notice>
           </div>}
         </div>
-        <WorkspaceCard title="Export" area="export">
-          <div className="export-content">
-            <ExportSummary detail={ready ? `PDF · ${pageCount(pages.length)}` : undefined}
-              bytes={summary?.bytes ?? undefined} exact={summary?.exact} unavailable={summary?.bytes === null}
-              files={exportable.map(entry => fileEstimates.get(entry.id)?.bytes)} />
-            <DisabledOptions reason={!ready ? 'Add a file to export' : encrypted ? 'Unlock this PDF to change export settings.' : locked ? 'Wait for the current operation to finish.' : undefined}>
-              <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata} checked={strip} onChange={event => {
-                  setStrip(event.target.checked);
-                  clearOutput();
-                }} />
-              {(!ready || containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
-                <Select value={editableHighlights ? 'editable' : 'flatten'} onValueChange={selection => {
-                  setEditableHighlights(selection === 'editable');
-                  clearOutput();
-                }}><SelectOption value="flatten">Flatten everything</SelectOption><SelectOption value="editable">Keep annotations editable</SelectOption></Select>
-              </OptionField>}
-              {(!ready || containsForms && !appliedRedactions) && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
-                checked={flattenFields} onChange={event => {
-                  setFlattenFields(event.target.checked);
-                  clearOutput();
-                }} />}
-            </DisabledOptions>
-            {ready && selected && <>
-              {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
-              {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
-              {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
-              {appliedRedactions && !editing && <Notice variant="warning" announce={false}>{redactionWarning}</Notice>}
-              {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
-            </>}
-            {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
-              <div className="export-buttons">
-                <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
-                  onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>
-                {exportable.length > 1 && <Button variant="outline" disabled={locked} onClick={() => void startZip()}>
-                  <Archive aria-hidden /> Export ZIP
-                </Button>}
-              </div>}
-            {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
-            {download?.pdf && !download.file && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
-              {download.compression ? compressionSummary(download.compression.before, download.compression.after)
-                : `${formatBytes(download.originalBytes ?? download.blob.size)} → ${formatBytes(download.blob.size)}`}
-            </p>}
-            {!download?.file && <ExportDownload download={download} />}
-          </div>
-        </WorkspaceCard>
       </WorkspaceOptionsSidebar>
       <FilesStrip listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"
         empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}

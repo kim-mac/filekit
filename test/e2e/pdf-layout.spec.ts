@@ -86,6 +86,65 @@ test('page grid supports checkboxes, marquee, keyboard, size and footer navigati
   await expect(selection).toHaveText('4 selected');
 });
 
+test('PDF preview height is adjustable and Fit page follows the available space', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop pointer and keyboard coverage');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPdf(page);
+  const handle = page.getByRole('separator', { name: 'Resize PDF preview' });
+  await handle.scrollIntoViewIfNeeded();
+  const initial = Number(await handle.getAttribute('aria-valuenow'));
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 96, { steps: 5 });
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 96));
+  await handle.press('ArrowDown');
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 80));
+  await openPdf(page);
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 80));
+  await handle.press('Home');
+  await expect(handle).toHaveAttribute('aria-valuenow', await handle.getAttribute('aria-valuemin') ?? '');
+  await handle.dblclick();
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial));
+  await button(page, 'Single page').click();
+  const image = workspace(page).getByRole('img', { name: 'Preview of page 1' });
+  await expect(image).toBeVisible();
+  await button(page, 'Zoom in').click();
+  await chooseOption(page.getByRole('combobox', { name: 'Page zoom' }), 'fit');
+  await expect(page.getByRole('combobox', { name: 'Page zoom' })).toHaveText('Fit page');
+  await handle.press('Home');
+  await expect.poll(async () => image.evaluate(img => {
+    const bounds = img.getBoundingClientRect();
+    const stage = img.closest('.pdf-single')!.getBoundingClientRect();
+    return bounds.top >= stage.top - 1 && bounds.bottom <= stage.bottom + 1 &&
+      bounds.left >= stage.left - 1 && bounds.right <= stage.right + 1;
+  })).toBe(true);
+});
+
+test('the separate PDF export card stays reachable at desktop widths', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout sweep');
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await openPdf(page);
+  await toolTab(page, 'Metadata').click();
+  const options = page.getByRole('complementary', { name: 'Tool options' });
+  const exportCard = page.getByRole('region', { name: 'Export', exact: true });
+  const left = page.getByRole('region', { name: 'PDF tools', exact: true });
+  const right = page.locator('.workspace-right-column');
+  await expect(options.getByRole('button', { name: 'Export PDF', exact: true })).toHaveCount(0);
+  for (const width of [1024, 1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    const preview = (await workspace(page).boundingBox())!;
+    const toolBox = (await options.boundingBox())!;
+    const exportBox = (await exportCard.boundingBox())!;
+    const action = (await exportCard.getByRole('button', { name: 'Export PDF', exact: true }).boundingBox())!;
+    expect(exportBox.y).toBeGreaterThanOrEqual(toolBox.y + toolBox.height);
+    expect(action.y + action.height).toBeLessThanOrEqual(exportBox.y + exportBox.height);
+    expect((await left.boundingBox())!.height).toBeCloseTo(preview.height, 0);
+    expect((await right.boundingBox())!.height).toBeCloseTo(preview.height, 0);
+  }
+});
+
 test('mobile PDF tools scroll and the contextual options open in a bottom sheet', async ({ page, isMobile }, info) => {
   test.skip(!isMobile || info.project.name !== 'android-chromium', 'Mobile Chromium sheet coverage');
   await openPdf(page);
@@ -94,7 +153,7 @@ test('mobile PDF tools scroll and the contextual options open in a bottom sheet'
   await toolTab(page, 'Page numbers').click();
   await button(page, 'Tool options').click();
   await expect(button(page, 'Close tool options')).toBeFocused();
-  const options = page.getByRole('complementary', { name: 'Editing and export' });
+  const options = page.getByRole('complementary', { name: 'Tool options' });
   await expect(options).toHaveCSS('position', 'fixed');
   await expect(options.getByRole('tabpanel', { name: 'Page numbers' })).toBeVisible();
   await button(page, 'Close tool options').click();
@@ -111,6 +170,29 @@ test('mobile PDF tools scroll and the contextual options open in a bottom sheet'
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`PDF scroll areas show their themed tracks in ${colorScheme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Desktop scrollbar snapshots');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await openPdf(page, 'large');
+    await toolTab(page, 'Metadata').click();
+    const thumb = '[data-slot="scroll-area-thumb"]';
+    const toolRail = page.getByRole('region', { name: 'PDF tools' });
+    const toolOptions = page.getByRole('complementary', { name: 'Tool options' });
+    await expect(toolRail.locator(thumb)).toBeVisible();
+    await expect(toolOptions.locator(thumb)).toBeVisible();
+    await expect(workspace(page).locator(thumb)).toBeVisible();
+    await expect(workspace(page).locator('.pdf-thumbnail img')).toHaveCount(8);
+    await page.locator('.pdf-file-thumbnail').scrollIntoViewIfNeeded();
+    await expect(page.locator('.pdf-file-thumbnail img')).toBeVisible();
+    await button(page, 'Select all pages').focus();
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.mouse.move(0, 0);
+    await expect(page).toHaveScreenshot(`pdf-scroll-areas-${colorScheme}.png`, {
+      fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025,
+    });
+  });
+
   test(`PDF grid, single page and focused Forms in ${colorScheme} at supported widths`, async ({ page, isMobile }, info) => {
     test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium snapshots and axe');
     test.setTimeout(90_000);

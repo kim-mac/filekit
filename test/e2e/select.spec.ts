@@ -58,3 +58,20 @@ test('keyboard type-ahead and pointer hover share one select highlight', async (
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
 });
+
+test('audio export dropdown remains clickable when the workspace reflows', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/audio/');
+  await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/tone.wav'));
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+  const trigger = page.getByRole('combobox', { name: 'Output format', exact: true });
+  await trigger.click();
+  const menu = page.getByRole('listbox');
+  await expect(menu).toBeInViewport();
+  // Simulate the settings card growing when controls finish loading.
+  await page.addStyleTag({ content: '.workspace-sidebar .settings-panel { min-height: 1100px; }' });
+  const mp3 = menu.getByRole('option', { name: 'MP3', exact: true });
+  await expect(mp3).toBeInViewport();
+  await mp3.click();
+  await expect(trigger).toHaveText('MP3');
+});

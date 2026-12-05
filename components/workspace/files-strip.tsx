@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { isMobileDevice } from '../../lib/core/device';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { ScrollArea } from '../ui/scroll-area';
 import { FileTile, type FileTileProps } from './file-tile';
 import { WorkspaceCard } from './workspace-cards';
 
@@ -25,6 +26,7 @@ export function FilesStrip({ tiles, locked, onAdd, addLabel, addText, empty, onM
   const [view, setView] = useState(layout);
   const defaultRef = useRef<HTMLUListElement>(null);
   const strip = listRef ?? defaultRef;
+  const scroller = useRef<HTMLDivElement>(null);
   const position = useRef<{ id: string; x: number; y: number }>(null);
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
@@ -40,21 +42,25 @@ export function FilesStrip({ tiles, locked, onAdd, addLabel, addText, empty, onM
       frame.current = 0;
       const point = position.current;
       const list = strip.current;
-      if (!point || !list) return;
-      const bounds = list.getBoundingClientRect();
-      const previousX = list.scrollLeft;
+      const area = scroller.current;
+      if (!point || !list || !area) return;
+      const bounds = area.getBoundingClientRect();
+      const previousX = area.scrollLeft;
+      const previousTop = area.scrollTop;
       const previousY = window.scrollY;
       if (layout && point.x >= bounds.left && point.x <= bounds.right) {
         const edge = 44;
-        if (point.y < edge && bounds.top < 0) window.scrollBy(0, -8);
-        if (point.y > window.innerHeight - edge && bounds.bottom > window.innerHeight) window.scrollBy(0, 8);
+        if (point.y < bounds.top + edge && area.scrollTop > 0) area.scrollTop -= 8;
+        else if (point.y > bounds.bottom - edge && area.scrollTop < area.scrollHeight - area.clientHeight) area.scrollTop += 8;
+        else if (point.y < edge && bounds.top < 0) window.scrollBy(0, -8);
+        else if (point.y > window.innerHeight - edge && bounds.bottom > window.innerHeight) window.scrollBy(0, 8);
       } else if (!layout && point.y >= bounds.top && point.y <= bounds.bottom) {
-        if (point.x < bounds.left + 24) list.scrollLeft -= 6;
-        if (point.x > bounds.right - 24) list.scrollLeft += 6;
+        if (point.x < bounds.left + 24) area.scrollLeft -= 6;
+        if (point.x > bounds.right - 24) area.scrollLeft += 6;
       }
       const target = targetAt(point);
       setDrag(previous => previous?.id === point.id && previous.target === target ? previous : { id: point.id, target });
-      if (list.scrollLeft !== previousX || window.scrollY !== previousY) frame.current = requestAnimationFrame(update);
+      if (area.scrollLeft !== previousX || area.scrollTop !== previousTop || window.scrollY !== previousY) frame.current = requestAnimationFrame(update);
     };
     frame.current = requestAnimationFrame(update);
   }
@@ -71,6 +77,7 @@ export function FilesStrip({ tiles, locked, onAdd, addLabel, addText, empty, onM
   const content = <>
       {!tiles.length ? <p className="section-note">{empty}</p> : <>
         {tiles.length > 1 && <p className="section-note">Drag thumbnails to reorder.</p>}
+        <ScrollArea className="file-scroll-area" direction={layout ? 'vertical' : 'horizontal'} viewport={{ ref: scroller }}>
         <ul ref={strip} className="file-list" aria-label="Added files" data-view={view} data-touch={isMobileDevice() || undefined} tabIndex={locked ? 0 : undefined}>
           {tiles.map((tile, index) => <FileTile key={tile.id} {...tile}
             canMoveLeft={index > 0} canMoveRight={index < tiles.length - 1}
@@ -83,6 +90,7 @@ export function FilesStrip({ tiles, locked, onAdd, addLabel, addText, empty, onM
             </Button>
           </li>
         </ul>
+        </ScrollArea>
       </>}
       <p className="sr-only" role="status">{announcement}</p>
   </>;

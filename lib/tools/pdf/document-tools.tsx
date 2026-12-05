@@ -1,10 +1,10 @@
-import { FileArchive, LockKeyhole, LockKeyholeOpen, Tags, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { FileArchive, LoaderCircle, LockKeyhole, LockKeyholeOpen, Tags, Trash2 } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { DisabledOptions } from '../../../components/ui/control-hint';
 import { Notice } from '../../../components/ui/notice';
 import { OptionField } from '../../../components/ui/option-tip';
-import { PdfWorkerClient } from '../../workers/pdf/client';
+import { cachedCompressionEstimate, trialCompression, type CompressionEstimate } from './compression-estimates';
 import { formatBytes } from '../image/size-estimate';
 import { compressionPresets, defaultCompressionOptions, parseCompressionOptions, type CompressionOptions } from './compression';
 import type { SecurityRequest } from './document-operations';
@@ -29,27 +29,36 @@ export const compressTool: PdfTool<CompressionOptions> = {
   description: 'Reduce file size by optimizing images and PDF objects.',
   defaultOptions: defaultCompressionOptions, parseOptions: parseCompressionOptions,
   OptionsPanel({ value, context, onChange }) {
-    const source = context.compressionSource;
-    const [estimate, setEstimate] = useState<{ value: CompressionOptions; source: Blob; bytes?: number }>();
+    const target = context.compressionTarget;
+    const { dpi, quality, grayscale, linearize, preset } = value;
+    const custom = preset === 'custom';
+    const options = useMemo<CompressionOptions[]>(() => [
+      ...Object.entries(compressionPresets).map(([key, settings]) => ({
+        ...settings, preset: key as keyof typeof compressionPresets, grayscale: false, linearize,
+      })),
+      ...(custom ? [{ preset: 'custom' as const, dpi, quality, grayscale, linearize }] : []),
+    ], [custom, custom ? dpi : 0, custom ? quality : 0, custom && grayscale, linearize]);
+    const [results, setResults] = useState<{ options: typeof options; target: typeof target;
+      values: Partial<Record<CompressionOptions['preset'], CompressionEstimate | null>> }>();
     useEffect(() => {
-      if (!source) return;
-      const client = new PdfWorkerClient();
-      let live = true;
+      if (!target) return;
+      const controller = new AbortController();
+      function update(option: CompressionOptions, estimate?: CompressionEstimate) {
+        if (controller.signal.aborted) return;
+        setResults(previous => ({
+          options, target,
+          values: { ...(previous?.options === options && previous.target === target ? previous.values : {}),
+            [option.preset]: estimate ?? null },
+        }));
+      }
       const timer = window.setTimeout(() => {
-        void client.estimateCompression(source, parseCompressionOptions(value)).then(bytes => {
-          if (live) setEstimate({ value, source, bytes });
-        }, () => {
-          if (live) setEstimate({ value, source });
-        }).finally(() => client.stop());
-      }, 240);
-      return () => {
-        live = false;
-        window.clearTimeout(timer);
-        client.stop();
-      };
-    }, [source, value]);
-    const before = context.originalBytes;
-    const current = estimate?.value === value && estimate?.source === source ? estimate : undefined;
+        void trialCompression(target, options, controller.signal, update).catch(() => {
+          for (const option of options) update(option);
+        });
+      }, 180);
+      return () => { window.clearTimeout(timer); controller.abort(); };
+    }, [target, options]);
+    const estimates = results?.target === target && results?.options === options ? results?.values : undefined;
     return <div className="option-fields">
       <Choice tip={pdfOptionTips.compress.preset} choices={presets} value={value.preset}
         onChange={selection => {
@@ -65,11 +74,21 @@ export const compressTool: PdfTool<CompressionOptions> = {
       </>}
       <Checkbox tip={pdfOptionTips.compress.linearize} checked={value.linearize} onChange={linearize => onChange({ ...value, linearize })} />
       {context.mobile && <p className="section-note">Images above 16 MP keep their original encoding on mobile.</p>}
-      <p className="section-note pdf-size-result" role="status">{before !== undefined && `${formatBytes(before)} → `}
-        {current?.bytes !== undefined && source && before !== undefined
-          ? `≈ ${formatBytes(Math.round(Math.min(before, before * current.bytes / source.size)))} estimated`
-          : source && !current ? 'Estimating size…' : 'Estimate unavailable'}
-      </p>
+      {target && <dl className="pdf-compression-estimates section-note" aria-label="Compression estimates">
+        {options.map(option => {
+          const result = cachedCompressionEstimate(target, option) ?? estimates?.[option.preset];
+          const savings = result && 100 * (1 - result.after / result.before);
+          return <div key={option.preset}>
+            <dt>{presets[option.preset].split(' · ')[0]}</dt>
+            <dd aria-live="polite" data-preset={option.preset} data-bytes={result?.after}>
+              {result ? savings! < 3 ? 'Already compact — little or no reduction expected'
+                : `≈ ${formatBytes(result.after)} (−${Math.min(99.9, Math.round(savings! * 10) / 10)}%)`
+                : result === null ? 'Estimate unavailable'
+                : <><LoaderCircle className="pdf-estimate-spinner" size={14} aria-hidden /> Estimating…</>}
+            </dd>
+          </div>;
+        })}
+      </dl>}
     </div>;
   },
   async apply(state, options) {

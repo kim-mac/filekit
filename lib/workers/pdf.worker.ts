@@ -50,7 +50,17 @@ expose({
     });
   }),
   formSpots: index => serial(async () => spotAnalyzer?.spots(index) ?? []),
-  estimateCompression: async (blob, options) => (await import('./pdf/compress')).estimateCompression(blob, options),
+  estimateCompression: async (blob, options, report) => {
+    try {
+      const estimate = await (await import('./pdf/compress')).prepareCompressionTrials(blob);
+      for (const [index, setting] of options.entries()) {
+        const bytes = await estimate(setting).catch(() => undefined);
+        await report(index, bytes);
+      }
+    } finally {
+      (report as typeof report & { [releaseProxy]?: () => void })[releaseProxy]?.();
+    }
+  },
   metadata: async blob => (await import('./pdf/metadata')).readPdfMetadata(blob),
   retain: ids => serial(async () => { await (await renderer)?.retain(ids); }),
   processText: (request, operation, report, processPdf) => reportUntilDone(report, async () => {

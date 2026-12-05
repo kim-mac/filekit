@@ -3,6 +3,7 @@ import {
   PenLine, Search, Signature, Square, Stamp, Strikethrough, TextCursorInput, Type, Underline, X,
   type LucideIcon,
 } from 'lucide-react';
+import { ScrollArea } from '../../ui/scroll-area';
 import { DropdownMenu } from 'radix-ui';
 import { useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { Button } from '../../ui/button';
@@ -68,11 +69,13 @@ function ToolGroup({ label, choices, tool, panel, disabled, activate }: {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className={styles.menu} data-accent="green" sideOffset={6} align="start" collisionPadding={8}>
-          {choices.map(choice => <DropdownMenu.Item key={choice.label} className={styles.menuItem}
-            onSelect={() => { setLast(choice); activate(choice.id, choice.panel); }}>
-            <choice.icon size={16} aria-hidden /><span>{choice.label}</span>
-            {selected === choice && <Check size={14} aria-hidden />}
-          </DropdownMenu.Item>)}
+          <ScrollArea className="menu-scroll-area">
+            {choices.map(choice => <DropdownMenu.Item key={choice.label} className={styles.menuItem}
+              onSelect={() => { setLast(choice); activate(choice.id, choice.panel); }}>
+              <choice.icon size={16} aria-hidden /><span>{choice.label}</span>
+              {selected === choice && <Check size={14} aria-hidden />}
+            </DropdownMenu.Item>)}
+          </ScrollArea>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -116,29 +119,31 @@ export function EditorToolBar({ tool, panel, disabled, find, activate, search, c
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className={styles.menu} data-accent="green" sideOffset={6} align="end" collisionPadding={8}>
-          {compact && <DropdownMenu.Group className={styles.compactMenuGroup}>
-            <DropdownMenu.Label className={styles.menuLabel}>Page view</DropdownMenu.Label>
-            {compactViewActions.map(({ label, icon: Icon, disabled, run }) =>
-              <DropdownMenu.Item key={label} className={styles.menuItem} disabled={disabled} onSelect={run}>
-                <Icon size={16} aria-hidden /> {label}
+          <ScrollArea className="menu-scroll-area">
+            {compact && <DropdownMenu.Group className={styles.compactMenuGroup}>
+              <DropdownMenu.Label className={styles.menuLabel}>Page view</DropdownMenu.Label>
+              {compactViewActions.map(({ label, icon: Icon, disabled, run }) =>
+                <DropdownMenu.Item key={label} className={styles.menuItem} disabled={disabled} onSelect={run}>
+                  <Icon size={16} aria-hidden /> {label}
+                </DropdownMenu.Item>)}
+            </DropdownMenu.Group>}
+            {compact && ([
+              ['Navigation', navigation], ['Annotate', annotate], ['Shapes', shapes], ['Insert', inserts],
+            ] as const).map(([label, values]) => <DropdownMenu.Group key={label} className={styles.compactMenuGroup}>
+              <DropdownMenu.Label className={styles.menuLabel}>{label}</DropdownMenu.Label>
+              {values.map(choice => <DropdownMenu.Item key={choice.label} className={styles.menuItem}
+                onSelect={() => activate(choice.id, choice.panel)}>
+                <choice.icon size={16} aria-hidden /> {choice.label}
+                {(choice.panel ? panel === choice.panel : !panel && tool === choice.id) && <Check size={14} aria-hidden />}
               </DropdownMenu.Item>)}
-          </DropdownMenu.Group>}
-          {compact && ([
-            ['Navigation', navigation], ['Annotate', annotate], ['Shapes', shapes], ['Insert', inserts],
-          ] as const).map(([label, values]) => <DropdownMenu.Group key={label} className={styles.compactMenuGroup}>
-            <DropdownMenu.Label className={styles.menuLabel}>{label}</DropdownMenu.Label>
-            {values.map(choice => <DropdownMenu.Item key={choice.label} className={styles.menuItem}
-              onSelect={() => activate(choice.id, choice.panel)}>
-              <choice.icon size={16} aria-hidden /> {choice.label}
-              {(choice.panel ? panel === choice.panel : !panel && tool === choice.id) && <Check size={14} aria-hidden />}
-            </DropdownMenu.Item>)}
-          </DropdownMenu.Group>)}
-          <DropdownMenu.Item className={styles.menuItem} onSelect={() => activate('redact', 'redact')}>
-            <Ban size={16} aria-hidden /> Redact
-          </DropdownMenu.Item>
-          <DropdownMenu.Item className={styles.menuItem} onSelect={() => requestAnimationFrame(search)}>
-            <Search size={16} aria-hidden /> Search
-          </DropdownMenu.Item>
+            </DropdownMenu.Group>)}
+            <DropdownMenu.Item className={styles.menuItem} onSelect={() => activate('redact', 'redact')}>
+              <Ban size={16} aria-hidden /> Redact
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className={styles.menuItem} onSelect={() => requestAnimationFrame(search)}>
+              <Search size={16} aria-hidden /> Search
+            </DropdownMenu.Item>
+          </ScrollArea>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

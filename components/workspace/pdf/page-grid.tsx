@@ -1,8 +1,9 @@
-import { GripVertical, RotateCw, Trash2 } from 'lucide-react';
+import { GripVertical, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { pageRenderKey, type PageRef } from '../../../lib/tools/pdf/pages';
 import type { PreviewResult } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
+import { ScrollArea } from '../../ui/scroll-area';
 import { useObjectUrl } from '../use-object-url';
 
 const gap = 8;
@@ -17,7 +18,6 @@ interface GridProps {
   onSelect: (id: string, range: boolean, toggle: boolean) => void;
   onMarquee: (ids: Set<string>) => void;
   onSelectAll: () => void;
-  onRotate: (id: string) => void;
   onDelete: (id: string) => void;
   onOpen: (id: string) => void;
   onMove: (id: string, target: string, after: boolean) => void;
@@ -29,7 +29,7 @@ type Marker = { page?: string; file?: string; after?: boolean };
 type Point = { x: number; y: number };
 
 export function PageGrid({ pages, selected, locked, currentPage, thumbnailSize, render, onSelect, onMarquee, onSelectAll,
-  onRotate, onDelete, onOpen, onMove, onFileTarget, onInsert }: GridProps) {
+  onDelete, onOpen, onMove, onFileTarget, onInsert }: GridProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ columns: 2, height: 360 });
@@ -275,22 +275,22 @@ export function PageGrid({ pages, selected, locked, currentPage, thumbnailSize, 
   }
 
   return (
-    <div className="pdf-grid" ref={viewport} aria-label="Pages in document" role="region"
-      onPointerDown={startMarquee} onPointerMove={moveMarquee} onPointerUp={event => endMarquee(event, true)}
-      onPointerCancel={event => endMarquee(event, false)} onLostPointerCapture={event => endMarquee(event, false)}
-      onPointerLeave={event => { if (!marquee.current?.moved) endMarquee(event, false); }}
-      onClickCapture={event => {
+    <ScrollArea className="pdf-grid" viewport={{ ref: viewport, 'aria-label': 'Pages in document', role: 'region', tabIndex: 0,
+      onPointerDown: startMarquee, onPointerMove: moveMarquee, onPointerUp: event => endMarquee(event, true),
+      onPointerCancel: event => endMarquee(event, false), onLostPointerCapture: event => endMarquee(event, false),
+      onPointerLeave: event => { if (!marquee.current?.moved) endMarquee(event, false); },
+      onClickCapture: event => {
         if (!suppressMarqueeClick.current) return;
         suppressMarqueeClick.current = false;
         event.stopPropagation();
-      }}
-      onKeyDown={event => {
+      },
+      onKeyDown: event => {
         if (event.target instanceof HTMLInputElement && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
           event.preventDefault();
           onSelectAll();
         }
-      }}
-      onScroll={event => setScroll(event.currentTarget.scrollTop)}>
+      },
+      onScroll: event => setScroll(event.currentTarget.scrollTop) }}>
       <div className="pdf-track" ref={track} role="list" style={{ minHeight: Math.max(0, rows * rowHeight - gap) }}>
         {selectionBox && <div className="pdf-marquee" aria-hidden style={selectionBox} />}
         {mounted.map(({ page, index }) => {
@@ -327,16 +327,13 @@ export function PageGrid({ pages, selected, locked, currentPage, thumbnailSize, 
                 onPointerUp={event => end(event, true)} onPointerCancel={event => end(event, false)}
                 onLostPointerCapture={event => end(event, false)}><GripVertical aria-hidden /></Button>
               <Button className="pdf-quick-action" variant="ghost" size="icon-sm" type="button"
-                aria-label={`Rotate page ${index + 1}`} title={`Rotate page ${index + 1} right`} disabled={locked}
-                onClick={() => onRotate(page.id)}><RotateCw aria-hidden /></Button>
-              <Button className="pdf-quick-action" variant="ghost" size="icon-sm" type="button"
                 aria-label={`Delete page ${index + 1}`} title={pages.length === 1 ? 'Keep at least one page in the PDF.' : `Delete page ${index + 1}`}
                 data-tone="danger" disabled={locked || pages.length === 1} onClick={() => onDelete(page.id)}><Trash2 aria-hidden /></Button>
             </div>
           </div>;
         })}
       </div>
-    </div>
+    </ScrollArea>
   );
 }
 

@@ -144,6 +144,9 @@ jobs:
             slice=$((slice % 6 + 1))
           done
           exit "$failed"
+      - name: Repeat the Audio export dropdown regression
+        if: matrix.shard == 5
+        run: npm run test:e2e -- --project=desktop-chromium test/e2e/select.spec.ts --grep 'audio export dropdown' --repeat-each=5
       - name: Audit PWA installability with Lighthouse
         if: ${{ !cancelled() && matrix.shard == 1 }}
         env:

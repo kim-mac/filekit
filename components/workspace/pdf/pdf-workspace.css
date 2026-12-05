@@ -29,8 +29,7 @@
 .pdf-cell { user-select: none; }
 .pdf-cell .pdf-page-toolbar { display: block; inset: 0; }
 .pdf-page-toolbar .pdf-drag-page { position: absolute; top: 0; inset-inline-end: 0; width: 44px; }
-.pdf-page-toolbar .pdf-quick-action { position: absolute; bottom: 0; inset-inline-start: 0; width: 44px; }
-.pdf-page-toolbar .pdf-quick-action:last-child { inset-inline: auto 0; }
+.pdf-page-toolbar .pdf-quick-action { position: absolute; bottom: 0; inset-inline-end: 0; width: 44px; }
 .pdf-workspace .pdf-thumbnail { position: relative; }
 .pdf-workspace .pdf-thumbnail img {
   position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); max-height: none;
@@ -43,3 +42,20 @@
 .pdf-workspace .workspace-context .pdf-organize-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pdf-workspace .workspace-context .pdf-organize-actions button { white-space: normal; }
 .pdf-workspace .workspace-context .pdf-organize-actions button:last-child { grid-column: 1 / -1; }
+.pdf-workspace .pdf-preview[data-slot="card"] { position: relative; min-height: 560px; padding-bottom: 24px; }
+.pdf-export-scroll { flex: 1; min-height: 0; }
+.pdf-export-scroll [data-slot="scroll-area-viewport"] { padding: 2px 8px 2px 2px; }
+.pdf-export-scroll .export-buttons > button:only-child { grid-column: 1 / -1; }
+@media (width < 840px) {
+  .pdf-workspace .workspace-columns[data-custom-height] .pdf-preview {
+    height: min(var(--workspace-custom-height), max(560px, 105dvh));
+  }
+  .pdf-workspace .workspace-columns[data-custom-height] .pdf-preview > :is(.workspace-progress-host, .preview-stage) { flex: 1; min-height: 0; }
+  .pdf-workspace .workspace-columns[data-custom-height] .pdf-preview :is(.pdf-grid, .pdf-single) { height: 100%; }
+}
+@media (any-pointer: coarse) {
+  .pdf-workspace .pdf-preview[data-slot="card"] { padding-bottom: 32px; }
+}
+.pdf-compression-estimates > div { display: grid; grid-template-columns: minmax(60px, 1fr) 2fr; gap: 8px; padding-block: 4px; }
+.pdf-compression-estimates dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.pdf-estimate-spinner { display: inline-block; vertical-align: text-bottom; animation: spin 1s linear infinite; }

@@ -85,7 +85,7 @@ export interface PdfWorkerApi {
   sanitizeEditorPdf(blob: Blob, pages: readonly number[]): Promise<Blob>;
   setFormSpotSource(blob: Blob): Promise<void>;
   formSpots(index: number): Promise<FormSpot[]>;
-  estimateCompression(blob: Blob, options: CompressionOptions): Promise<number>;
+  estimateCompression(blob: Blob, options: readonly CompressionOptions[], report: (index: number, bytes?: number) => void): Promise<void>;
   metadata(blob: Blob): Promise<PdfMetadata>;
   retain(ids: string[]): Promise<void>;
   export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<ExportResult>;

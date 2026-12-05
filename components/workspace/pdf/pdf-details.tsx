@@ -1,4 +1,5 @@
 import { List } from 'lucide-react';
+import { ScrollArea } from '../../ui/scroll-area';
 import { Popover } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import type { PageSize } from '../../../lib/tools/pdf/layout';
@@ -48,7 +49,9 @@ export function PdfDetails({ entry, count, page, bytes, getSize }: {
       <Popover.Portal>
         <Popover.Content className="image-details" data-accent="green" aria-label="PDF document details"
           align="start" sideOffset={8} collisionPadding={12}>
-          <dl>{data.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          <ScrollArea className="popover-scroll-area">
+            <dl>{data.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          </ScrollArea>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

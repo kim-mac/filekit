@@ -1,9 +1,10 @@
 'use client';
 
-import { Children, isValidElement, useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { Select as SelectPrimitive } from 'radix-ui';
+import { Children, isValidElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+import { ScrollArea as ScrollAreaPrimitive, Select as SelectPrimitive } from 'radix-ui';
 import { ControlHint, useDisabledReason } from './control-hint';
+import { ScrollArea } from './scroll-area';
 
 type OptionProps = { value: string | number; children: ReactNode; disabled?: boolean };
 const encode = (value: string | number) => ':' + value;
@@ -49,10 +50,25 @@ export function Select({ id, value, onValueChange, children, disabled, ...props 
   const generatedId = useId();
   const triggerId = id ?? generatedId;
   const [portal, setPortal] = useState<HTMLElement>();
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const anchor = triggerRef.current;
+    if (!open || !anchor) return;
+    // Preview and tool controls can finish loading while the modal menu is open.
+    // Keep its anchor reachable when that reflow pushes the entire trigger offscreen.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && anchor.getClientRects().length) {
+        anchor.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    });
+    observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [open]);
   const selected = Children.toArray(children).find(child =>
     isValidElement<OptionProps>(child) && String(child.props.value) === String(value));
   const label = isValidElement<OptionProps>(selected) ? labelText(selected.props.children) : undefined;
-  const trigger = <SelectPrimitive.Trigger {...props} id={triggerId} type="button" data-slot="select-trigger"
+  const trigger = <SelectPrimitive.Trigger {...props} ref={triggerRef} id={triggerId} type="button" data-slot="select-trigger"
     data-select-value={String(value)} disabled={!reason && disabled} aria-disabled={reason ? true : undefined}
     title={label} onPointerDown={reason ? event => {
       event.preventDefault();
@@ -66,6 +82,7 @@ export function Select({ id, value, onValueChange, children, disabled, ...props 
   return <span className="select-field">
     <SelectPrimitive.Root value={encode(value)} onValueChange={next => onValueChange(next.slice(1))}
       onOpenChange={open => {
+        setOpen(open);
         if (open) setPortal(document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : undefined);
       }}
       {...(reason ? { open: false } : { disabled })}>
@@ -73,9 +90,11 @@ export function Select({ id, value, onValueChange, children, disabled, ...props 
       <SelectPrimitive.Portal container={portal}>
         <SelectPrimitive.Content ref={isolateMenu} className="select-menu" position="popper" align="start" sideOffset={4} collisionPadding={8}
           aria-label={props['aria-label']} aria-labelledby={props['aria-labelledby'] ?? (props['aria-label'] ? undefined : triggerId)}>
-          <SelectPrimitive.ScrollUpButton className="select-scroll"><ChevronUp size={16} aria-hidden /></SelectPrimitive.ScrollUpButton>
-          <SelectPrimitive.Viewport className="select-viewport">{children}</SelectPrimitive.Viewport>
-          <SelectPrimitive.ScrollDownButton className="select-scroll"><ChevronDown size={16} aria-hidden /></SelectPrimitive.ScrollDownButton>
+          <ScrollArea className="select-scroll-area" viewport={{ asChild: true, disableImplicitContentElement: true }}>
+            <SelectPrimitive.Viewport>
+              <ScrollAreaPrimitive.Content className="select-viewport">{children}</ScrollAreaPrimitive.Content>
+            </SelectPrimitive.Viewport>
+          </ScrollArea>
         </SelectPrimitive.Content>
       </SelectPrimitive.Portal>
     </SelectPrimitive.Root>
