@@ -70,7 +70,7 @@
 .search { flex-wrap: wrap; justify-content: flex-end; }
 .search input { width: min(260px, 100%); }
 .search output { min-width: 9ch; font-size: 13px; color: var(--muted); }
-.search input, .properties input:not([type='checkbox'], [type='color']), .properties select {
+.search input, .properties input:not([type='checkbox'], [type='color']), .properties [data-slot="select-trigger"] {
   min-width: 0;
   min-height: 32px;
   padding: 4px 8px;
@@ -86,6 +86,10 @@
 .viewport:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .stage, .thumbStage { width: 100%; height: 100%; }
 .paper { position: absolute; inset: 0; }
+.formDropdown { display: block; width: 100%; height: 100%; }
+.formDropdown > :global(.select-field) { height: 100%; }
+.formDropdown [data-slot="select-trigger"] { height: 100%; min-height: 0; padding-block: 0; }
+.formDropdown [data-slot="select-trigger"] svg { max-height: 100%; }
 .paper[data-placement='true'] { cursor: crosshair; }
 .typingLayer { position: absolute; inset: 0; pointer-events: none; }
 .formSpot {
@@ -159,7 +163,7 @@
 .propertiesContent p { margin: 0; color: var(--muted); }
 .propertiesContent :global(.pdf-actions) { flex-wrap: wrap; }
 .propertiesContent :global(.field) { display: grid; min-width: 0; gap: 4px; }
-.propertiesContent :global(.select-field select) { padding-inline-end: 26px; }
+
 .geometry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .colors { display: grid; gap: 4px; }
 .colors > div { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -225,7 +229,7 @@
   .expandProperties { display: inline-flex; }
   .properties[data-expanded='false'] .propertiesContent { display: none; }
   .propertiesContent { padding-block: 8px; }
-  .propertiesContent input:not([type='checkbox'], [type='color']), .propertiesContent select { min-height: 44px; }
+  .propertiesContent input:not([type='checkbox'], [type='color']), .propertiesContent [data-slot="select-trigger"] { min-height: 44px; }
   .colors > div > button, .customColor { width: 44px; height: 44px; }
   .search { justify-content: flex-start; gap: 4px; }
   .search input { flex: 1; min-width: 160px; }

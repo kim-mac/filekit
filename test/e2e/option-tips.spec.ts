@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { fixturePath, openImageWorkspace, pick, selectFormat, waitForImage } from './helpers';
+import { chooseOption, fixturePath, openImageWorkspace, pick, selectFormat, waitForImage } from './helpers';
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`option tips work and are accessible in ${colorScheme}`, async ({ page }, info) => {
@@ -63,10 +63,10 @@ test('opens tips for conditional audio options and inside the PDF editor export 
   await page.goto('/audio/');
   await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/stereo.wav'));
   await page.getByRole('tab', { name: 'Volume', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Volume adjustment' }).selectOption('loudness');
+  await chooseOption(page.getByRole('combobox', { name: 'Volume adjustment' }), 'loudness');
   await page.getByRole('button', { name: 'About Loudness target' }).click();
   await expect(tip).toContainText('−14 for streaming');
-  await expect(page.getByRole('combobox', { name: 'Loudness target' })).toHaveValue('-14');
+  await expect(page.getByRole('combobox', { name: 'Loudness target' })).toHaveAttribute('data-select-value', '-14');
 
   await page.goto('/pdf/');
   await page.getByLabel('PDF and image files').setInputFiles(fixturePath('pdf/form.pdf'));

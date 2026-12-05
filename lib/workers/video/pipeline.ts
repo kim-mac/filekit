@@ -6,6 +6,7 @@ import { createVideoState, hasAudio, replayVideo, videoDimensions, videoDuration
 import type { VideoExportRequest, VideoPreview, VideoProgress, VideoResult, VideoSource } from '../../video/types';
 import { encodeAudio, openAudio } from '../audio/codecs';
 import { createBlobZip } from '../blob-zip';
+import { encodeImage } from '../image/codecs';
 import { videoAudio } from './audio';
 import { encodeVideo } from './encode';
 import { videoImageReader, videoInputs } from './frames';
@@ -106,6 +107,21 @@ export async function preview(source: VideoSource, report: VideoProgress): Promi
   }
   const frameTimes = await frameTimestamps(previewFile).catch(() => undefined);
   return { filmstrip: thumbnails, waveform, playback, duration, notice, frameTimes };
+}
+
+export async function thumbnail(source: VideoSource) {
+  const state = await replayVideo(source);
+  const size = videoDimensions(state, videoSettings(state));
+  const width = Math.max(1, Math.round(Math.min(1, 192 / Math.max(size.width, size.height)) * size.width));
+  const inputs = videoInputs();
+  try {
+    const reader = videoImageReader(state, size, inputs.trackFor, () => {});
+    for await (const frame of reader.framesAt([0], width)) {
+      return await encodeImage(frame, { format: 'jpeg', quality: 78, background: '#000000' });
+    }
+  } finally {
+    inputs.dispose();
+  }
 }
 
 export async function exportVideo(request: VideoExportRequest, report: VideoProgress): Promise<VideoResult> {

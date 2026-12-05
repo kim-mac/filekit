@@ -11,7 +11,7 @@ export const imageOptionTips = {
     sizes: ['Icon sizes', 'Saves several square sizes in one Windows icon file so the system can pick a good fit. Keep all sizes for general use, or select just the sizes your app asks for.'],
   },
   resize: {
-    preset: ['Preset', 'Sets both dimensions for a common use. Choose Custom to enter your own size.'],
+    preset: ['Preset', 'Choose a size for a social post, profile picture, or HD image, or use Half size to keep the same proportions. Choose Custom for a specific size or upload limit.'],
     units: ['Units', 'Choose pixels to set an exact size, or percent to scale from the current image.'],
     width: ['Width', 'Sets how wide the image will be. With aspect ratio locked, the height changes with it.'],
     height: ['Height', 'Sets how tall the image will be. With aspect ratio locked, the width changes with it.'],
@@ -32,6 +32,7 @@ export const imageOptionTips = {
     model: ['Model', 'Controls how the app finds the edges of the subject. Start with Auto, try Best quality for hair or fine edges, or choose Fast when speed matters.'],
     mode: ['Background after removal', 'Chooses what appears behind the subject. Use Transparent for layering elsewhere, Color for a clean backdrop, or Blur background to soften the surroundings.'],
     color: ['Background color', 'Fills the area behind the subject with a solid color. Start with white for product photos or match the color of your design.'],
+    blurStrength: ['Background blur strength', 'Controls how soft the area behind the subject looks. Start at 50% and raise it to make busy backgrounds less distracting.'],
   },
   upscale: {
     scale: ['Scale', 'Doubles or quadruples both the width and the height. Start at 2×, or use 4× when you need a much larger result and can wait longer.'],

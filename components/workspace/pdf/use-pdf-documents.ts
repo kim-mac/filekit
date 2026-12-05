@@ -148,9 +148,9 @@ export function usePdfDocuments(mobile: boolean) {
     else if (removed) client.retain([...retained]);
   }, [client, entries]);
 
-  const render = useCallback((page: PageRef, edge: number, showStamps?: boolean) => {
+  const render = useCallback((page: PageRef, edge: number, includeEdits?: boolean) => {
     const source = page.kind === 'blank' ? undefined : sources.current.get(page.source)?.blob;
-    return client.preview(page, source, edge, mobile, showStamps);
+    return client.preview(page, source, edge, mobile, includeEdits);
   }, [client, mobile]);
   const size = useCallback((page: PageRef) => {
     const source = page.kind === 'blank' ? undefined : sources.current.get(page.source)?.blob;

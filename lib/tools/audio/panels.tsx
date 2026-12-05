@@ -1,4 +1,5 @@
 import { useId, useState, type ComponentProps } from 'react';
+import { SelectOption } from '../../../components/ui/select';
 import { Button } from '../../../components/ui/button';
 import { OptionInput } from '../../../components/ui/control-hint';
 import { OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
@@ -17,7 +18,7 @@ export function FadePanel({ value, onChange }: ComponentProps<typeof audioFadeTo
     <AudioNumber tip={audioOptionTips.fade.out} min={0} max={3600} step={.01} value={value.fadeOut}
       onChange={fadeOut => onChange({ ...value, fadeOut })} />
     <AudioSelect tip={audioOptionTips.fade.curve} value={value.curve} onChange={curve => onChange({ ...value, curve: curve as AudioFade['curve'] })}>
-      <option value="linear">Linear</option><option value="smooth">Smooth</option>
+      <SelectOption value="linear">Linear</SelectOption><SelectOption value="smooth">Smooth</SelectOption>
     </AudioSelect>
   </div>;
 }
@@ -26,19 +27,16 @@ export function VolumePanel({ value, onChange }: ComponentProps<typeof audioVolu
   return <div className="option-fields">
     <AudioSelect tip={audioOptionTips.volume.mode} value={value.mode}
       onChange={mode => onChange({ ...value, mode: mode as AudioVolume['mode'] })}>
-      <option value="gain">Gain</option><option value="peak">Normalize peak</option><option value="loudness">Normalize loudness</option>
+      <SelectOption value="gain">Gain</SelectOption><SelectOption value="peak">Normalize peak</SelectOption><SelectOption value="loudness">Normalize loudness</SelectOption>
     </AudioSelect>
-    <AudioNumber tip={audioOptionTips.volume.gain} min={-60} max={36} step={.1} value={value.gain}
-      disabledReason={value.mode !== 'gain' ? 'Choose Gain to adjust this setting.' : undefined}
-      onChange={gain => onChange({ ...value, gain })} />
-    <AudioNumber tip={audioOptionTips.volume.peak} min={-30} max={0} step={.1} value={value.peak}
-      disabledReason={value.mode !== 'peak' ? 'Choose Normalize peak to set the peak level.' : undefined}
-      onChange={peak => onChange({ ...value, peak })} />
-    <AudioSelect tip={audioOptionTips.volume.loudness} value={value.loudness}
-      disabledReason={value.mode !== 'loudness' ? 'Choose Normalize loudness to set the loudness target.' : undefined}
+    {value.mode === 'gain' && <AudioNumber key="gain" tip={audioOptionTips.volume.gain} min={-60} max={36} step={.1} value={value.gain}
+      onChange={gain => onChange({ ...value, gain })} />}
+    {value.mode === 'peak' && <AudioNumber key="peak" tip={audioOptionTips.volume.peak} min={-30} max={0} step={.1} value={value.peak}
+      onChange={peak => onChange({ ...value, peak })} />}
+    {value.mode === 'loudness' && <AudioSelect tip={audioOptionTips.volume.loudness} value={value.loudness}
       onChange={loudness => onChange({ ...value, loudness: Number(loudness) })}>
-      <option value={-14}>−14 LUFS · Streaming</option><option value={-16}>−16 LUFS · Podcasts</option>
-    </AudioSelect>
+      <SelectOption value={-14}>−14 LUFS · Streaming</SelectOption><SelectOption value={-16}>−16 LUFS · Podcasts</SelectOption>
+    </AudioSelect>}
   </div>;
 }
 

@@ -2,17 +2,24 @@ import { useEffect, useState } from 'react';
 import { isMobileDevice } from '../../core/device';
 import { OptionLabel } from '../../../components/ui/option-tip';
 import { OptionInput } from '../../../components/ui/control-hint';
-import { Select } from '../../../components/ui/select';
+import { Select, SelectOption } from '../../../components/ui/select';
 import type { ImageToolContext } from './context';
 import { fitWithinEdge, type Size } from './geometry';
 import { imageOptionTips } from './option-tips';
 import { resizeLimitError } from './resize';
 
 const presets = [
-  ['custom', 'Custom'], ['half', '50%'], ['hd', '1080p'],
-  ['wide', '1920 px wide'], ['square', 'Instagram 1080 × 1080'],
+  ['custom', 'Custom'], ['half', 'Half size (50%)'], ['hd', 'HD (1920 × 1080)'],
+  ['wide', '1920 px wide'], ['square', 'Instagram post (1080 × 1080)'],
+  ['story', 'Instagram Story (1080 × 1920)'], ['profile', 'Profile picture (512 × 512)'],
 ] as const;
 type Preset = typeof presets[number][0];
+const fixedSizes: Partial<Record<Preset, Size>> = {
+  hd: { width: 1920, height: 1080 },
+  square: { width: 1080, height: 1080 },
+  story: { width: 1080, height: 1920 },
+  profile: { width: 512, height: 512 },
+};
 const dimension = (value: number) => Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(value)));
 
 function DimensionField({ axis, units, amount, onChange }: {
@@ -51,13 +58,13 @@ export default function ResizePanel({ value, context, onChange }: {
   function choose(next: Preset) {
     setPreset(next);
     if (next === 'custom') return;
-    setLocked(next !== 'square');
-    if (next === 'square') {
-      onChange({ width: 1080, height: 1080 });
+    const fixed = fixedSizes[next];
+    setLocked(!fixed);
+    if (fixed) {
+      onChange(fixed);
       return;
     }
-    const factor = next === 'half' ? 0.5 : next === 'wide' ? 1920 / source.width
-      : Math.min(1920 / source.width, 1080 / source.height);
+    const factor = next === 'half' ? 0.5 : 1920 / source.width;
     onChange({ width: dimension(source.width * factor), height: dimension(source.height * factor) });
   }
 
@@ -72,13 +79,13 @@ export default function ResizePanel({ value, context, onChange }: {
   return <div className="option-fields resize-fields">
     <div className="resize-pair">
       <div><OptionLabel htmlFor="resize-preset" tip={tips.preset} />
-        <Select id="resize-preset" value={preset} onChange={event => choose(event.target.value as Preset)}>
-          {presets.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        <Select id="resize-preset" value={preset} onValueChange={selection => choose(selection as Preset)}>
+          {presets.map(([id, label]) => <SelectOption key={id} value={id}>{label}</SelectOption>)}
         </Select>
       </div>
       <div><OptionLabel htmlFor="resize-units" tip={tips.units} />
-        <Select id="resize-units" value={units} onChange={event => setUnits(event.target.value === '%' ? '%' : 'px')}>
-          <option value="px">Pixels (px)</option><option value="%">Percent (%)</option>
+        <Select id="resize-units" value={units} onValueChange={selection => setUnits(selection === '%' ? '%' : 'px')}>
+          <SelectOption value="px">Pixels (px)</SelectOption><SelectOption value="%">Percent (%)</SelectOption>
         </Select>
       </div>
     </div>

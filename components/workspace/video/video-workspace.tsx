@@ -13,6 +13,7 @@ import { canCopyVideo, createVideoState, defaultVideoSettings, replayVideo, vide
 import type { VideoExportRequest, VideoExportSettings, VideoInfo, VideoJob, VideoPreview as PreviewData, VideoProgress, VideoResult, VideoSource } from '../../../lib/video/types';
 import { VideoWorkerClient } from '../../../lib/workers/video/client';
 import { Button } from '../../ui/button';
+import { Toggle } from '../../ui/toggle';
 import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
 import { ControlHint } from '../../ui/control-hint';
@@ -45,6 +46,7 @@ interface Entry {
   info?: VideoInfo;
   state?: VideoState;
   thumbnail?: Blob | null;
+  editedThumbnail?: { stack: EditStack; blob?: Blob };
   error?: string;
 }
 
@@ -93,6 +95,7 @@ export function VideoWorkspace() {
   const [exportWorker] = useState(() => new VideoWorkerClient());
   const [trimWorker] = useState(() => new VideoWorkerClient());
   const [frameWorker] = useState(() => new VideoWorkerClient());
+  const [thumbnailWorker] = useState(() => new VideoWorkerClient());
   const [entries, setEntries] = useState<Entry[]>([]);
   const [preparingEdit, setPreparingEdit] = useState(false);
   const [applyingEdit, setApplyingEdit] = useState(false);
@@ -157,7 +160,8 @@ export function VideoWorkspace() {
     exportWorker.stop();
     trimWorker.stop();
     frameWorker.stop();
-  }, [exportWorker, frameWorker, intakeWorker, previewWorker, trimWorker]);
+    thumbnailWorker.stop();
+  }, [exportWorker, frameWorker, intakeWorker, previewWorker, thumbnailWorker, trimWorker]);
 
   const findFrame = useCallback((file: Blob, time: number, direction: -1 | 1) =>
     frameWorker.run(worker => worker.stepFrame(file, time, direction), () => {}), [frameWorker]);
@@ -196,7 +200,13 @@ export function VideoWorkspace() {
         rendered.current = result;
         setPreview(result);
         const thumbnail = original.filmstrip[0];
-        if (thumbnail) setEntries(previous => previous.map(entry => entry.id === selectedId && !entry.thumbnail ? { ...entry, thumbnail } : entry));
+        const nativeEdit = !source.info.decodable && edited !== original;
+        const fallback = nativeEdit && edited.playback ? edited.filmstrip[0] : undefined;
+        if (thumbnail || nativeEdit) setEntries(previous => previous.map(entry =>
+          entry.id === selectedId && entry.stack === stack ? {
+            ...entry, thumbnail: entry.thumbnail ?? thumbnail,
+            editedThumbnail: nativeEdit ? { stack, blob: fallback } : entry.editedThumbnail,
+          } : entry));
       } catch (error) {
         if (!active) return;
         if (error instanceof Error && error.name === 'AbortError') setPreviewFailure({ message: 'Preview canceled.', canceled: true });
@@ -215,6 +225,32 @@ export function VideoWorkspace() {
       cancelPreview.current = null;
     };
   }, [locked, previewFailure, previewWorker, retry, selectedId, source, stack, state]);
+
+  const editedThumbnailEntry = locked || previewPending ? undefined : ready.find(entry =>
+    entry.info.decodable && !videoPreviewUsesOriginal(entry.state, entry.info) && entry.editedThumbnail?.stack !== entry.stack);
+  useEffect(() => {
+    if (!editedThumbnailEntry) return;
+    const { id, stack, info } = editedThumbnailEntry;
+    let active = true;
+    let running = false;
+    const timer = window.setTimeout(() => {
+      running = true;
+      void thumbnailWorker.run(remote => remote.thumbnail(sourceOf(stack, info)), () => {})
+        .then(finish, () => finish(undefined));
+    }, 150);
+    function finish(blob: Blob | undefined) {
+      running = false;
+      if (!active) return;
+      thumbnailWorker.stop();
+      setEntries(previous => previous.map(entry => entry.id === id && entry.stack === stack
+        ? { ...entry, editedThumbnail: { stack, blob } } : entry));
+    }
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      if (running) thumbnailWorker.stop();
+    };
+  }, [editedThumbnailEntry, thumbnailWorker]);
 
   const thumbnailEntry = locked || previewPending ? undefined : ready.find(entry => entry.id !== selectedId &&
     !entry.info.decodable && !entry.info.thumbnail && entry.thumbnail === undefined);
@@ -460,9 +496,9 @@ export function VideoWorkspace() {
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
     <WorkspaceToolSidebar title="Video tools" sidebars={sidebars} />
     <WorkspaceCard title="Preview" area="preview" actions={<ControlHint text={videoOptionTips.theater[1]}>
-      <Button type="button" variant="outline" size="sm" aria-pressed={theater} onClick={() => setTheater(!theater)}>
+      <Toggle type="button" variant="outline" size="sm" pressed={theater} onPressedChange={setTheater}>
         <RectangleHorizontal aria-hidden /> Theater
-      </Button>
+      </Toggle>
     </ControlHint>}>
       {!info && <WorkspacePreviewProgress />}
       {!selected && <div className="preview-stage">
@@ -497,9 +533,11 @@ export function VideoWorkspace() {
     </WorkspaceCard>
     <FilesStrip layout="grid" tiles={entries.map(entry => {
       const extension = originalExtension(entry.stack.original.name);
+      const edited = isReady(entry) && !videoPreviewUsesOriginal(entry.state, entry.info);
       return {
         id: entry.id, name: entry.baseName + extension, baseName: entry.baseName, extension, fallbackIcon: Video,
-        thumbnail: entry.thumbnail ?? entry.info?.thumbnail, accent: 'green' as const, menuOnly: true,
+        thumbnail: edited ? entry.editedThumbnail?.blob : entry.thumbnail ?? entry.info?.thumbnail,
+        accent: 'green' as const, menuOnly: true,
         selected: entry.id === selectedId, processing: !entry.info && !entry.error, disabled: filesLocked, error: entry.error,
         onRetry: entry.error ? () => void inspectFiles([entry]) : undefined,
         ready: isReady(entry) && !actionsLocked,

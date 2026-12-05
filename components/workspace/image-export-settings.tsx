@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { ColorField } from '../ui/color-field';
 import { DisabledOptions } from '../ui/control-hint';
 import { OptionCheckbox, OptionLabel } from '../ui/option-tip';
-import { Select } from '../ui/select';
+import { Select, SelectOption } from '../ui/select';
 import { Slider } from '../ui/slider';
 import { Toggle } from '../ui/toggle';
 import { canReuseEncoding, defaultConvertOptions, iconSizes, outputFormats, resolveOutput, type ConvertOptions, type OutputSelection } from '../../lib/tools/image/formats';
@@ -65,30 +65,23 @@ export function ImageExportSettings({ id, stack, value, info, onChange, estimato
     <div className="setting-row format-row">
       <OptionLabel htmlFor={formatId} tip={tips.format} />
       <Select id={formatId} value={value.format} disabled={disabled}
-        onChange={event => onChange({ ...value, format: event.currentTarget.value as OutputSelection })}>
-        <option value="original">Keep original format{original && ` (${original})`}</option>
-        {Object.entries(outputFormats).map(([id, { label }]) => <option key={id} value={id}>{label}</option>)}
+        onValueChange={selection => onChange({ ...value, format: selection as OutputSelection })}>
+        <SelectOption value="original">Keep original format{original && ` (${original})`}</SelectOption>
+        {Object.entries(outputFormats).map(([id, { label }]) => <SelectOption key={id} value={id}>{label}</SelectOption>)}
       </Select>
     </div>
-    {value.format === 'original' && info?.format === 'heic' && <p className="section-note setting-row">HEIC input is exported as JPG.</p>}
-    {format === 'gif' && originalBytes === undefined && <p className="section-note setting-row">Exports one frame. Animated inputs use their first frame.</p>}
-    <DisabledOptions reason={!outputFormats[format].lossy ? 'Choose a lossy format such as JPG to set quality.' : undefined}>
-    <div className="setting-block quality-field">
+    {outputFormats[format].lossy && <div className="setting-block quality-field">
       <div className="option-value-label">
         <OptionLabel tip={tips.quality} descriptionId={qualityDescriptionId} />
         <output>{value.quality}%</output>
       </div>
       <Slider className="h-9" aria-label="Quality" min={1} max={100} value={[value.quality]}
         aria-describedby={qualityDescriptionId} onValueChange={([quality]) => onChange({ ...value, quality })} disabled={disabled} />
-    </div>
-    </DisabledOptions>
-    <DisabledOptions reason={outputFormats[format].alpha ? 'This format supports transparency.' : !info?.hasAlpha ? 'This image has no transparent pixels.' : undefined}>
-    <div className="setting-block">
+    </div>}
+    {info?.hasAlpha && (format === 'jpeg' || format === 'bmp') && <div className="setting-block">
       <ColorField tip={tips.fill} value={value.background} disabled={disabled} onChange={background => onChange({ ...value, background })} />
-    </div>
-    </DisabledOptions>
-    <DisabledOptions reason={format !== 'ico' ? 'Choose ICO to set icon sizes.' : undefined}>
-    <fieldset className="setting-block">
+    </div>}
+    {format === 'ico' && <fieldset className="setting-block">
       <div id={`${formatId}-sizes`}><OptionLabel tip={tips.sizes} /></div>
       <div className="icon-sizes" role="group" aria-labelledby={`${formatId}-sizes`}>
         {iconSizes.map(size => <Toggle key={size} variant="outline" pressed={iconSizesEnabled && sizes.includes(size)} disabled={disabled}
@@ -97,8 +90,9 @@ export function ImageExportSettings({ id, stack, value, info, onChange, estimato
             if (next.length) onChange({ ...value, iconSizes: next });
           }}>{size} px</Toggle>)}
       </div>
-    </fieldset>
-    </DisabledOptions>
+    </fieldset>}
+    {value.format === 'original' && info?.format === 'heic' && <p className="section-note setting-row">HEIC input is exported as JPG.</p>}
+    {format === 'gif' && originalBytes === undefined && <p className="section-note setting-row">Exports one frame. Animated inputs use their first frame.</p>}
     <div className="setting-block">
       <OptionCheckbox className="image-metadata-check" tip={tips.metadata} checked={value.keepMetadata === true} disabled={disabled}
         onChange={event => onChange({ ...value, keepMetadata: event.currentTarget.checked })} />

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { fileRow, fixturePath, pick, toolTab, waitForFonts, waitForImage } from './helpers';
+import { chooseOption, fileRow, fixturePath, pick, toolTab, waitForFonts, waitForImage } from './helpers';
 
 test.use({ serviceWorkers: 'block' });
 test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'Inject network failures in desktop Chromium.');
@@ -135,7 +135,7 @@ test('OCR retries the language pack and makes the document searchable', async ({
   await page.getByLabel('PDF and image files').setInputFiles(fixturePath('pdf/ocr-scan.pdf'));
   await expect(page.getByRole('button', { name: 'Page 1', exact: true })).toBeVisible();
   await toolTab(page, 'OCR').click();
-  await page.getByLabel('OCR quality', { exact: true }).selectOption('fast');
+  await chooseOption(page.getByLabel('OCR quality', { exact: true }), 'fast');
   await page.getByRole('button', { name: 'Make searchable', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: /Couldn't load the OCR tools/ })).toBeVisible();
   expect(failures).toBe(3);
@@ -176,7 +176,7 @@ test('the Audio MP3 encoder can recover from a failed lazy import', async ({ con
   await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/tone.wav'));
   const exportAudio = page.getByRole('button', { name: 'Export audio', exact: true });
   await expect(exportAudio).toBeEnabled();
-  await page.getByLabel('Output format', { exact: true }).selectOption('mp3');
+  await chooseOption(page.getByLabel('Output format', { exact: true }), 'mp3');
   await exportAudio.click();
   await expect(page.getByRole('alert').filter({ hasText: /Couldn't load the Audio tools/ })).toBeVisible();
   expect(failures).toBe(3);

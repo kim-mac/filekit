@@ -57,8 +57,8 @@ export class PdfWorkerClient {
     return { ...result, thumbnail, canRender: true };
   }
 
-  async preview(page: PageRef, source: Blob | undefined, edge: number, mobile: boolean, showStamps?: boolean): Promise<PreviewResult> {
-    const result = await this.call<WorkerPreview>(worker => worker.preview(page, source, edge, mobile, showStamps));
+  async preview(page: PageRef, source: Blob | undefined, edge: number, mobile: boolean, includeEdits?: boolean): Promise<PreviewResult> {
+    const result = await this.call<WorkerPreview>(worker => worker.preview(page, source, edge, mobile, includeEdits));
     if (!('pixels' in result)) return result;
 
     // PDFium draws the bounded preview in the worker. Older Safari needs a

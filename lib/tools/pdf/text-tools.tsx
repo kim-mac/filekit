@@ -2,7 +2,7 @@ import { FileOutput, ScanText } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Notice } from '../../../components/ui/notice';
 import { OptionCheckbox, OptionField } from '../../../components/ui/option-tip';
-import { Select } from '../../../components/ui/select';
+import { Select, SelectOption } from '../../../components/ui/select';
 import type { PdfTool } from '.';
 import { ocrLanguages, ocrQuality, type ConversionOptions, type OcrOptions } from './ocr-convert';
 import { pdfOptionTips } from './option-tips';
@@ -23,16 +23,15 @@ export const ocrTool: PdfTool<OcrOptions> = {
     const quality = ocrQuality(value.quality, context.mobile);
     return <div className="option-fields">
       <OptionField className="field pdf-field" tip={pdfOptionTips.ocr.language}>
-        <Select value={value.language} onChange={event => onChange({ ...value, language: event.target.value as OcrOptions['language'] })}>
-          {Object.entries(ocrLanguages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        <Select value={value.language} onValueChange={selection => onChange({ ...value, language: selection as OcrOptions['language'] })}>
+          {Object.entries(ocrLanguages).map(([code, name]) => <SelectOption key={code} value={code}>{name}</SelectOption>)}
         </Select>
       </OptionField>
-      <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.ocr.english} checked={value.language !== 'eng' && value.alsoEnglish}
-        disabledReason={value.language === 'eng' ? 'English is already selected as the primary language.' : undefined}
-        onChange={event => onChange({ ...value, alsoEnglish: event.target.checked })} />
+      {value.language !== 'eng' && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.ocr.english} checked={value.alsoEnglish}
+        onChange={event => onChange({ ...value, alsoEnglish: event.target.checked })} />}
       <OptionField className="field pdf-field" tip={pdfOptionTips.ocr.quality}>
-        <Select value={quality} onChange={event => onChange({ ...value, quality: event.target.value as OcrOptions['quality'] })}>
-          <option value="fast">Fast</option><option value="accurate">Accurate</option>
+        <Select value={quality} onValueChange={selection => onChange({ ...value, quality: selection as OcrOptions['quality'] })}>
+          <SelectOption value="fast">Fast</SelectOption><SelectOption value="accurate">Accurate</SelectOption>
         </Select>
       </OptionField>
       <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.ocr.all} checked={value.allPages}
@@ -59,26 +58,24 @@ export const convertPdfTool: PdfTool<ConversionOptions> = {
     const word = value.format === 'docx';
     return <div className="option-fields">
       <OptionField className="field pdf-field" tip={pdfOptionTips['pdf-convert'].format}>
-        <Select value={value.format} onChange={event => onChange({ ...value, format: event.target.value as ConversionOptions['format'] })}>
-          <option value="txt">Plain text (.txt)</option><option value="md">Markdown (.md)</option><option value="docx">Word (.docx)</option>
+        <Select value={value.format} onValueChange={selection => onChange({ ...value, format: selection as ConversionOptions['format'] })}>
+          <SelectOption value="txt">Plain text (.txt)</SelectOption><SelectOption value="md">Markdown (.md)</SelectOption><SelectOption value="docx">Word (.docx)</SelectOption>
         </Select>
       </OptionField>
-      <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].breaks} checked={value.pageBreaks}
-        disabledReason={word ? 'Choose plain text or Markdown to set page breaks.' : undefined}
-        onChange={event => onChange({ ...value, pageBreaks: event.target.checked })} />
-        <OptionField className="field pdf-field" tip={pdfOptionTips['pdf-convert'].layout}
-          disabledReason={!word ? 'Choose Word to set the document layout.' : undefined}>
-          <Select value={value.wordMode} onChange={event => onChange({ ...value, wordMode: event.target.value as ConversionOptions['wordMode'] })}>
-            <option value="editable">Editable</option><option value="exact">Exact look</option>
+      {word ? <>
+        <OptionField className="field pdf-field" tip={pdfOptionTips['pdf-convert'].layout}>
+          <Select value={value.wordMode} onValueChange={selection => onChange({ ...value, wordMode: selection as ConversionOptions['wordMode'] })}>
+            <SelectOption value="editable">Editable</SelectOption><SelectOption value="exact">Exact look</SelectOption>
           </Select>
         </OptionField>
-        <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].exactText} checked={value.exactText}
-          disabledReason={!word || value.wordMode !== 'exact' ? 'Choose Word and Exact look to add selectable text behind the page images.' : undefined}
-          onChange={event => onChange({ ...value, exactText: event.target.checked })} />
-        {word && (value.wordMode === 'editable'
+        {value.wordMode === 'exact' && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].exactText} checked={value.exactText}
+          onChange={event => onChange({ ...value, exactText: event.target.checked })} />}
+        {value.wordMode === 'editable'
           ? <Notice announce={false}>Best for text documents. Complex layouts (columns, forms, designed pages) may not convert perfectly.</Notice>
           : <p className="section-note">Each PDF page becomes a full-page image.
-              {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>)}
+              {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>}
+      </> : <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].breaks} checked={value.pageBreaks}
+        onChange={event => onChange({ ...value, pageBreaks: event.target.checked })} />}
       <Button className="apply" type="button" variant="outline" data-apply-action onClick={() => onApply(value)}>
         Export {word ? 'Word' : value.format === 'md' ? 'Markdown' : 'text'}
       </Button>

@@ -239,6 +239,18 @@ describe('background removal compositing', () => {
     expect(rgba(result, 0, 0).slice(1)).toEqual([20, 40, 255]);
   });
 
+  it('replays the saved blur strength and keeps the legacy default', async () => {
+    const width = 64;
+    const sharpEdge = () => new ImageData(Uint8ClampedArray.from({ length: width * 4 }, (_, index) =>
+      index % 4 === 3 || index >= width * 2 ? 255 : 0), width, 1);
+    const options = { mode: 'blur' as const, color: '#ffffff', mask: matte(1, 1, Uint8Array.of(0)) };
+    const legacy = await compositeBackground(sharpEdge(), options);
+    const medium = await compositeBackground(sharpEdge(), { ...options, blurStrength: 50 });
+    const strong = await compositeBackground(sharpEdge(), { ...options, blurStrength: 100 });
+    expect(medium.data).toEqual(legacy.data);
+    expect(rgba(strong, 24, 0)[0]).toBeGreaterThan(rgba(medium, 24, 0)[0]);
+  });
+
   it.each(['png', 'webp', 'avif', 'jpeg'] as const)('replays EXIF, background and crop in either order for %s', async (format) => {
     const original = await fixture('oriented.jpg');
     const remove = { toolId: 'remove-background', options: {

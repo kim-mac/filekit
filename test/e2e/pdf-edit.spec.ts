@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { decodePDFRawStream, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts, rgb } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { fixturePath, waitForFonts } from './helpers';
+import { chooseOption, fixturePath, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -253,10 +253,10 @@ test('fills mixed AcroForms, shows signature targets, and flattens appearances',
   await notes.blur();
   await page.getByRole('checkbox', { name: 'Volunteer', exact: true }).check();
   await page.getByRole('radio', { name: 'Schedule: Evening', exact: true }).check();
-  await page.getByRole('combobox', { name: 'Plot', exact: true }).selectOption({ label: 'South' });
+  await chooseOption(page.getByRole('combobox', { name: 'Plot', exact: true }), { label: 'South' });
   await expect(page.getByRole('listbox', { name: 'Days', exact: true })).toBeVisible();
   await choose(page, 'Sign here: Approval');
-  await page.getByLabel('Signature method', { exact: true }).selectOption('type');
+  await chooseOption(page.getByLabel('Signature method', { exact: true }), 'type');
   await page.getByLabel('Signature text', { exact: true }).fill('Avery Reed');
   await choose(page, 'Use signature');
   await expect(page.getByText('Signature placed in the field.')).toBeVisible();
@@ -358,9 +358,9 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   await gesture(page, canvas, [[.21, .60]], isMobile, browserName);
   await expect(page.getByText('Click or tap a page to place the item.')).toBeHidden();
   await tool(page, 'Insert', 'Signature');
-  await page.getByLabel('Signature method', { exact: true }).selectOption('type');
+  await chooseOption(page.getByLabel('Signature method', { exact: true }), 'type');
   await page.getByLabel('Signature text', { exact: true }).fill('Jane Tester');
-  await page.getByLabel('Script font', { exact: true }).selectOption('vibes');
+  await chooseOption(page.getByLabel('Script font', { exact: true }), 'vibes');
   await choose(page, 'Save signature');
   await expect(page.getByText('Saved only in this browser.')).toBeVisible();
   await choose(page, 'Use saved signature 1');
@@ -443,7 +443,7 @@ test('fills on-page AcroForm fields and downloads them with and without flatteni
   await input.blur();
   await page.getByRole('checkbox', { name: 'Yes' }).check();
   await page.getByRole('radio', { name: /Direction.*South/ }).check();
-  await page.getByRole('combobox', { name: 'Level' }).selectOption({ label: 'Two' });
+  await chooseOption(page.getByRole('combobox', { name: 'Level' }), { label: 'Two' });
   const interactive = (await PDFDocument.load(await exportPdf(page))).getForm();
   expect(interactive.getTextField('Name').getText()).toBe('On-device form');
   expect(interactive.getCheckBox('Yes').isChecked()).toBe(true);

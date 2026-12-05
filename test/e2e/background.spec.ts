@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
-import { countDownloadNotices, downloadResult, fixtureBytes, observeModelCalls, openImageWorkspace, pick, waitForFonts, waitForImage, toolTab, selectFormat } from './helpers';
+import { chooseOption, countDownloadNotices, downloadResult, fixtureBytes, observeModelCalls, openImageWorkspace, pick, waitForFonts, waitForImage, toolTab, selectFormat } from './helpers';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -16,17 +16,18 @@ test('offers and remembers a background model choice', async ({ page }, { projec
     await toolTab(page, 'Remove background').click();
   };
   await openModel();
-  await expect(select).toHaveValue('auto');
-  await expect(select.locator('option')).toHaveText([
+  await expect(select).toHaveAttribute('data-select-value', 'auto');
+  await select.click();
+  await expect(page.getByRole('option')).toHaveText([
     'Auto (recommended)', 'Best quality — slower, ~451 MB one-time download', 'Fast — quicker, ~94 MB',
   ]);
-  await select.selectOption('full');
+  await page.getByRole('option', { name: /Best quality/ }).click();
   await expect(page.getByText('Your device may be slow or run out of memory with Best quality. FileKit will switch to Fast automatically if it fails.')).toBeVisible();
   await openModel();
-  await expect(select).toHaveValue('full');
-  await select.selectOption('lite');
+  await expect(select).toHaveAttribute('data-select-value', 'full');
+  await chooseOption(select, 'lite');
   await openModel();
-  await expect(select).toHaveValue('lite');
+  await expect(select).toHaveAttribute('data-select-value', 'lite');
 });
 
 test('Lite removal cancels, retries, caches weights, and replays background, crop, and conversion', async ({ page, context, baseURL }, testInfo) => {
@@ -187,12 +188,12 @@ test('iPhone WebKit uses the quantized Lite worker and shows its output cap', as
   await toolTab(page, 'Remove background').tap();
   await expect(page.getByText('Using Lite quality on this device. For best results, use a laptop or desktop.')).toBeVisible();
   const select = page.getByRole('combobox', { name: 'Model', exact: true });
-  await select.selectOption('full');
+  await chooseOption(select, 'full');
   await expect(page.getByText(/Your device may be slow or run out of memory/)).toBeVisible();
   await page.getByRole('button', { name: 'Apply remove background' }).tap();
   await expect(page.getByText('Model used: Fast (quantized BiRefNet Lite) · WASM')).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText(/FileKit switched to Fast/)).toBeVisible();
-  await expect(select).toHaveValue('full');
+  await expect(select).toHaveAttribute('data-select-value', 'full');
   await expect(page.getByText('The longest side of the exported image is limited to 1,280 px on this device.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#ffffff');
   await toolTab(page, 'Resize').tap();

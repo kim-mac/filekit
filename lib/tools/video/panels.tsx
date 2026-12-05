@@ -3,8 +3,8 @@
 import { X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/button';
-import { DisabledOptions, OptionInput } from '../../../components/ui/control-hint';
-import { Select } from '../../../components/ui/select';
+import { OptionInput } from '../../../components/ui/control-hint';
+import { Select, SelectOption } from '../../../components/ui/select';
 import { Notice } from '../../../components/ui/notice';
 import { OptionCheckbox, OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
 import { formatAudioSize, formatTime } from '../../audio/settings';
@@ -26,19 +26,19 @@ export function VideoSelect<T extends string | number>({ tip, value, onChange, o
   const id = useId();
   return <div className="field">
     <OptionLabel tip={tip} htmlFor={id} />
-    <Select id={id} value={value} onChange={event => {
-        const choice = options.find(([key]) => String(key) === event.target.value);
+    <Select id={id} value={value} onValueChange={selection => {
+        const choice = options.find(([key]) => String(key) === selection);
         if (choice) onChange(choice[0]);
-    }}>{options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select>
+    }}>{options.map(([key, label]) => <SelectOption key={key} value={key}>{label}</SelectOption>)}</Select>
   </div>;
 }
 
-function NumberField({ tip, value, onChange, min, max, step = 1, disabledReason }: {
-  tip: OptionTipText; value: number; onChange: (value: number) => void; min: number; max: number; step?: number; disabledReason?: string;
+function NumberField({ tip, value, onChange, min, max, step = 1 }: {
+  tip: OptionTipText; value: number; onChange: (value: number) => void; min: number; max: number; step?: number;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string>();
-  return <DisabledOptions reason={disabledReason}><div className="field">
+  return <div className="field">
     <OptionLabel tip={tip} htmlFor={id} />
     <OptionInput className="text-input w-full" id={id} type="number" min={min} max={max} step={step} required
       value={draft ?? value} onBlur={() => setDraft(undefined)}
@@ -46,7 +46,7 @@ function NumberField({ tip, value, onChange, min, max, step = 1, disabledReason 
         setDraft(event.target.value);
         if (event.target.validity.valid) onChange(event.target.valueAsNumber);
       }} />
-  </div></DisabledOptions>;
+  </div>;
 }
 
 function Check({ tip, checked, onChange }: {
@@ -91,13 +91,12 @@ export function CropPanel({ value, onChange }: PanelProps<CropOptions>) {
   return <div className="option-fields">
     <VideoSelect tip={tips.cropPreset} value={value.preset} onChange={preset => onChange({ ...value, preset })}
       options={[[ 'free', 'Free crop'], ['16:9', '16:9 Landscape'], ['9:16', '9:16 Portrait'], ['1:1', '1:1 Square'], ['4:5', '4:5 Feed']]} />
-    <DisabledOptions reason={value.preset !== 'free' ? 'Choose Free crop to enter custom edges.' : undefined}>
-    <div className="grid grid-cols-2 gap-2">
+    {value.preset === 'free' && <div className="grid grid-cols-2 gap-2">
       {(['left', 'top', 'width', 'height'] as const).map(key => <NumberField key={key}
         tip={{ left: tips.cropLeft, top: tips.cropTop, width: tips.cropWidth, height: tips.cropHeight }[key]}
         min={key === 'width' || key === 'height' ? 1 : 0} max={100} value={value[key]}
         onChange={number => onChange({ ...value, [key]: number })} />)}
-    </div></DisabledOptions>
+    </div>}
     <VideoSelect tip={tips.rotation} value={value.rotation} onChange={rotation => onChange({ ...value, rotation })}
       options={[[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']]} />
     <Check tip={tips.flipX} checked={value.flipX} onChange={flipX => onChange({ ...value, flipX })} />
@@ -110,10 +109,10 @@ export function ResizePanel({ value, context, onChange }: PanelProps<ResizeOptio
   return <div className="option-fields">
     <VideoSelect tip={tips.resolution} value={value.resolution} onChange={resolution => onChange({ ...value, resolution })}
       options={resolutionOptions} />
-    <VideoSelect tip={tips.quality} value={value.quality} onChange={quality => onChange({ ...value, quality })}
-      options={qualityOptions} />
     <NumberField tip={tips.targetSize} value={value.targetMB} min={0} max={100000} step={0.1}
       onChange={targetMB => onChange({ ...value, targetMB })} />
+    {value.targetMB === 0 && <VideoSelect tip={tips.quality} value={value.quality} onChange={quality => onChange({ ...value, quality })}
+      options={qualityOptions} />}
     {state.segments.length > 0 && <p className="section-note">Estimated size {formatAudioSize(videoEstimate(state, videoSettings(state)))}</p>}
   </div>;
 }
@@ -122,9 +121,11 @@ export function AudioPanel({ value, context, onChange }: PanelProps<AudioOptions
   const id = useId();
   return <div className="option-fields">
     <Check tip={tips.mute} checked={value.mute} onChange={mute => onChange({ ...value, mute })} />
-    <NumberField tip={tips.gain} value={value.gain} min={0} max={400}
-      onChange={gain => onChange({ ...value, gain })} />
-    <Check tip={tips.normalize} checked={value.normalize} onChange={normalize => onChange({ ...value, normalize })} />
+    {!value.mute && <>
+      <NumberField tip={tips.gain} value={value.gain} min={0} max={400}
+        onChange={gain => onChange({ ...value, gain })} />
+      <Check tip={tips.normalize} checked={value.normalize} onChange={normalize => onChange({ ...value, normalize })} />
+    </>}
     <div className="field">
       <OptionLabel tip={tips.replacement} htmlFor={id} />
       <OptionInput id={id} type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.webm"
@@ -181,9 +182,8 @@ export function FramesPanel({ value, context, onChange, onApply }: PanelProps<Fr
       options={[[ 'png', 'PNG'], ['jpg', 'JPG']]} />
     <VideoSelect tip={tips.frameMode} value={value.mode} onChange={mode => onChange({ ...value, mode })}
       options={[[ 'current', 'Current frame'], ['interval', 'Every N seconds (ZIP)']]} />
-    <NumberField tip={tips.frameInterval} value={value.interval} min={0.1} max={3600} step={0.1}
-      disabledReason={value.mode !== 'interval' ? 'Choose Every N seconds to set the interval.' : undefined}
-      onChange={interval => onChange({ ...value, interval })} />
+    {value.mode === 'interval' && <NumberField tip={tips.frameInterval} value={value.interval} min={0.1} max={3600} step={0.1}
+      onChange={interval => onChange({ ...value, interval })} />}
     <Button type="button" data-apply-action onClick={() => onApply({ ...value, time: context.time })}>Use frame settings</Button>
   </div>;
 }

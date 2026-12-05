@@ -68,7 +68,16 @@ export async function waitForImage(page: Page, name: string, timeout = 15_000) {
 }
 
 export async function selectFormat(page: Page, label: string) {
-  await outputFormat(page).selectOption({ label: label === 'JPG' ? 'JPG (JPEG)' : label });
+  await chooseOption(outputFormat(page), { label: label === 'JPG' ? 'JPG (JPEG)' : label });
+}
+
+export async function chooseOption(trigger: Locator, option: string | { label: string }) {
+  await trigger.click();
+  const list = trigger.page().locator('.select-menu[role="listbox"]');
+  const item = typeof option === 'string'
+    ? list.getByRole('option').and(list.locator(`[data-select-value=${JSON.stringify(option)}]`))
+    : list.getByRole('option', { name: option.label, exact: true });
+  await item.click();
 }
 
 export async function setSlider(slider: Locator, value: number) {

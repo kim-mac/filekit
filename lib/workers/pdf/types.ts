@@ -72,7 +72,7 @@ export type PdfTextResult = { kind: 'ocr'; result: OcrResult; download?: Blob } 
 export interface PdfWorkerApi {
   inspect(id: string, file: File, kind: 'pdf' | 'image', password: string | undefined, mobile: boolean,
     report: ReportPdfProgress): Promise<IntakeResult>;
-  preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean, showStamps?: boolean): Promise<WorkerPreview>;
+  preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean, includeEdits?: boolean): Promise<WorkerPreview>;
   size(ref: PageRef, blob: Blob | undefined, mobile: boolean): Promise<PageSize>;
   prepareImage(blob: Blob, removeBackground: boolean): Promise<{ image: Blob; size: PageSize }>;
   sanitizeEditorPdf(blob: Blob, pages: readonly number[]): Promise<Blob>;

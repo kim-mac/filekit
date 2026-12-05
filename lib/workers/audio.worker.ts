@@ -22,7 +22,7 @@ async function run<T>(report: AudioProgress, work: (publish: AudioProgress) => P
 
 expose({
   inspect: (file, report) => run(report, publish => inspect(file, publish)),
-  thumbnail: (file, report) => run(report, publish => thumbnail(file, publish)),
+  thumbnail: (source, report) => run(report, publish => thumbnail(source, publish)),
   preview: (source, mobile, report) => run(report, publish => preview(source, mobile, publish)),
   exportAudio: (request, report) => run(report, publish => exportAudio(request, publish)),
   exportZip: (requests, report) => run(report, publish => exportZip(requests, publish)),

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArrowDownToLine, Check, ChevronLeft, ChevronRight, Columns2, Copy, Image, ImagePlus, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 import { processingMessage } from '../../lib/core/processing-error';
 import { isMobileDevice } from '../../lib/core/device';
@@ -20,10 +20,12 @@ import { Notice } from '../ui/notice';
 import { Toggle } from '../ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { FilesStrip } from './files-strip';
+import { ImageCanvasCard } from './image-canvas-card';
 import { ImageComparison } from './image-comparison';
 import { ImageDetails } from './image-details';
 import { ImageExportSettings } from './image-export-settings';
 import { SizeEstimator } from './output-estimate';
+import { PreviewPanButton, PreviewPanHint } from './preview-pan';
 import { usePreviewView } from './use-preview-view';
 import { useObjectUrl } from './use-object-url';
 import { WorkspaceShell } from './workspace-shell';
@@ -40,6 +42,7 @@ interface Entry {
   readonly error?: string;
   readonly exportError?: string;
   readonly thumbnail?: Blob;
+  readonly thumbnailStack?: EditStack;
   readonly output?: ConvertOptions;
 }
 
@@ -123,6 +126,7 @@ export function ImageWorkspace() {
   const [dismissedWarnings, setDismissedWarnings] = useState<ReadonlySet<string>>(() => new Set());
   const [fileAnnouncement, setFileAnnouncement] = useState('');
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const stageId = useId();
   const [previewTarget, setPreviewTarget] = useState<HTMLDivElement | null>(null);
   const [draftSize, setDraftSize] = useState<Size>();
   const picker = useRef<HTMLInputElement>(null);
@@ -152,7 +156,12 @@ export function ImageWorkspace() {
     before?.key === comparisonKey ? before?.blob : undefined);
   const previewSize = shownPreview?.result.info;
   const canvasSize = previewSize && !comparisonUrl ? draftSize ?? previewSize : previewSize;
-  const viewport = usePreviewView(stage, canvasSize, selected?.id, entries.length > 1 ? selectAdjacent : undefined);
+  const drawingTool = activeTool === 'blur' || activeTool === 'crop';
+  const viewport = usePreviewView(stage, canvasSize, selected?.id, {
+    onSwipe: entries.length > 1 ? selectAdjacent : undefined,
+    drawing: drawingTool && !comparisonUrl && previewIsCurrent,
+  });
+  const resumeDrawing = () => viewport.setPanTool(false);
   const comparisonOriginal = selected?.stack.original;
   const beforeKey = before?.key;
   const comparisonPending = Boolean(comparing && previewIsCurrent && !jobsLocked && !work &&
@@ -222,34 +231,44 @@ export function ImageWorkspace() {
   const workId = work?.id;
   const workStack = work?.stack;
   const workThumbnail = work?.thumbnail;
+  const workThumbnailStack = work?.thumbnailStack;
   useEffect(() => {
     if (!workId || !workStack) return;
     let pending = true;
     const request = {
       id: workId, original: workStack.original, commands: activeCommands(workStack),
-      cache: shouldPreviewSelection, thumbnail: !workThumbnail,
+      cache: shouldPreviewSelection, thumbnail: workThumbnailStack !== workStack,
     };
     setPreviewProgress(undefined);
-    client.run((worker, progress) => worker.renderPreview(request, progress), (progress) => {
-      if (pending) setPreviewProgress(progress);
-    }).then((result) => {
-      if (!pending) return;
-      pending = false;
-      if (shouldPreviewSelection) setPreview({ id: workId, stack: workStack, result });
-      updateEntry(workId, { status: 'ready', info: result.info, thumbnail: result.thumbnail ?? workThumbnail, error: undefined });
-      setApplying(previous => previous?.next === workStack ? undefined : previous);
-    }, (error: unknown) => {
-      if (!pending) return;
-      pending = false;
-      updateEntry(workId, { status: 'error', error: processingMessage(error) });
-      setApplying(previous => previous?.next === workStack ? undefined : previous);
-    });
+    let started = false;
+    const render = () => {
+      started = true;
+      void client.run((worker, progress) => worker.renderPreview(request, progress), progress => {
+        if (pending) setPreviewProgress(progress);
+      }).then(result => {
+        if (!pending) return;
+        pending = false;
+        if (shouldPreviewSelection) setPreview({ id: workId, stack: workStack, result });
+        updateEntry(workId, { status: 'ready', info: result.info, thumbnail: result.thumbnail ?? workThumbnail,
+          thumbnailStack: result.thumbnail ? workStack : workThumbnailStack, error: undefined });
+        setApplying(previous => previous?.next === workStack ? undefined : previous);
+      }, (error: unknown) => {
+        if (!pending) return;
+        pending = false;
+        updateEntry(workId, { status: 'error', error: processingMessage(error) });
+        setApplying(previous => previous?.next === workStack ? undefined : previous);
+      });
+    };
+    // Coalesce history changes before rendering a new preview and file tile.
+    const timer = workThumbnail && request.thumbnail ? window.setTimeout(render, 120) : undefined;
+    if (timer === undefined) render();
     return () => {
       if (!pending) return;
       pending = false;
-      client.stop();
+      window.clearTimeout(timer);
+      if (started) client.stop();
     };
-  }, [client, shouldPreviewSelection, updateEntry, workId, workStack, workThumbnail]);
+  }, [client, shouldPreviewSelection, updateEntry, workId, workStack, workThumbnail, workThumbnailStack]);
 
   useEffect(() => {
     if (!exportJob) return;
@@ -524,7 +543,7 @@ export function ImageWorkspace() {
       locked={workspaceLocked} onFiles={addFiles}
       picker={<input ref={picker} aria-label="Image files" type="file" multiple accept={inputFormats} hidden
         onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
-        <WorkspaceCard title="Canvas" area="preview"
+        <ImageCanvasCard stageId={stageId}
           onClick={selected ? undefined : event => {
             if (!(event.target as HTMLElement).closest('button')) picker.current?.click();
           }}>
@@ -535,6 +554,7 @@ export function ImageWorkspace() {
               <output aria-label="Zoom percentage">{viewport.percent}%</output>
               <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom in" title="Zoom in" onClick={() => viewport.zoom(1.25)}><Plus aria-hidden /></Button>
               <Button type="button" variant="outline" size="sm" aria-pressed={viewport.atActualSize} onClick={viewport.actual}>100%</Button>
+              <PreviewPanButton active={viewport.panTool} onChange={viewport.setPanTool} />
             </div>
             <div className="preview-controls">
               <Toggle size="sm" variant="outline" pressed={Boolean(comparing && selected?.stack.cursor)}
@@ -542,7 +562,6 @@ export function ImageWorkspace() {
                 onPressedChange={setComparing} aria-label="Compare">
                 <Columns2 aria-hidden /> Compare
               </Toggle>
-              {selectedInfo && <ImageDetails info={selectedInfo} />}
               <div className="history-buttons" role="group" aria-label="Edit history">
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -575,7 +594,8 @@ export function ImageWorkspace() {
           <WorkspacePreviewStage>
           <div
             ref={setStage}
-            className={`preview-stage ${previewUrl ? 'checkerboard is-loaded' : ''} ${comparisonUrl ? 'is-comparing' : ''} ${viewport.panning ? 'is-panning' : ''}`}
+            id={stageId}
+            className={`preview-stage ${previewUrl ? 'checkerboard is-loaded' : ''} ${comparisonUrl ? 'is-comparing' : ''} ${viewport.panning ? 'is-panning' : ''} ${viewport.panTool ? 'is-pan-tool' : ''}`}
             aria-busy={Boolean(selected && selected.id === work?.id)}
             data-zoom={viewport.view.scale}
           >
@@ -610,6 +630,7 @@ export function ImageWorkspace() {
             {selected && previewUrl && selected.status === 'paused' && (
               <Button variant="outline" className="retry-overlay" onClick={() => updateEntry(selected.id, { status: 'pending' })}>Retry preview</Button>
             )}
+            {viewport.panHint && <PreviewPanHint text={viewport.panHint} />}
           </div>
           </WorkspacePreviewStage>
           {comparisonPending && <JobProgress label="Comparison progress"
@@ -621,10 +642,10 @@ export function ImageWorkspace() {
           {previewUrl && selected && selectedInfo && <div className="preview-footer">
             <div className="preview-facts">
               <p><span className="preview-dimensions">{formatDimensions(selectedInfo)}</span> · {formatBytes(selected.stack.original.size)}</p>
-              <ImageDetails info={selectedInfo} compact />
+              <ImageDetails info={selectedInfo} />
             </div>
           </div>}
-        </WorkspaceCard>
+        </ImageCanvasCard>
 
         <FilesStrip layout="grid" listRef={fileStrip} locked={workspaceLocked} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file" empty="Added images appear here."
           onMove={moveFile} announcement={fileAnnouncement} tiles={entries.map(entry => {
@@ -656,6 +677,7 @@ export function ImageWorkspace() {
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
             <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
+              onToolActivate={id => { if (id === 'blur' || id === 'crop') resumeDrawing(); }}
               disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
               emptyContext={{
                 editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
@@ -668,7 +690,7 @@ export function ImageWorkspace() {
                   original: selected.stack.original, editKey, aiResults, releaseImageMemory: () => client.releaseFullPreview(),
                   output: selectedOutput, estimator,
                   size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
-                  previewTarget, setDraftSize, renderDraft, preparePreview, upscale: selectedInfo.upscale, disabled: toolsDisabled,
+                  previewTarget, setDraftSize, renderDraft, preparePreview, resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
                 },
                 initialOptions: {
                   ...Object.fromEntries(activeCommands(selected.stack)

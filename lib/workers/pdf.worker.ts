@@ -30,9 +30,9 @@ expose({
     const render = await getRenderer();
     return render.inspect(id, file, kind, password, mobile, report);
   })),
-  preview: (page, source, edge, mobile, showStamps) => serial(async () => {
+  preview: (page, source, edge, mobile, includeEdits) => serial(async () => {
     const render = await getRenderer();
-    const result = showStamps && page.stamps?.length
+    const result = includeEdits && (page.stamps?.length || page.objects?.length || page.fields)
       ? await render.withSinglePagePdf(page, source, (ref, blob) => render.preview(ref, blob, edge, mobile))
       : await render.preview(page, source, edge, mobile);
     return 'pixels' in result ? transfer(result, [result.pixels.buffer]) : result;

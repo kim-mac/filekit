@@ -13,7 +13,7 @@
 .group, .transport, .playbackSettings { flex-wrap: wrap; }
 .transport { justify-content: space-between; gap: var(--space-1) var(--space-2); }
 .transport .group { gap: var(--space-1); }
-.transport button, .transport select { min-height: 44px; }
+.transport button, .transport [data-slot="select-trigger"] { min-height: 44px; }
 .transport .playButton { border-radius: 9px; min-width: 76px; }
 .playButton svg { fill: currentColor; }
 .transport [aria-pressed='true'] { border-color: var(--accent); color: var(--accent); background: var(--accent-subtle); }

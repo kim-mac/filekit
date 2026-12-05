@@ -20,8 +20,9 @@ import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import type { ExportRequest, ExportResult, PdfTextOperation, RasterOptions } from '../../../lib/workers/pdf/types';
 import type { ConversionOptions } from '../../../lib/tools/pdf/ocr-convert';
 import { Button } from '../../ui/button';
+import { Toggle } from '../../ui/toggle';
 import { DisabledOptions } from '../../ui/control-hint';
-import { Select } from '../../ui/select';
+import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox, OptionField, OptionLabel } from '../../ui/option-tip';
 import { Slider } from '../../ui/slider';
 import { SiteHeader } from '../../site-header';
@@ -534,7 +535,7 @@ export function PdfWorkspace() {
             <span role="status" aria-label="Page grid selection">{chosenPages.length} selected</span>
             <Button type="button" size="sm" variant="ghost" aria-keyshortcuts="Control+A Meta+A"
               disabled={locked || chosenPages.length === pages.length} onClick={selectAll}>Select all pages</Button>
-            {mobile && <Button type="button" size="sm" variant="outline" aria-pressed={multi} onClick={() => setMulti(!multi)}>Multi-select</Button>}
+            {mobile && <Toggle type="button" size="sm" variant="outline" pressed={multi} onPressedChange={setMulti}>Multi-select</Toggle>}
             <div className="pdf-thumbnail-size">
               <OptionLabel tip={pdfOptionTips.organize.thumbnailSize} />
               <Slider aria-label="Thumbnail size" min={128} max={248} step={8} value={[thumbnailSize]}
@@ -629,19 +630,17 @@ export function PdfWorkspace() {
                   setStrip(event.target.checked);
                   clearOutput();
                 }} />
-              <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}
-                disabledReason={!containsHighlights && !containsEditorPages ? 'This PDF has no editable annotations.' : undefined}>
-                <Select value={editableHighlights ? 'editable' : 'flatten'} onChange={event => {
-                  setEditableHighlights(event.target.value === 'editable');
+              {(!ready || containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
+                <Select value={editableHighlights ? 'editable' : 'flatten'} onValueChange={selection => {
+                  setEditableHighlights(selection === 'editable');
                   clearOutput();
-                }}><option value="flatten">Flatten everything</option><option value="editable">Keep annotations editable</option></Select>
-              </OptionField>
-              <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
-                disabledReason={!containsForms ? 'This PDF has no interactive form fields.' : appliedRedactions ? 'Secure redaction makes form fields non-editable.' : undefined}
-                checked={flattenFields || appliedRedactions} onChange={event => {
+                }}><SelectOption value="flatten">Flatten everything</SelectOption><SelectOption value="editable">Keep annotations editable</SelectOption></Select>
+              </OptionField>}
+              {(!ready || containsForms && !appliedRedactions) && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
+                checked={flattenFields} onChange={event => {
                   setFlattenFields(event.target.checked);
                   clearOutput();
-                }} />
+                }} />}
             </DisabledOptions>
             {ready && selected && <>
               {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
@@ -673,6 +672,7 @@ export function PdfWorkspace() {
           const file = openFiles.find(file => file.id === entry.id);
           const count = file?.pages.length ?? 0;
           const cover = file?.pages[0];
+          const thumbnail = entry.stack.cursor === 0 ? entry.thumbnail : undefined;
           const index = entries.indexOf(entry);
           const processing = exporting?.id === entry.id || work?.id === entry.id;
           const status = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
@@ -680,9 +680,9 @@ export function PdfWorkspace() {
               : entry.status === 'queued' ? 'Queued' : 'Could not open';
           return {
             id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf',
-            thumbnail: file?.image ? entry.thumbnail : undefined,
+            thumbnail,
             fallbackIcon: file?.image ? undefined : FileText,
-            thumbnailContent: !file?.image && cover && canRender
+            thumbnailContent: !thumbnail && cover && canRender
               ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
             accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, status: entry.status === 'ready' && !processing && entry.stack.original.size
               ? `${status} · ${formatBytes(entry.stack.original.size)}` : status,

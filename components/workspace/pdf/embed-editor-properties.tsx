@@ -5,7 +5,7 @@ import { fontFaces, pathsOverlay, textFonts, type Overlay } from '../../../lib/t
 import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { Select } from '../../ui/select';
+import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox, OptionField, OptionLabel, type OptionTipText } from '../../ui/option-tip';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import type { FormMark, FormTyping } from './embed-editor-form-typing';
@@ -154,8 +154,8 @@ export function EditorProperties({
   } else if (panel === 'type-on-form') {
     content = <>
       <OptionField tip={tips.formFont}>
-        <Select value={typing.font} onChange={event => typing.setFont(event.target.value as FormTyping['font'])}>
-          {textFonts.map(font => <option key={font} value={font}>{fontFaces[font].label}</option>)}
+        <Select value={typing.font} onValueChange={selection => typing.setFont(selection as FormTyping['font'])}>
+          {textFonts.map(font => <SelectOption key={font} value={font}>{fontFaces[font].label}</SelectOption>)}
         </Select>
       </OptionField>
       <fieldset>
@@ -193,13 +193,13 @@ export function EditorProperties({
         }
         if (key === 'fontFamily') return <OptionField key={key} tip={tips.font}>
           <Select value={typeof value === 'string' && textFonts.some(font => font === value) ? value : ''}
-            onChange={event => change(key, event.target.value)}>
-            <option value="" disabled>Document font</option>
-            {textFonts.map(font => <option key={font} value={font}>{fontFaces[font].label}</option>)}
+            onValueChange={selection => change(key, selection)}>
+            <SelectOption value="" disabled>Document font</SelectOption>
+            {textFonts.map(font => <SelectOption key={font} value={font}>{fontFaces[font].label}</SelectOption>)}
           </Select></OptionField>;
         if (key === 'textAlign') return <OptionField key={key} tip={tips.alignment}>
-          <Select value={String(value ?? 'left')} onChange={event => change(key, event.target.value)}>
-            <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+          <Select value={String(value ?? 'left')} onValueChange={selection => change(key, selection)}>
+            <SelectOption value="left">Left</SelectOption><SelectOption value="center">Center</SelectOption><SelectOption value="right">Right</SelectOption>
           </Select></OptionField>;
         if (key === 'bold') return <OptionCheckbox key={key} className="pdf-checkbox" tip={tips.bold}
           checked={value === true} onChange={event => change(key, event.target.checked)} />;
