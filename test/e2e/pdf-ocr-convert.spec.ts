@@ -113,7 +113,8 @@ test('offers OCR for missing pages and adds text the editor can find', async ({ 
   await expect(page.getByText('Page 2 has no extractable text.', { exact: false })).toBeVisible();
   expect([...assets].some(item => item.includes('/ocr/'))).toBe(false);
   await action(page, 'Set up OCR');
-  await expect(page.getByLabel('OCR quality', { exact: true })).toHaveValue(info.project.name.match(/android|iphone/) ? 'fast' : 'accurate');
+  await expect(page.getByLabel('OCR quality', { exact: true }))
+    .toHaveAttribute('data-select-value', info.project.name.match(/android|iphone/) ? 'fast' : 'accurate');
   await chooseOption(page.getByLabel('OCR quality', { exact: true }), 'fast');
   await auditThemes(page, info);
   await page.getByLabel('Remove PDF metadata', { exact: true }).check();
