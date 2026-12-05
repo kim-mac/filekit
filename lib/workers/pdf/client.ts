@@ -4,7 +4,7 @@ import { startEngineWorker } from '../start-engine-worker';
 import type { CompressionOptions } from '../../tools/pdf/compression';
 import { imagePage, type PageRef } from '../../tools/pdf/pages';
 import type {
-  ExportRequest, IntakeResult, PdfTextOperation, PdfTextResult, PdfWorkerApi, PreviewResult, ProcessPdf, ReportPdfProgress, WorkerPreview,
+  ExportRequest, IntakeResult, PdfSourceSizes, PdfTextOperation, PdfTextResult, PdfWorkerApi, PreviewResult, ProcessPdf, ReportPdfProgress, WorkerPreview,
 } from './types';
 
 export class PdfWorkerClient {
@@ -84,6 +84,10 @@ export class PdfWorkerClient {
     return this.call(worker => worker.size(page, source, mobile));
   }
 
+  estimate(documents: readonly (readonly PageRef[])[], sources: PdfSourceSizes) {
+    return this.call(worker => worker.estimate(documents, sources));
+  }
+
   prepareImage(blob: Blob, removeBackground: boolean) {
     return this.call(worker => worker.prepareImage(blob, removeBackground));
   }
@@ -129,6 +133,10 @@ export class PdfWorkerClient {
 
   processText(request: ExportRequest, operation: PdfTextOperation, report: ReportPdfProgress, processPdf?: ProcessPdf) {
     return this.call<PdfTextResult>(worker => worker.processText(request, operation, proxy(report), processPdf && proxy(processPdf)));
+  }
+
+  exportZip(requests: readonly ExportRequest[], report: ReportPdfProgress, processPdf?: ProcessPdf) {
+    return this.call(worker => worker.exportZip(requests, proxy(report), processPdf && proxy(processPdf)));
   }
 
   stop(error: Error = new DOMException('PDF processing canceled.', 'AbortError')) {

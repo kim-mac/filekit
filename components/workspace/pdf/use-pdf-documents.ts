@@ -7,6 +7,7 @@ import type { DocumentOperation } from '../../../lib/tools/pdf/document-operatio
 import { editorPages, imagePage, pdfPages, replayPages, type PageOperation, type PdfPageOperation, type PageRef } from '../../../lib/tools/pdf/pages';
 import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import type { IntakeResult, PdfDetails } from '../../../lib/workers/pdf/types';
+import { insertMergedFile, useMergeHistory, type MergeOrigin } from '../merge-history';
 
 export interface PdfEntry {
   readonly id: string;
@@ -19,6 +20,8 @@ export interface PdfEntry {
   readonly details?: PdfDetails;
   readonly thumbnail?: Blob;
   readonly error?: string;
+  readonly merge?: MergeOrigin;
+  readonly exported?: { stack: EditStack; bytes?: number; settings: string };
 }
 
 export const documentBaseName = (entry: PdfEntry) => entry.baseName ?? originalBaseName(entry.stack.original.name, 'document');
@@ -41,6 +44,7 @@ interface LocalSource { blob: Blob; size: number; pages: number; forms: boolean;
 export function usePdfDocuments(mobile: boolean) {
   const [client] = useState(() => new PdfWorkerClient());
   const [entries, setEntries] = useState<PdfEntry[]>([]);
+  const mergeHistory = useMergeHistory<PdfEntry>(restoreMerged);
   const [selectedId, setSelectedId] = useState<string>();
   const [work, setWork] = useState<{ id: string; progress: ToolProgress }>();
   const [passwordId, setPasswordId] = useState<string>();
@@ -67,6 +71,11 @@ export function usePdfDocuments(mobile: boolean) {
 
   function setEntry(id: string, patch: Partial<PdfEntry>) {
     setEntries(current => current.map(entry => entry.id === id ? { ...entry, ...patch } : entry));
+  }
+
+  function markExported(id: string, settings: string, bytes?: number) {
+    setEntries(current => current.map(entry => entry.id === id
+      ? { ...entry, exported: { stack: entry.stack, bytes, settings } } : entry));
   }
 
   const accept = useCallback((result: IntakeResult, id: string, file: File) => {
@@ -126,7 +135,7 @@ export function usePdfDocuments(mobile: boolean) {
         if (page.kind === 'pdf' && page.lineage?.kind === 'image') retained.add(page.lineage.source);
       }
     }
-    for (const entry of entries) {
+    for (const entry of [...entries, ...mergeHistory.redoStack.map(removed => removed.entry)]) {
       // A queued intake can still be opening while another file is removed.
       retained.add(entry.id);
       if (entry.primary) retained.add(entry.primary);
@@ -146,7 +155,7 @@ export function usePdfDocuments(mobile: boolean) {
     }
     if (!entries.length) client.stop();
     else if (removed) client.retain([...retained]);
-  }, [client, entries]);
+  }, [client, entries, mergeHistory.redoStack]);
 
   const render = useCallback((page: PageRef, edge: number, includeEdits?: boolean) => {
     const source = page.kind === 'blank' ? undefined : sources.current.get(page.source)?.blob;
@@ -158,6 +167,8 @@ export function usePdfDocuments(mobile: boolean) {
   }, [client, mobile]);
   const prepareImage = useCallback((blob: Blob, removeBackground: boolean) => client.prepareImage(blob, removeBackground), [client]);
   const metadata = useCallback((blob: Blob) => client.metadata(blob), [client]);
+  const estimate = useCallback((documents: readonly (readonly PageRef[])[]) => client.estimate(documents,
+    Object.fromEntries([...sources.current].map(([id, { size, pages }]) => [id, { size, pages }]))), [client]);
 
   function addFiles(files: readonly File[]) {
     if (!files.length) return;
@@ -234,6 +245,7 @@ export function usePdfDocuments(mobile: boolean) {
   }
 
   function edit(id: string, operation: PdfPageOperation | DocumentOperation, toolId: string) {
+    mergeHistory.clear();
     setEntries(current => current.map(entry => entry.id === id
       ? { ...entry, stack: recordEdit(entry.stack, { toolId, options: operation }) } : entry));
   }
@@ -252,20 +264,38 @@ export function usePdfDocuments(mobile: boolean) {
     edit(entry.id, { kind: 'unlock', source, pages: replacement }, 'unlock');
   }
 
-  function addDocument(name: string, initial: readonly PageRef[], primary?: string) {
+  function restoreMerged(entry: PdfEntry, sources: readonly string[]) {
+    setEntries(current => insertMergedFile(current, entry, sources));
+    setSelectedId(entry.id);
+  }
+
+  function addDocument(name: string, pages: readonly PageRef[], primary?: string, merge?: MergeOrigin) {
     const id = crypto.randomUUID();
     const original = new File([], `${name}.pdf`, { type: 'application/pdf' });
     const source = entries.find(entry => entry.id === primary);
-    setEntries(current => [...current, {
-      id, status: 'ready', kind: 'draft', stack: createEditStack(original), initial, primary,
-      details: source?.details,
-    }]);
-    setSelectedId(id);
+    const stack = createEditStack(original);
+    const entry: PdfEntry = {
+      id, status: 'ready', kind: 'draft', initial: merge ? [] : pages, primary, merge, details: source?.details,
+      stack: merge ? recordEdit(stack, { toolId: 'merge', options: { kind: 'insert', pages } }) : stack,
+    };
+    mergeHistory.clear();
+    if (merge) restoreMerged(entry, merge.sources);
+    else {
+      setEntries(current => [...current, entry]);
+      setSelectedId(id);
+    }
+  }
+
+  function undoMerge(entry: PdfEntry, origin: MergeOrigin) {
+    const selected = entries.find(item => item.id === origin.selected) ?? entries.find(item => item.id !== entry.id);
+    mergeHistory.rememberRemoved(entry, { ...origin, selected: selected?.id ?? '' });
+    remove(entry.id);
+    setSelectedId(selected?.id);
   }
 
   return {
     entries, selected, work, lockedFile, passwordError, unlocking, canRender, sources: sources.current,
     addFiles, select, closePassword, unlock, remove, move, edit, checkpoint, checkpointUnlocked, addDocument, setEntry, render, size,
-    prepareImage, metadata,
+    prepareImage, metadata, estimate, mergeHistory, undoMerge, markExported,
   };
 }

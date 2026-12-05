@@ -17,9 +17,15 @@ export const audioMergeTool: ToolDefinition<AudioState, AudioMerge, AudioState, 
     const sources = input.sources as AudioSource[];
     const position = numberOption(input.position, 0, sources.length);
     if (!Number.isInteger(position)) throw new Error('Choose the order of the audio files.');
-    return { crossfade: numberOption(input.crossfade, 0, 10), sources, position };
+    const primaryCommands = Array.isArray(input.primaryCommands) ? input.primaryCommands as AudioMerge['primaryCommands'] : undefined;
+    return { crossfade: numberOption(input.crossfade, 0, 10), sources, position, primaryCommands };
   },
-  async apply(state, { sources, position, crossfade }) {
+  async apply(state, { sources, position, crossfade, primaryCommands }) {
+    // Older merge commands already run after the primary file's edits.
+    if (primaryCommands?.length) {
+      const { audioTools } = await import('./index');
+      state = await audioTools.replay(state, primaryCommands);
+    }
     const others: AudioState[] = [];
     for (const source of sources) others.push(await state.openSource(source));
     const rate = Math.max(state.stream.sampleRate, ...others.map(source => source.stream.sampleRate));

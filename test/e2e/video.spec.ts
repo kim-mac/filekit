@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Locator, type Page, type Request, type
 import { unzipSync } from 'fflate';
 import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny';
 import sharp from 'sharp';
-import { chooseOption, fixtureBytes, fixturePath, toolTab, waitForFonts } from './helpers';
+import { chooseOption, expectZipEstimate, fixtureBytes, fixturePath, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
 
 const processTimeout = 45_000;
 const videoPath = (name: string) => fixturePath(`video/${name}`);
@@ -96,7 +96,7 @@ async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>) {
 }
 
 async function download(page: Page, action: Locator = exportVideo(page), timeout = processTimeout) {
-  const save = exportPanel(page).getByRole('link', { name: 'Save to device' });
+  const save = savedLink(page);
   const error = exportPanel(page).getByRole('alert');
   const previous = await save.count() ? await save.getAttribute('href') : null;
   const started = page.waitForEvent('download', { timeout });
@@ -104,6 +104,7 @@ async function download(page: Page, action: Locator = exportVideo(page), timeout
   await action.click();
   await expect(save.or(error).first()).toBeVisible({ timeout });
   if (!await save.count()) throw new Error(await error.innerText());
+  if (needsManualSave()) await save.click();
   const result = await started;
   const bytes = await readFile((await result.path())!);
   if (previous) await expect(save).not.toHaveAttribute('href', previous, { timeout });
@@ -551,6 +552,15 @@ test('merges different clip dimensions in file order with a crossfade', async ({
   await toolTab(page, 'Merge').click();
   await videoOption(page, 'Crossfade (seconds)').fill('0.3');
   await videoAction(page, 'Merge videos').click();
+  const merged = files.getByRole('button', { name: /^Merged video \(2 clips\)/ });
+  await expect(merged).toHaveAttribute('aria-current', 'true');
+  await expect(files.locator('[data-file-id]').nth(2)).toContainText('Merged video (2 clips)');
+  await expect(merged).toContainText('120 × 200');
+  const beforeTrim = Number(await merged.locator('.file-size').getAttribute('data-estimated-bytes'));
+  await expectZipEstimate(page, 3);
+  await page.getByRole('button', { name: 'Undo video edit' }).click();
+  await expect(merged).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo merge', exact: true }).click();
   const output = await download(page);
   const metadata = await inspect(output.bytes);
   expect(metadata).toMatchObject({ width: 120, height: 200, audio: 'opus' });
@@ -563,7 +573,15 @@ test('merges different clip dimensions in file order with a crossfade', async ({
   await toolTab(page, 'Crop & rotate').click();
   await chooseOption(videoOption(page, 'Crop shape'), '1:1');
   await videoAction(page, 'Apply crop & rotate').click();
+  await expect(merged).toContainText('0:02.0');
+  await expect(merged).toContainText('120 × 120');
+  await expect.poll(async () => Number(await merged.locator('.file-size').getAttribute('data-estimated-bytes'))).toBeLessThan(beforeTrim);
+  await files.getByRole('button', { name: /^Actions for Merged video \(2 clips\)/ }).click();
+  await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+  await page.getByRole('textbox', { name: 'File name' }).fill('Joined clips');
+  await page.getByRole('button', { name: 'Save file name' }).click();
   const cropped = await download(page);
+  expect(cropped.name).toMatch(/^Joined clips\./);
   const trimmedInfo = await inspect(cropped.bytes);
   expect(trimmedInfo).toMatchObject({ width: 120, height: 120 });
   expect(trimmedInfo.fps).toBeCloseTo(8, 0);

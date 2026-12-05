@@ -40,6 +40,7 @@ export interface PdfEditExportOptions { editableHighlights?: boolean; flattenFie
 
 export type RasterOptions = { format: 'png' | 'jpeg' | 'webp'; dpi: 72 | 150 | 300 };
 export type Sources = Readonly<Record<string, Blob>>;
+export type PdfSourceSizes = Readonly<Record<string, { size: number; pages: number }>>;
 
 export interface ExportRequest extends PdfEditExportOptions {
   sources: Sources;
@@ -63,6 +64,11 @@ export interface ExportResult {
   compression?: { before: number; after: number };
 }
 
+export interface PdfZipResult extends ExportResult {
+  files: { index: number; bytes: number }[];
+  failures: string[];
+}
+
 export type ReportPdfProgress = (progress: ToolProgress) => void;
 export type ProcessPdf = (blob: Blob) => Promise<Blob>;
 export type PdfTextOperation = { kind: 'ocr'; options: OcrOptions } | { kind: 'conversion'; options: ConversionOptions };
@@ -74,6 +80,7 @@ export interface PdfWorkerApi {
     report: ReportPdfProgress): Promise<IntakeResult>;
   preview(ref: PageRef, blob: Blob | undefined, edge: number, mobile: boolean, includeEdits?: boolean): Promise<WorkerPreview>;
   size(ref: PageRef, blob: Blob | undefined, mobile: boolean): Promise<PageSize>;
+  estimate(documents: readonly (readonly PageRef[])[], sources: PdfSourceSizes): Promise<number[]>;
   prepareImage(blob: Blob, removeBackground: boolean): Promise<{ image: Blob; size: PageSize }>;
   sanitizeEditorPdf(blob: Blob, pages: readonly number[]): Promise<Blob>;
   setFormSpotSource(blob: Blob): Promise<void>;
@@ -82,5 +89,6 @@ export interface PdfWorkerApi {
   metadata(blob: Blob): Promise<PdfMetadata>;
   retain(ids: string[]): Promise<void>;
   export(request: ExportRequest, report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<ExportResult>;
+  exportZip(requests: readonly ExportRequest[], report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<PdfZipResult>;
   processText(request: ExportRequest, operation: PdfTextOperation, report: ReportPdfProgress, processPdf?: ProcessPdf): Promise<PdfTextResult>;
 }

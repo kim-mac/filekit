@@ -1,4 +1,4 @@
-import { audioFormats, estimateAudioBytes, formatAudioSize, formatBitrate, formatChannels,
+import { audioFormats, formatBitrate, formatChannels,
   formatRate, outputFormat, sampleRates, supportsVariableBitrate } from '../../../lib/audio/settings';
 import { SelectOption } from '../../ui/select';
 import type { AudioConvert, AudioInfo } from '../../../lib/audio/types';
@@ -7,11 +7,10 @@ import { audioOptionTips } from '../../../lib/tools/audio/option-tips';
 import { DisabledOptions } from '../../ui/control-hint';
 import { Notice } from '../../ui/notice';
 
-export function AudioExportSettings({ value, onChange, info, duration, timelineRate, timelineChannels, disabled }: {
+export function AudioExportSettings({ value, onChange, info, timelineRate, timelineChannels, disabled }: {
   value: AudioConvert;
   onChange: (value: AudioConvert) => void;
   info?: AudioInfo;
-  duration: number;
   timelineRate: number;
   timelineChannels: number;
   disabled: boolean;
@@ -24,7 +23,6 @@ export function AudioExportSettings({ value, onChange, info, duration, timelineR
   const presets = [...new Set([32, 64, 96, 128, 192, 256, 320]
     .map(preset => formatBitrate(format, rate, preset, channels)).concat(bitrate))].sort((a, b) => a - b);
   const variable = supportsVariableBitrate(format);
-  const approximate = format === 'flac' || (variable && value.bitrateMode === 'variable');
   return <DisabledOptions reason={!info ? 'Add a file to export' : disabled ? 'Wait for the current operation to finish.' : undefined}>
     <div className="audio-export-settings option-fields">
       <AudioSelect tip={audioOptionTips.export.format} value={value.format} onChange={format => onChange({ ...value, format: format as AudioConvert['format'] })}>
@@ -53,7 +51,6 @@ export function AudioExportSettings({ value, onChange, info, duration, timelineR
         onChange={keepMetadata => onChange({ ...value, keepMetadata })} />
       {(rate !== (value.sampleRate || timelineRate) || channels !== (value.channels || timelineChannels)) &&
         <Notice variant="warning" announce={false}>This format exports at {rate.toLocaleString('en-US')} Hz with {channels} {channels === 1 ? 'channel' : 'channels'}.</Notice>}
-      {info && <p className="section-note">Estimated size <strong>{formatAudioSize(estimateAudioBytes(format, duration, rate, channels, bitrate))}</strong>{approximate ? ' · depends on the recording' : ''}</p>}
     </div>
   </DisabledOptions>;
 }

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { chooseOption, fixturePath, openImageWorkspace, pick, selectFormat, waitForImage } from './helpers';
+import { chooseOption, fixturePath, openImageWorkspace, pick, selectFormat, waitForEstimates, waitForImage } from './helpers';
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`option tips work and are accessible in ${colorScheme}`, async ({ page }, info) => {
@@ -10,11 +10,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await pick(page, 'reference.webp');
     await waitForImage(page, 'reference.webp');
     await selectFormat(page, 'JPG');
+    await waitForEstimates(page);
     const trigger = page.getByRole('button', { name: 'About Quality', exact: true });
     const tip = page.getByRole('tooltip');
     const slider = page.getByRole('slider', { name: 'Quality' });
     await trigger.scrollIntoViewIfNeeded();
-    const before = await slider.boundingBox();
+    const position = () => slider.evaluate(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x: x + window.scrollX, y: y + window.scrollY, width, height };
+    });
+    const before = await position();
     await expect(tip).toBeHidden();
 
     if (touch) await trigger.tap();
@@ -22,7 +27,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(tip).toBeVisible();
     await expect(tip).toHaveAttribute('id', (await trigger.getAttribute('aria-describedby'))!);
     await expect(trigger).toHaveAccessibleDescription(/Higher keeps more detail/);
-    expect(await slider.boundingBox()).toEqual(before);
+    expect(await position()).toEqual(before);
 
     if (['desktop-chromium', 'android-chromium'].includes(info.project.name)) {
       const { violations } = await new AxeBuilder({ page }).setLegacyMode()
@@ -30,11 +35,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
       await page.evaluate(() => document.fonts.ready);
       const name = `option-tip-${colorScheme}.png`;
-      if (process.platform === 'linux') await expect(page).toHaveScreenshot(name, { animations: 'disabled', maxDiffPixelRatio: .015 });
+      if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
+        await expect(page).toHaveScreenshot(name, { animations: 'disabled', maxDiffPixelRatio: .015 });
+      }
     }
 
     if (touch) {
-      await page.getByText('Estimated output size', { exact: false }).tap();
+      await page.getByText('This file:', { exact: true }).tap();
       await expect(tip).toBeHidden();
       await trigger.tap();
       await expect(tip).toBeVisible();

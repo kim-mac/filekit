@@ -13,6 +13,7 @@ for (const { path, file, picker, label, next } of categories) {
     test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Shared dropdown on desktop and touch');
     await page.goto(`/${path}/`);
     await page.getByLabel(picker, { exact: true }).setInputFiles(fixturePath(file));
+    if (path === 'audio') await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
     const trigger = page.getByRole('combobox', { name: label, exact: true });
     await expect(trigger).toBeEnabled();
     if (isMobile) await trigger.tap();

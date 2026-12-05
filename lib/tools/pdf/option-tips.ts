@@ -28,9 +28,7 @@ export const pdfOptionTips = {
     width: ['Width (pt)', 'Sets how wide the selected object is in print units called points. Change it to match another object or fit the available space.'],
     height: ['Height (pt)', 'Sets how tall the selected object is in print units called points. Change it to fit the object into a particular space.'],
   },
-  merge: {
-    destination: ['Destination', 'Chooses where the pages go. Make a new PDF to join all open PDFs in Files order, or pick another open PDF to add just the selected pages to its end.'],
-  },
+  merge: {},
   split: {
     method: ['Split method', 'Chooses between making one PDF from selected pages and dividing the document into multiple files. Use ranges for specific sections or split every N pages for equal-sized groups.'],
     ranges: ['Page ranges', 'Chooses pages by number, such as 1–3, 5, or 8–10. Use commas to separate groups when you want each range saved as a separate PDF.'],

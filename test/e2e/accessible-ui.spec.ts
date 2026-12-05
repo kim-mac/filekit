@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { holdRequest, imageFileAction, openImageWorkspace, outputFormat, pick, selectFormat, status, toolTab, waitForImage } from './helpers';
+import { holdRequest, imageFileAction, openImageWorkspace, outputFormat, pick, savedLink, selectFormat, status, toolTab, waitForImage } from './helpers';
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`main screens and states meet axe serious and critical rules in ${colorScheme}`, async ({ page }, info) => {
@@ -117,7 +117,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
 
     await region.getByRole('button', { name: 'Export image' }).click();
-    await expect(region.getByRole('link', { name: 'Save to device' })).toBeVisible();
+    await expect(savedLink(page)).toBeVisible();
     await audit('export ready');
   });
 }

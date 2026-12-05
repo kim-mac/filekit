@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { decodePDFRawStream, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts, rgb } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { chooseOption, fixturePath, waitForFonts } from './helpers';
+import { chooseOption, downloadAfter, fixturePath, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -93,9 +93,7 @@ async function gesture(page: Page, target: Locator, points: [number, number][], 
 }
 
 async function exportPdf(page: Page) {
-  const [download] = await Promise.all([
-    page.waitForEvent('download', { timeout: 45_000 }), choose(page, 'Export PDF'),
-  ]);
+  const download = await downloadAfter(page, () => choose(page, 'Export PDF'), 45_000);
   return new Uint8Array(await readFile((await download.path())!));
 }
 

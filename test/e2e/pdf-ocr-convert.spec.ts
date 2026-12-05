@@ -6,7 +6,7 @@ import { getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument } from 'pdf-lib';
 import expected from '../fixtures/pdf/ocr-expected.json';
-import { chooseOption, fixtureBytes, fixturePath, toolTab, waitForFonts } from './helpers';
+import { chooseOption, downloadAfter, fixtureBytes, fixturePath, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 110_000 });
 const ocrCompletionTimeout = 90_000;
@@ -39,7 +39,7 @@ async function downloadedBytes(result: Download, extension: string) {
 }
 
 async function download(page: Page, actionName: string, extension: string, timeout = 50_000) {
-  const [result] = await Promise.all([page.waitForEvent('download', { timeout }), action(page, actionName)]);
+  const result = await downloadAfter(page, () => action(page, actionName), timeout);
   return downloadedBytes(result, extension);
 }
 
@@ -123,6 +123,7 @@ test('offers OCR for missing pages and adds text the editor can find', async ({ 
   await expect(button(page, 'Cancel OCR')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Preview operation progress' }))
     .toHaveAttribute('aria-valuetext', 'Page 2 of 2 — recognizing text', { timeout: 35_000 });
+  if (needsManualSave()) await savedLink(page).click({ timeout: ocrCompletionTimeout });
   const pdf = await downloadedBytes(await pdfDownload, 'pdf');
   expect((await PDFDocument.load(pdf, { updateMetadata: false })).getTitle()).toBeUndefined();
   await expect(page.getByText(/Skipped 1 page with existing text/)).toBeVisible();

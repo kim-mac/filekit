@@ -24,7 +24,7 @@ import { Notice } from '../../ui/notice';
 import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox } from '../../ui/option-tip';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
-import { useObjectUrl } from '../use-object-url';
+import { ExportDownload } from '../export-feedback';
 import { InlineWorkspaceProgress, WorkspacePreviewProgress, WorkspaceProgress } from '../workspace-progress';
 import { thumbnailsToken, type EditorProps } from './embed-editor';
 import { EditorToolBar, IconButton, type EditorPanel } from './embed-editor-toolbar';
@@ -160,8 +160,6 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const [spotSource, setSpotSource] = useState(source);
   const repaired = useRef(false);
   const needsRepair = !repaired.current && fields.some(field => field.origin === 'recovered');
-  const saveUrl = useObjectUrl(output);
-  const saveLink = useRef<HTMLAnchorElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const dirty = useRef(false);
@@ -172,10 +170,6 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   const alive = useRef(true);
   const insertGeneration = useRef(0);
   const typing = useEditorFormTyping(spotSource, worker, panel === 'type-on-form', current, run);
-
-  useEffect(() => {
-    if (saveUrl) saveLink.current?.click();
-  }, [saveUrl]);
 
   useEffect(() => {
     alive.current = true;
@@ -633,7 +627,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       </>}
       {busy && !saving && <span role="status">{busy}</span>}
       <span className={styles.statusFacts}>{facts}</span>
-      {saveUrl && <a hidden ref={saveLink} href={saveUrl} download={outputName} />}
+      {output && <ExportDownload download={{ blob: output, name: outputName }} />}
     </footer>
     {status && <div className={styles.notice}><Notice variant={status.error ? 'error' : 'info'} onDismiss={() => setStatus(undefined)}>{status.text}</Notice></div>}
     <Dialog.Root open={confirm} onOpenChange={setConfirm}>

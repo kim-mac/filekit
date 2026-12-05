@@ -45,8 +45,9 @@ export interface PdfToolContext {
 }
 
 type ToolResult =
-  | { kind: 'edit'; operation: PdfPageOperation | DocumentOperation; target?: string; message: string }
+  | { kind: 'edit'; operation: PdfPageOperation | DocumentOperation; message: string }
   | { kind: 'document'; name: string; pages: readonly PageRef[]; primary?: string }
+  | { kind: 'merge'; name: string; pages: readonly PageRef[]; primary?: string; sources: string[] }
   | { kind: 'output'; groups: number[][]; archive?: boolean; raster?: RasterOptions; suffix?: string }
   | { kind: 'compression'; options: CompressionOptions }
   | { kind: 'ocr'; options: OcrOptions }
@@ -130,37 +131,26 @@ const organize: PdfTool<OrganizeOptions> = {
   },
 };
 
-const merge: PdfTool<{ target: string }> = {
+const merge: PdfTool<Record<string, never>> = {
   id: 'merge', name: 'Merge', category: 'pdf', icon: Combine, actionLabel: 'Merge PDFs',
-  description: 'Combine open PDFs or copy selected pages into another file.',
-  defaultOptions: { target: '' },
-  parseOptions(value) {
-    const { target } = fieldValue(value);
-    return { target: typeof target === 'string' ? target : '' };
-  },
-  getApplyError({ target }, context) {
+  description: 'Combine open PDFs in Files order.',
+  defaultOptions: {},
+  parseOptions: () => ({}),
+  getApplyError(_, context) {
     const pdfs = context.documents.filter(file => !file.image);
-    if (target) {
-      if (!pdfs.some(file => file.id === target && file.id !== context.activeId)) return 'Choose another open PDF.';
-      if (!context.selected.length) return 'Select pages to insert.';
-    } else if (pdfs.length < 2) return 'Open at least two PDFs to merge.';
+    if (pdfs.length < 2) return 'Open at least two PDFs to merge.';
   },
-  OptionsPanel({ value, context, onChange }) {
+  OptionsPanel({ value, context }) {
     const message = merge.getApplyError?.(value, context);
     return <div className="option-fields">
-      <Choice tip={pdfOptionTips.merge.destination} value={value.target} onValueChange={selection => onChange({ target: selection })}>
-        <SelectOption value="">New PDF in Files order</SelectOption>
-        {context.documents.filter(file => file.id !== context.activeId && !file.image).map(file =>
-          <SelectOption value={file.id} key={file.id}>Append selected pages to {file.name}</SelectOption>)}
-      </Choice>
-      <p className="section-note">{message ?? (value.target ? 'Selected pages will be copied to the end.' : 'Drag files to change the merge order.')}</p>
+      <p className="section-note">Creates a new file. Your originals stay unchanged.</p>
+      <p className="section-note">{message ?? 'Drag files to change the merge order.'}</p>
     </div>;
   },
-  async apply(state, { target }) {
+  async apply(state) {
     const files = state.documents.filter(file => !file.image);
-    return { ...state, result: target
-      ? { kind: 'edit', target, operation: { kind: 'insert', pages: withNewIds(state.selected) }, message: `Inserted ${countLabel(state.selected.length)}.` }
-      : { kind: 'document', name: 'Merged', pages: withNewIds(files.flatMap(file => file.pages)), primary: files[0]?.primary } };
+    return { ...state, result: { kind: 'merge', name: `Merged PDF (${files.length} files)`,
+      pages: withNewIds(files.flatMap(file => file.pages)), primary: files[0]?.primary, sources: files.map(file => file.id) } };
   },
 };
 

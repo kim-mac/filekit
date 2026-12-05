@@ -166,6 +166,7 @@ export async function exportZip(requests: readonly VideoExportRequest[], report:
   const zip = createBlobZip();
   const names = new Set<string>();
   const failures: string[] = [];
+  const exportedIndexes: number[] = [];
   const notices: string[] = [];
   let saved = 0;
   let size = 22;
@@ -182,6 +183,7 @@ export async function exportZip(requests: readonly VideoExportRequest[], report:
       }
       progress({ message: 'Writing ZIP', step: 3, totalSteps: 3 });
       await zip.add(name, result.blob);
+      exportedIndexes.push(index);
       names.add(name.toLowerCase());
       size += result.blob.size + overhead;
       saved++;
@@ -191,5 +193,5 @@ export async function exportZip(requests: readonly VideoExportRequest[], report:
     }
   }
   if (!saved) throw new Error(failures[0] ?? 'There are no videos to export.');
-  return { name: 'filekit-video.zip', blob: zip.finish(), failures, notice: notices.join(' ') || undefined };
+  return { name: 'filekit-video.zip', blob: zip.finish(), failures, exportedIndexes, notice: notices.join(' ') || undefined };
 }

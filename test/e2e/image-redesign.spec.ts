@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
-import { chooseOption, downloadResult, expectContrast, fileRow, fixtureBytes, imageFileAction, openImageWorkspace, pick, selectFormat, sha256, toolTab, waitForEstimates, waitForFonts, waitForImage } from './helpers';
+import { chooseOption, downloadResult, expectContrast, expectZipEstimate, fileRow, fixtureBytes, imageFileAction, openImageWorkspace, pick, selectFormat, sha256, toolTab, waitForEstimates, waitForFonts, waitForImage } from './helpers';
 
 test('hides icon sizes and aligns empty Resize settings before intake', async ({ page }) => {
   await openImageWorkspace(page);
@@ -27,8 +27,12 @@ test('keeps unchanged PNG bytes and measures the optimized edited output', async
   await openImageWorkspace(page);
   await pick(page, 'transparent.png');
   await waitForImage(page, 'transparent.png');
-  const estimate = page.locator('.image-export-settings .output-estimate strong');
+  const estimate = page.locator('.export-summary .output-estimate strong');
+  const card = fileRow(page, 'transparent.png');
+  const size = card.locator('.file-size');
   await expect(estimate).toHaveText(`${original.length} B`);
+  await expect(size).toHaveAttribute('title', `Original: ${original.length} B`);
+  await expect(page.getByText(/^ZIP:/)).toHaveCount(0);
   const untouched = await downloadResult(page, 'Export image');
   expect(sha256(untouched.bytes)).toBe(sha256(original));
 
@@ -36,13 +40,19 @@ test('keeps unchanged PNG bytes and measures the optimized edited output', async
   await page.getByRole('button', { name: 'Rotate right', exact: true }).click();
   await page.getByRole('button', { name: 'Apply crop' }).click();
   await expect(page.locator('.preview-dimensions')).toHaveText('64 × 96 px');
+  await expect(card).toContainText('64 × 96 px');
+  await expect(card).toContainText('Edited');
   await expect(estimate).toHaveText(/^\d+ B$/);
   const measured = await estimate.textContent();
   const edited = await downloadResult(page, 'Export image');
   expect(sha256(edited.bytes)).not.toBe(sha256(original));
   expect(edited.bytes.length).toBeLessThan(original.length * 1.5);
   expect(measured).toBe(`${edited.bytes.length} B`);
+  await expect(size).toHaveAttribute('data-estimated-bytes', String(edited.bytes.length));
+  await expect(card.getByText('Edited', { exact: true })).toHaveCount(0);
   expect(await sharp(edited.bytes).metadata()).toMatchObject({ width: 64, height: 96, hasAlpha: true });
+  await pick(page, 'reference.webp');
+  await expectZipEstimate(page, 2);
 });
 
 test('resizes with locked and independent dimensions, presets, and history', async ({ page }, info) => {

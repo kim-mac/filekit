@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { chooseOption, fileRow, fixturePath, pick, toolTab, waitForFonts, waitForImage } from './helpers';
+import { chooseOption, downloadAfter, fileRow, fixturePath, pick, savedLink, toolTab, waitForFonts, waitForImage } from './helpers';
 
 test.use({ serviceWorkers: 'block' });
 test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'Inject network failures in desktop Chromium.');
@@ -139,9 +139,8 @@ test('OCR retries the language pack and makes the document searchable', async ({
   await page.getByRole('button', { name: 'Make searchable', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: /Couldn't load the OCR tools/ })).toBeVisible();
   expect(failures).toBe(3);
-  const saved = page.waitForEvent('download', { timeout: 35_000 });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  expect((await saved).suggestedFilename()).toBe('ocr-scan-searchable.pdf');
+  const saved = await downloadAfter(page, () => page.getByRole('button', { name: 'Retry', exact: true }).click(), 35_000);
+  expect(saved.suggestedFilename()).toBe('ocr-scan-searchable.pdf');
 });
 
 test('background removal can restart after the worker fails to load', async ({ context, page }) => {
@@ -181,7 +180,7 @@ test('the Audio MP3 encoder can recover from a failed lazy import', async ({ con
   await expect(page.getByRole('alert').filter({ hasText: /Couldn't load the Audio tools/ })).toBeVisible();
   expect(failures).toBe(3);
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Save to device' })).toBeVisible({ timeout: 25_000 });
+  await expect(savedLink(page)).toBeVisible({ timeout: 25_000 });
 });
 
 test('the PDF editor retries a failed PDFium download', async ({ context, page }) => {
@@ -223,7 +222,6 @@ test('Protect retries its WASM download and asks for the password again after fa
   await expect(password).toBeFocused();
   await expect(password).toHaveValue('');
   await password.fill('fixture-only-passphrase!');
-  const saved = page.waitForEvent('download');
-  await protect.click();
-  expect((await saved).suggestedFilename()).toBe('mixed.pdf');
+  const saved = await downloadAfter(page, () => protect.click());
+  expect(saved.suggestedFilename()).toBe('mixed.pdf');
 });

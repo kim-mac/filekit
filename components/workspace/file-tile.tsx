@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Check, Copy, Download, Ellipsis, Image, LoaderCi
 import { DropdownMenu } from 'radix-ui';
 import { useId, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent, type ReactNode } from 'react';
 import { sanitizeBaseName } from '../../lib/core/file-name';
+import { formatBytes } from '../../lib/tools/image/size-estimate';
 import { Button } from '../ui/button';
 import { RecoveryAction } from '../ui/recovery-action';
 import { useObjectUrl } from './use-object-url';
@@ -16,9 +17,13 @@ export interface FileTileProps {
   thumbnailContent?: ReactNode;
   preview?: ReactNode;
   exportProgress?: WorkspaceJob;
+  exportDownload?: ReactNode;
   fallbackIcon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
   selected: boolean;
   status: string;
+  estimatedBytes?: number;
+  originalBytes?: number;
+  edited?: boolean;
   processing: boolean;
   error?: string;
   onRetry?: () => void;
@@ -43,7 +48,7 @@ export interface FileTileProps {
 
 export function FileTile({
   id, name, baseName, extension, thumbnail, thumbnailContent, preview, fallbackIcon: Icon = Image, selected, status, processing, error, disabled, ready,
-  menuOnly, accent, exportProgress, onRetry,
+  menuOnly, accent, exportProgress, exportDownload, onRetry, estimatedBytes, originalBytes, edited,
   canMoveLeft, canMoveRight, dragSource, dropTarget, onSelect, onDownload, onCopy, copyLabel, onRemove, onRename, onMove, onDrag, onDragEnd,
 }: FileTileProps) {
   const url = useObjectUrl(thumbnail);
@@ -51,6 +56,7 @@ export function FileTile({
   const [invalid, setInvalid] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const inputId = useId();
+  const originalSize = estimatedBytes !== undefined && originalBytes !== undefined ? `Original: ${formatBytes(originalBytes)}` : undefined;
   const focusAfterRename = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const editing = draft !== undefined;
@@ -94,6 +100,7 @@ export function FileTile({
         {draft === undefined ? (
           <>
             <button type="button" className="select-file" aria-current={selected}
+              aria-describedby={originalSize ? `${inputId}-original-size` : undefined}
               aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Control+ArrowLeft Control+ArrowRight Meta+ArrowLeft Meta+ArrowRight"
               disabled={disabled} onPointerDown={() => { suppressClick.current = false; }} onClick={event => {
                 if (event.detail && suppressClick.current) {
@@ -133,9 +140,17 @@ export function FileTile({
               <small className={error ? 'file-error' : ''}>
                 {processing && <LoaderCircle size={12} className="file-spinner" aria-hidden />}
                 {status}
+                {!processing && !error && estimatedBytes !== undefined && <>
+                  {' · '}<span className="file-size" data-estimated-bytes={estimatedBytes}
+                    title={originalSize}>
+                    ≈ {formatBytes(estimatedBytes)}
+                  </span>
+                </>}
+                {edited && <span className="file-edited">Edited</span>}
               </small>
               {preview}
             </button>
+            {originalSize && <span id={`${inputId}-original-size`} hidden>{originalSize}</span>}
             <div className="file-actions">
               {!menuOnly && <>
                 <Button aria-label={`Download ${name}`} title="Download with edits" type="button" size="icon-sm"
@@ -202,6 +217,7 @@ export function FileTile({
         )}
       </div>
       {exportProgress && <InlineWorkspaceProgress job={exportProgress} />}
+      {exportDownload && <div className="file-export-result">{exportDownload}</div>}
       {error && <div className="file-recovery">
         <span role="alert">{error}</span>
         <RecoveryAction message={error} onRetry={onRetry} disabled={disabled} />

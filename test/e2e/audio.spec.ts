@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { parseTime } from '../../lib/audio/settings';
-import { chooseOption, expectContrast, fileRow, fixtureBytes, fixturePath, savedLink, toolTab, waitForFonts } from './helpers';
+import { chooseOption, downloadAfter, expectContrast, expectZipEstimate, fileRow, fixtureBytes, fixturePath, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
 
 async function pickAudio(page: Page, ...names: string[]) {
   await page.getByLabel('Audio and video files').setInputFiles(names.map(name => fixturePath(`audio/${name}`)));
@@ -62,9 +62,7 @@ async function checkAccentContrast(page: Page) {
 }
 
 async function exportFile(page: Page, action: 'Export audio' | 'Export ZIP', timeout = 30_000) {
-  await page.getByRole('button', { name: action, exact: true }).click();
-  await expect(savedLink(page)).toBeVisible({ timeout });
-  const [download] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
+  const download = await downloadAfter(page, () => page.getByRole('button', { name: action, exact: true }).click(), timeout);
   return { name: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
 }
 
@@ -86,6 +84,11 @@ test('edits, compares, merges and exports recordings', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
   await expect(page.getByText('Drop audio or video here')).toBeVisible();
   await pickAudio(page, 'tone.wav', 'stereo.wav');
+  const toneCard = fileRow(page, 'tone.wav');
+  await expect(toneCard).toContainText('0:02.0');
+  const cardSize = toneCard.locator('.file-size');
+  const originalSize = Number(await cardSize.getAttribute('data-estimated-bytes'));
+  const waveform = () => toneCard.locator('canvas').evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL());
   await expect(page.getByRole('combobox', { name: 'Output format' })).toHaveText('Keep original format (WAV)');
 
   await toolTab(page, 'Trim & cut').click();
@@ -98,6 +101,9 @@ test('edits, compares, merges and exports recordings', async ({ page }) => {
   await page.getByRole('button', { name: 'Keep selection' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.5/)).toBeAttached();
+  await expect(toneCard).toContainText('0:01.5');
+  await expect(toneCard).toContainText('Edited');
+  await expect.poll(async () => Number(await cardSize.getAttribute('data-estimated-bytes'))).toBeLessThan(originalSize);
   await page.getByRole('button', { name: 'Play original' }).click();
   await expect(page.getByRole('button', { name: 'Play original' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/Playback position .* of 0:02.0/)).toBeAttached();
@@ -108,19 +114,30 @@ test('edits, compares, merges and exports recordings', async ({ page }) => {
   await page.getByRole('button', { name: 'Remove selection' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.2/)).toBeAttached();
+  await expect(toneCard).toContainText('0:01.2');
   await page.getByRole('button', { name: 'Undo audio edit' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.5/)).toBeAttached();
+  await expect(toneCard).toContainText('0:01.5');
   await page.getByRole('button', { name: 'Redo audio edit' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.2/)).toBeAttached();
 
   await toolTab(page, 'Fade').click();
+  const beforeFade = await waveform();
   await page.getByLabel('Fade in (seconds)', { exact: true }).fill('0.1');
   await chooseOption(page.getByLabel('Fade curve', { exact: true }), 'smooth');
   await page.getByRole('button', { name: 'Apply fade' }).click();
   await waitForPlayback(page);
   await expect(page.getByLabel('Fade in (seconds)', { exact: true })).toHaveValue('0.25');
+  await expect.poll(waveform).not.toBe(beforeFade);
+  const faded = await waveform();
+  await page.getByRole('button', { name: 'Undo audio edit' }).click();
+  await waitForPlayback(page);
+  await expect.poll(waveform).toBe(beforeFade);
+  await page.getByRole('button', { name: 'Redo audio edit' }).click();
+  await waitForPlayback(page);
+  await expect.poll(waveform).toBe(faded);
   await toolTab(page, 'Volume').click();
   await page.getByLabel('Gain (dB)', { exact: true }).fill('30');
   await page.getByRole('button', { name: 'Apply volume' }).click();
@@ -139,6 +156,7 @@ test('edits, compares, merges and exports recordings', async ({ page }) => {
   await page.getByRole('button', { name: 'Apply speed & pitch' }).click();
   await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:01.0/)).toBeAttached();
+  await expect(toneCard).toContainText('0:01.0');
 
   await fileAction(page, 'tone.wav', 'Move right');
   await expect(page.getByRole('list', { name: 'Added files' }).getByRole('listitem').first()).toContainText('stereo.wav');
@@ -146,9 +164,17 @@ test('edits, compares, merges and exports recordings', async ({ page }) => {
   await page.getByLabel('Crossfade (seconds)', { exact: true }).fill('0.1');
   await page.getByRole('button', { name: 'Merge files' }).click();
   await waitForPlayback(page);
+  const merged = fileRow(page, 'Merged audio (2 files).mp3');
+  await expect(merged.locator('.select-file')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('list', { name: 'Added files' }).locator('[data-file-id]').nth(2)).toContainText('Merged audio (2 files).mp3');
+  await expect(toneCard).toContainText('0:01.0');
+  await page.getByRole('button', { name: 'Undo audio edit' }).click();
+  await expect(merged).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo merge', exact: true }).click();
+  await waitForPlayback(page);
   await expect(page.getByText(/Playback position .* of 0:02.9/)).toBeAttached();
 
-  await fileAction(page, 'tone.wav', 'Rename');
+  await fileAction(page, 'Merged audio (2 files).mp3', 'Rename');
   await page.getByRole('textbox', { name: 'File name' }).fill('joined');
   await page.getByRole('button', { name: 'Save file name' }).click();
   const settings = page.getByRole('region', { name: 'Export', exact: true });
@@ -156,23 +182,31 @@ test('edits, compares, merges and exports recordings', async ({ page }) => {
   await chooseOption(settings.getByLabel('Bitrate', { exact: true }), '128');
   await settings.getByLabel('Variable bitrate', { exact: true }).check();
   await chooseOption(settings.getByLabel('Sample rate', { exact: true }), '44100');
+  await waitForPlayback(page);
   await chooseOption(settings.getByLabel('Channels', { exact: true }), '1');
-  await expect(settings.getByText('Estimated size', { exact: false })).toBeVisible();
+  await expect(settings.getByText(/^This file: MP3 · 44,100 Hz · ≈/)).toBeVisible();
+  await expectZipEstimate(page, 3);
   await waitForPlayback(page);
   const exported = await exportFile(page, 'Export audio');
   expect(exported.name).toBe('joined.mp3');
   expect(exported.bytes.length).toBeGreaterThan(4000);
+  if (!needsManualSave()) {
+    await expect(settings.getByText('Downloaded joined.mp3', { exact: true })).toBeVisible();
+    await expect(settings.getByRole('link', { name: 'Save to device' })).toHaveCount(0);
+    const [repeat] = await Promise.all([page.waitForEvent('download'), savedLink(page).click()]);
+    expect(repeat.suggestedFilename()).toBe('joined.mp3');
+  }
   const zip = await exportFile(page, 'Export ZIP');
   expect(zip.name).toBe('filekit-audio.zip');
-  expect(Object.keys(unzipSync(zip.bytes))).toEqual(['stereo.wav', 'joined.mp3']);
+  expect(Object.keys(unzipSync(zip.bytes))).toEqual(['stereo.wav', 'tone.wav', 'joined.mp3']);
 
   const stereo = fileRow(page, 'stereo.wav');
-  await fileAction(page, 'stereo.wav', 'Download');
+  await downloadAfter(page, () => fileAction(page, 'stereo.wav', 'Download'));
   await expect(savedLink(page)).toHaveAttribute('download', 'stereo.wav');
-  await expect(fileRow(page, 'joined.wav').locator('[aria-current="true"]')).toBeVisible();
+  await expect(fileRow(page, 'joined.mp3').locator('[aria-current="true"]')).toBeVisible();
   await fileAction(page, 'stereo.wav', 'Remove');
   await expect(stereo).toHaveCount(0);
-  await expect(fileRow(page, 'joined.wav').locator('.select-file')).toBeFocused();
+  await expect(toneCard.locator('.select-file')).toBeFocused();
 });
 
 test('renders file waveforms before selection and copies files for independent edits', async ({ page }) => {

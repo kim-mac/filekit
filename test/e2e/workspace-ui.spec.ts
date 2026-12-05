@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import {
-  setImageOutput, downloadResult, fileRow, fixturePath, imageFileAction, openImageWorkspace, outputFormat, pick, selectFormat, setSlider,
+  setImageOutput, downloadAfter, downloadResult, fileRow, fixturePath, imageFileAction, openImageWorkspace, outputFormat, pick, selectFormat, setSlider,
   toolTab, waitForEstimates, waitForFonts, waitForImage,
 } from './helpers';
 
@@ -41,7 +41,7 @@ test('opens the picker from Preview and the add tile, and downloads a nonselecte
   const firstTile = fileRow(page, 'transparent.png');
   const actions = firstTile.getByRole('button', { name: 'Actions for transparent.png' });
   if (isMobile) expect((await actions.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  const [output] = await Promise.all([page.waitForEvent('download'), imageFileAction(page, 'transparent.png', 'Download')]);
+  const output = await downloadAfter(page, () => imageFileAction(page, 'transparent.png', 'Download'));
   expect(output.suggestedFilename()).toBe('transparent.jpg');
   const jpg = sharp(await readFile((await output.path())!));
   expect(await jpg.metadata()).toMatchObject({ width: 96, height: 64, format: 'jpeg' });

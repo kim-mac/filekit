@@ -199,7 +199,9 @@ Convert reconstructs reading order and document structure from PDF.js text posit
 
 ## Audio workspace
 
-Images and Audio share the workspace header, preview toolbar, Files card, tool layout, and Export card. The preview and tool panels provide category-specific controls. Each entry keeps its original `File` and edit stack. Trim and cut use positions on the current timeline. Merge snapshots the Files order and each input's current edit commands so later moves, changes, and removals leave the merged edit reproducible. The merged result uses the selected file's name. Export audio saves the selected result. Export ZIP packages the current outputs in Files order.
+Images and Audio share the workspace header, preview toolbar, Files card, tool layout, and Export card. The preview and tool panels provide category-specific controls. Each entry keeps its original `File` and edit stack. Trim and cut use positions on the current timeline. Audio, Video, and PDF merge snapshot the sources in Files order and add a selected result after the last source. The result has its own history, starting with the merge. Undoing that first operation removes the result, and Redo restores it from its snapshot.
+
+The Files cards summarize the edited result and use the same per-file size estimates as the Export summary. Export ZIP packages the current outputs in Files order. The app downloads completed exports automatically where supported and keeps a Save again link. On iOS, Save to device starts the download from a tap.
 
 A dedicated Comlink module worker inspects local audio and video, replays the edit commands with the Audio tool registry, and streams planar PCM through trims, fades, gain, speed, channel mixing, and resampling. Trim snaps within 5 ms when enabled. Loudness normalization uses BS.1770 K-weighting and gating. The waveform flags sample peaks above full scale. Pitch-preserving speed uses waveform-similarity overlap-add. Merge buffers only the portions needed for the current crossfade. Length-changing operations use full-resolution sample positions.
 

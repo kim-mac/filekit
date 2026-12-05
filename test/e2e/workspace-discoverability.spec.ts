@@ -14,7 +14,7 @@ const workspaces = [
     'Speed & pitch': ['Speed (×)', 'Keep pitch'], Merge: ['Crossfade (seconds)'],
   } },
   { category: 'pdf', exportName: 'Export PDF', exportOptions: ['Remove PDF metadata', 'PDF annotations', 'Make fields non-editable'], tools: {
-    Organize: [], Edit: [], Merge: ['Destination'], 'Split / extract': ['Split method'],
+    Organize: [], Edit: [], Merge: [], 'Split / extract': ['Split method'],
     OCR: ['OCR language', 'OCR quality', 'OCR all pages anyway'],
     Convert: ['Output format', 'Include page breaks'],
     'Images to PDF': ['Image pages', 'Paper size', 'Orientation', 'Margins (pt)'], 'PDF to images': ['Image format', 'Resolution (DPI)'],
@@ -47,6 +47,7 @@ for (const { category, exportName, exportOptions, tools } of workspaces) {
       await expect(tab).toHaveAttribute('aria-selected', 'true');
       const panel = page.getByRole('tabpanel', { name, exact: true });
       await expect(panel.locator('.tool-empty-hint')).toContainText(`to use ${name}.`);
+      if (name === 'Merge') await expect(panel.getByText('Creates a new file. Your originals stay unchanged.')).toBeVisible();
       for (const option of options) {
         await expect(panel.getByRole('button', { name: `About ${option}`, exact: true })).toBeVisible();
       }

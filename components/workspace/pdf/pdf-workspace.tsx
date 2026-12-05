@@ -1,11 +1,11 @@
 'use client';
 
-import { ArrowDownToLine, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FilePlus2, FileText, LayoutGrid, Redo2, ShieldCheck, Square, Undo2 } from 'lucide-react';
+import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FilePlus2, FileText, LayoutGrid, Redo2, ShieldCheck, Square, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import type { EditCommand, ToolProgress } from '../../../lib/core/contracts';
 import { isMobileDevice } from '../../../lib/core/device';
 import { loadPageEngine } from '../../../lib/core/page-engine';
-import { activeCommands, redo, undo } from '../../../lib/core/edit-stack';
+import { activeCommands, hasUnexportedEdits, redo, undo } from '../../../lib/core/edit-stack';
 import { engineFailure, isMemoryError } from '../../../lib/core/processing-error';
 import { formatBytes } from '../../../lib/tools/image/size-estimate';
 import { pdfTools, type OrganizeAction, type PdfToolContext } from '../../../lib/tools/pdf';
@@ -32,8 +32,8 @@ import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
 import { lazyEngine } from '../../ui/lazy-engine';
 import { FilesStrip } from '../files-strip';
+import { ExportDownload, ExportSummary } from '../export-feedback';
 import { ToolPanel } from '../tool-panel';
-import { useObjectUrl } from '../use-object-url';
 import { useToolSelection } from '../use-tool-selection';
 import { WorkspaceShell } from '../workspace-shell';
 import { InlineWorkspaceProgress, WorkspacePreviewProgress, WorkspacePreviewStage } from '../workspace-progress';
@@ -63,7 +63,7 @@ const toolGroups = [
 ];
 
 interface Selection { document: string; ids: Set<string>; anchor: string; focus: string }
-interface Download extends ExportResult { document: string; pdf: boolean; originalBytes: number }
+interface Download extends ExportResult { file?: string; pdf: boolean; originalBytes?: number }
 type ExportOrigin = 'card' | 'tool' | 'file';
 interface ExportOptions {
   groups?: number[][];
@@ -85,6 +85,7 @@ export function PdfWorkspace() {
   const [exporting, setExporting] = useState<{ id: string; progress: ToolProgress; origin: ExportOrigin; ocr: boolean }>();
   const exportToken = useRef<AbortController>(undefined);
   const [download, setDownload] = useState<Download>();
+  const [estimates, setEstimates] = useState<{ files: typeof openFiles; values: readonly (number | null)[] }>();
   const [missingText, setMissingText] = useState<{ options: ConversionOptions; pages: number[] }>();
   const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'warning'; text: string; retry?: () => void }>();
   const settings = useRef<HTMLDivElement>(null);
@@ -105,8 +106,6 @@ export function PdfWorkspace() {
   const preview = useRef<HTMLDivElement>(null);
   const fileStrip = useRef<HTMLUListElement>(null);
   const emptyPicker = useRef<HTMLButtonElement>(null);
-  const save = useRef<HTMLAnchorElement>(null);
-  const url = useObjectUrl(download?.blob);
   const ready = selected?.status === 'ready';
   const locked = Boolean(exporting);
   const activeId = selected?.id;
@@ -129,6 +128,8 @@ export function PdfWorkspace() {
   const pageIndex = Math.max(0, pages.findIndex(page => page.id === (selectionHere?.focus ?? first)));
   const currentView = selectionHere ? view : 'grid';
   const { canRender } = documents;
+  const { mergeHistory } = documents;
+  const exportSettings = JSON.stringify([strip, editableHighlights, flattenFields]);
   const editing = activeTool === 'edit' && ready && !encrypted;
   const sidebars = useWorkspaceSidebars('pdf', false, editing || Boolean(documents.lockedFile));
   const { toolList, openOptions } = sidebars;
@@ -138,10 +139,22 @@ export function PdfWorkspace() {
   const containsHighlights = pages.some(page => page.objects?.some(object => object.kind === 'highlight'));
   const containsEditorPages = pages.some(page => page.kind === 'pdf' && page.lineage !== undefined);
   const appliedRedactions = pages.some(page => hasRedactions(page.objects));
-  const bytes = estimateBytes(pages, sources);
-  const originalBytes = selected?.stack.original.size || bytes;
-  const exactBytes = protectedPdf?.size ?? (selected?.kind === 'pdf' && primary === selected.id && commands.every(isDocumentOperation) &&
-    !strip && !editableHighlights && !flattenFields && !saved.compression && saved.metadata === undefined ? primaryBlob?.size : undefined);
+  const selectedIndex = openFiles.findIndex(file => file.id === activeId);
+  const approx = estimates?.files === openFiles ? estimates.values : [];
+  const originalBytes = selected?.stack.original.size || approx[selectedIndex] || 0;
+  const exportable = entries.filter(entry => entry.status === 'ready');
+  const fileEstimates = new Map(exportable.map((entry, index) => {
+    const file = openFiles[index];
+    const commands = activeCommands(entry.stack);
+    const saved = documentOptions(commands);
+    const measured = entry.exported?.settings === exportSettings && !hasUnexportedEdits(entry.stack, entry.exported.stack) &&
+      entry.stack.cursor === entry.exported.stack.cursor ? entry.exported.bytes : undefined;
+    const original = entry.kind === 'pdf' && file.primary === entry.id && commands.every(isDocumentOperation) &&
+      !strip && !editableHighlights && !flattenFields && !saved.compression && saved.metadata === undefined ? sources.get(entry.id)?.size : undefined;
+    const exact = saved.protectedPdf?.size ?? measured ?? original;
+    return [entry.id, { bytes: exact ?? approx[index], exact: exact !== undefined }];
+  }));
+  const summary = selected && fileEstimates.get(selected.id);
   const metadata = saved.metadata !== undefined ? saved.metadata : !primaryBlob ? emptyPdfMetadata()
     : readMetadata?.primary === primaryBlob ? readMetadata?.value : undefined;
   const metadataError = readMetadata?.primary === primaryBlob && readMetadata?.failed
@@ -152,7 +165,23 @@ export function PdfWorkspace() {
       metadata, metadataError, encrypted, requestUnlock: selected.status === 'locked' ? () => documents.select(selected) : undefined
     } satisfies PdfToolContext : undefined;
   const numbering = pages.find(page => page.stamps?.some(stamp => stamp.kind === 'number'))?.stamps?.find(stamp => stamp.kind === 'number');
-  const large = pages.length >= 200 || bytes >= 64 * 1024 * 1024;
+  const large = pages.length >= 200 || (summary?.bytes ?? originalBytes) >= 64 * 1024 * 1024;
+
+  useEffect(() => {
+    if (!openFiles.length) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void documents.estimate(openFiles.map(file => file.pages)).then(values => {
+        if (active) setEstimates({ files: openFiles, values });
+      }, () => {
+        if (active) setEstimates({ files: openFiles, values: openFiles.map(() => null) });
+      });
+    }, 150);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [documents.estimate, openFiles]);
 
   useEffect(() => {
     if (activeTool !== 'metadata' || !primaryBlob || saved.metadata !== undefined || !ready || encrypted) return;
@@ -170,9 +199,6 @@ export function PdfWorkspace() {
     exportToken.current = undefined;
     exporter.stop();
   }, [exporter]);
-  useEffect(() => {
-    if (download && url) save.current?.click();
-  }, [download, url]);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (editing || event.defaultPrevented || locked || !ready || documents.lockedFile || event.altKey ||
@@ -247,6 +273,18 @@ export function PdfWorkspace() {
 
   function changeHistory(action: 'undo' | 'redo') {
     if (!selected || locked) return;
+    if (action === 'redo' && mergeHistory.removed?.origin.selected === selected.id) {
+      mergeHistory.redoMerge();
+      setSelection(undefined);
+      clearOutput();
+      return;
+    }
+    if (action === 'undo' && selected.merge && selected.stack.cursor === 1) {
+      documents.undoMerge(selected, selected.merge);
+      setSelection(undefined);
+      clearOutput();
+      return;
+    }
     const stack = action === 'undo' ? undo(selected.stack) : redo(selected.stack);
     if (stack !== selected.stack) {
       documents.setEntry(selected.id, { stack });
@@ -316,9 +354,10 @@ export function PdfWorkspace() {
       const state = await tool.apply(input, command.options);
       const result = state.result;
       if (!result) return;
-      if (result.kind === 'edit') edit(result.operation, result.message, result.target ?? activeId, command.toolId);
-      if (result.kind === 'document') {
-        documents.addDocument(result.name, result.pages, result.primary);
+      if (result.kind === 'edit') edit(result.operation, result.message, activeId, command.toolId);
+      if (result.kind === 'document' || result.kind === 'merge') {
+        documents.addDocument(result.name, result.pages, result.primary,
+          result.kind === 'merge' ? { sources: result.sources, selected: selected.id } : undefined);
         setSelection(undefined);
         setView('grid');
         clearOutput();
@@ -347,12 +386,7 @@ export function PdfWorkspace() {
       toolList?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]')?.focus({ preventScroll: true }));
   }
 
-  async function startExport(entry: PdfEntry, origin: ExportOrigin, options?: ExportOptions) {
-    if (entry.status !== 'ready' || exportToken.current) {
-      options?.security?.password.fill(0);
-      return;
-    }
-    const final = documentPages(entry);
+  function exportRequest(entry: PdfEntry, final: readonly PageRef[], options?: ExportOptions): ExportRequest {
     const groups = options?.groups ?? [final.map((_, index) => index)];
     const primary = documentPrimary(entry);
     const commands = activeCommands(entry.stack);
@@ -367,8 +401,72 @@ export function PdfWorkspace() {
       }
     }
     const input = Object.fromEntries([...ids].map(id => [id, sources.get(id)!.blob]));
+    return {
+      baseName: documentBaseName(entry) + (options?.suffix ?? ''), sources: input,
+      primary, strip, initial: entry.initial, commands, groups, originalPdf,
+      editableHighlights, flattenFields, mobile,
+      archive: options?.archive,
+      compression: options?.compression,
+      security: options?.security,
+      raster: options?.raster && { ...options.raster, mobile, pageNumbers: groups.map(([index]) => index + 1) },
+    };
+  }
+
+  function annotationExporter(token: AbortController) {
+    let engine: Awaited<ReturnType<typeof import('../../../lib/tools/pdf/embed-engine')['createPdfEditorEngine']>> | undefined;
+    return {
+      async flatten(blob: Blob) {
+        const { createPdfEditorEngine, flattenEditorAnnotations } = await loadPageEngine('PDF',
+          () => import('../../../lib/tools/pdf/embed-engine'));
+        if (exportToken.current !== token) throw new DOMException('Export canceled.', 'AbortError');
+        engine ??= await createPdfEditorEngine(token.signal);
+        return flattenEditorAnnotations(blob, engine.engine, editableHighlights, token.signal);
+      },
+      destroy() { if (engine) void engine.destroy().catch(() => {}); },
+    };
+  }
+
+  async function startZip() {
+    if (exportable.length < 2 || exportToken.current) return;
     const token = new AbortController();
-    let flattenEngine: Awaited<ReturnType<typeof import('../../../lib/tools/pdf/embed-engine')['createPdfEditorEngine']>> | undefined;
+    const annotations = annotationExporter(token);
+    exportToken.current = token;
+    clearOutput();
+    setExporting({ id: '', progress: exportStart, ocr: false, origin: 'card' });
+    try {
+      const requests = exportable.map(entry => exportRequest(entry, documentPages(entry)));
+      const result = await exporter.exportZip(requests, progress => {
+        if (exportToken.current === token) setExporting({ id: '', progress, ocr: false, origin: 'card' });
+      }, annotations.flatten);
+      if (exportToken.current !== token) return;
+      for (const file of result.files) documents.markExported(exportable[file.index].id, exportSettings, file.bytes);
+      setDownload({ ...result, pdf: false });
+      if (result.failures.length) setNotice({ type: 'error', text: result.failures.join(' · ') });
+      else if (result.limited) setNotice({ type: 'warning', text: 'Some redacted pages were saved at a lower effective resolution.' });
+    } catch (error) {
+      if (exportToken.current === token) {
+        const loading = engineFailure(error, 'PDF');
+        setNotice({ type: 'error', text: loading?.message ?? (error instanceof Error ? error.message : 'Could not export the ZIP.'),
+          retry: loading ? () => void startZip() : undefined });
+      }
+    } finally {
+      annotations.destroy();
+      if (exportToken.current === token) {
+        exportToken.current = undefined;
+        exporter.stop();
+        setExporting(undefined);
+      }
+    }
+  }
+
+  async function startExport(entry: PdfEntry, origin: ExportOrigin, options?: ExportOptions) {
+    if (entry.status !== 'ready' || exportToken.current) {
+      options?.security?.password.fill(0);
+      return;
+    }
+    const final = documentPages(entry);
+    const token = new AbortController();
+    const annotations = annotationExporter(token);
     exportToken.current = token;
     clearOutput();
     const text = options?.text;
@@ -376,33 +474,20 @@ export function PdfWorkspace() {
     setExporting({ id: entry.id, progress: exportStart, ocr, origin });
     try {
       const needsFlatten = !options?.raster && final.some(page => page.kind === 'pdf' && page.lineage !== undefined);
-      const request: ExportRequest = {
-        baseName: documentBaseName(entry) + (options?.suffix ?? ''), sources: input,
-        primary, strip, initial: entry.initial, commands, groups, originalPdf,
-        editableHighlights, flattenFields, mobile,
-        archive: options?.archive,
-        compression: options?.compression,
-        security: options?.security,
-        raster: options?.raster && { ...options.raster, mobile, pageNumbers: groups.map(([index]) => index + 1) },
-      };
+      const request = exportRequest(entry, final, options);
       const report = (progress: ToolProgress) => {
         if (exportToken.current === token) setExporting({ id: entry.id, progress, ocr, origin });
       };
-      const flatten = needsFlatten ? async (blob: Blob) => {
-        const { createPdfEditorEngine, flattenEditorAnnotations } = await loadPageEngine('PDF',
-          () => import('../../../lib/tools/pdf/embed-engine'));
-        if (exportToken.current !== token) throw new DOMException('Export canceled.', 'AbortError');
-        flattenEngine ??= await createPdfEditorEngine(token.signal);
-        return flattenEditorAnnotations(blob, flattenEngine.engine, editableHighlights, token.signal);
-      } : undefined;
+      const flatten = needsFlatten ? annotations.flatten : undefined;
       if (text) {
         const result = await exporter.processText({ ...request,
-          originalPdf: saved.metadata === undefined ? originalPdf : undefined,
+          originalPdf: saved.metadata === undefined ? request.originalPdf : undefined,
         }, text, report, ocr ? flatten : undefined);
         if (exportToken.current !== token) return;
         if (result.kind === 'ocr') {
           const { blob, recognized, skipped, empty, limited } = result.result;
           if (recognized) documents.checkpoint(entry, final, blob, containsForms && !appliedRedactions, 'ocr');
+          documents.markExported(entry.id, exportSettings, (result.download ?? blob).size);
           setNotice({ type: limited ? 'warning' : 'info', text: [
             recognized ? `Added searchable text to ${pageCount(recognized)}.` : 'No new text was added.',
             skipped ? `Skipped ${pageCount(skipped)} with existing text.` : '',
@@ -410,10 +495,10 @@ export function PdfWorkspace() {
             limited ? 'Large pages used a lower recognition resolution.' : '',
           ].filter(Boolean).join(' ') });
           setDownload({ blob: result.download ?? blob, name: `${request.baseName}-searchable.pdf`,
-            document: entry.id, pdf: true, originalBytes });
+            pdf: true, originalBytes });
         } else if (result.blob && text.kind === 'conversion') {
           setDownload({ blob: result.blob, name: `${request.baseName}.${text.options.format}`,
-            document: entry.id, pdf: false, originalBytes });
+            pdf: false });
           if (result.limited) setNotice({ type: 'warning', text: 'Some page images were resized to fit Word or this device’s export limits.' });
         } else if (result.kind === 'conversion' && text.kind === 'conversion') {
           setMissingText({ pages: result.missingPages, options: text.options });
@@ -428,8 +513,9 @@ export function PdfWorkspace() {
       if (options?.compression) documents.edit(entry.id, { kind: 'compress', value: options.compression }, 'compress');
       if (command === 'protect') documents.edit(entry.id, { kind: 'protect', blob: result.blob }, command);
       if (command === 'unlock') documents.checkpointUnlocked(entry, final, result.blob);
-      setDownload({ ...result, document: entry.id, pdf: !options?.raster && !options?.archive,
-        originalBytes: entry.stack.original.size || estimateBytes(final, sources) });
+      if (!options?.groups && !options?.raster && !options?.archive) documents.markExported(entry.id, exportSettings, result.blob.size);
+      setDownload({ ...result, file: origin === 'file' ? entry.id : undefined, pdf: !options?.raster && !options?.archive,
+        originalBytes: entry.stack.original.size || fileEstimates.get(entry.id)?.bytes || result.blob.size });
       if (result.compression && result.compression.after === result.compression.before) {
         setNotice({ type: 'info', text: 'Compression did not reduce the size. The original PDF was kept.' });
       }
@@ -452,7 +538,7 @@ export function PdfWorkspace() {
       }
     } finally {
       options?.security?.password.fill(0);
-      if (flattenEngine) void flattenEngine.destroy().catch(() => {});
+      annotations.destroy();
       if (exportToken.current === token) {
         exportToken.current = undefined;
         exporter.stop();
@@ -506,7 +592,8 @@ export function PdfWorkspace() {
               <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl/⌘ Z)"
                 disabled={locked || selected.stack.cursor === 0} onClick={() => changeHistory('undo')}><Undo2 aria-hidden /></Button>
               <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"
-                disabled={locked || selected.stack.cursor === selected.stack.commands.length} onClick={() => changeHistory('redo')}><Redo2 aria-hidden /></Button>
+                disabled={locked || (selected.stack.cursor === selected.stack.commands.length && mergeHistory.removed?.origin.selected !== activeId)}
+                onClick={() => changeHistory('redo')}><Redo2 aria-hidden /></Button>
             </div>
             <div ref={setZoomControls} />
             <Button type="button" size="sm" variant="outline" aria-pressed={currentView === 'grid'}
@@ -618,13 +705,9 @@ export function PdfWorkspace() {
         </div>
         <WorkspaceCard title="Export" area="export">
           <div className="export-content">
-            {ready && selected && <>
-              <p className="output-summary">{documentBaseName(selected)}.pdf</p>
-              <p className="section-note">{pageCount(pages.length)}
-                {!(download?.pdf && download.document === activeId) &&
-                  ` · ${exactBytes !== undefined ? formatBytes(exactBytes) : `≈ ${formatBytes(bytes)} estimated`}`}
-              </p>
-            </>}
+            <ExportSummary detail={ready ? `PDF · ${pageCount(pages.length)}` : undefined}
+              bytes={summary?.bytes ?? undefined} exact={summary?.exact} unavailable={summary?.bytes === null}
+              files={exportable.map(entry => fileEstimates.get(entry.id)?.bytes)} />
             <DisabledOptions reason={!ready ? 'Add a file to export' : encrypted ? 'Unlock this PDF to change export settings.' : locked ? 'Wait for the current operation to finish.' : undefined}>
               <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata} checked={strip} onChange={event => {
                   setStrip(event.target.checked);
@@ -650,14 +733,19 @@ export function PdfWorkspace() {
               {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
             </>}
             {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
-              <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
-                onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>}
+              <div className="export-buttons">
+                <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
+                  onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>
+                {exportable.length > 1 && <Button variant="outline" disabled={locked} onClick={() => void startZip()}>
+                  <Archive aria-hidden /> Export ZIP
+                </Button>}
+              </div>}
             {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
-            {download?.pdf && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
+            {download?.pdf && !download.file && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
               {download.compression ? compressionSummary(download.compression.before, download.compression.after)
-                : `${formatBytes(download.originalBytes)} → ${formatBytes(download.blob.size)}`}
+                : `${formatBytes(download.originalBytes ?? download.blob.size)} → ${formatBytes(download.blob.size)}`}
             </p>}
-            {download && url && <a hidden ref={save} href={url} download={download.name} />}
+            {!download?.file && <ExportDownload download={download} />}
           </div>
         </WorkspaceCard>
       </WorkspaceOptionsSidebar>
@@ -684,8 +772,9 @@ export function PdfWorkspace() {
             fallbackIcon: file?.image ? undefined : FileText,
             thumbnailContent: !thumbnail && cover && canRender
               ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
-            accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, status: entry.status === 'ready' && !processing && entry.stack.original.size
-              ? `${status} · ${formatBytes(entry.stack.original.size)}` : status,
+            accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, status,
+            estimatedBytes: fileEstimates.get(entry.id)?.bytes ?? undefined, originalBytes: entry.stack.original.size || undefined,
+            edited: hasUnexportedEdits(entry.stack, entry.exported?.stack),
             processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
             onRetry: entry.error ? () => documents.setEntry(entry.id, { status: 'queued', error: undefined }) : undefined,
             onSelect: () => selectFile(entry), onRemove: () => {
@@ -704,6 +793,7 @@ export function PdfWorkspace() {
               setAnnouncement(`Renamed to ${name}.pdf.`);
             },
             exportProgress: exporting?.origin === 'file' && exporting.id === entry.id ? jobFeedback : undefined,
+            exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
             onDownload: () => void startExport(entry, 'file'),
           };
         })} />
@@ -711,22 +801,12 @@ export function PdfWorkspace() {
       <PasswordDialog name={documents.lockedFile && documentName(documents.lockedFile)} error={documents.passwordError}
         unlocking={documents.unlocking} progress={work?.id === documents.lockedFile?.id ? work?.progress : undefined}
         onClose={documents.closePassword} onUnlock={password => void documents.unlock(password)} />
+      {mergeHistory.toast(locked || Boolean(documents.lockedFile), () => {
+        setSelection(undefined);
+        setView('grid');
+        clearOutput();
+      })}
     </WorkspaceShell>
     </div>
   );
-}
-
-function estimateBytes(pages: readonly PageRef[], sources: ReadonlyMap<string, { size: number; pages: number }>) {
-  let bytes = 700;
-  const counted = new Set<string>();
-  for (const page of pages) {
-    bytes += 96;
-    if (page.kind === 'blank') continue;
-    const key = page.kind === 'pdf' ? `${page.source}:${page.index}` : page.source;
-    if (counted.has(key)) continue;
-    counted.add(key);
-    const source = sources.get(page.source);
-    if (source) bytes += source.size / source.pages;
-  }
-  return Math.round(bytes);
 }

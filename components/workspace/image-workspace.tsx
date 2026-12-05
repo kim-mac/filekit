@@ -1,17 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArrowDownToLine, Check, ChevronLeft, ChevronRight, Columns2, Copy, Image, ImagePlus, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import { Archive, ArrowDownToLine, ChevronLeft, ChevronRight, Columns2, Copy, Image, ImagePlus, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 import { processingMessage } from '../../lib/core/processing-error';
 import { isMobileDevice } from '../../lib/core/device';
 import { originalBaseName } from '../../lib/core/file-name';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
-import { activeCommands, createEditStack, recordEdit, redo, undo, type EditStack } from '../../lib/core/edit-stack';
+import { activeCommands, createEditStack, hasUnexportedEdits, recordEdit, redo, undo, type EditStack } from '../../lib/core/edit-stack';
 import { imageTools } from '../../lib/tools/image';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
-import { keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
-import { formatBytes, formatDimensions } from '../../lib/tools/image/size-estimate';
+import { canReuseEncoding, iconSizes, keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
+import { bmpBytes, formatBytes, formatDimensions, formatIconDimensions } from '../../lib/tools/image/size-estimate';
 import { ImageWorkerClient } from '../../lib/workers/image-client';
 import type { ImageExport, ImageInfo, ImageProgress, PreviewResult } from '../../lib/workers/image/types';
 import { Button } from '../ui/button';
@@ -20,6 +20,7 @@ import { Notice } from '../ui/notice';
 import { Toggle } from '../ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { FilesStrip } from './files-strip';
+import { ExportDownload, ExportSummary } from './export-feedback';
 import { ImageCanvasCard } from './image-canvas-card';
 import { ImageComparison } from './image-comparison';
 import { ImageDetails } from './image-details';
@@ -44,6 +45,8 @@ interface Entry {
   readonly thumbnail?: Blob;
   readonly thumbnailStack?: EditStack;
   readonly output?: ConvertOptions;
+  readonly estimate?: { stack: EditStack; key: string; bytes: number | null; exact?: boolean };
+  readonly exported?: EditStack;
 }
 
 interface Preview {
@@ -74,6 +77,18 @@ function requestFor({ id, stack, baseName, output }: Entry) {
 
 function entryOutput(entry: Entry) {
   return entry.info && resolveOutput(entry.info.format, entry.output ?? entry.info.conversion);
+}
+
+function fileEstimate(entry: Entry) {
+  const { info, stack, estimate, thumbnailStack } = entry;
+  const output = entryOutput(entry);
+  if (!info || !output || thumbnailStack !== stack) return;
+  if (canReuseEncoding(info.format, output, activeCommands(stack).some(command => command.toolId !== 'convert'))) {
+    const bytes = output.keepMetadata ? stack.original.size : info.strippedBytes;
+    if (bytes !== undefined) return { bytes, exact: true };
+  }
+  if (output.format === 'bmp') return { bytes: bmpBytes(info), exact: true };
+  if (estimate?.stack === stack && estimate.key === JSON.stringify(output)) return estimate;
 }
 
 function fileExtension(entry: Entry) {
@@ -114,9 +129,7 @@ export function ImageWorkspace() {
   const [exportJob, setExportJob] = useState<ExportJob>();
   const [exportProgress, setExportProgress] = useState<ImageProgress>();
   const [copyFeedback, setCopyFeedback] = useState<CopyFeedback>();
-  const [download, setDownload] = useState<ImageExport>();
-  const [directDownload, setDirectDownload] = useState<ImageExport>();
-  const save = useRef<HTMLAnchorElement>(null);
+  const [download, setDownload] = useState<ImageExport & { file?: string }>();
   const [comparing, setComparing] = useState(false);
   const [split, setSplit] = useState(50);
   const [before, setBefore] = useState<{ key: string; blob: Blob }>();
@@ -149,7 +162,6 @@ export function ImageWorkspace() {
   const canCopy = !jobsLocked && !work;
   const canCopySelected = canCopy && selected?.status === 'ready' && previewIsCurrent;
   const previewUrl = useObjectUrl(shownPreview?.result.blob);
-  const downloadUrl = useObjectUrl(download?.blob);
   const mapping = shownPreview?.result.mapping;
   const comparisonKey = selected && mapping ? JSON.stringify([selected.id, mapping]) : undefined;
   const comparisonUrl = useObjectUrl(comparing && previewIsCurrent && selected?.stack.cursor &&
@@ -211,13 +223,6 @@ export function ImageWorkspace() {
     return () => { current = false; };
   }, [activeId, beforeKey, client, comparing, comparisonKey, comparisonOriginal, jobsLocked, mapping, previewIsCurrent, work]);
 
-  useEffect(() => {
-    if (download && directDownload === download && downloadUrl && save.current) {
-      save.current.click();
-      setDirectDownload(undefined);
-    }
-  }, [directDownload, download, downloadUrl]);
-
   const updateEntry = useCallback((id: string, update: Partial<Entry>) => {
     setEntries((current) => current.map((entry) => entry.id === id ? { ...entry, ...update } : entry));
   }, []);
@@ -270,6 +275,49 @@ export function ImageWorkspace() {
     };
   }, [client, shouldPreviewSelection, updateEntry, workId, workStack, workThumbnail, workThumbnailStack]);
 
+  const estimateEntry = jobsLocked ? undefined : [selected, ...completed].find(entry =>
+    entry?.status === 'ready' && entry.thumbnail && entry.thumbnailStack === entry.stack && !fileEstimate(entry));
+  const estimateId = estimateEntry?.id;
+  const estimateStack = estimateEntry?.stack;
+  const estimateInfo = estimateEntry?.info;
+  const estimateKey = estimateEntry && JSON.stringify(entryOutput(estimateEntry));
+  const estimatePreview = estimateEntry && (shownPreview && shownPreview.stack === estimateStack ? shownPreview.result.blob : estimateEntry.thumbnail);
+  useEffect(() => {
+    if (!estimateId || !estimateStack || !estimateInfo || !estimateKey || !estimatePreview) return;
+    const output: NonNullable<ReturnType<typeof entryOutput>> = JSON.parse(estimateKey);
+    const size = { width: estimateInfo.width, height: estimateInfo.height };
+    const commands = activeCommands(estimateStack);
+    // Full PNG measurement replays regular edits. AI edits reuse the bounded preview.
+    const measurePng = output.format === 'png' && !commands.some(command =>
+      command.toolId === 'upscale' || command.toolId === 'remove-background');
+    const measurement = measurePng ? new ImageWorkerClient() : undefined;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      let bytes: number | null = null;
+      if (measurement) {
+        try {
+          const result = await measurement.run((worker, report) => worker.exportImage({
+            id: estimateId, original: estimateStack.original, commands, output,
+          }, report), () => {});
+          bytes = result.blob.size;
+        } catch {
+          // Sample the preview if full-resolution encoding fails.
+        } finally {
+          measurement.stop();
+        }
+      }
+      if (!active) return;
+      const exact = bytes !== null;
+      if (!exact) bytes = await estimator.estimate({ preview: estimatePreview, output, size }, JSON.stringify({ output, size })).catch(() => null);
+      if (active) updateEntry(estimateId, { estimate: { stack: estimateStack, key: estimateKey, bytes, exact } });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      measurement?.stop();
+    };
+  }, [estimateId, estimateInfo, estimateKey, estimatePreview, estimateStack, estimator, updateEntry]);
+
   useEffect(() => {
     if (!exportJob) return;
     let pending = true;
@@ -277,12 +325,10 @@ export function ImageWorkspace() {
       if (!pending) return;
       setExportProgress(update);
     };
-    const finish = (result: ImageExport | undefined, status: string, error = '') => {
+    const finish = (result: ImageExport | undefined, error = '') => {
       if (!pending) return;
       pending = false;
-      setDownload(result);
-      setDirectDownload(exportJob.direct ? result : undefined);
-      setNotice(status);
+      setDownload(result && { ...result, file: exportJob.direct ? exportJob.entries[0].id : undefined });
       setExportError(error);
       setExportJob(undefined);
       setExportProgress(undefined);
@@ -290,26 +336,30 @@ export function ImageWorkspace() {
     if (exportJob.kind === 'image') {
       const entry = exportJob.entries[0];
       client.run((worker, report) => worker.exportImage(requestFor(entry), report), progress).then(
-        (result) => finish(result, 'Image ready to save.'),
+        (result) => {
+          if (pending) updateEntry(entry.id, { exported: entry.stack });
+          finish(result);
+        },
         (error: unknown) => {
           if (pending) updateEntry(entry.id, { exportError: processingMessage(error) });
-          finish(undefined, '', 'Could not export this image. See the file for details.');
+          finish(undefined, 'Could not export this image. See the file for details.');
         },
       );
     } else {
       const requests = exportJob.entries.map(requestFor);
       client.run((worker, report) => worker.exportZip(requests, report), progress).then(
-        ({ blob, failures, count }) => {
+        ({ blob, failures }) => {
           if (!pending) return;
           for (const failure of failures) updateEntry(failure.id, { exportError: failure.message });
-          const status = blob ? `ZIP ready to save with ${count} ${count === 1 ? 'image' : 'images'}.` : 'No images could be exported.';
+          if (blob) for (const entry of exportJob.entries) {
+            if (!failures.some(failure => failure.id === entry.id)) updateEntry(entry.id, { exported: entry.stack });
+          }
           finish(
             blob ? { blob, name: 'filekit-images.zip' } : undefined,
-            blob ? status : '',
             failures.length ? `${failures.length} ${failures.length === 1 ? 'image could' : 'images could'} not be exported. See the files for details.` : '',
           );
         },
-        (error: unknown) => finish(undefined, '', processingMessage(error)),
+        (error: unknown) => finish(undefined, processingMessage(error)),
       );
     }
     return () => {
@@ -650,6 +700,7 @@ export function ImageWorkspace() {
         <FilesStrip layout="grid" listRef={fileStrip} locked={workspaceLocked} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file" empty="Added images appear here."
           onMove={moveFile} announcement={fileAnnouncement} tiles={entries.map(entry => {
                 const applying = toolBusy && entry.id === activeId;
+                const output = entryOutput(entry);
                 const tileCopyStatus = copyEntry?.id === entry.id ? copyStatus : undefined;
                 const processing = applying || tileCopyStatus === 'copying' || entry.id === exportProgress?.id || entry.id === work?.id;
                 const status = tileCopyStatus === 'copying' ? 'Copying…'
@@ -658,17 +709,22 @@ export function ImageWorkspace() {
                   : entry.id === work?.id ? previewProgress?.id === entry.id ? previewProgress.stage : 'Checking'
                   : applying ? 'Applying edit'
                   : entry.exportError ? 'Export failed'
-                  : entry.info && entry.status === 'ready' ? `${entry.info.format === 'jpeg' ? 'JPG' : entry.info.format === 'heic' ? 'HEIC' : outputFormats[entry.info.format].label} · ${formatDimensions(entry.info)}`
+                  : entry.info && output && entry.status === 'ready' ? output.format === 'ico'
+                    ? `ICO · ${(output.iconSizes ?? iconSizes).join(', ')} px`
+                    : `${output.format === 'jpeg' ? 'JPG' : outputFormats[output.format].label} · ${formatDimensions(entry.info)}`
                   : entry.status === 'pending' ? 'Queued'
                   : entry.status === 'paused' ? 'Canceled' : 'Could not open';
                 return {
                   id: entry.id, name: fileName(entry), thumbnail: entry.thumbnail, menuOnly: true, accent: 'green' as const,
                   baseName: entry.baseName ?? originalBaseName(entry.stack.original.name), extension: fileExtension(entry),
                   selected: entry.id === selected?.id, processing, status,
+                  estimatedBytes: fileEstimate(entry)?.bytes ?? undefined, originalBytes: entry.stack.original.size,
+                  edited: hasUnexportedEdits(entry.stack, entry.exported),
                   error: entry.error || entry.exportError, ready: entry.status === 'ready', disabled: workspaceLocked,
                   onRetry: entry.error ? () => updateEntry(entry.id, { status: 'pending', error: undefined })
                     : entry.exportError ? () => startExport('image', [entry], true) : undefined,
                   exportProgress: exportJob?.direct && exportJob.entries[0].id === entry.id ? exportFeedback : undefined,
+                  exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
                   copyLabel: 'Copy image', onCopy: canCopy && entry.status === 'ready' ? () => void copyImage(entry) : undefined,
                   onRename: name => renameFile(entry, name), onSelect: () => selectFile(entry.id), onRemove: () => remove(entry),
                   onDownload: () => startExport('image', [entry], true),
@@ -708,9 +764,9 @@ export function ImageWorkspace() {
           <WorkspaceCard title="Export" area="export">
             <div className="export-content">
               <ImageExportSettings info={selectedInfo}
-                id={selected?.id} stack={selected?.stack}
-                value={selected?.output ?? selectedInfo?.conversion ?? keepOriginalOptions} estimator={estimator}
-                preview={shownPreview?.result.blob} disabled={toolsDisabled} onChange={output => {
+                stack={selected?.stack}
+                value={selected?.output ?? selectedInfo?.conversion ?? keepOriginalOptions}
+                disabled={toolsDisabled} onChange={output => {
                   if (!selected) return;
                   updateEntry(selected.id, { output, exportError: undefined });
                   setDownload(undefined);
@@ -718,6 +774,12 @@ export function ImageWorkspace() {
                   setExportError('');
                   setExportWarnings([]);
                 }} />
+              {selected && selectedInfo && selectedOutput && <ExportSummary
+                detail={`${outputFormats[selectedOutput.format].label} · ${selectedOutput.format === 'ico'
+                  ? formatIconDimensions(selectedOutput.iconSizes ?? iconSizes) : formatDimensions(selectedInfo)}`}
+                bytes={fileEstimate(selected)?.bytes ?? undefined} exact={fileEstimate(selected)?.exact}
+                unavailable={fileEstimate(selected)?.bytes === null}
+                files={completed.map(entry => fileEstimate(entry)?.bytes)} />}
               {warnings.length > 0 && (
                 <Notice variant="warning" announce={false}
                   onDismiss={() => setDismissedWarnings(previous => new Set([...previous, ...warnings]))}>
@@ -761,13 +823,7 @@ export function ImageWorkspace() {
               )}
               {!exportJob && !work && <p className="job-status" role="status">{notice}</p>}
               {exportError && <Notice variant="error" onDismiss={() => setExportError('')}>{exportError}</Notice>}
-              {download && downloadUrl && (
-                <Button asChild variant="secondary">
-                  <a ref={save} href={downloadUrl} download={download.name}>
-                    <Check aria-hidden /> Save to device
-                  </a>
-                </Button>
-              )}
+              {!download?.file && <ExportDownload download={download} />}
             </div>
           </WorkspaceCard>
         </aside>

@@ -36,7 +36,7 @@ export function thumbnail(source: AudioSource, report: AudioProgress) {
       }
       offset += chunk[0].length;
     }
-    return peaks;
+    return { peaks, duration: stream.frames / stream.sampleRate, timelineRate: stream.sampleRate, timelineChannels: stream.channels };
   });
 }
 
@@ -179,6 +179,7 @@ export async function exportZip(requests: readonly AudioExportRequest[], report:
   const zip = createBlobZip();
   const names = new Set<string>();
   const failures: string[] = [];
+  const exportedIndexes: number[] = [];
   for (const [i, request] of requests.entries()) {
     const progress: AudioProgress = update => report({ ...update, totalSteps: 3, index: i + 1, count: requests.length });
     try {
@@ -191,10 +192,11 @@ export async function exportZip(requests: readonly AudioExportRequest[], report:
       names.add(name.toLowerCase());
       progress({ message: 'Writing ZIP', step: 3, totalSteps: 3 });
       await zip.add(name, result.blob);
+      exportedIndexes.push(i);
     } catch (error) {
       failures.push(`${request.baseName} · ${audioError(error, 'Unable to export this file.')}`);
     }
   }
   if (!names.size) throw new Error(failures[0] ?? 'There are no files to export.');
-  return { name: 'filekit-audio.zip', blob: zip.finish(), failures };
+  return { name: 'filekit-audio.zip', blob: zip.finish(), failures, exportedIndexes };
 }

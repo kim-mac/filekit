@@ -1,7 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { formatAudioSize } from '../../../lib/audio/settings';
 import { videoOptionTips as tips } from '../../../lib/tools/video/option-tips';
-import { videoDimensions, videoEstimate, videoResolutions, type VideoState } from '../../../lib/video/model';
+import { videoResolutions, type VideoState } from '../../../lib/video/model';
 import type { VideoExportSettings, VideoInfo } from '../../../lib/video/types';
 import { OptionCheckbox, OptionLabel, type OptionTipText } from '../../ui/option-tip';
 import { Select, SelectOption } from '../../ui/select';
@@ -14,8 +13,6 @@ export function VideoExportSettingsFields({ info, state, settings, disabled, onC
   disabled: boolean;
   onChange: (changes: Partial<VideoExportSettings>) => void;
 }) {
-  const dimensions = state && videoDimensions(state, settings);
-  const estimate = state && videoEstimate({ ...state, job: undefined }, settings);
   return <DisabledOptions reason={!state ? 'Add a file to export' : disabled ? 'Wait for the current operation to finish.' : undefined}>
   <div className="video-export-settings">
     <div className="video-setting-block">
@@ -40,8 +37,6 @@ export function VideoExportSettingsFields({ info, state, settings, disabled, onC
     </div>
     <OptionCheckbox className="image-metadata-check" tip={tips.metadata} disabled={disabled} checked={settings.keepMetadata}
       onChange={event => onChange({ keepMetadata: event.currentTarget.checked })} />
-    {dimensions && <p className="setting-row">Dimensions <strong>{dimensions.width} × {dimensions.height} px</strong></p>}
-    {estimate !== undefined && <p className="setting-row">Estimated output size <strong aria-live="polite">{formatAudioSize(estimate)}</strong></p>}
   </div></DisabledOptions>;
 }
 
