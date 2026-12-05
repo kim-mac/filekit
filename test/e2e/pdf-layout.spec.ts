@@ -247,7 +247,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
         expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
       };
-      const capture = (name: string) => expect(page).toHaveScreenshot(
+      const capture = (name: string) => expect.soft(page).toHaveScreenshot(
         `pdf-${name}-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
         { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 },
       );

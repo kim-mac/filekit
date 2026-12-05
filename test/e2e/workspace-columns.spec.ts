@@ -112,14 +112,17 @@ for (const { category, picker, file, tool } of [
     await expect(button(page, 'Expand tool options')).toBeVisible();
     await page.keyboard.press('BracketRight');
     await expect(button(page, 'Collapse tool options')).toBeVisible();
+    const filesCard = page.getByRole('region', { name: 'Files', exact: true });
+    await expect.poll(async () => {
+      const [files, right] = await Promise.all([filesCard.boundingBox(), options.boundingBox()]);
+      return Math.abs(files!.x + files!.width + 16 - right!.x);
+    }).toBeLessThan(0.5);
     const [left, middle, right, files] = await Promise.all([
-      tools.boundingBox(), preview(page).boundingBox(), options.boundingBox(),
-      page.getByRole('region', { name: 'Files', exact: true }).boundingBox(),
+      tools.boundingBox(), preview(page).boundingBox(), options.boundingBox(), filesCard.boundingBox(),
     ]);
     expect(left!.x).toBeLessThan(middle!.x);
     expect(right!.x).toBeGreaterThan(middle!.x);
     expect(files!.x).toBeCloseTo(left!.x, 0);
-    expect(files!.x + files!.width).toBeCloseTo(right!.x - 16, 0);
     expect(files!.y).toBeGreaterThan(middle!.y + middle!.height);
 
     const other = category === 'PDF' ? 'Video' : 'PDF';
