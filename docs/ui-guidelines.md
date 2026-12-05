@@ -7,6 +7,7 @@
 - Let file cards, including the Add file card, wrap to the next row. Use a single-line filename with ellipsis and expose the full name on the file button. Keep metadata and actions reachable at every width.
 - Use Inter at 14 px for body text and controls, 12 px for helper text, and 16 px for card headings. Use 27–39 px for the workspace title. Set body line height to 1.5. Align values at the trailing edge of label–value pairs and use tabular figures for dimensions, counts, and percentages.
 - Use the grayscale surface and text tokens in `app/globals.css`. Reserve red for errors. Check WCAG AA contrast in both color schemes.
+- Keep the collapsed landing page within one desktop viewport at 1280×720 and larger common desktop sizes. Let the page scroll on narrow screens and when more room is needed.
 
 ## Accent
 
@@ -30,6 +31,7 @@
 
 - Use the shared buttons, tabs, choice controls, progress bars, and notices. Use one filled primary action per panel and outline or ghost buttons for other actions. Give remove actions an explicit name and a distinct icon.
 - Give icon-only controls an accessible name and tooltip. Keep keyboard focus visible and restore it after inline editing or closing menus. Provide a keyboard equivalent for pointer actions. Use a minimum 44 px touch target and honor reduced motion.
+- Keep the GitHub, privacy, and theme controls aligned at the same height. Apply a saved Light or Dark preference before paint and follow the device color scheme when System is selected.
 - Keep tool tabs available before a file is added. Show the usual options and explain what makes them unavailable. Keep the info tips active, and make unavailable controls focusable when they carry a tooltip. Use a tooltip for button help and reserve info icons for settings.
 - Use an info notice for temporary context, a warning for output changes or device limits, and an error for a failed action. State what happened, what to expect, or what to try in plain language. Show progress for running work. Keep one notice per issue and offer dismissal when the information remains available elsewhere.
 - Report model downloads with bytes, percentage, and an estimated time remaining. Show tile counts or named steps for processing and keep elapsed time out of the live announcement.

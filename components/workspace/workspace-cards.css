@@ -1,4 +1,9 @@
-.editor-page { --editor-slider-track: #c6c6c6; }
+@reference "../../app/globals.css";
+
+.editor-page {
+  --editor-slider-track: #c6c6c6;
+  @variant dark { --editor-slider-track: #575757; }
+}
 .editor-page .workspace { padding-block: 16px 48px; }
 .editor-page .workspace-heading { margin-bottom: 24px; }
 .editor-page .workspace-title p { display: block; }
@@ -116,9 +121,8 @@
 .editor-page .add-tile svg { width: 23px; height: 23px; }
 .file-menu[data-accent="green"] [role="menuitem"] { min-height: 44px; }
 
-@media (prefers-color-scheme: dark) {
-  .editor-page { --editor-slider-track: #575757; }
-  .editor-page [data-accent="green"] { --surface: #1c1c1c; --stage: #222; --line: #393939; }
+.editor-page [data-accent="green"] {
+  @variant dark { --surface: #1c1c1c; --stage: #222; --line: #393939; }
 }
 @media (width >= 840px) {
   .editor-page .page-container { width: min(100% - 56px, 1560px); }

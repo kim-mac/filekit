@@ -28,7 +28,7 @@ export function PrivacyStatus() {
   return <Dialog.Root open={installHelp} onOpenChange={setInstallHelp}>
     <Popover.Root onOpenChange={open => { if (open) refreshStatus(); }}>
       <Popover.Trigger asChild>
-        <button className="privacy" type="button" aria-label="Files stay on this device" title="Files stay on this device">
+        <button className="site-action privacy" type="button" aria-label="Files stay on this device" title="Files stay on this device">
           <ShieldCheck size={16} aria-hidden /><span className="privacy-long">Files stay on this device</span>
         </button>
       </Popover.Trigger>

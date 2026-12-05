@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatTime } from '../../../lib/audio/settings';
+import { subscribeToTheme } from '../../../lib/theme-preference';
 import { limit, moveSelectionEdge, rulerTicks, timeAt, zoomTimeline, type AudioSelection, type AudioTimeline } from './preview-view';
 import styles from './audio-preview.module.css';
 
@@ -60,11 +61,9 @@ export function WaveformTimeline({ peaks, duration, sampleRate, view, onView, ti
   useEffect(() => {
     const element = canvas.current;
     if (!element || !width || !height) return;
-    const theme = window.matchMedia('(prefers-color-scheme: dark)');
     const draw = () => paintWaveform(element, width, height, peaks, view, duration, region);
-    theme.addEventListener('change', draw);
     draw();
-    return () => theme.removeEventListener('change', draw);
+    return subscribeToTheme(draw);
   }, [duration, height, peaks, region, view, width]);
 
   useEffect(() => {

@@ -67,6 +67,9 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
   const more = pdf.getByText('+6 more', { exact: true });
   await expect(pdf.locator('.tool-chip:visible')).toHaveCount(8);
   await more.click();
+  const less = pdf.getByText('Show less', { exact: true });
+  await expect(less).toBeVisible();
+  await expect(more).toBeHidden();
   await expect(pdf.locator('.tool-chip:visible')).toHaveCount(14);
 
   for (const { id, name, href } of categories) {
@@ -79,12 +82,13 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
     }
     const hasExport = id === 'image' || id === 'audio';
     if (hasExport) {
-      await expect(card.getByRole('link', { name: 'Convert via Export' })).toHaveAttribute('href', `${href}#export`);
+      await expect(card.getByRole('link', { name: 'Convert format' })).toHaveAttribute('href', `${href}#export`);
     }
     await expect(card.locator('.tool-chip:visible')).toHaveCount(tools.length + Number(hasExport));
   }
 
-  await more.click();
+  await less.click();
+  await expect(more).toBeVisible();
   await expect(pdf.locator('.tool-chip:visible')).toHaveCount(8);
   await page.getByRole('link', { name: 'Video', exact: true }).click();
   await expect(page).toHaveURL('/video/');
@@ -121,7 +125,7 @@ test('format conversion chips lead to the Export panel', async ({ page }) => {
   for (const [category, path] of [['Images', '/images/'], ['Audio', '/audio/']]) {
     await page.goto('/');
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: category, exact: true }) });
-    await card.getByRole('link', { name: 'Convert via Export' }).click();
+    await card.getByRole('link', { name: 'Convert format' }).click();
     await expect(page).toHaveURL(`${path}#export`);
     await expect(page.getByRole('region', { name: 'Export' })).toBeInViewport();
   }
@@ -132,7 +136,7 @@ test('the landing cards have equal desktop heights before and after expansion', 
   await page.goto('/');
   await waitForFonts(page);
   const cards = page.locator('.category-card');
-  const more = page.getByText('+6 more', { exact: true });
+  const more = page.locator('.category-more summary');
   for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     for (const state of ['closed', 'open']) {
@@ -142,6 +146,20 @@ test('the landing cards have equal desktop heights before and after expansion', 
     }
   }
 });
+
+for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1920, 1080]]) {
+  test(`fits the landing page in one ${width}×${height} desktop viewport`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Mobile landing pages scroll');
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await waitForFonts(page);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
+    await expect(page.getByRole('heading', { name: 'FileKit.' })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });
+    for (const card of await page.locator('.category-card').all()) await expect(card).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 });
+  });
+}
 
 test('the small-screen GitHub icon and landing cards fit on narrow screens', async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 360, height: 800 });

@@ -19,7 +19,7 @@ type ToolChip = Pick<ToolDefinition<unknown, unknown, unknown>, 'id' | 'name' | 
 function ToolChips({ tools }: { tools: readonly ToolChip[] }) {
   return <ul className="category-tools" role="list">
     {tools.map(({ id, name, icon: Icon, href }) => <li key={id}>
-      <Link className="tool-chip" href={href} prefetch={false}><Icon size={14} aria-hidden />{name}</Link>
+      <a className="tool-chip" href={href}><Icon size={14} aria-hidden />{name}</a>
     </li>)}
   </ul>;
 }
@@ -34,7 +34,7 @@ export function CategoryGrid() {
       }));
       if (id === 'image' || id === 'audio') {
         const { icon } = registry.get('convert');
-        tools.push({ id: 'convert', name: 'Convert via Export', icon, href: `${href}#export` });
+        tools.push({ id: 'convert', name: 'Convert format', icon, href: `${href}#export` });
       }
       const remaining = tools.slice(initialToolCount);
       return <Card key={id} className="category-card">
@@ -46,7 +46,7 @@ export function CategoryGrid() {
         </Link>
         <ToolChips tools={tools.slice(0, initialToolCount)} />
         {remaining.length > 0 && <details className="category-more">
-          <summary>+{remaining.length} more</summary>
+          <summary><span className="category-more-label">+{remaining.length} more</span><span className="category-less-label">Show less</span></summary>
           <ToolChips tools={remaining} />
         </details>}
       </Card>;

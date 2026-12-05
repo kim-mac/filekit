@@ -107,7 +107,7 @@ test('touch gives pressed feedback and clears the highlight on release', async (
   test.skip(info.project.name !== 'android-chromium', 'Touch press is driven through Chromium');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const summary = page.getByText('+6 more', { exact: true });
+  const summary = page.locator('.category-more summary');
   await summary.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await summary.boundingBox())!;
   const idle = await color(summary, '--surface');

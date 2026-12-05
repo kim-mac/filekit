@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { OfflineApp } from '../components/pwa/offline-app';
 import { TouchFeedback } from '../components/touch-feedback';
+import { initTheme } from '../lib/theme-preference';
 import './globals.css';
 import '../components/workspace/workspace-cards.css';
 
@@ -16,7 +17,8 @@ export const viewport: Viewport = { themeColor: '#126c3c' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: initTheme }} /></head>
       <body>
         <TouchFeedback />
         <OfflineApp>{children}</OfflineApp>
