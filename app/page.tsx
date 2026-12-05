@@ -1,39 +1,27 @@
-import Link from 'next/link';
-import { ArrowUpRight, AudioLines, FileText, Image, Video } from 'lucide-react';
-import { categories } from '../lib/core/categories';
-import { Card } from '../components/ui/card';
+import { Code, ShieldCheck, UserX } from 'lucide-react';
+import { CategoryGrid } from '../components/category-grid';
+import { SiteFooter } from '../components/site-footer';
 import { SiteHeader } from '../components/site-header';
-
-const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video };
 
 export default function HomePage() {
   return (
     <>
       <SiteHeader />
-      <main className="home page-container">
-        <div className="home-intro">
-          <h1>FileKit<span>.</span></h1>
-          <p>File tools that run on your device.</p>
-        </div>
-        <section className="category-grid" aria-label="Tool categories">
-          {categories.map(({ id, name, description, href }) => {
-            const Icon = icons[id];
-            return (
-              <Link key={id} href={href} prefetch={false} className="category-active">
-                <Card className="category-card">
-                  <div className="category-top">
-                    <span className="category-icon"><Icon size={22} aria-hidden /></span>
-                    <ArrowUpRight size={20} aria-hidden />
-                  </div>
-                  <h2>{name}</h2>
-                  <p>{description}</p>
-                </Card>
-              </Link>
-            );
-          })}
-        </section>
-        <footer className="home-footer"><Link href="/about/licenses" prefetch={false}>Licenses</Link></footer>
-      </main>
+      <div className="home page-container">
+        <main>
+          <div className="home-intro">
+            <h1>FileKit<span>.</span></h1>
+            <p>File tools that run on your device.</p>
+            <ul className="home-values" role="list">
+              <li><UserX size={15} aria-hidden />No account</li>
+              <li><Code size={15} aria-hidden />Open source</li>
+              <li><ShieldCheck size={15} aria-hidden />Local</li>
+            </ul>
+          </div>
+          <CategoryGrid />
+        </main>
+        <SiteFooter />
+      </div>
     </>
   );
 }

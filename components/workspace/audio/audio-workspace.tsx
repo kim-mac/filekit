@@ -18,6 +18,7 @@ import { JobProgress } from '../../ui/job-progress';
 import { Notice } from '../../ui/notice';
 import { FilesStrip } from '../files-strip';
 import { WorkspaceCard, WorkspaceTools } from '../workspace-cards';
+import { useToolSelection } from '../use-tool-selection';
 import { useObjectUrl } from '../use-object-url';
 import { WorkspaceShell } from '../workspace-shell';
 import { InlineWorkspaceProgress, workerProgress, WorkspacePreviewProgress } from '../workspace-progress';
@@ -64,6 +65,7 @@ function conversionOf(entry: Entry | undefined) {
 }
 
 export function AudioWorkspace() {
+  const [activeTool, setActiveTool] = useToolSelection(audioTools, 'trim');
   const picker = useRef<HTMLInputElement>(null);
   const save = useRef<HTMLAnchorElement>(null);
   const emptyPicker = useRef<HTMLButtonElement>(null);
@@ -467,7 +469,8 @@ export function AudioWorkspace() {
     })} locked={filesLocked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files" addText="Add file"
       empty="Added audio and video files will appear here." onMove={move} announcement={announcement} listRef={filesList} />
     <aside className="workspace-sidebar">
-        <WorkspaceTools registry={audioTools} disabled={toolsDisabled} actionProgress={applyJob} addFileHint="Add an audio or video file"
+        <WorkspaceTools registry={audioTools} selectedTool={activeTool} onToolChange={setActiveTool}
+          disabled={toolsDisabled} actionProgress={applyJob} addFileHint="Add an audio or video file"
           emptyContext={{ duration: 0, timelineRate: 48000, timelineChannels: 2, selection: [0, 0],
             onSelection: setSelection, otherSources: [], position: 0 }}
           feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}

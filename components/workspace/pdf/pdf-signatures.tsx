@@ -188,7 +188,7 @@ export function SignatureControls({ editor }: { editor: {
       <Button type="button" size="sm" variant="outline" onClick={() => editor.setPlacement(item.signature)}>
         Use saved signature {index + 1}
       </Button>
-      <Button type="button" size="sm" variant="ghost" aria-label={`Delete saved signature ${index + 1}`} onClick={() => { void remove(item); }}>
+      <Button type="button" size="sm" variant="ghost" data-tone="danger" aria-label={`Delete saved signature ${index + 1}`} onClick={() => { void remove(item); }}>
         Delete
       </Button>
     </div>)}

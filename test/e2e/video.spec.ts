@@ -217,7 +217,7 @@ async function exportMetrics(page: Page, info: TestInfo, fixture: string, metric
 
 test('opens the Video workspace from the home page', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('main').getByRole('link', { name: /^Video/ }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Video', exact: true }).click();
   await expect(page).toHaveURL(/\/video\/$/);
   await expect(page.getByRole('heading', { name: 'Video', level: 1, exact: true })).toBeVisible();
   await expect(page.getByLabel('Video files')).toBeEnabled();

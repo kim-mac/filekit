@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { subscribeToTheme } from '../../../lib/theme-preference';
 
 export function MiniWaveform({ peaks, selected }: { peaks: Float32Array; selected: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -18,10 +19,8 @@ export function MiniWaveform({ peaks, selected }: { peaks: Float32Array; selecte
         context.fillRect(bin * step, top, step * .65, Math.max(1, bottom - top));
       }
     };
-    const theme = window.matchMedia('(prefers-color-scheme: dark)');
     draw();
-    theme.addEventListener('change', draw);
-    return () => theme.removeEventListener('change', draw);
+    return subscribeToTheme(draw);
   }, [peaks, selected]);
 
   return <canvas ref={canvas} className="audio-file-waveform" width={320} height={40} aria-hidden="true" />;

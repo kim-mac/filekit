@@ -208,7 +208,7 @@ export const metadataTool: PdfTool<MetadataOptions> = {
           onChange={event => onChange({ value: { ...fields, [key]: event.target.value } })} />)}
       </DisabledOptions>
       {problem && <Notice variant="warning">{problem}</Notice>}
-      <Button type="button" variant="outline" onClick={() => onApply({ value: null })}><Trash2 aria-hidden /> Remove all metadata</Button>
+      <Button type="button" variant="outline" data-tone="danger" onClick={() => onApply({ value: null })}><Trash2 aria-hidden /> Remove all metadata</Button>
     </div>;
   },
   async apply(state, { value }) {

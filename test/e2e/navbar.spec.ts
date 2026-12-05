@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { categories } from '../../lib/core/categories';
 import { openImageWorkspace, pick, waitForEstimates, waitForFonts, waitForImage } from './helpers';
 
 async function edges(element: Locator) {
@@ -8,6 +9,92 @@ async function edges(element: Locator) {
   });
 }
 
+test('GitHub, privacy, and theme controls align on every navbar', async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: isMobile ? 360 : 1280, height: 780 });
+  for (const path of ['/', ...categories.map(({ href }) => href), '/about/licenses/']) {
+    await page.goto(path);
+    const header = page.getByRole('banner');
+    const controls = [
+      header.getByRole('link', { name: 'GitHub' }),
+      header.getByRole('button', { name: 'Files stay on this device' }),
+      header.getByRole('button', { name: 'Theme', exact: true }),
+    ];
+    const [github, privacy, theme] = await Promise.all(controls.map(async control => {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      return (await control.boundingBox())!;
+    }));
+    for (const control of [github, theme]) {
+      expect(Math.abs(control.height - privacy.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(control.y - privacy.y)).toBeLessThanOrEqual(1);
+    }
+    expect(theme.x).toBeGreaterThan(privacy.x);
+  }
+});
+
+test('the theme menu follows System and applies saved themes before hydration', async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    const captureFirstStyledFrame = () => {
+      if (document.body && getComputedStyle(document.body).getPropertyValue('--ground')) {
+        document.documentElement.dataset.firstFrameBackground = getComputedStyle(document.body).backgroundColor;
+      } else {
+        requestAnimationFrame(captureFirstStyledFrame);
+      }
+    };
+    requestAnimationFrame(captureFirstStyledFrame);
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const theme = page.getByRole('button', { name: 'Theme', exact: true });
+  const root = page.locator('html');
+  const body = page.locator('body');
+  const light = 'rgb(245, 245, 245)';
+  const dark = 'rgb(20, 20, 20)';
+  if (!isMobile) {
+    await theme.focus();
+    await expect(page.getByRole('tooltip', { name: 'Theme' })).toBeVisible();
+  }
+  await expect(body).toHaveCSS('background-color', light);
+  await theme.click();
+  await expect(page.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await expect(body).toHaveCSS('background-color', dark);
+  await page.getByRole('link', { name: 'Images', exact: true }).click();
+  await expect(page).toHaveURL('/images/');
+  await expect(body).toHaveCSS('background-color', dark);
+
+  // Hold hydration out of the reload so only the initial document can set the theme.
+  const scripts = /\/_next\/static\/.*\.js(?:\?|$)/;
+  await page.route(scripts, route => route.abort());
+  await page.reload();
+  await expect(body).toHaveCSS('background-color', dark);
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+  await expect(root).toHaveAttribute('data-first-frame-background', dark);
+  await page.unroute(scripts);
+  await page.reload();
+
+  await theme.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('menuitemradio', { name: 'Light' }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(body).toHaveCSS('background-color', light);
+  await page.route(scripts, route => route.abort());
+  await page.reload();
+  await expect(body).toHaveCSS('background-color', light);
+  await expect(root).toHaveCSS('color-scheme', 'light');
+  await expect(root).toHaveAttribute('data-first-frame-background', light);
+  await page.unroute(scripts);
+  await page.reload();
+
+  await theme.click();
+  await page.getByRole('menuitemradio', { name: 'System' }).click();
+  await expect(body).toHaveCSS('background-color', dark);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(body).toHaveCSS('background-color', light);
+  await page.reload();
+  await theme.click();
+  await expect(page.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
+});
+
 for (const width of [1280, 1440]) {
   test(`aligns the floating navbar with home and workspace cards at ${width}px`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'Desktop card alignment');
@@ -16,12 +103,13 @@ for (const width of [1280, 1440]) {
     const header = page.getByRole('banner');
     const home = await edges(header);
     const cards = page.getByRole('region', { name: 'Tool categories' });
-    const first = await edges(cards.getByRole('link', { name: /^Images/ }));
+    const images = cards.getByRole('link', { name: 'Images', exact: true });
+    const first = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Images' }) }));
     const last = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Video' }) }));
     expect(Math.abs(home.left - first.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(home.right - last.right)).toBeLessThanOrEqual(1);
 
-    await cards.getByRole('link', { name: /^Images/ }).click();
+    await images.click();
     await expect(page).toHaveURL('/images/');
     const workspace = await edges(header);
     const preview = await edges(page.getByRole('region', { name: 'Canvas' }));
@@ -112,9 +200,6 @@ test('the mobile dropdown fits the logo and privacy badge and supports keyboard 
 test('captures the dark navbar at desktop and mobile sizes', async ({ page, isMobile }, info) => {
   test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium screenshot baselines');
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.goto('/');
-  await waitForFonts(page);
-  await expect(page).toHaveScreenshot('home-dark.png', { fullPage: true, maxDiffPixelRatio: 0.04 });
 
   await openImageWorkspace(page);
   await pick(page, 'bg/portrait-wind.jpg', 'bg/vase-white.jpg');

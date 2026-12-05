@@ -16,6 +16,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await page.goto('/');
     await audit('home');
+    const theme = page.getByRole('button', { name: 'Theme', exact: true });
+    await theme.click();
+    await expect(page.getByRole('menu', { name: 'Theme' })).toBeVisible();
+    await audit('theme menu');
+    await page.keyboard.press('Escape');
     await page.goto('/about/licenses/');
     await audit('licenses');
     await openImageWorkspace(page);

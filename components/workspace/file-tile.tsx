@@ -161,12 +161,12 @@ export function FileTile({
                     {copyLabel && <DropdownMenu.Item disabled={!onCopy} onSelect={onCopy}><Copy size={16} aria-hidden /> {copyLabel}</DropdownMenu.Item>}
                     <DropdownMenu.Item disabled={!canMoveLeft} onSelect={() => onMove(-1)}><ArrowLeft size={16} aria-hidden /> Move left</DropdownMenu.Item>
                     <DropdownMenu.Item disabled={!canMoveRight} onSelect={() => onMove(1)}><ArrowRight size={16} aria-hidden /> Move right</DropdownMenu.Item>
-                    {menuOnly && <DropdownMenu.Item onSelect={onRemove}><X size={16} aria-hidden /> Remove</DropdownMenu.Item>}
+                    {menuOnly && <DropdownMenu.Item data-tone="danger" onSelect={onRemove}><X size={16} aria-hidden /> Remove</DropdownMenu.Item>}
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
               {!menuOnly && <Button aria-label={`Remove ${name}`} title="Remove file" type="button" size="icon-sm"
-                variant="secondary" disabled={disabled} onClick={onRemove}><X aria-hidden /></Button>}
+                variant="secondary" data-tone="danger" disabled={disabled} onClick={onRemove}><X aria-hidden /></Button>}
             </div>
           </>
         ) : (

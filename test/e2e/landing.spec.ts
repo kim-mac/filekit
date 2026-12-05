@@ -1,0 +1,183 @@
+import { expect, test } from '@playwright/test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { categories } from '../../lib/core/categories';
+import { CONTACT_EMAIL } from '../../lib/site-config';
+import { audioTools } from '../../lib/tools/audio';
+import { imageTools } from '../../lib/tools/image';
+import { pdfTools } from '../../lib/tools/pdf';
+import { videoTools } from '../../lib/tools/video';
+import { waitForFonts } from './helpers';
+
+const registries = { image: imageTools, pdf: pdfTools, audio: audioTools, video: videoTools };
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`captures the ${colorScheme} landing page`, async ({ page }, info) => {
+    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium screenshot baselines');
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.goto('/');
+    await waitForFonts(page);
+    await expect(page).toHaveScreenshot(colorScheme === 'light' ? 'home.png' : 'home-dark.png', {
+      fullPage: true, maxDiffPixelRatio: 0.04,
+    });
+  });
+}
+
+test('the shared navbar links to GitHub from every page', async ({ page }) => {
+  for (const path of ['/', ...categories.map(({ href }) => href), '/about/licenses/']) {
+    await page.goto(path);
+    const link = page.getByRole('banner').getByRole('link', { name: 'GitHub', exact: true });
+    await expect(link).toHaveAttribute('href', 'https://github.com/kim-mac/filekit');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
+});
+
+test('the landing footer links to X and respects the contact email setting', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.locator('footer');
+  await expect(footer.getByRole('link', { name: 'Licenses' })).toHaveAttribute('href', '/about/licenses/');
+  const contact = footer.getByRole('link', { name: '@kimwmac on X' });
+  await expect(contact).toHaveAttribute('href', 'https://x.com/kimwmac');
+  await expect(contact).toHaveAttribute('target', '_blank');
+  await expect(contact).toHaveAttribute('rel', 'noopener noreferrer');
+  if (CONTACT_EMAIL) {
+    await expect(footer.getByText(/or email/)).toBeVisible();
+    await expect(footer.getByRole('link', { name: CONTACT_EMAIL })).toHaveAttribute('href', `mailto:${CONTACT_EMAIL}`);
+  } else {
+    await expect(footer.getByText(/or email/)).toHaveCount(0);
+    await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
+  }
+});
+
+test('the static footer includes the email link when configured', async ({ page }) => {
+  const { SiteFooter } = await import('../../components/site-footer');
+  await page.setContent(renderToStaticMarkup(createElement(SiteFooter, { contactEmail: 'help@example.com' })));
+  await expect(page.getByText(/or email/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'help@example.com' })).toHaveAttribute('href', 'mailto:help@example.com');
+  await page.setContent(renderToStaticMarkup(createElement(SiteFooter, { contactEmail: '' })));
+  await expect(page.getByText(/or email/)).toHaveCount(0);
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+});
+
+test('the homepage lists registered tools and expands the remaining PDF tools', async ({ page }) => {
+  await page.goto('/');
+  for (const item of ['No account', 'Open source', 'Local']) await expect(page.getByText(item, { exact: true })).toBeVisible();
+  const pdf = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'PDF' }) });
+  const more = pdf.getByText('+6 more', { exact: true });
+  await expect(pdf.locator('.tool-chip:visible')).toHaveCount(8);
+  await more.click();
+  const less = pdf.getByText('Show less', { exact: true });
+  await expect(less).toBeVisible();
+  await expect(more).toBeHidden();
+  await expect(pdf.locator('.tool-chip:visible')).toHaveCount(14);
+
+  for (const { id, name, href } of categories) {
+    const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    const tools = registries[id].list();
+    for (const tool of tools) {
+      const chip = card.getByRole('link', { name: tool.name, exact: true });
+      await expect(chip).toHaveAttribute('href', `${href}?tool=${tool.id}`);
+      await expect(chip.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    }
+    const hasExport = id === 'image' || id === 'audio';
+    if (hasExport) {
+      await expect(card.getByRole('link', { name: 'Convert format' })).toHaveAttribute('href', `${href}#export`);
+    }
+    await expect(card.locator('.tool-chip:visible')).toHaveCount(tools.length + Number(hasExport));
+  }
+
+  await less.click();
+  await expect(more).toBeVisible();
+  await expect(pdf.locator('.tool-chip:visible')).toHaveCount(8);
+  await page.getByRole('link', { name: 'Video', exact: true }).click();
+  await expect(page).toHaveURL('/video/');
+});
+
+for (const { category, label, path, id, fallback } of [
+  { category: 'Images', label: 'Crop', path: '/images/', id: 'crop', fallback: 'Resize' },
+  { category: 'PDF', label: 'Compress', path: '/pdf/', id: 'compress', fallback: 'Organize' },
+  { category: 'Audio', label: 'Fade', path: '/audio/', id: 'fade', fallback: 'Trim & cut' },
+  { category: 'Video', label: 'Extract frames', path: '/video/', id: 'frames', fallback: 'Trim & cut' },
+]) {
+  test(`${category} selects ${label} from its chip and on reload`, async ({ page }) => {
+    await page.goto('/');
+    const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: category, exact: true }) });
+    if (category === 'PDF') await card.getByText('+6 more', { exact: true }).click();
+    await card.getByRole('link', { name: label, exact: true }).click();
+    await expect(page).toHaveURL(`${path}?tool=${id}`);
+    const tool = page.getByRole('tab', { name: label, exact: true });
+    await expect(tool).toHaveAttribute('aria-selected', 'true');
+    await page.reload();
+    await expect(tool).toHaveAttribute('aria-selected', 'true');
+    const other = page.getByRole('tab', { name: fallback, exact: true });
+    await other.click();
+    await expect(other).toHaveAttribute('aria-selected', 'true');
+  });
+}
+
+test('unknown tool links select the default tool', async ({ page }) => {
+  await page.goto('/pdf/?tool=unknown');
+  await expect(page.getByRole('tab', { name: 'Organize' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('format conversion chips lead to the Export panel', async ({ page }) => {
+  for (const [category, path] of [['Images', '/images/'], ['Audio', '/audio/']]) {
+    await page.goto('/');
+    const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: category, exact: true }) });
+    await card.getByRole('link', { name: 'Convert format' }).click();
+    await expect(page).toHaveURL(`${path}#export`);
+    await expect(page.getByRole('region', { name: 'Export' })).toBeInViewport();
+  }
+});
+
+test('the landing cards have equal desktop heights before and after expansion', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop grid');
+  await page.goto('/');
+  await waitForFonts(page);
+  const cards = page.locator('.category-card');
+  const more = page.locator('.category-more summary');
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const state of ['closed', 'open']) {
+      const heights = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+      expect(new Set(heights).size, `${width}px, ${state}`).toBe(1);
+      await more.click();
+    }
+  }
+});
+
+for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1920, 1080]]) {
+  test(`fits the landing page in one ${width}×${height} desktop viewport`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Mobile landing pages scroll');
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await waitForFonts(page);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
+    await expect(page.getByRole('heading', { name: 'FileKit.' })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });
+    for (const card of await page.locator('.category-card').all()) await expect(card).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('the small-screen GitHub icon and landing cards fit on narrow screens', async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const path of ['/', '/images/']) {
+    await page.goto(path);
+    await waitForFonts(page);
+    const link = page.getByRole('link', { name: 'GitHub', exact: true });
+    await expect(link).toBeInViewport();
+    await expect(link.getByText('GitHub')).toBeHidden();
+    expect((await link.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole('button', { name: 'Files stay on this device' })).toBeInViewport({ ratio: 1 });
+    if (!isMobile) {
+      await link.focus();
+      await expect(page.getByRole('tooltip', { name: 'GitHub' })).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  }
+  await page.setViewportSize({ width: 500, height: 800 });
+  await expect(page.getByRole('button', { name: 'Files stay on this device' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(500);
+});

@@ -40,13 +40,10 @@ function oneOf<T extends string | number>(value: unknown, options: readonly T[])
 }
 
 export const videoTools = new CategoryRegistry<VideoState, VideoToolContext>('video');
+type VideoTool<Options> = ToolDefinition<VideoState, Options, VideoState, VideoToolContext>;
 
-function register<T>(definition: Omit<ToolDefinition<VideoState, T, VideoState, VideoToolContext>, 'category'>) {
-  videoTools.register({ ...definition, category: 'video' });
-}
-
-register<TrimOptions>({
-  id: 'trim', name: 'Trim & cut', icon: Scissors, actionLabel: false,
+const trim: VideoTool<TrimOptions> = {
+  id: 'trim', category: 'video', name: 'Trim & cut', icon: Scissors, actionLabel: false,
   defaultOptions: { ranges: [], action: 'keep', mode: 'exact' },
   parseOptions(input) {
     const data = record(input);
@@ -66,10 +63,10 @@ register<TrimOptions>({
     return context.snapTrim(options, signal, progress);
   },
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.TrimPanel }))),
-});
+};
 
-register<CropOptions>({
-  id: 'crop', name: 'Crop & rotate', icon: Crop, actionLabel: 'Apply crop & rotate',
+const crop: VideoTool<CropOptions> = {
+  id: 'crop', category: 'video', name: 'Crop & rotate', icon: Crop, actionLabel: 'Apply crop & rotate',
   defaultOptions: { preset: 'free', left: 0, top: 0, width: 100, height: 100, rotation: 0, flipX: false, flipY: false },
   parseOptions(input) {
     const data = record(input);
@@ -81,10 +78,10 @@ register<CropOptions>({
   },
   async apply(state, options) { return cropVideo(state, options); },
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.CropPanel }))),
-});
+};
 
-register<ResizeOptions>({
-  id: 'resize', name: 'Resize & compress', icon: Maximize, actionLabel: 'Apply resize & compress', rememberOptions: true,
+const resize: VideoTool<ResizeOptions> = {
+  id: 'resize', category: 'video', name: 'Resize & compress', icon: Maximize, actionLabel: 'Apply resize & compress', rememberOptions: true,
   defaultOptions: { resolution: 0, quality: 'balanced', targetMB: 0 },
   parseOptions(input) {
     const data = record(input);
@@ -92,10 +89,10 @@ register<ResizeOptions>({
   },
   async apply(state, resize) { return { ...state, resize, targetMB: resize.targetMB }; },
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.ResizePanel }))),
-});
+};
 
-register<AudioOptions>({
-  id: 'audio', name: 'Audio', icon: AudioLines, actionLabel: 'Apply audio', rememberOptions: true,
+const audio: VideoTool<AudioOptions> = {
+  id: 'audio', category: 'video', name: 'Audio', icon: AudioLines, actionLabel: 'Apply audio', rememberOptions: true,
   defaultOptions: allChannels,
   parseOptions(input) {
     const data = record(input);
@@ -115,10 +112,10 @@ register<AudioOptions>({
     };
   },
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.AudioPanel }))),
-});
+};
 
-register<SpeedOptions>({
-  id: 'speed', name: 'Speed', icon: Gauge, actionLabel: 'Apply speed',
+const speed: VideoTool<SpeedOptions> = {
+  id: 'speed', category: 'video', name: 'Speed', icon: Gauge, actionLabel: 'Apply speed',
   defaultOptions: { rate: 1, keepPitch: true },
   parseOptions(input) {
     const data = record(input);
@@ -126,10 +123,10 @@ register<SpeedOptions>({
   },
   async apply(state, options) { return speedVideo(state, options); },
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.SpeedPanel }))),
-});
+};
 
-register<AnimationOptions>({
-  id: 'animation', name: 'Video to GIF/WebP', icon: Film, actionLabel: false, rememberOptions: true,
+const animation: VideoTool<AnimationOptions> = {
+  id: 'animation', category: 'video', name: 'Video to GIF/WebP', icon: Film, actionLabel: false, rememberOptions: true,
   defaultOptions: { format: 'gif', start: 0, end: 0, fps: 10, width: 480, loop: true },
   parseOptions(input) {
     const data = record(input);
@@ -138,10 +135,10 @@ register<AnimationOptions>({
   },
   async apply(state, options) { return { ...state, job: { kind: 'animation', ...options } }; },
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.AnimationPanel }))),
-});
+};
 
-register<FrameOptions>({
-  id: 'frames', name: 'Extract frames', icon: Images, actionLabel: false, rememberOptions: true,
+const frames: VideoTool<FrameOptions> = {
+  id: 'frames', category: 'video', name: 'Extract frames', icon: Images, actionLabel: false, rememberOptions: true,
   defaultOptions: { format: 'png', mode: 'current', time: 0, interval: 1 },
   parseOptions(input) {
     const data = record(input);
@@ -150,10 +147,10 @@ register<FrameOptions>({
   },
   async apply(state, options) { return { ...state, job: { kind: 'frames', ...options } }; },
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.FramesPanel }))),
-});
+};
 
-register<MergeOptions>({
-  id: 'merge', name: 'Merge', icon: Combine, actionLabel: false,
+const merge: VideoTool<MergeOptions> = {
+  id: 'merge', category: 'video', name: 'Merge', icon: Combine, actionLabel: false,
   defaultOptions: { crossfade: 0, sources: [] },
   parseOptions(input) {
     const data = record(input);
@@ -168,4 +165,13 @@ register<MergeOptions>({
     return mergeVideo(states, crossfade);
   },
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.MergePanel }))),
-});
+};
+
+videoTools.register(trim);
+videoTools.register(crop);
+videoTools.register(speed);
+videoTools.register(merge);
+videoTools.register(audio);
+videoTools.register(resize);
+videoTools.register(animation);
+videoTools.register(frames);

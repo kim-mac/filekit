@@ -256,7 +256,7 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
           <ScanFace size={17} aria-hidden />Detect faces
         </Button>
         {selectedShape && (
-          <Button variant="outline" aria-keyshortcuts="Delete" type="button" onClick={deleteShape}>
+          <Button variant="outline" data-tone="danger" aria-keyshortcuts="Delete" type="button" onClick={deleteShape}>
             <Trash2 size={17} aria-hidden />Delete shape
           </Button>
         )}

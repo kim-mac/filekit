@@ -126,8 +126,8 @@ export function EditorProperties({
     content = <>
       <p>Drag over content to mark it for permanent removal.</p>
       <p role="status">{pending} {pending === 1 ? 'area marked' : 'areas marked'}</p>
-      <Button disabled={!pending || lock} onClick={confirm}>Apply redactions</Button>
-      {selected?.subtype === 'redact' && <Button variant="outline" disabled={lock}
+      <Button data-tone="danger" disabled={!pending || lock} onClick={confirm}>Apply redactions</Button>
+      {selected?.subtype === 'redact' && <Button variant="outline" data-tone="danger" disabled={lock}
         onClick={() => run(() => annotation.selection.delete(), 'Could not remove the mark.')}>Remove selected mark</Button>}
     </>;
   } else if (panel === 'forms') {
@@ -219,7 +219,7 @@ export function EditorProperties({
             onClick={() => run(() => annotation.reorder([selected.ref], 'end'), 'Could not move the selected object forward.')} />
           <IconButton label="Send to back" icon={Layers}
             onClick={() => run(() => annotation.reorder([selected.ref], 'start'), 'Could not move the selected object back.')} />
-          <IconButton label="Delete object" icon={Trash2} disabled={!annotation.canDelete(selected.ref)}
+          <IconButton label="Delete object" icon={Trash2} data-tone="danger" disabled={!annotation.canDelete(selected.ref)}
             onClick={() => run(() => annotation.selection.delete(), 'Could not delete the selected object.')} />
         </div>
       </>}

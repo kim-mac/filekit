@@ -100,7 +100,7 @@ const organize: PdfTool<OrganizeOptions> = {
       <div className="pdf-actions pdf-organize-actions" role="group" aria-label="Edit selected pages">
         {organizeActions.map(({ action, label, icon: Icon, keys, title }) => (
           <Button key={action} type="button" variant="outline" size="sm" title={title} aria-keyshortcuts={keys}
-            className={action === 'delete' ? 'pdf-delete-action' : undefined}
+            data-tone={action === 'delete' ? 'danger' : undefined}
             disabledReason={organize.getApplyError?.({ action }, context)} onClick={() => onApply({ action })}>
             <Icon aria-hidden /> {label}
           </Button>
@@ -312,13 +312,13 @@ pdfTools.register(organize);
 pdfTools.register(editPdf);
 pdfTools.register(merge);
 pdfTools.register(split);
-pdfTools.register(images);
-pdfTools.register(raster);
 pdfTools.register(ocrTool);
 pdfTools.register(convertPdfTool);
-pdfTools.register(compressTool);
+pdfTools.register(images);
+pdfTools.register(raster);
 pdfTools.register(protectTool);
 pdfTools.register(unlockTool);
 pdfTools.register(watermarkTool);
-pdfTools.register(numberTool);
 pdfTools.register(metadataTool);
+pdfTools.register(compressTool);
+pdfTools.register(numberTool);

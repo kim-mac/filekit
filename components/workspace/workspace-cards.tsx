@@ -13,7 +13,8 @@ export function WorkspaceCard({ title, area, actions, children, onClick }: {
   onClick?: ComponentProps<typeof Card>['onClick'];
 }) {
   const id = useId();
-  return <Card className={`workspace-card ${area}-panel`} role="region" aria-labelledby={id} onClick={onClick}>
+  return <Card className={`workspace-card ${area}-panel`} role="region" aria-labelledby={id} onClick={onClick}
+    {...(area === 'export' ? { id: 'export', tabIndex: -1 } : {})}>
     <div className="panel-heading"><h2 id={id}>{title}</h2>{actions}</div>
     {children}
   </Card>;
