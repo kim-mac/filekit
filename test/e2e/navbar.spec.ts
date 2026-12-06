@@ -62,6 +62,7 @@ test('the theme menu and logo follow System and apply saved themes before hydrat
   const captureNavbar = async (mode: 'light' | 'dark') => {
     if (info.project.name !== 'desktop-chromium') return;
     await waitForFonts(page);
+    await theme.blur();
     await page.mouse.move(0, 0);
     const path = info.outputPath(`navbar-${mode}.png`);
     await page.getByRole('banner').screenshot({ path, animations: 'disabled' });
@@ -79,6 +80,7 @@ test('the theme menu and logo follow System and apply saved themes before hydrat
   await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await expect(body).toHaveCSS('background-color', dark);
   await expectLogo('dark');
+  await captureNavbar('dark');
   await page.getByRole('link', { name: 'Images', exact: true }).click();
   await expect(page).toHaveURL('/images/');
   await expect(body).toHaveCSS('background-color', dark);
@@ -92,7 +94,6 @@ test('the theme menu and logo follow System and apply saved themes before hydrat
   await expect(root).toHaveAttribute('data-first-frame-background', dark);
   await expect(root).toHaveAttribute('data-first-frame-mark', markPath('dark'));
   await expectLogo('dark');
-  await captureNavbar('dark');
   await page.unroute(scripts);
   await page.reload();
 

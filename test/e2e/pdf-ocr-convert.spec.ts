@@ -97,7 +97,7 @@ test('offers OCR for missing pages and adds text the editor can find', async ({ 
     const url = new URL(request.url());
     if (url.protocol === 'blob:') return route.continue();
     const valid = url.origin === new URL(baseURL!).origin && request.method() === 'GET' &&
-      request.postDataBuffer() === null && (/^\/(?:_next|workers|fonts|icons)\//.test(url.pathname) ||
+      request.postDataBuffer() === null && (/^\/(?:_next|workers|fonts|brand)\//.test(url.pathname) ||
         ['/pdf/', '/manifest.webmanifest'].includes(url.pathname)) &&
       !decodeURI(url.href).includes('ocr-mixed.pdf');
     if (!valid) {
