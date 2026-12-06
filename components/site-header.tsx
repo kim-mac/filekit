@@ -3,7 +3,7 @@
 import { ScrollArea } from './ui/scroll-area';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AudioLines, ChevronDown, FileText, Image, Layers, Video } from 'lucide-react';
+import { AudioLines, ChevronDown, FileText, Image, Video } from 'lucide-react';
 import { useEffect } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { categories } from '../lib/core/categories';
@@ -76,7 +76,9 @@ export function SiteHeader({ current }: { current?: Category }) {
     <header className="site-header page-container" data-accent={current ? 'green' : undefined}>
       <div className="site-brand">
         <Link href="/" prefetch={false} className="wordmark" aria-label="FileKit home" aria-current={pathname === '/' ? 'page' : undefined}>
-          <Layers size={20} aria-hidden /> FileKit
+          <img className="wordmark-mark wordmark-mark-light" src="/brand/light/icon-64.png" width={20} height={20} alt="" />
+          <img className="wordmark-mark wordmark-mark-dark" src="/brand/dark/icon-64.png" width={20} height={20} alt="" />
+          FileKit
         </Link>
         {current && <CategorySwitcher current={current} />}
       </div>

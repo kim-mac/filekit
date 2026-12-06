@@ -46,6 +46,9 @@ test('installs a valid manifest and processes four categories from the offline s
   await page.goto('/');
   await waitForOffline(page);
   await context.setOffline(true);
+  for (const mode of ['light', 'dark']) {
+    expect(await page.evaluate(async url => (await fetch(url)).ok, `/brand/${mode}/icon-64.png`)).toBe(true);
+  }
 
   await test.step('Images crop and convert to PNG', async () => {
     await page.goto('/images/');
