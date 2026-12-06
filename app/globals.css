@@ -114,6 +114,13 @@ button, a, label, summary { touch-action: manipulation; }
 .site-brand, .site-actions { display: flex; align-items: center; gap: var(--space-2); }
 .site-brand { gap: var(--space-4); }
 .wordmark { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: 44px; border-radius: 7px; font-weight: 800; font-size: 19px; letter-spacing: -.055em; }
+.wordmark-mark-light {
+  @variant dark { display: none; }
+}
+.wordmark-mark-dark {
+  display: none;
+  @variant dark { display: block; }
+}
 .site-action {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   height: 44px; min-width: 44px; padding-inline: var(--space-2); border: 1px solid var(--line); border-radius: 7px;
@@ -532,7 +539,7 @@ button, a, label, summary { touch-action: manipulation; }
   .privacy { width: 44px; }
 }
 @media (width <= 400px) {
-  .site-brand:has(nav) .wordmark svg { display: none; }
+  .site-brand:has(nav) .wordmark-mark { display: none; }
   .category-dropdown [data-slot="button"] { gap: var(--space-1); padding-inline: var(--space-2); }
 }
 @media (width < 360px) { .category-dropdown button span { display: none; } }

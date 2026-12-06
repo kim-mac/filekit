@@ -9,7 +9,21 @@ import '../components/workspace/workspace-cards.css';
 export const metadata: Metadata = {
   title: 'FileKit',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icons/filekit.svg', apple: { url: '/icons/filekit-180.png', sizes: '180x180' } },
+  icons: {
+    icon: [
+      { url: '/brand/light/favicon.ico', type: 'image/x-icon' },
+      ...['light', 'dark'].flatMap(mode => {
+        const media = `(prefers-color-scheme: ${mode})`;
+        return [
+          { url: `/brand/${mode}/favicon.ico`, type: 'image/x-icon', media },
+          ...[16, 32].map(size => ({
+            url: `/brand/${mode}/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', media,
+          })),
+        ];
+      }),
+    ],
+    apple: { url: '/brand/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+  },
   appleWebApp: { capable: true, title: 'FileKit', statusBarStyle: 'default' },
 };
 

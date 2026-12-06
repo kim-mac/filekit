@@ -369,7 +369,7 @@ test('requests only static same-origin assets when loading, unlocking and raster
     urls.add(url);
     const parsed = new URL(url);
     const staticDownload = ['/pdf/', '/manifest.webmanifest'].includes(parsed.pathname) ||
-      /^\/(?:_next|fonts|icons|workers)\//.test(parsed.pathname);
+      /^\/(?:_next|fonts|brand|workers)\//.test(parsed.pathname);
     const forbidden = parsed.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
       !staticDownload || markers.some(marker => decodeURI(url).toLowerCase().includes(marker));
     if (forbidden) violations.add(url);
