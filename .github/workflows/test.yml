@@ -100,6 +100,7 @@ jobs:
           path: |
             public/workers/
             public/licenses/
+            .cache/browser-build/
           key: filekit-test-workers-${{ hashFiles('package-lock.json', 'scripts/build-worker.mjs', 'scripts/bg-assets.mjs', 'scripts/ocr-*', 'lib/**', 'licenses/**', 'patches/**', 'vendor/**', 'LICENSE', 'THIRD_PARTY_NOTICES.md') }}
       - if: steps.worker-cache.outputs.cache-hit != 'true'
         run: npm run build:worker
@@ -109,6 +110,7 @@ jobs:
           path: |
             public/workers/
             public/licenses/
+            .cache/browser-build/
           key: ${{ steps.worker-cache.outputs.cache-primary-key }}
       - name: Stage verified background models and WASM runtime
         run: npm run bg:assets -- lite ios
@@ -120,6 +122,11 @@ jobs:
             .cache/ocr/
           key: ${{ steps.model-cache.outputs.cache-primary-key }}
       - run: npm run build:export
+      - name: Verify browser dependency notices and production audit
+        if: matrix.shard == 1
+        run: |
+          npm run licenses:check
+          npm audit --omit=dev --audit-level=high
       - name: Provide audio output for browser tests
         run: |
           if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
@@ -152,7 +159,7 @@ jobs:
         env:
           NO_UPDATE_CHECK: '1'
         run: |
-          node node_modules/serve/build/main.js --listen tcp://127.0.0.1:4173 --no-port-switching --no-etag --config ../serve.json out &
+          node node_modules/serve/build/main.js --listen tcp://127.0.0.1:4173 --no-port-switching --no-etag --config ../.next/serve.json out &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 15 --retry-connrefused --max-time 15 http://127.0.0.1:4173/ > /dev/null

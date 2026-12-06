@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as bundle } from 'esbuild';
@@ -20,16 +20,17 @@ for (const file of files) {
     /(?:^|\/)(?:index\.(?:html|txt)|__[^/]+\.txt)$/.test(file);
   const page = shellPage || publicPage;
   const discovery = /^(?:robots\.txt|sitemap\.xml|llms(?:-full)?\.txt|share\/[a-z0-9-]+\.png)$/.test(file);
-  const staticFile = /^(_next\/static|brand|fonts|licenses|workers|bg-runtime|bg-model-source|bg-models|upscale-models|face-models)\//.test(file);
+  const staticFile = /^(_next\/static|flight|brand|fonts|licenses|workers|bg-runtime|bg-model-source|bg-models|upscale-models|face-models)\//.test(file);
   if (!page && !discovery && file !== 'manifest.webmanifest' && (!staticFile || file.endsWith('.map'))) continue;
   const path = `/${page ? file.replace(/index\.html$/, '') : file}`;
   const verified = /^(bg-models\/chunks\/|upscale-models\/chunks\/|face-models\/yunet\.onnx$)/.test(file) || file.endsWith('.traineddata');
   const hash = verified ? undefined : await digest(file);
   assets[path] = { hash, page, verified };
-  const coreWorker = /^workers\/[^/]+\.(?:js|mjs)$/.test(file) ||
+  const optionalCodec = /^workers\/(?:(?:libheif|lame|ffmpeg-decoder)\.mjs|ffmpeg-aac\.worker\.js)$/.test(file);
+  const coreWorker = (!optionalCodec && /^workers\/[^/]+\.(?:js|mjs)$/.test(file)) ||
     /^workers\/(?:mozjpeg|squoosh|webp)_[\w-]+\.wasm$/.test(file) ||
     /^workers\/pdf\/(?:cmaps\/|iccs\/|standard_fonts\/|wasm\/|[^/]+\.(?:mjs|js)$|embedpdf-3\.4\.0\.wasm$)/.test(file);
-  const shellFile = /^(_next\/static\/|brand\/|fonts\/)/.test(file) && !file.endsWith('.wasm');
+  const shellFile = /^(_next\/static\/|flight\/shell-|brand\/|fonts\/)/.test(file) && !file.endsWith('.wasm');
   if (shellPage || file === 'manifest.webmanifest' || shellFile || coreWorker) {
     precache.push(path);
   }
@@ -96,8 +97,10 @@ for (const path of ['/', '/images/', '/pdf/', '/audio/', '/video/', '/manifest.w
 }
 const worker = await bundle({
   entryPoints: [fileURLToPath(new URL('../lib/pwa/service-worker.js', import.meta.url))],
-  bundle: true, write: false, format: 'iife', target: ['es2022', 'safari16.4'],
+  bundle: true, write: false, metafile: true, format: 'iife', target: ['es2022', 'safari16.4'],
 });
+await mkdir('.cache/browser-build', { recursive: true });
+await writeFile('.cache/browser-build/service-worker.json', JSON.stringify(worker.metafile));
 const source = worker.outputFiles[0].text;
 const manifest = JSON.stringify({ assets, precache, models });
 const version = createHash('sha256').update(source).update(manifest).digest('hex').slice(0, 20);

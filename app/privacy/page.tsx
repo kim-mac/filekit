@@ -17,9 +17,11 @@ export default function Privacy() {
     </section>
     <section>
       <h2>How can I check that a file stays local?</h2>
+      <p>FileKit's Content Security Policy enforces the no-upload design by blocking browser connections to other origins with <code>connect-src 'self'</code>. The site only serves static files. Its service worker limits requests to same-origin reads for known pages and assets.</p>
       <ol>
-        <li>Open your browser’s developer tools and select Network. Clear the request list.</li>
+        <li>Open your browser’s developer tools and select Network. Reload, select the document request, and look for <code>Content-Security-Policy</code> under Response Headers.</li>
         <li>Open a sample file, edit it, and export it. Look for same-origin reads of the app and its assets. File processing sends no upload requests.</li>
+        <li>In the Console, try <code>fetch('https://example.com/')</code> without any file data. The browser should report that the Content Security Policy blocked it.</li>
         <li>After the assets you need are ready, turn on airplane mode or switch your browser offline. Repeat the edit and export on the same page.</li>
       </ol>
       <p><a href={GITHUB_URL}>Read the FileKit source on GitHub</a></p>

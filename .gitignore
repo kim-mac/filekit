@@ -13,6 +13,7 @@
 
 /.cache/bg0-assets/
 /.cache/ocr/
+/.cache/browser-build/
 /public/bg-models/
 /public/bg-model-source/
 /public/bg-runtime/

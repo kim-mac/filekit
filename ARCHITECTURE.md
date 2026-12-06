@@ -6,15 +6,21 @@ FileKit is a privacy-first browser application for image, PDF, audio, and video 
 
 ```text
 app/                         App Router layouts and routes
-  page.tsx                   Home with Images, PDF, Audio, and Video cards
+  page.tsx                   Home with file intake and category links
   images/page.tsx            Image workspace entry point
+  pdf/page.tsx               PDF workspace entry point
   audio/page.tsx             Audio workspace entry point
   video/page.tsx             Video workspace entry point
+  tools/                     Tool directory and individual tool pages
+  compare/                   Comparison directory and reference pages
+  about/, formats/, privacy/  Public reference pages
+  share/                     Static Open Graph images
   globals.css                Tailwind CSS and shared styles
 components/
   workspace/                 File list, preview, toolbar, history, and export
   ui/                        shadcn/ui primitives and shared form controls
 lib/
+  launch/                    Catalog, metadata, comparisons, formats, and discovery
   core/                      Tool contracts, category registry, edit history, and job types
   tools/
     image/
@@ -43,10 +49,11 @@ Use the Next.js App Router and TypeScript with `output: 'export'`. Cloudflare Pa
 
 For background removal, capable desktop hardware uses full BiRefNet through bg0 on WebGPU. Constrained devices and browsers without usable WebGPU use lite, with WASM fallback. The same-origin runtime caches verified model assets. Keep the non-destructive edit history and materialize output from the original decoded raster.
 
-## Phase 1 workspace
+## Workspaces and public pages
 
-- The home page links to the Images, PDF, Audio, and Video workspaces.
-- The interface uses local shadcn/ui source components with Tailwind v4 tokens and monochrome system light/dark color schemes. Inter, icons and component scripts are served from FileKit.
+- The home page links to Images, PDF, Audio, and Video. The global file intake routes supported files to the matching workspace. Ctrl/⌘+K opens tool search.
+- The interface uses local shadcn/ui components, Tailwind v4 tokens, and a green accent in light and dark themes. FileKit serves Inter, icons, and component scripts from the same origin.
+- The tool registry generates the catalog used by tool pages, search, Open Graph images, the sitemap, and the LLM reference files. Individual tool pages can open the relevant workspace with the tool selected. Comparison pages, the format reference, and the privacy and license pages are static routes.
 - Desktop places Files directly below Canvas and stacks Tools above Export at the side. Mobile orders Canvas, Tools, Files and Export. The empty Canvas opens the file picker and accepts drop or paste. After intake, an Add file card opens the picker and the whole workspace accepts drops. The Files card wraps bounded worker-generated Blob thumbnails in grid and list views. Each ready file can download from its own edit history and export settings without changing the selection.
 - The Files strip stores order and optional output base names beside the edit stacks. Preview navigation and ZIP export use the same order. The worker adds the resolved format extension and disambiguates ZIP names before writing entries.
 - The preview, comparison layers, and drawing tools share one zoom and pan transform. Fit uses the limiting canvas edge, and 100% uses the current image dimensions while displaying the bounded preview raster. Crop and blur use the transformed frame rectangle to map to normalized image coordinates. Two-finger gestures cancel a single-pointer edit in progress. Compare loads the original framing locally and uses the same transform for both layers.
@@ -231,7 +238,7 @@ Engine startup and asset downloads allow three attempts with backoff. A loading 
 
 Run `npm ci`, `npx playwright install --with-deps chromium firefox webkit`, and `npm run test:all`. The last command runs Vitest, builds the static export, then serves `out/` locally for Playwright. CI stages the pinned model assets through a keyed dependency cache, sets `FILEKIT_BG_E2E=1`, and runs the same command on every push and pull request.
 
-| Suite | Phase 1 coverage |
+| Suite | Coverage |
 | --- | --- |
 | Vitest unit | Edit stack boundaries, redo branch truncation, per-file isolation, registry lookup and validation, and each plugin's `apply()`, including error cases. |
 | Golden files | Use reference JPG, PNG, WebP, HEIC, AVIF, and animated GIF inputs plus a 6000 × 4000 image and a transparent PNG in `test/fixtures`. Verify output signatures and MIME types, decodability, dimensions, alpha handling, GIF first frame, EXIF orientation and stripping, and exported ZIP contents. Compare decoded pixels with a tolerance for lossy formats. Load codec WASM from disk in Vitest and exercise browser-specific decode and worker paths in Playwright with the same fixtures. |

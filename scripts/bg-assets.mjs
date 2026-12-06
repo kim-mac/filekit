@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
@@ -23,6 +23,7 @@ const args = process.argv.slice(2);
 if (args.includes('--pages') && process.env.CF_PAGES !== '1') process.exit(0);
 const runtimeOnly = args.includes('--runtime-only');
 const selected = runtimeOnly ? [] : args.length && !args.includes('--pages') ? args : ['lite', 'full', 'ios'];
+const copiedInputs = new Set();
 for (const filename of ['bg0-Apache-2.0.txt', 'BiRefNet-MIT.txt', 'Transformers-Apache-2.0.txt',
   'ONNX-Runtime-MIT.txt', 'ONNX-Runtime-ThirdPartyNotices.txt']) {
   await copy(join('licenses/bg0', filename), join(publicRoot, 'licenses', filename));
@@ -30,6 +31,7 @@ for (const filename of ['bg0-Apache-2.0.txt', 'BiRefNet-MIT.txt', 'Transformers-
 await copy('licenses/upscale/Real-ESRGAN-BSD-3-Clause.txt', join(publicRoot, 'licenses/Real-ESRGAN-BSD-3-Clause.txt'));
 await copy('licenses/inter/Inter-OFL.txt', join(publicRoot, 'licenses/Inter-OFL.txt'));
 await copy('licenses/shadcn/MIT.txt', join(publicRoot, 'licenses/shadcn-MIT.txt'));
+await cp('licenses/browser', join(publicRoot, 'licenses/browser'), { recursive: true });
 await copy('licenses/magick-wasm/LICENSE', join(publicRoot, 'licenses/Magick-WASM-Apache-2.0.txt'));
 await copy('licenses/magick-wasm/NOTICE', join(publicRoot, 'licenses/Magick-WASM-NOTICE.txt'));
 await copy(require.resolve('@jsquash/oxipng/LICENSE'), join(publicRoot, 'licenses/jSquash-Oxipng-Apache-2.0.txt'));
@@ -52,6 +54,7 @@ async function write(path, data) {
 }
 
 async function copy(source, target) {
+  if (source.includes('node_modules') && !target.includes(join('public', 'licenses'))) copiedInputs.add(source);
   await mkdir(dirname(target), { recursive: true });
   await copyFile(source, target);
 }
@@ -158,9 +161,12 @@ for (const [filename, expected] of Object.entries(iosManifest.files)) {
 for (const filename of ['worker.mjs', 'BiRefNet-LICENSE.txt', 'ONNX-Runtime-LICENSE.txt', 'ONNX-Runtime-ThirdPartyNotices.txt']) {
   await copy(join(iosPackage, filename), join(ios, filename));
 }
-await build({ entryPoints: ['lib/workers/bg0/asset-stream.mjs'], outfile: join(ios, 'asset-stream.mjs'),
-  bundle: true, format: 'esm', target: ['es2022', 'safari16.4'], minify: true });
+const runtimeBuild = await build({ entryPoints: ['lib/workers/bg0/asset-stream.mjs'], outfile: join(ios, 'asset-stream.mjs'),
+  bundle: true, metafile: true, format: 'esm', target: ['es2022', 'safari16.4'], minify: true });
 await copy('lib/workers/wasm-threads.mjs', join(ios, 'wasm-threads.mjs'));
+await write('.cache/browser-build/background.json', JSON.stringify({
+  bundles: [runtimeBuild.metafile], copiedInputs: [...copiedInputs, asyncWasm],
+}));
 
 for (const tier of selected) {
   if (tier !== 'ios') {

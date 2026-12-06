@@ -166,7 +166,7 @@ test('background removal can restart after the worker fails to load', async ({ c
 
 test('the Audio MP3 encoder can recover from a failed lazy import', async ({ context, page }) => {
   let failures = 0;
-  await context.route(/\/workers\/mp3-encode-[\w]+\.js(?:\?.*)?$/, route => {
+  await context.route(/\/workers\/lame\.mjs(?:\?.*)?$/, route => {
     if (failures === 3) return route.continue();
     failures++;
     return route.abort();

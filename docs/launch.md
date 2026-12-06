@@ -2,6 +2,8 @@
 
 Production is [filekit.xyz](https://filekit.xyz). Cloudflare Pages builds the production branch with `npm run build` and serves `out/`. The static export includes the [tool directory](https://filekit.xyz/tools/), [sitemap](https://filekit.xyz/sitemap.xml), [robots.txt](https://filekit.xyz/robots.txt), [llms.txt](https://filekit.xyz/llms.txt), and [extended reference](https://filekit.xyz/llms-full.txt).
 
+The Pages build needs dev dependencies for patch-package, TypeScript, Tailwind CSS, and esbuild. Pages installs npm dependencies before running the build command. Keep dev dependencies enabled in both preview and production. [Cloudflare Pages build image](https://developers.cloudflare.com/pages/configuration/build-image/)
+
 ## Cloudflare owner steps
 
 1. In the Pages project, confirm **filekit.xyz** is an active custom domain. Ensure **www.filekit.xyz** is proxied and has a valid certificate.

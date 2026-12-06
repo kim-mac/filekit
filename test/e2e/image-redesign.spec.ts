@@ -157,9 +157,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const tools = page.getByRole('region', { name: 'Tools', exact: true });
       await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
       await page.mouse.move(0, 0);
-      // Text rasterization differs enough between Windows and Linux in this crop.
-      const platform = process.platform === 'win32' ? '-windows' : '';
-      await expect(tools).toHaveScreenshot(`images-tools-collapsed-${colorScheme}${platform}.png`, { animations: 'disabled', maxDiffPixelRatio: .018 });
+      await expect(tools).toHaveScreenshot(`images-tools-collapsed-${colorScheme}.png`, {
+        animations: 'disabled',
+        // Windows text rasterization differs from the shared Linux baseline.
+        maxDiffPixelRatio: process.platform === 'win32' ? .025 : .018,
+      });
       await tools.getByRole('button', { name: 'Expand tools', exact: true }).click();
     } else {
       const cards = page.getByRole('region', { name: /^(Canvas|Tools|Files|Export)$/ });

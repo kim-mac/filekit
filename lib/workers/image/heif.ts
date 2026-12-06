@@ -4,7 +4,11 @@ let modulePromise: Promise<HeifModule> | undefined;
 
 export async function decodeHeif(buffer: ArrayBuffer): Promise<ImageData> {
   const heif = await (modulePromise ??= import('libheif-js/libheif-wasm/libheif-bundle.mjs')
-    .then(({ default: initialize }) => initialize()));
+    .then(({ default: initialize }) => initialize())
+    .catch(error => {
+      modulePromise = undefined;
+      throw error;
+    }));
   const decoder = new heif.HeifDecoder();
   let images: HeifImage[] = [];
   try {
