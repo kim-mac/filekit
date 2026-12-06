@@ -8,6 +8,7 @@ Run `node test/fixtures/video/generate.mjs` with FFmpeg 7.1 or later and the lib
 | --- | --- |
 | `bars.mp4` | Six seconds of 320 × 180 H.264 video at 12 fps with AAC tone |
 | `bars.webm` | The same generated inputs encoded as VP9 and Opus |
+| `quadrants.webm` | Two seconds of red, green, blue, and yellow quadrants for pixel checks after cropping |
 | `portrait.webm` | Two seconds of 120 × 200 VP9 at 8 fps with an Opus tone for the mixed-dimensions merge test |
 | `quiet-stereo.wav` | Two seconds of low-volume 330 Hz and 660 Hz tones in separate channels for replacement and normalization |
 | `bars.mov` | The MP4 tracks remuxed as QuickTime MOV |

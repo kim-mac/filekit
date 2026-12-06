@@ -813,3 +813,32 @@ input:is([type="checkbox"], [type="radio"], [type="range"]) { accent-color: var(
 
 :is(input[type="checkbox"], input[type="radio"], [role="checkbox"], [role="radio"], [role="switch"],
   [data-slot="toggle"]):not(:disabled, [aria-disabled="true"], [data-disabled]) { cursor: pointer; }
+
+/* Shared number fields keep the editable value and its unit in one box. */
+.number-field {
+  display: flex; align-items: center; min-width: 0; min-height: 44px;
+  border: 1px solid var(--control-line); border-radius: 6px; background: var(--surface);
+}
+.number-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.number-field input[data-slot="number-input"] {
+  flex: 1; width: 100%; min-width: 0; min-height: 42px; padding: 4px 8px;
+  border: 0; border-radius: inherit; outline: none; background: transparent; color: var(--ink);
+  font: inherit; font-variant-numeric: tabular-nums;
+}
+.number-field:has(input[aria-disabled="true"]) { opacity: .65; }
+.number-suffix { padding-inline-end: var(--space-2); color: var(--muted); }
+[data-slot="checkbox"] {
+  width: 18px; height: 18px; flex: none; display: grid; place-items: center; appearance: none;
+  border: 1px solid var(--control-line); border-radius: 4px; background: var(--surface); cursor: pointer;
+}
+[data-slot="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+[data-slot="checkbox"]:checked::after {
+  content: ''; width: 9px; height: 5px; border: solid var(--accent-foreground);
+  border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg);
+}
+.option-checkbox label { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+@media (any-pointer: coarse) { .option-checkbox label { min-height: 44px; } }
+@media (forced-colors: active) {
+  [data-slot="checkbox"] { appearance: auto; }
+  [data-slot="checkbox"]::after { display: none; }
+}

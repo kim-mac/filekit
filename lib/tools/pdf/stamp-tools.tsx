@@ -1,3 +1,4 @@
+import { FilePicker } from '../../../components/ui/field-inputs';
 import { pdfOptionTips } from './option-tips';
 import { Hash, Stamp as StampIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -71,12 +72,9 @@ function WatermarkPanel({ value, context, onChange }: {
       <Choice tip={pdfOptionTips.watermark.font} value={value.font} choices={fonts} onChange={font => onChange({ ...value, font: font as WatermarkOptions['font'] })} />
     </>}
     {value.mode === 'image' && <>
-      <Field tip={pdfOptionTips.watermark.image} type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif"
-        onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) void chooseImage(file);
-        }} />
+      <FilePicker tip={pdfOptionTips.watermark.image} buttonLabel="Choose watermark image"
+        accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif"
+        onFile={file => void chooseImage(file)} />
       {loading && <p className="section-note" role="status">Preparing watermark image…</p>}
       {value.imageName && <p className="section-note">{value.imageName}</p>}
       {error && <Notice variant="error">{error}</Notice>}

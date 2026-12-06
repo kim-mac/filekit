@@ -3,7 +3,8 @@
 import { Info } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { cloneElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactElement } from 'react';
-import { DisabledOptions, NativeOption, OptionInput, useDisabledReason } from './control-hint';
+import { DisabledOptions, NativeOption, useDisabledReason } from './control-hint';
+import { Checkbox } from './checkbox';
 
 export type OptionTipText = readonly [label: string, explanation: string];
 
@@ -112,7 +113,7 @@ export function OptionCheckbox({ tip, className, disabledReason, ...props }: Omi
   tip: OptionTipText; disabledReason?: string;
 }) {
   return <DisabledOptions reason={disabledReason}><span className="option-checkbox">
-    <label className={className}><OptionInput {...props} type="checkbox" /> {tip[0]}</label>
+    <label className={className}><Checkbox {...props} /> {tip[0]}</label>
     <OptionTip tip={tip} />
   </span></DisabledOptions>;
 }

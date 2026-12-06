@@ -1,3 +1,4 @@
+import { NumberInput } from '../../../components/ui/field-inputs';
 import { Combine, Copy, FileImage, FilePlus2, Files, ImagePlus, PanelsTopLeft, Pencil, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { Button } from '../../../components/ui/button';
@@ -193,7 +194,7 @@ const split: PdfTool<SplitOptions> = {
         <input value={value.ranges} placeholder="1-3, 5, 8-10" onChange={event => onChange({ ...value, ranges: event.target.value })} />
       </OptionField>}
       {value.mode === 'every' && <OptionField className="field pdf-field" tip={pdfOptionTips.split.every}>
-        <input type="number" min={1} value={value.every || ''} onChange={event => onChange({ ...value, every: Number(event.target.value) })} />
+        <NumberInput min={1} value={value.every || ''} onChange={event => onChange({ ...value, every: Number(event.target.value) })} />
       </OptionField>}
       {message && <p className="section-note">{message}</p>}
     </div>;
@@ -242,7 +243,7 @@ const images: PdfTool<ImageOptions> = {
         <SelectOption value="auto">Auto</SelectOption><SelectOption value="portrait">Portrait</SelectOption><SelectOption value="landscape">Landscape</SelectOption>
       </Choice>
       <OptionField className="field pdf-field" tip={pdfOptionTips.images.margin}>
-        <input type="number" min={0} max={144} step="any" value={value.margin} onChange={event => onChange({ ...value, margin: Number(event.target.value) })} />
+        <NumberInput min={0} max={144} step="any" value={value.margin} onChange={event => onChange({ ...value, margin: Number(event.target.value) })} />
       </OptionField>
       {message && <p className="section-note">{message}</p>}
     </div>;

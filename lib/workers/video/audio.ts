@@ -8,15 +8,46 @@ import { allocateChannels, blockFrames, PcmReader } from '../audio/pcm';
 const rate = 48_000;
 const channels = 2;
 
+function loopAudio(source: AudioStream, start: number, duration: number): AudioStream {
+  const frames = Math.max(1, Math.round(duration * source.sampleRate));
+  return {
+    ...source, frames,
+    async *chunks() {
+      let offset = Math.round(start * source.sampleRate) % source.frames;
+      let remaining = frames;
+      while (remaining > 0) {
+        const reader = new PcmReader(source);
+        try {
+          await reader.read(offset);
+          let available = source.frames - offset;
+          while (remaining > 0 && available > 0) {
+            const length = Math.min(blockFrames, remaining, available);
+            const chunk = allocateChannels(source.channels, length);
+            await reader.read(length, chunk);
+            remaining -= length;
+            available -= length;
+            yield chunk;
+          }
+        } finally {
+          await reader.close();
+        }
+        offset = 0;
+      }
+    },
+  };
+}
+
 async function readerFor(segment: VideoSegment, report: (fraction: number) => void) {
   if (segment.muted || segment.speed < 0.5 || segment.speed > 2 || !segment.replacement && !segment.info.audio) return;
   const audioRate = segment.replacement ? segment.replacementRate ?? 1 : segment.speed;
-  const input = await openAudio(segment.replacement ?? segment.file, {
+  const window = {
     start: segment.replacement ? segment.replacementOffset ?? 0 : (segment.info.start ?? 0) + segment.start,
     duration: (segmentEnd(segment) - segment.at) * audioRate,
-  });
+  };
+  const loop = segment.replacement && segment.loopReplacement;
+  const input = await openAudio(segment.replacement ?? segment.file, loop ? undefined : window);
   try {
-    let stream = resample(input.stream, rate, channels);
+    let stream = resample(loop ? loopAudio(input.stream, window.start, window.duration) : input.stream, rate, channels);
     stream = speed(stream, { speed: audioRate, keepPitch: segment.keepPitch });
     if (segment.normalize) {
       ({ stream } = await volume(stream, { mode: 'loudness', gain: 0, peak: -1, loudness: -16 }, report));

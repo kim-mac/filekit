@@ -1,3 +1,4 @@
+import { Checkbox } from '../../ui/checkbox';
 import { GripVertical, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { pageRenderKey, type PageRef } from '../../../lib/tools/pdf/pages';
@@ -313,7 +314,7 @@ export function PageGrid({ pages, selected, locked, currentPage, thumbnailSize, 
               <span className="pdf-page-number">{index + 1}</span>
             </button>
             <label className="pdf-page-checkbox">
-              <input type="checkbox" aria-label={`Select page ${index + 1}`} checked={selected.has(page.id)}
+              <Checkbox aria-label={`Select page ${index + 1}`} checked={selected.has(page.id)}
                 disabled={locked} onChange={() => onSelect(page.id, false, true)} />
             </label>
             <div className="pdf-page-toolbar">

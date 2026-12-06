@@ -1,3 +1,4 @@
+import { combineOrientations, editGeometry, fullGeometry, type Bounds, type Orientation } from '../tools/image/geometry';
 import type { VideoInfo, VideoJob, VideoSettings, VideoSource } from './types';
 
 export type VideoRange = readonly [number, number];
@@ -10,9 +11,9 @@ export type TrimOptions = {
   snapped?: boolean;
   requiresExact?: boolean;
 };
-export type CropOptions = { preset: CropPreset; left: number; top: number; width: number; height: number; rotation: RightAngle; flipX: boolean; flipY: boolean };
+export type CropOptions = { preset: CropPreset; left: number; top: number; width: number; height: number; rotation: RightAngle; flipX: boolean; flipY: boolean; bounds?: Bounds };
 export type ResizeOptions = Pick<VideoSettings, 'resolution' | 'quality'> & { targetMB: number };
-export type AudioOptions = { mute: boolean; gain: number; normalize: boolean; replacement?: File; extract: 'off' | 'mp3' | 'm4a' | 'wav' };
+export type AudioOptions = { mute: boolean; gain: number; normalize: boolean; replacement?: File; loopReplacement?: boolean; extract?: 'off' | 'mp3' | 'm4a' | 'wav' };
 export type SpeedOptions = { rate: number; keepPitch: boolean };
 
 interface VideoCropTransform {
@@ -52,6 +53,7 @@ export interface VideoSegment {
   replacement?: File;
   replacementOffset?: number;
   replacementRate?: number;
+  loopReplacement?: boolean;
   transforms: readonly VideoTransform[];
   width: number;
   height: number;
@@ -206,20 +208,33 @@ export function trimVideo(state: VideoState, options: TrimOptions): VideoState {
     snapped: state.snapped || options.snapped, job: undefined };
 }
 
-const cropRatios = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 };
+export const cropRatios = { free: 0, '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 };
+
+export function videoCropOrientation({ rotation, flipX, flipY }: CropOptions): Orientation {
+  const turn = { 0: 1, 90: 6, 180: 3, 270: 8 } as const;
+  const flip = flipX ? (flipY ? 3 : 2) : flipY ? 4 : 1;
+  return combineOrientations(turn[rotation], flip);
+}
 
 export function cropVideo(state: VideoState, options: CropOptions): VideoState {
   const segments = state.segments.map(segment => {
-    const ratio = options.preset === 'free' ? null : cropRatios[options.preset];
-    const width = Math.max(1, Math.min(segment.width, Math.round(ratio
+    const ratio = cropRatios[options.preset];
+    let width = Math.max(1, Math.min(segment.width, Math.round(ratio
       ? segment.height * ratio : segment.width * options.width / 100)));
-    const height = Math.max(1, Math.min(segment.height, Math.round(ratio
+    let height = Math.max(1, Math.min(segment.height, Math.round(ratio
       ? segment.width / ratio : segment.height * options.height / 100)));
-    const left = ratio ? Math.floor((segment.width - width) / 2) :
+    let left = ratio ? Math.floor((segment.width - width) / 2) :
       Math.min(segment.width - width, Math.round(segment.width * options.left / 100));
-    const top = ratio ? Math.floor((segment.height - height) / 2) :
+    let top = ratio ? Math.floor((segment.height - height) / 2) :
       Math.min(segment.height - height, Math.round(segment.height * options.top / 100));
     const { rotation, flipX, flipY } = options;
+    if (options.bounds) {
+      const { bounds } = editGeometry(fullGeometry(segment), options.bounds, videoCropOrientation(options));
+      left = bounds.left;
+      top = bounds.top;
+      width = bounds.right - left;
+      height = bounds.bottom - top;
+    }
     const swap = rotation === 90 || rotation === 270;
     return {
       ...segment, width: swap ? height : width, height: swap ? width : height,

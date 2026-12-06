@@ -1,15 +1,21 @@
 'use client';
 
-import { X } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { ArrowDownToLine, X } from 'lucide-react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/button';
-import { OptionInput } from '../../../components/ui/control-hint';
+import { useDisabledReason } from '../../../components/ui/control-hint';
+import { FilePicker, NumberInput } from '../../../components/ui/field-inputs';
+import { Slider } from '../../../components/ui/slider';
+import { ChoiceGroup } from '../../../components/ui/choice-group';
+import { centeredCrop } from '../../core/crop-bounds';
+import { combineOrientations, editGeometry, fullBounds, fullGeometry, geometrySize, orientBounds, orientedSize } from '../image/geometry';
+import { VideoCropOverlay } from './crop-overlay';
 import { Select, SelectOption } from '../../../components/ui/select';
 import { Notice } from '../../../components/ui/notice';
 import { OptionCheckbox, OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
 import { formatAudioSize, formatTime } from '../../audio/settings';
-import { hasAudio, videoEstimate, videoQualities, videoResolutions, videoSettings, type AudioOptions, type CropOptions, type ResizeOptions, type SpeedOptions, type TrimOptions } from '../../video/model';
-import type { VideoImageJob } from '../../video/types';
+import { cropRatios, hasAudio, videoCropOrientation, videoDuration, videoEstimate, videoQualities, videoResolutions, videoSettings, type AudioOptions, type CropOptions, type ResizeOptions, type SpeedOptions, type TrimOptions } from '../../video/model';
+import type { VideoImageJob, VideoJob } from '../../video/types';
 import type { MergeOptions, VideoToolContext } from './index';
 import { videoOptionTips as tips } from './option-tips';
 
@@ -33,22 +39,39 @@ export function VideoSelect<T extends string | number>({ tip, value, onChange, o
   </div>;
 }
 
-function NumberField({ tip, value, onChange, min, max, step = 1 }: {
-  tip: OptionTipText; value: number; onChange: (value: number) => void; min: number; max: number; step?: number;
+function NumericField({ tip, value, onChange, min, max, step = 1, suffix, slider }: {
+  tip: OptionTipText; value: number; onChange: (value: number) => void; min: number; max: number;
+  step?: number; suffix: string; slider?: boolean;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string>();
   return <div className="field">
     <OptionLabel tip={tip} htmlFor={id} />
-    <OptionInput className="text-input w-full" id={id} type="number" min={min} max={max} step={step} required
-      value={draft ?? value} onBlur={() => setDraft(undefined)}
-      onChange={event => {
-        setDraft(event.target.value);
-        if (event.target.validity.valid) onChange(event.target.valueAsNumber);
-      }} />
+    <div className={slider ? 'video-slider-field' : undefined}>
+      {slider && <Slider aria-label={`${tip[0]} slider`} min={min} max={max} step={step} value={[value]}
+        onValueChange={([next]) => { setDraft(undefined); onChange(next); }} />}
+      <NumberInput id={id} min={min} max={max} step={step} suffix={suffix}
+        value={draft ?? value} onBlur={() => setDraft(undefined)} onChange={event => {
+          const input = event.currentTarget;
+          if (input.value && input.validity.valid) {
+            setDraft(undefined);
+            onChange(input.valueAsNumber);
+          } else setDraft(input.value);
+        }} />
+    </div>
   </div>;
 }
 
+function SeparateDownload({ context, job, label, reason }: {
+  context: VideoToolContext; job: VideoJob; label: string; reason?: string;
+}) {
+  return <>
+    {!context.downloading && <Button type="button" disabledReason={reason} onClick={() => context.download?.(job)}>
+      <ArrowDownToLine aria-hidden /> {label}
+    </Button>}
+    {context.downloadFeedback}
+  </>;
+}
 function Check({ tip, checked, onChange }: {
   tip: OptionTipText; checked: boolean; onChange: (checked: boolean) => void;
 }) {
@@ -87,29 +110,52 @@ export function TrimPanel({ value, context, onChange, onApply }: PanelProps<Trim
   </div>;
 }
 
-export function CropPanel({ value, onChange }: PanelProps<CropOptions>) {
+export function CropPanel({ value, context, onChange }: PanelProps<CropOptions>) {
+  const source = context.state.segments[0];
+  const orientation = videoCropOrientation(value);
+  const size = orientedSize(source ?? { width: 1, height: 1 }, orientation);
+  const bounds = value.bounds ?? fullBounds;
+  const output = source && geometrySize(editGeometry(fullGeometry(source), bounds, orientation));
+
+  function transform(changes: Partial<CropOptions>) {
+    const next = { ...value, ...changes };
+    const inverse = orientation === 6 ? 8 : orientation === 8 ? 6 : orientation;
+    const delta = combineOrientations(inverse, videoCropOrientation(next));
+    let preset = value.preset;
+    if (delta >= 5) {
+      if (preset === '16:9') preset = '9:16';
+      else if (preset === '9:16') preset = '16:9';
+      else if (preset === '4:5') preset = 'free';
+    }
+    onChange({ ...next, preset, bounds: orientBounds(bounds, delta) });
+  }
+
   return <div className="option-fields">
-    <VideoSelect tip={tips.cropPreset} value={value.preset} onChange={preset => onChange({ ...value, preset })}
-      options={[[ 'free', 'Free crop'], ['16:9', '16:9 Landscape'], ['9:16', '9:16 Portrait'], ['1:1', '1:1 Square'], ['4:5', '4:5 Feed']]} />
-    {value.preset === 'free' && <div className="grid grid-cols-2 gap-2">
-      {(['left', 'top', 'width', 'height'] as const).map(key => <NumberField key={key}
-        tip={{ left: tips.cropLeft, top: tips.cropTop, width: tips.cropWidth, height: tips.cropHeight }[key]}
-        min={key === 'width' || key === 'height' ? 1 : 0} max={100} value={value[key]}
-        onChange={number => onChange({ ...value, [key]: number })} />)}
-    </div>}
-    <VideoSelect tip={tips.rotation} value={value.rotation} onChange={rotation => onChange({ ...value, rotation })}
+    {source && context.cropTarget && context.setCropOrientation &&
+      <VideoCropOverlay target={context.cropTarget} size={size} bounds={bounds} aspect={cropRatios[value.preset]}
+        orientation={orientation} setOrientation={context.setCropOrientation} onChange={bounds => onChange({ ...value, bounds })} />}
+    <VideoSelect tip={tips.cropPreset} value={value.preset} onChange={preset => onChange({
+      ...value, preset, bounds: preset === 'free' ? bounds : centeredCrop(size, cropRatios[preset]),
+    })} options={[[ 'free', 'Free'], ['16:9', '16:9'], ['9:16', '9:16'], ['1:1', '1:1'], ['4:5', '4:5']]} />
+    <VideoSelect tip={tips.rotation} value={value.rotation} onChange={rotation => transform({ rotation })}
       options={[[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']]} />
-    <Check tip={tips.flipX} checked={value.flipX} onChange={flipX => onChange({ ...value, flipX })} />
-    <Check tip={tips.flipY} checked={value.flipY} onChange={flipY => onChange({ ...value, flipY })} />
+    <Check tip={tips.flipX} checked={value.flipX} onChange={flipX => transform({ flipX })} />
+    <Check tip={tips.flipY} checked={value.flipY} onChange={flipY => transform({ flipY })} />
+    {output && <p className="setting-row">Output size <output aria-label="Crop output size">
+      {Math.max(2, output.width)} × {Math.max(2, output.height)}
+    </output></p>}
+    {source && !context.cropPreviewReady && <Notice announce={false}>
+      The crop box appears when the preview can show the current framing.
+    </Notice>}
+    <p className="section-note">Drag the crop box or its handles. Use the arrow keys to adjust it, or hold Shift to move faster.</p>
   </div>;
 }
-
 export function ResizePanel({ value, context, onChange }: PanelProps<ResizeOptions>) {
   const state = { ...context.state, resize: value, targetMB: value.targetMB, job: undefined };
   return <div className="option-fields">
     <VideoSelect tip={tips.resolution} value={value.resolution} onChange={resolution => onChange({ ...value, resolution })}
       options={resolutionOptions} />
-    <NumberField tip={tips.targetSize} value={value.targetMB} min={0} max={100000} step={0.1}
+    <NumericField suffix="MB" tip={tips.targetSize} value={value.targetMB} min={0} max={100000} step={0.1}
       onChange={targetMB => onChange({ ...value, targetMB })} />
     {value.targetMB === 0 && <VideoSelect tip={tips.quality} value={value.quality} onChange={quality => onChange({ ...value, quality })}
       options={qualityOptions} />}
@@ -117,49 +163,87 @@ export function ResizePanel({ value, context, onChange }: PanelProps<ResizeOptio
   </div>;
 }
 
-export function AudioPanel({ value, context, onChange }: PanelProps<AudioOptions>) {
-  const id = useId();
+type AudioJob = Extract<VideoJob, { kind: 'audio' }>;
+
+export function AudioPanel({ value, context, onChange, onApply }: PanelProps<AudioOptions>) {
+  const [format, setFormat] = useState<AudioJob['format']>('mp3');
+  const [bitrate, setBitrate] = useState(192);
+  const [replacementInfo, setReplacementInfo] = useState<{ file: File; duration?: number; error?: string }>();
+  const { audioDuration } = context;
+  const file = value.replacement;
+  const info = replacementInfo?.file === file ? replacementInfo : undefined;
+  const length = videoDuration(context.state);
+  const differs = info?.duration !== undefined && Math.abs(info.duration - length) >= .05;
+  useEffect(() => {
+    if (!file || !audioDuration) return;
+    const controller = new AbortController();
+    void audioDuration(file, controller.signal).then(duration => {
+      if (!controller.signal.aborted) setReplacementInfo({ file, duration });
+    }, () => {
+      if (!controller.signal.aborted) setReplacementInfo({ file, error: 'Could not read this audio file. Try a WAV, MP3, or M4A.' });
+    });
+    return () => controller.abort();
+  }, [audioDuration, file]);
+
   return <div className="option-fields">
-    <Check tip={tips.mute} checked={value.mute} onChange={mute => onChange({ ...value, mute })} />
-    {!value.mute && <>
-      <NumberField tip={tips.gain} value={value.gain} min={0} max={400}
-        onChange={gain => onChange({ ...value, gain })} />
+    <section className="option-fields" aria-label="Audio in this video">
+      <h4>Audio in this video</h4>
+      <Check tip={tips.mute} checked={value.mute} onChange={mute => onChange({ ...value, mute })} />
+      {!value.mute && <NumericField tip={tips.gain} value={value.gain} min={0} max={400} suffix="%" slider
+        onChange={gain => onChange({ ...value, gain })} />}
       <Check tip={tips.normalize} checked={value.normalize} onChange={normalize => onChange({ ...value, normalize })} />
-    </>}
-    <div className="field">
-      <OptionLabel tip={tips.replacement} htmlFor={id} />
-      <OptionInput id={id} type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.webm"
-        className="block w-full min-w-0 text-sm"
-        onChange={event => {
-          const replacement = event.currentTarget.files?.[0];
-          if (replacement) onChange({ ...value, replacement, mute: false });
-          event.currentTarget.value = '';
-        }} />
-      {value.replacement && <Button type="button" variant="outline" onClick={() => onChange({ ...value, replacement: undefined })}>
-        Clear replacement
-      </Button>}
-      {value.replacement && <span className="break-all section-note">{value.replacement.name}</span>}
-    </div>
-    <VideoSelect tip={tips.extract} value={value.extract} onChange={extract => onChange({ ...value, extract, mute: extract !== 'off' ? false : value.mute })}
-      options={[[ 'off', 'Keep audio in video'], ['mp3', 'MP3'], ['m4a', 'M4A'], ['wav', 'WAV']]} />
-    {context.state.segments.length > 0 && !hasAudio(context.state) && !value.replacement &&
-      <Notice announce={false}>No audible track is available on this timeline. You can add a replacement.</Notice>}
+      <FilePicker tip={tips.replacement} buttonLabel="Choose audio file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.webm"
+        onFile={replacement => onChange({ ...value, replacement, loopReplacement: false, mute: false })} />
+      {file && <div className="video-replacement">
+        <span><strong>{file.name}</strong>{info?.duration !== undefined && <small>{formatTime(info.duration, 1)}</small>}</span>
+        <Button type="button" variant="ghost" size="icon" aria-label="Remove replacement audio" title="Remove replacement audio"
+          onClick={() => onChange({ ...value, replacement: undefined, loopReplacement: false })}><X aria-hidden /></Button>
+      </div>}
+      {file && !info && <p className="section-note" role="status">Reading audio duration…</p>}
+      {info?.error && <Notice variant="error">{info.error}</Notice>}
+      {differs && <Check tip={tips.loopReplacement} checked={Boolean(value.loopReplacement)}
+        onChange={loopReplacement => onChange({ ...value, loopReplacement })} />}
+      {context.state.segments.length > 0 && !hasAudio(context.state) && !file &&
+        <Notice announce={false}>The current timeline has no audible track. You can add a replacement or turn off mute.</Notice>}
+      <Button type="button" variant="outline" data-apply-action
+        disabledReason={file && info?.duration === undefined ? 'Choose a readable audio file or remove the replacement.' : undefined}
+        onClick={() => onApply({ ...value, extract: undefined })}>Apply audio</Button>
+    </section>
+    <section className="option-fields video-extract-section" aria-label="Extract audio">
+      <h4>Extract audio</h4>
+      <VideoSelect tip={tips.extractFormat} value={format} onChange={setFormat}
+        options={[[ 'mp3', 'MP3'], ['m4a', 'M4A'], ['wav', 'WAV']]} />
+      {format !== 'wav' && <VideoSelect tip={tips.extractQuality} value={bitrate} onChange={setBitrate}
+        options={[[128, '128 kbps'], [192, '192 kbps'], [256, '256 kbps']]} />}
+      <SeparateDownload context={context} job={{ kind: 'audio', format, bitrate }} label="Extract audio"
+        reason={hasAudio(context.state) ? undefined : 'Apply audio with an audible track before extracting.'} />
+    </section>
   </div>;
 }
 
 export function SpeedPanel({ value, context, onChange }: PanelProps<SpeedOptions>) {
   const muted = context.state.segments.some(segment => segment.speed * value.rate < 0.5 || segment.speed * value.rate > 2);
+  const length = videoDuration(context.state);
+  const duration = (seconds: number) => formatTime(seconds, Number.isInteger(seconds) ? 0 : 1);
+  const reason = useDisabledReason();
   return <div className="option-fields">
-    <NumberField tip={tips.speed} value={value.rate} min={0.25} max={4} step={0.05} onChange={rate => onChange({ ...value, rate })} />
+    <fieldset>
+      <legend><OptionLabel tip={tips.speedPresets} /></legend>
+      <ChoiceGroup label={tips.speedPresets[0]} className="video-speed-presets" disabled={Boolean(reason)}
+        value={String(value.rate)} onChange={rate => onChange({ ...value, rate: Number(rate) })}
+        items={[.25, .5, 1, 1.5, 2, 4].map(rate => ({ value: String(rate), label: `${rate}×` }))} />
+    </fieldset>
+    <NumericField tip={tips.speed} value={value.rate} min={0.25} max={4} step={0.01} suffix="×" slider
+      onChange={rate => onChange({ ...value, rate })} />
     <Check tip={tips.pitch} checked={value.keepPitch} onChange={keepPitch => onChange({ ...value, keepPitch })} />
+    {length > 0 && <p className="setting-row">Duration <output aria-label="Resulting duration">{duration(length)} → {duration(length / value.rate)}</output></p>}
     {muted && <Notice variant="warning" announce={false}>Audio is muted in portions below 0.5× or above 2×.</Notice>}
   </div>;
 }
-
 export type AnimationOptions = Omit<Extract<VideoImageJob, { kind: 'animation' }>, 'kind'>;
 export type FrameOptions = Omit<Extract<VideoImageJob, { kind: 'frames' }>, 'kind'>;
 
-export function AnimationPanel({ value, context, onChange, onApply }: PanelProps<AnimationOptions>) {
+export function AnimationPanel({ value, context, onChange }: PanelProps<AnimationOptions>) {
   const [start, end] = context.selection;
   const next = { ...value, start, end };
   const estimate = end > start ? videoEstimate({ ...context.state, job: { kind: 'animation', ...next } }, videoSettings(context.state)) : undefined;
@@ -167,24 +251,28 @@ export function AnimationPanel({ value, context, onChange, onApply }: PanelProps
     <VideoSelect tip={tips.animationFormat} value={value.format} onChange={format => onChange({ ...value, format })}
       options={[[ 'gif', 'GIF'], ['webp', 'WebP']]} />
     <div className="field"><OptionLabel tip={tips.animationRange} /><span>{formatTime(start)} – {formatTime(end)}</span></div>
-    <NumberField tip={tips.animationFps} value={value.fps} min={1} max={30} onChange={fps => onChange({ ...value, fps })} />
-    <NumberField tip={tips.animationWidth} value={value.width} min={16} max={1920} onChange={width => onChange({ ...value, width })} />
+    <NumericField suffix="fps" tip={tips.animationFps} value={value.fps} min={1} max={30} onChange={fps => onChange({ ...value, fps })} />
+    <NumericField suffix="px" tip={tips.animationWidth} value={value.width} min={16} max={1920} onChange={width => onChange({ ...value, width })} />
     <Check tip={tips.animationLoop} checked={value.loop} onChange={loop => onChange({ ...value, loop })} />
     {estimate !== undefined && <p className="section-note">Estimated size {formatAudioSize(estimate)}</p>}
-    <Button type="button" data-apply-action disabledReason={end <= start ? 'Select a range on the timeline first.' : undefined}
-      onClick={() => onApply(next)}>Use animation settings</Button>
+    <SeparateDownload context={context} job={{ kind: 'animation', ...next }} label={value.format === 'gif' ? 'Export GIF' : 'Export WebP'}
+      reason={end <= start ? 'Select a range on the timeline first.' : undefined} />
   </div>;
 }
 
-export function FramesPanel({ value, context, onChange, onApply }: PanelProps<FrameOptions>) {
+export function FramesPanel({ value, context, onChange }: PanelProps<FrameOptions>) {
+  const [confirmed, setConfirmed] = useState<{ value: FrameOptions; revision?: object; time: number }>();
   return <div className="option-fields">
     <VideoSelect tip={tips.frameFormat} value={value.format} onChange={format => onChange({ ...value, format })}
       options={[[ 'png', 'PNG'], ['jpg', 'JPG']]} />
     <VideoSelect tip={tips.frameMode} value={value.mode} onChange={mode => onChange({ ...value, mode })}
       options={[[ 'current', 'Current frame'], ['interval', 'Every N seconds (ZIP)']]} />
-    {value.mode === 'interval' && <NumberField tip={tips.frameInterval} value={value.interval} min={0.1} max={3600} step={0.1}
+    {value.mode === 'interval' && <NumericField suffix="s" tip={tips.frameInterval} value={value.interval} min={0.1} max={3600} step={0.1}
       onChange={interval => onChange({ ...value, interval })} />}
-    <Button type="button" data-apply-action onClick={() => onApply({ ...value, time: context.time })}>Use frame settings</Button>
+    <Button type="button" variant="outline" data-apply-action
+      onClick={() => setConfirmed({ value, revision: context.revision, time: context.time })}>Use frame settings</Button>
+    {confirmed?.value === value && confirmed.revision === context.revision &&
+      <SeparateDownload context={context} job={{ kind: 'frames', ...value, time: confirmed.time }} label="Export frames" />}
   </div>;
 }
 
@@ -193,7 +281,7 @@ export function MergePanel({ value, context, onChange, onApply }: PanelProps<Mer
     <Notice announce={false}>{context.sources.length < 2 ? 'Add two or more videos to merge.' :
       'Files join in the order shown below the preview. The first clip sets the output shape and frame rate.'}</Notice>
     <p className="section-note">Creates a new file. Your originals stay unchanged.</p>
-    <NumberField tip={tips.crossfade} value={value.crossfade} min={0} max={5} step={0.1}
+    <NumericField suffix="s" tip={tips.crossfade} value={value.crossfade} min={0} max={5} step={0.1}
       onChange={crossfade => onChange({ ...value, crossfade })} />
     <Button type="button" data-apply-action disabledReason={context.sources.length < 2 ? 'Add two or more videos to merge.' : undefined}
       onClick={() => onApply({ ...value, sources: context.sources })}>Merge videos</Button>

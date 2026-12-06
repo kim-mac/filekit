@@ -50,12 +50,13 @@ export type VideoImageJob =
   | { kind: 'animation'; format: 'gif' | 'webp'; start: number; end: number; fps: number; width: number; loop: boolean }
   | { kind: 'frames'; format: 'png' | 'jpg'; mode: 'current' | 'interval'; time: number; interval: number };
 
-export type VideoJob = VideoImageJob | { kind: 'audio'; format: 'mp3' | 'm4a' | 'wav' };
+export type VideoJob = VideoImageJob | { kind: 'audio'; format: 'mp3' | 'm4a' | 'wav'; bitrate?: number };
 
 export interface VideoExportRequest extends VideoSource {
   baseName: string;
   settings: VideoSettings;
   videoOnly?: boolean;
+  job?: VideoJob;
 }
 
 export interface VideoResult {
@@ -71,6 +72,7 @@ export type VideoProgress = (progress: ToolProgress & { index?: number; count?: 
 
 export interface VideoWorkerApi {
   inspect(file: File, report: VideoProgress): Promise<VideoInfo>;
+  audioDuration(file: File): Promise<number>;
   snapTrim(source: VideoSource, options: TrimOptions, report: VideoProgress): Promise<TrimOptions>;
   preview(source: VideoSource, report: VideoProgress): Promise<VideoPreview>;
   thumbnail(source: VideoSource): Promise<Blob | undefined>;

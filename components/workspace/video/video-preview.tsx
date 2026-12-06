@@ -17,6 +17,7 @@ import { usePreviewVolume } from '../audio/use-preview-volume';
 import { useObjectUrl } from '../use-object-url';
 import { PreviewToolbar } from '../workspace-cards';
 import { WorkspacePreviewProgress } from '../workspace-progress';
+import { orientationMatrix, orientedSize, type Orientation, type Size } from '../../../lib/tools/image/geometry';
 import { VideoTimeline } from './video-timeline';
 import styles from './video-preview.module.css';
 
@@ -33,7 +34,7 @@ function adjacentFrame(times: readonly number[], current: number, direction: num
   return times[limit(low - 1 + direction, 0, times.length - 1)];
 }
 
-export function VideoPreview({ file, info, original, edited, changed, revision, duration, time, onTime, selection, onSelection, findFrame, disabled, history }: {
+export function VideoPreview({ file, info, original, edited, changed, revision, duration, time, onTime, selection, onSelection, findFrame, disabled, history, crop }: {
   file: File;
   info: VideoInfo;
   original?: PreviewData;
@@ -48,6 +49,7 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
   findFrame: (media: Blob, time: number, direction: -1 | 1) => Promise<number>;
   disabled: boolean;
   history?: ReactNode;
+  crop?: { size: Size; orientation: Orientation; target: (target: HTMLDivElement | null) => void };
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const player = useRef<HTMLDivElement>(null);
@@ -66,7 +68,9 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
   const pendingSwitch = useRef<{ position: number; playing: boolean }>(null);
   const seeking = useRef(0);
   const lookingUpFrame = useRef(false);
-  const showOriginal = changed && comparison?.revision === revision;
+  const showOriginal = !crop && changed && comparison?.revision === revision;
+  const cropSize = crop && orientedSize(crop.size, crop.orientation);
+  const transposed = Boolean(crop && crop.orientation >= 5);
   const current = showOriginal ? original : edited ?? original;
   const media = current?.playback ?? file;
   const frameDuration = 1 / (info.fps || 30);
@@ -242,7 +246,7 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
       </div>
       <div className={styles.group}>
         {changed && <Toggle type="button" variant="outline" size="sm" aria-label="Show original video"
-          title="Toggle before and after" pressed={showOriginal} disabled={disabled} onPressedChange={switchComparison}>
+          title="Toggle before and after" pressed={showOriginal} disabled={disabled || Boolean(crop)} onPressedChange={switchComparison}>
           {showOriginal ? 'Before' : 'After'}
         </Toggle>}
         <VideoDetails info={info} />
@@ -255,7 +259,14 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
     </PreviewToolbar>
     <div ref={player} className={styles.player}>
       <WorkspacePreviewProgress />
-      <video ref={video} src={url} poster={poster} preload="auto" playsInline controls={fullscreen}
+      <div ref={crop?.target} data-video-crop-frame={Boolean(crop)} className={styles.frame}
+        style={cropSize && { aspectRatio: cropSize.width / cropSize.height, width: `min(100cqw, ${100 * cropSize.width / cropSize.height}cqh)` }}>
+      <video ref={video} src={url} poster={poster} preload="auto" playsInline controls={fullscreen && !crop}
+        style={crop && cropSize && {
+          width: transposed ? `${100 * cropSize.height / cropSize.width}%` : '100%',
+          height: transposed ? `${100 * cropSize.width / cropSize.height}%` : '100%',
+          transform: `translate(-50%, -50%) matrix(${orientationMatrix[crop.orientation].join(',')},0,0)`,
+        }}
         data-video-player aria-label="Video preview"
         onLoadedMetadata={event => {
           const element = event.currentTarget;
@@ -277,6 +288,7 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
             setPlaying(false);
           }
         }} />
+      </div>
       {fullscreen && <Button ref={exitFullscreenButton} className={styles.exitFullscreen} type="button"
         variant="outline" size="icon" aria-label="Exit fullscreen" title="Exit fullscreen"
         onClick={() => void document.exitFullscreen()}><Minimize aria-hidden /></Button>}

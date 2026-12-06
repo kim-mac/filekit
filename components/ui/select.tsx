@@ -79,7 +79,7 @@ export function Select({ id, value, onValueChange, children, disabled, ...props 
     <SelectPrimitive.Value />
     <SelectPrimitive.Icon asChild><ChevronDown size={16} aria-hidden /></SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>;
-  return <span className="select-field">
+  return <span className="select-field" data-slot="select">
     <SelectPrimitive.Root value={encode(value)} onValueChange={next => onValueChange(next.slice(1))}
       onOpenChange={open => {
         setOpen(open);

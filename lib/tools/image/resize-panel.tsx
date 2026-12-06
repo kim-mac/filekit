@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { isMobileDevice } from '../../core/device';
 import { OptionLabel } from '../../../components/ui/option-tip';
-import { OptionInput } from '../../../components/ui/control-hint';
+import { Checkbox } from '../../../components/ui/checkbox';
+import { NumberInput } from '../../../components/ui/field-inputs';
 import { Select, SelectOption } from '../../../components/ui/select';
 import type { ImageToolContext } from './context';
 import { fitWithinEdge, type Size } from './geometry';
@@ -32,7 +33,7 @@ function DimensionField({ axis, units, amount, onChange }: {
   const id = `resize-${axis}`;
   return <div>
     <OptionLabel htmlFor={id} tip={imageOptionTips.resize[axis]} />
-    <OptionInput type="number" id={id} required placeholder="—" min={units === 'px' ? 1 : .000001} step={units === 'px' ? 1 : 'any'}
+    <NumberInput id={id} required placeholder="—" min={units === 'px' ? 1 : .000001} step={units === 'px' ? 1 : 'any'}
       value={text ?? amount} onBlur={() => setText(undefined)} onChange={event => {
         setText(event.currentTarget.value);
         onChange(event.currentTarget.valueAsNumber);
@@ -95,7 +96,7 @@ export default function ResizePanel({ value, context, onChange }: {
         onChange={amount => change(axis, amount)} />)}
     </div>
     <div className="resize-lock">
-      <OptionInput id="resize-lock" type="checkbox" checked={locked} onChange={event => setLocked(event.target.checked)} />
+      <Checkbox id="resize-lock" checked={locked} onChange={event => setLocked(event.target.checked)} />
       <OptionLabel htmlFor="resize-lock" tip={tips.lock} />
     </div>
     {context.original && <p className="setting-row">Resulting dimensions <output aria-label="Resulting dimensions">{result.width.toLocaleString('en-US')} × {result.height.toLocaleString('en-US')} px</output></p>}

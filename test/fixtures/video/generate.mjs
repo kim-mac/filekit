@@ -30,6 +30,9 @@ function ffmpeg(...args) {
 const videoAndAudio = ['-f', 'lavfi', '-i', movingBars, '-f', 'lavfi', '-i', tone];
 ffmpeg(...videoAndAudio, ...mp4, 'bars.mp4');
 ffmpeg(...videoAndAudio, ...webm, 'bars.webm');
+ffmpeg('-f', 'lavfi', '-i', 'color=red:size=320x180:rate=12:duration=2',
+  '-vf', 'drawbox=x=160:y=0:w=160:h=90:c=lime:t=fill,drawbox=x=0:y=90:w=160:h=90:c=blue:t=fill,drawbox=x=160:y=90:w=160:h=90:c=yellow:t=fill',
+  ...webm, '-an', 'quadrants.webm');
 ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=120x200:rate=8:duration=2',
   '-f', 'lavfi', '-i', 'sine=frequency=660:sample_rate=48000:duration=2', ...webm, 'portrait.webm');
 ffmpeg('-f', 'lavfi', '-i', 'aevalsrc=0.025*sin(2*PI*330*t)|0.025*sin(2*PI*660*t):s=8000:d=2', 'quiet-stereo.wav');

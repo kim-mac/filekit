@@ -7,6 +7,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom';
 import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from 'lucide-react';
 import type { ImageToolContext } from './context';
+import { adjustCropBounds, centeredCrop, cropHandles as handles, type CropHandle as Handle } from '../../core/crop-bounds';
 import { framePoint } from './preview-view';
 import { cropPresets, type CropOptions, type CropPreset } from './crop';
 import {
@@ -14,63 +15,12 @@ import {
   type Bounds, type Orientation, type Size,
 } from './geometry';
 
-const handles = {
-  'top-left': [-1, -1], top: [0, -1], 'top-right': [1, -1], right: [1, 0],
-  'bottom-right': [1, 1], bottom: [0, 1], 'bottom-left': [-1, 1], left: [-1, 0],
-} as const;
-type Handle = keyof typeof handles | 'move';
-
 const transformControls = [
   { label: 'Rotate left', shortcut: 'Shift+R', orientation: 8, Icon: RotateCcw },
   { label: 'Rotate right', shortcut: 'R', orientation: 6, Icon: RotateCw },
   { label: 'Flip horizontal', shortcut: 'H', orientation: 2, Icon: FlipHorizontal2 },
   { label: 'Flip vertical', shortcut: 'V', orientation: 4, Icon: FlipVertical2 },
 ] as const;
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function centeredCrop({ width, height }: Size, aspect: number): Bounds {
-  const cropWidth = clamp(Math.round(aspect * height), 1, width);
-  const cropHeight = clamp(Math.round(width / aspect), 1, height);
-  const left = Math.floor((width - cropWidth) / 2);
-  const top = Math.floor((height - cropHeight) / 2);
-  return {
-    left: left / width, top: top / height, right: (left + cropWidth) / width, bottom: (top + cropHeight) / height,
-  };
-}
-
-function adjustBounds(bounds: Bounds, handle: Handle, dx: number, dy: number, size: Size, aspect: number): Bounds {
-  const { left, top, right, bottom } = bounds;
-  if (handle === 'move') {
-    const x = clamp(dx, -left, 1 - right);
-    const y = clamp(dy, -top, 1 - bottom);
-    return { left: left + x, right: right + x, top: top + y, bottom: bottom + y };
-  }
-
-  const [horizontal, vertical] = handles[handle];
-  const middleX = (left + right) / 2;
-  const middleY = (top + bottom) / 2;
-  const maxWidth = horizontal < 0 ? right : horizontal > 0 ? 1 - left : 2 * Math.min(middleX, 1 - middleX);
-  const maxHeight = vertical < 0 ? bottom : vertical > 0 ? 1 - top : 2 * Math.min(middleY, 1 - middleY);
-  let width = right - left + horizontal * dx;
-  let height = bottom - top + vertical * dy;
-
-  if (aspect) {
-    const ratio = aspect * size.height / size.width;
-    const desiredWidth = horizontal && (!vertical || Math.abs(dx) >= Math.abs(dy * ratio)) ? width : height * ratio;
-    width = clamp(desiredWidth, Math.max(1 / size.width, ratio / size.height), Math.min(maxWidth, maxHeight * ratio));
-    height = width / ratio;
-  } else {
-    width = clamp(width, 1 / size.width, maxWidth);
-    height = clamp(height, 1 / size.height, maxHeight);
-  }
-
-  const nextLeft = horizontal < 0 ? right - width : horizontal > 0 ? left : middleX - width / 2;
-  const nextTop = vertical < 0 ? bottom - height : vertical > 0 ? top : middleY - height / 2;
-  return { left: Math.max(0, nextLeft), top: Math.max(0, nextTop), right: Math.min(1, nextLeft + width), bottom: Math.min(1, nextTop + height) };
-}
 
 function CropEditor({ value, context, onChange }: PanelProps) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -115,7 +65,7 @@ function CropEditor({ value, context, onChange }: PanelProps) {
     if (context.disabled || !start || start.pointerId !== event.pointerId) return;
     const before = framePoint(start, start.viewport);
     const after = framePoint({ x: event.clientX, y: event.clientY }, start.viewport);
-    onChange({ ...value, bounds: adjustBounds(start.bounds, start.handle, after.x - before.x, after.y - before.y, size, cropPresets[preset]) });
+    onChange({ ...value, bounds: adjustCropBounds(start.bounds, start.handle, after.x - before.x, after.y - before.y, size, cropPresets[preset]) });
   }
 
   function finishDrag(event: PointerEvent<HTMLDivElement>) {
@@ -135,7 +85,7 @@ function CropEditor({ value, context, onChange }: PanelProps) {
     const visible = viewport.current.getBoundingClientRect();
     const dx = x * step / Math.min(size.width, visible.width);
     const dy = y * step / Math.min(size.height, visible.height);
-    onChange({ ...value, bounds: adjustBounds(bounds, handle, dx, dy, size, cropPresets[preset]) });
+    onChange({ ...value, bounds: adjustCropBounds(bounds, handle, dx, dy, size, cropPresets[preset]) });
   }
 
   return (
