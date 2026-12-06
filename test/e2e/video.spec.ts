@@ -640,10 +640,15 @@ test('makes animated GIF and WebP, a PNG frame and a ZIP of JPG frames', async (
   const pixels = await sharp(single.bytes).resize(32, 18).ensureAlpha().raw().toBuffer();
   const meanError = reference.pixels.reduce((sum, value, index) => sum + Math.abs(value - pixels[index]), 0) / pixels.length;
   expect(meanError).toBeLessThan(12);
+  const save = savedLink(page);
+  const pngSaveUrl = (await save.getAttribute('href'))!;
   await chooseOption(videoOption(page, 'Image format'), 'jpg');
   await chooseOption(videoOption(page, 'Frames to save'), 'interval');
   await videoOption(page, 'Interval (seconds)').fill('2.1');
+  await expect(videoAction(page, 'Export frames')).toBeHidden();
+  await expect(save).toHaveAttribute('href', pngSaveUrl);
   await videoAction(page, 'Use frame settings').click();
+  await expect(save).toHaveAttribute('href', pngSaveUrl);
   const archive = await download(page, videoAction(page, 'Export frames'));
   expect(archive.name).toBe('bars-frames.zip');
   const entries = unzipSync(archive.bytes);

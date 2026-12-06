@@ -63,10 +63,10 @@ function NumericField({ tip, value, onChange, min, max, step = 1, suffix, slider
 }
 
 function SeparateDownload({ context, job, label, reason }: {
-  context: VideoToolContext; job: VideoJob; label: string; reason?: string;
+  context: VideoToolContext; job?: VideoJob; label: string; reason?: string;
 }) {
   return <>
-    {!context.downloading && <Button type="button" disabledReason={reason} onClick={() => context.download?.(job)}>
+    {job && !context.downloading && <Button type="button" disabledReason={reason} onClick={() => context.download?.(job)}>
       <ArrowDownToLine aria-hidden /> {label}
     </Button>}
     {context.downloadFeedback}
@@ -276,6 +276,8 @@ export function AnimationPanel({ value, context, onChange }: PanelProps<Animatio
 
 export function FramesPanel({ value, context, onChange }: PanelProps<FrameOptions>) {
   const [confirmed, setConfirmed] = useState<{ value: FrameOptions; revision?: object; time: number }>();
+  const job: VideoJob | undefined = confirmed?.value === value && confirmed.revision === context.revision
+    ? { kind: 'frames', ...value, time: confirmed.time } : undefined;
   return <div className="option-fields">
     <VideoSelect tip={tips.frameFormat} value={value.format} onChange={format => onChange({ ...value, format })}
       options={[[ 'png', 'PNG'], ['jpg', 'JPG']]} />
@@ -285,8 +287,7 @@ export function FramesPanel({ value, context, onChange }: PanelProps<FrameOption
       onChange={interval => onChange({ ...value, interval })} />}
     <Button type="button" variant="outline" data-apply-action
       onClick={() => setConfirmed({ value, revision: context.revision, time: context.time })}>Use frame settings</Button>
-    {confirmed?.value === value && confirmed.revision === context.revision &&
-      <SeparateDownload context={context} job={{ kind: 'frames', ...value, time: confirmed.time }} label="Export frames" />}
+    <SeparateDownload context={context} job={job} label="Export frames" />
   </div>;
 }
 
