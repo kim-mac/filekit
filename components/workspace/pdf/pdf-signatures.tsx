@@ -1,3 +1,4 @@
+import { FilePicker } from '../../ui/field-inputs';
 import { useEffect, useRef, useState } from 'react';
 import {
   fontFaces, pathsOverlay, signatureFonts, smoothPath, type Font, type Overlay, type Point,
@@ -169,13 +170,8 @@ export function SignatureControls({ editor }: { editor: {
         editor.setPlacement(undefined);
       }}>{signatureFonts.map(face => <SelectOption key={face} value={face}>{fontFaces[face].label}</SelectOption>)}</Select></OptionField>
     </>}
-    {method === 'image' && <OptionField className="field pdf-field" tip={pdfOptionTips.edit.signatureImage}>
-      <input type="file" accept="image/*" onChange={event => {
-        const file = event.target.files?.[0];
-        if (file) void chooseFile(file);
-        event.target.value = '';
-      }} />
-    </OptionField>}
+    {method === 'image' && <FilePicker tip={pdfOptionTips.edit.signatureImage} buttonLabel="Choose signature image"
+      accept="image/*" onFile={file => void chooseFile(file)} />}
     {busy && <p role="status">Preparing signature image…</p>}
     <div className="pdf-actions">
       <Button type="button" disabled={!ready || busy} onClick={() => editor.setPlacement(ready)}>Use signature</Button>

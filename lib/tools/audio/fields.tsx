@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { OptionCheckbox, OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
-import { OptionInput } from '../../../components/ui/control-hint';
+import { NumberInput } from '../../../components/ui/field-inputs';
 import { Select } from '../../../components/ui/select';
 
 export function AudioSelect({ tip, value, onChange, children }: {
@@ -23,7 +23,7 @@ export function AudioNumber({ tip, value, onChange, min, max, step }: {
   }, [value]);
   return <div className="field">
     <OptionLabel htmlFor={id} tip={tip} />
-    <OptionInput ref={input} id={id} className="audio-input" type="number" defaultValue={value}
+    <NumberInput ref={input} id={id} defaultValue={value}
       required min={min} max={max} step={step} onChange={event => {
         if (event.target.validity.valid) onChange(event.target.valueAsNumber);
       }} />

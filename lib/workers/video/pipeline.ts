@@ -134,11 +134,11 @@ export async function exportVideo(request: VideoExportRequest, report: VideoProg
   const progress = (message: string, fraction: number) => report({ message, step: 2, totalSteps: 2, fraction });
   const result = (result: VideoResult, mode: NonNullable<VideoResult['metrics']>['mode']) =>
     ({ ...result, metrics: { elapsedMs: performance.now() - started, peakRawBytes, mode } });
-  const job = request.videoOnly ? undefined : state.job;
+  const job = request.job ?? (request.videoOnly ? undefined : state.job);
   if (job?.kind === 'audio') {
     const stream = videoAudio(state, fraction => progress('Measuring audio loudness', fraction));
     if (!stream) throw new Error('There is no audible track to extract. Turn off mute or choose a replacement audio file.');
-    const blob = await encodeAudio(stream, job.format, { ...defaultAudioConvert, format: job.format, bitrate: 192 }, undefined,
+    const blob = await encodeAudio(stream, job.format, { ...defaultAudioConvert, format: job.format, bitrate: job.bitrate ?? 192 }, undefined,
       fraction => progress(`Encoding ${job.format.toUpperCase()}`, fraction));
     return result({ name: `${base}.${job.format}`, blob }, 'audio');
   }

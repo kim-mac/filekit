@@ -69,7 +69,7 @@
 .search { flex-wrap: wrap; justify-content: flex-end; }
 .search input { width: min(260px, 100%); }
 .search output { min-width: 9ch; font-size: 13px; color: var(--muted); }
-.search input, .properties input:not([type='checkbox'], [type='color']), .properties [data-slot="select-trigger"] {
+.search input, .properties input:not([type='checkbox'], [type='color'], [data-slot='number-input']), .properties [data-slot="select-trigger"] {
   min-width: 0;
   min-height: 32px;
   padding: 4px 8px;
@@ -260,7 +260,7 @@
   .expandProperties { display: inline-flex; }
   .properties[data-expanded='false'] .propertiesContent { display: none; }
   .propertiesContent { padding-block: 8px; }
-  .propertiesContent input:not([type='checkbox'], [type='color']), .propertiesContent [data-slot="select-trigger"] { min-height: 44px; }
+  .propertiesContent input:not([type='checkbox'], [type='color'], [data-slot='number-input']), .propertiesContent [data-slot="select-trigger"] { min-height: 44px; }
   .colors > div > button, .customColor { width: 44px; height: 44px; }
   .search { justify-content: flex-start; gap: 4px; }
   .search input { flex: 1; min-width: 160px; }

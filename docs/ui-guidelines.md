@@ -32,6 +32,7 @@
 ## Controls and feedback
 
 - Use the shared buttons, tabs, choice controls, progress bars, and notices. Use one filled primary action per panel and outline or ghost buttons for other actions. Give remove actions an explicit name and a distinct icon.
+- Give tools that produce a separate download their own button, progress, and save-again link inside the tool panel. This applies to extracted audio and frames, GIF and WebP animations, and PDF pages saved as images. Use the Export card to download the main file with its applied edits.
 - Give icon-only controls an accessible name and tooltip. Keep keyboard focus visible and restore it after inline editing or closing menus. Provide a keyboard equivalent for pointer actions. Use a minimum 44 px touch target and honor reduced motion.
 - Keep the GitHub, privacy, and theme controls aligned at the same height. Apply a saved Light or Dark preference before paint and follow the device color scheme when System is selected.
 - Keep tool tabs available before a file is added. Show the usual options and explain what makes them unavailable. Keep the info tips active, and make unavailable controls focusable when they carry a tooltip. Use a tooltip for button help and reserve info icons for settings.

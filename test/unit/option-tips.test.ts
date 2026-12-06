@@ -12,12 +12,12 @@ import { pdfOptionTips } from '../../lib/tools/pdf/option-tips';
 
 const fieldComponents = new Set([
   'OptionField', 'OptionCheckbox', 'AudioSelect', 'AudioNumber', 'AudioCheck', 'TimeField',
-  'ColorField', 'Choice', 'Field', 'Numeric', 'Checkbox', 'Colors',
+  'ColorField', 'Choice', 'Field', 'Numeric', 'Colors', 'FilePicker', 'NumericField', 'VideoSelect', 'Check',
 ]);
 const choiceComponents = new Set(['ChoiceGroup', 'RadioGroup', 'RadioGroupItem', 'Toggle']);
 const nativeControls = new Set(['input', 'select', 'textarea', 'Select', 'Slider']);
 const sources = [
-  ...['image', 'audio', 'pdf'].flatMap(category => {
+  ...['image', 'audio', 'pdf', 'video'].flatMap(category => {
     const directory = join('lib', 'tools', category);
     return readdirSync(directory).filter(file => file.endsWith('.tsx')).map(file => join(directory, file));
   }),
@@ -34,6 +34,7 @@ const nonOptions: Record<string, readonly string[]> = {
   'image-workspace.tsx': ['aria-label="Image files"', 'aria-label="Compare"', 'aria-pressed={viewport.'],
   'pdf-workspace.tsx': ['aria-label="PDF and image files"', 'aria-pressed={currentView', 'pressed={multi}'],
   'embed-editor-session.tsx': ['aria-label="Page zoom"', 'aria-label="Search document text"'],
+  'video/panels.tsx': ['aria-label={`${tip[0]} slider`}'],
 };
 
 function opening(node: ts.Node) {
@@ -98,6 +99,32 @@ it('provides a category content group for every registered tool and its export p
       }
     }
   }
+});
+
+it('routes checkbox, number, file, range and select markup through shared controls in every tool module', () => {
+  const rawControls: string[] = [];
+  for (const category of ['image', 'audio', 'pdf', 'video']) {
+    const directory = join('lib', 'tools', category);
+    for (const name of readdirSync(directory).filter(file => file.endsWith('.tsx'))) {
+      const file = join(directory, name);
+      const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+      function visit(node: ts.Node) {
+        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+          const tag = node.tagName.getText();
+          const type = node.attributes.properties.find(attribute =>
+            ts.isJsxAttribute(attribute) && attribute.name.getText() === 'type');
+          if (tag === 'select' || (['input', 'OptionInput'].includes(tag) &&
+            type && ts.isJsxAttribute(type) && /^(["'])(checkbox|number|file|range)\1$/.test(type.initializer?.getText() ?? ''))) {
+            const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+            rawControls.push(`${file}:${line + 1}`);
+          }
+        }
+        ts.forEachChild(node, visit);
+      }
+      visit(source);
+    }
+  }
+  expect(rawControls).toEqual([]);
 });
 
 it('requires a tip on every settings field in the category tools and export panels', () => {

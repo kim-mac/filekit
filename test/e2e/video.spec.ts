@@ -97,7 +97,7 @@ async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>) {
 
 async function download(page: Page, action: Locator = exportVideo(page), timeout = processTimeout) {
   const save = savedLink(page);
-  const error = exportPanel(page).getByRole('alert');
+  const error = exportPanel(page).getByRole('alert').or(toolsPanel(page).getByRole('alert'));
   const previous = await save.count() ? await save.getAttribute('href') : null;
   const started = page.waitForEvent('download', { timeout });
   void started.catch(() => {});
@@ -438,12 +438,88 @@ test('keeps a range, compares and replays history, then removes multiple cuts', 
   expect(Math.abs((await inspect(removed.bytes)).duration - 4)).toBeLessThan(1 / 12);
 });
 
+test('moves and resizes a crop on the playing video and exports the selected quadrant', async ({ page, isMobile }) => {
+  test.setTimeout(120_000);
+  await openVideo(page, 'quadrants.webm');
+  await toolTab(page, 'Crop & rotate').click();
+  const crop = page.getByRole('group', { name: 'Crop box', exact: true });
+  const frame = page.locator('[data-video-crop-frame="true"]');
+  const output = toolsPanel(page).getByLabel('Crop output size');
+  const shape = videoOption(page, 'Crop shape');
+  await expect(crop).toBeVisible();
+  await expect(output).toHaveText('320 × 180');
+  await videoOption(page, 'Width (%)').fill('75');
+  await expect(output).toHaveText('240 × 180');
+  await videoOption(page, 'Width (%)').fill('100');
+  for (const [preset, dimensions] of [['16:9', '320 × 180'], ['9:16', '101 × 180'], ['4:5', '144 × 180'], ['1:1', '180 × 180']]) {
+    await chooseOption(shape, preset);
+    await expect(output).toHaveText(dimensions);
+  }
+
+  const before = (await crop.boundingBox())!;
+  await crop.press('Shift+ArrowRight');
+  expect((await crop.boundingBox())!.x - before.x).toBeGreaterThan(4);
+  const beforeZoom = (await crop.boundingBox())!.width / (await frame.boundingBox())!.width;
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  expect((await crop.boundingBox())!.width / (await frame.boundingBox())!.width).toBeCloseTo(beforeZoom, 2);
+  await chooseOption(videoOption(page, 'Rotate'), '90');
+  await expect.poll(async () => {
+    const { width, height } = (await frame.boundingBox())!;
+    return width / height;
+  }).toBeCloseTo(180 / 320, 2);
+  await chooseOption(videoOption(page, 'Rotate'), '0');
+  await expect(output).toHaveText('180 × 180');
+  const playback = page.getByRole('group', { name: 'Video playback' });
+  const playable = await canPlayWebM(page);
+  if (playable) {
+    await playback.getByRole('button', { name: 'Loop selection' }).click();
+    await playback.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(playback.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  }
+
+  if (isMobile) {
+    await crop.scrollIntoViewIfNeeded();
+    for (let i = 0; i < 14; i++) await crop.press('Shift+ArrowLeft');
+    const corner = crop.getByRole('button', { name: 'Resize crop from bottom right' });
+    for (let i = 0; i < 13; i++) await corner.press('Shift+ArrowLeft');
+  } else {
+    await crop.scrollIntoViewIfNeeded();
+    const box = (await crop.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(crop.locator('.video-crop-guides')).toBeVisible();
+    await page.mouse.move(box.x - box.width / 2, box.y + box.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(crop.locator('.video-crop-guides')).toBeHidden();
+    const moved = (await crop.boundingBox())!;
+    await page.mouse.move(moved.x + moved.width - 4, moved.y + moved.height - 4);
+    await page.mouse.down();
+    await page.mouse.move(moved.x + moved.width * .36, moved.y + moved.height * .36, { steps: 5 });
+    await page.mouse.up();
+  }
+
+  const [width, height] = (await output.innerText()).split(' × ').map(Number);
+  expect(width).toBe(height);
+  expect(width).toBeLessThan(90);
+  expect(width).toBeGreaterThan(1);
+  if (playable) await expect(playback.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  test.skip(!await canRenderVideo(page), 'This browser cannot decode and encode VP9 through WebCodecs.');
+  await videoAction(page, 'Apply crop & rotate').click();
+  const result = await download(page);
+  expect(await inspect(result.bytes)).toMatchObject({ width, height });
+  const { pixels } = await decodeFirstFrame(page, result.bytes);
+  for (let i = 0; i < pixels.length; i += 4) {
+    expect(pixels[i]).toBeGreaterThan(190);
+    expect(pixels[i + 1] + pixels[i + 2]).toBeLessThan(80);
+  }
+});
+
 test('exports crop, rotation, compression, speed and muted audio from the original', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await openVideo(page, 'bars.webm');
   test.skip(!await canRenderVideo(page), 'This browser cannot decode and encode VP9 through WebCodecs.');
   await toolTab(page, 'Crop & rotate').click();
-  await videoOption(page, 'Width (%)').fill('75');
+  await chooseOption(videoOption(page, 'Crop shape'), '1:1');
   await chooseOption(videoOption(page, 'Rotate'), '90');
   await videoOption(page, 'Flip horizontally').check();
   await videoAction(page, 'Apply crop & rotate').click();
@@ -453,15 +529,24 @@ test('exports crop, rotation, compression, speed and muted audio from the origin
   await expect(toolsPanel(page).getByText(/^Estimated size/)).toBeVisible();
   await videoAction(page, 'Apply resize & compress').click();
   await toolTab(page, 'Speed').click();
+  await toolsPanel(page).getByRole('radio', { name: '1.5×', exact: true }).click();
+  await expect(videoOption(page, 'Video speed')).toHaveValue('1.5');
+  const speedSlider = toolsPanel(page).getByRole('slider', { name: 'Video speed slider' });
+  await expect(speedSlider).toHaveAttribute('aria-valuenow', '1.5');
+  await speedSlider.press('ArrowRight');
+  await expect(videoOption(page, 'Video speed')).toHaveValue('1.51');
   await videoOption(page, 'Video speed').fill('2');
+  await expect(speedSlider).toHaveAttribute('aria-valuenow', '2');
+  await expect(toolsPanel(page).getByLabel('Resulting duration')).toHaveText('0:06 → 0:03');
   await expect(videoOption(page, 'Keep audio pitch')).toBeChecked();
   await videoAction(page, 'Apply speed').click();
   await toolTab(page, 'Audio').click();
   await videoOption(page, 'Mute audio').check();
+  await expect(videoOption(page, 'Volume (%)')).toBeHidden();
   await videoAction(page, 'Apply audio').click();
   const output = await download(page);
   const metadata = await inspect(output.bytes);
-  expect(metadata).toMatchObject({ width: 180, height: 240, rotation: 0, audio: null });
+  expect(metadata).toMatchObject({ width: 180, height: 180, rotation: 0, audio: null });
   expect(metadata.duration).toBeCloseTo(3, 0);
   const sizeError = Math.abs(output.bytes.length / 100_000 - 1);
   if (browserName === 'webkit' && sizeError > .10) {
@@ -473,16 +558,34 @@ test('exports crop, rotation, compression, speed and muted audio from the origin
   }
 });
 
-test('replaces and normalizes sound and downloads WAV without a video track', async ({ page }) => {
-  test.setTimeout(90_000);
+test('replaces and loops sound, applies volume, and extracts MP3, M4A and WAV from the audio panel', async ({ page }) => {
+  test.setTimeout(145_000);
   await openVideo(page, 'bars.webm');
   await toolTab(page, 'Audio').click();
+  const chooser = page.waitForEvent('filechooser');
+  await videoAction(page, 'Choose audio file').click();
+  await (await chooser).setFiles(videoPath('quiet-stereo.wav'));
+  const replacement = toolsPanel(page).getByText('quiet-stereo.wav', { exact: true });
+  await expect(replacement).toBeVisible();
+  await expect(toolsPanel(page).getByText('0:02.0', { exact: true })).toBeVisible();
+  await videoAction(page, 'Remove replacement audio').click();
+  await expect(replacement).toBeHidden();
   await videoOption(page, 'Replace audio').setInputFiles(videoPath('quiet-stereo.wav'));
-  await expect(toolsPanel(page).getByText('quiet-stereo.wav', { exact: true })).toBeVisible();
-  await videoOption(page, 'Normalize loudness').check();
-  await chooseOption(videoOption(page, 'Extract audio'), 'wav');
+  await videoOption(page, 'Loop / trim to video length').check();
+  const volume = videoOption(page, 'Volume (%)');
+  const volumeSlider = toolsPanel(page).getByRole('slider', { name: 'Volume (%) slider', exact: true });
+  await volumeSlider.press('ArrowRight');
+  await expect(volume).toHaveValue('101');
+  await volume.fill('200');
+  await expect(volumeSlider).toHaveAttribute('aria-valuenow', '200');
   await videoAction(page, 'Apply audio').click();
-  const result = await download(page, exportAction(page, 'Export audio'));
+  const audioOutput = toolsPanel(page).getByRole('region', { name: 'Extract audio', exact: true });
+  const extract = audioOutput.getByRole('button', { name: 'Extract audio', exact: true });
+  await chooseOption(videoOption(page, 'Audio format'), 'wav');
+  await expect(videoOption(page, 'Audio quality')).toBeHidden();
+  const result = await download(page, extract);
+  await expect(audioOutput.getByRole('link', { name: needsManualSave() ? 'Save to device' : 'Save again' })).toBeVisible();
+  await expect(exportPanel(page).getByRole('button', { name: 'Export audio', exact: true })).toHaveCount(0);
   expect(result.name).toMatch(/\.wav$/);
   expect(result.bytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
   const metadata = await inspect(result.bytes);
@@ -497,8 +600,18 @@ test('replaces and normalizes sound and downloads WAV without a video track', as
   expect(result.bytes.toString('ascii', offset, offset + 4)).toBe('data');
   const samples = result.bytes.subarray(offset + 8, offset + 8 + result.bytes.readUInt32LE(offset + 4));
   const headPeak = Math.max(...Array.from({ length: 4096 }, (_, i) => Math.abs(samples.readInt16LE(i * 2))));
-  expect(headPeak).toBeGreaterThan(4000);
-  expect(samples.subarray(-4096).every(byte => byte === 0)).toBe(true);
+  expect(headPeak).toBeGreaterThan(1400);
+  expect(headPeak).toBeLessThan(1900);
+  expect(samples.subarray(-4096).some(byte => byte !== 0)).toBe(true);
+  for (const [format, codec] of [['mp3', 'mp3'], ['m4a', 'aac']]) {
+    await chooseOption(videoOption(page, 'Audio format'), format);
+    await chooseOption(videoOption(page, 'Audio quality'), '128');
+    const output = await download(page, extract);
+    expect(output.name).toBe(`bars.${format}`);
+    const track = await inspect(output.bytes);
+    expect(track.width).toBeUndefined();
+    expect(track).toMatchObject({ audio: codec, channels: 2 });
+  }
 });
 
 test('makes animated GIF and WebP, a PNG frame and a ZIP of JPG frames', async ({ page }) => {
@@ -511,27 +624,32 @@ test('makes animated GIF and WebP, a PNG frame and a ZIP of JPG frames', async (
   await videoOption(page, 'Animation width (px)').fill('160');
   for (const format of ['gif', 'webp']) {
     await chooseOption(videoOption(page, 'Animation format'), format);
-    await videoAction(page, 'Use animation settings').click();
-    const animated = await download(page, exportAction(page, 'Export animation'));
+    const animated = await download(page, videoAction(page, format === 'gif' ? 'Export GIF' : 'Export WebP'));
     expect(animated.name).toBe(`bars.${format}`);
     expect(await sharp(animated.bytes, { animated: true }).metadata()).toMatchObject({ format, pages: 4, width: 160, pageHeight: 90 });
   }
 
   await playhead(page).press('Home');
   await toolTab(page, 'Extract frames').click();
+  await expect(videoAction(page, 'Export frames')).toBeHidden();
   await videoAction(page, 'Use frame settings').click();
-  const single = await download(page, exportAction(page, 'Export frame'));
+  const single = await download(page, videoAction(page, 'Export frames'));
   expect(single.name).toBe('bars-frame.png');
   expect(await sharp(single.bytes).metadata()).toMatchObject({ format: 'png', width: 320, height: 180 });
   const reference = await decodeFirstFrame(page, await videoBytes('bars.webm'));
   const pixels = await sharp(single.bytes).resize(32, 18).ensureAlpha().raw().toBuffer();
   const meanError = reference.pixels.reduce((sum, value, index) => sum + Math.abs(value - pixels[index]), 0) / pixels.length;
   expect(meanError).toBeLessThan(12);
+  const save = savedLink(page);
+  const pngSaveUrl = (await save.getAttribute('href'))!;
   await chooseOption(videoOption(page, 'Image format'), 'jpg');
   await chooseOption(videoOption(page, 'Frames to save'), 'interval');
   await videoOption(page, 'Interval (seconds)').fill('2.1');
+  await expect(videoAction(page, 'Export frames')).toBeHidden();
+  await expect(save).toHaveAttribute('href', pngSaveUrl);
   await videoAction(page, 'Use frame settings').click();
-  const archive = await download(page, exportAction(page, 'Export frames'));
+  await expect(save).toHaveAttribute('href', pngSaveUrl);
+  const archive = await download(page, videoAction(page, 'Export frames'));
   expect(archive.name).toBe('bars-frames.zip');
   const entries = unzipSync(archive.bytes);
   expect(Object.keys(entries)).toEqual(['bars-frame-0001.jpg', 'bars-frame-0002.jpg', 'bars-frame-0003.jpg']);
@@ -698,6 +816,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: isMobile ? original.height : 1000 });
         await page.evaluate(() => window.scrollTo(0, 0));
         await expect(page).toHaveScreenshot(`video-workspace-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
+          { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 });
+      }
+      for (const [tool, slug] of [['Crop & rotate', 'crop'], ['Audio', 'audio'], ['Speed', 'speed']] as const) {
+        await toolTab(page, tool).click();
+        if (slug === 'crop') await chooseOption(videoOption(page, 'Crop shape'), '1:1');
+        await audit();
+        if (slug === 'speed') continue;
+        await page.mouse.move(0, 0);
+        await page.evaluate(() => {
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          window.scrollTo(0, 0);
+        });
+        await expect(page.getByRole('tooltip')).toHaveCount(0);
+        await expect(page).toHaveScreenshot(`video-${slug}-${colorScheme}.png`,
           { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 });
       }
     }

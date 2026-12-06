@@ -15,6 +15,10 @@ export function useDisabledReason(reason?: string) {
   return useContext(DisabledReason) ?? reason;
 }
 
+export function EnabledOptions({ children }: { children: ReactNode }) {
+  return <DisabledReason.Provider value={undefined}>{children}</DisabledReason.Provider>;
+}
+
 export function ControlHint({ text, children, side, enabled = true }: {
   text: string; children: ReactElement; side?: ComponentProps<typeof TooltipContent>['side']; enabled?: boolean;
 }) {

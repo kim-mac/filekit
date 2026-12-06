@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { OptionCheckbox, OptionField, type OptionTipText } from '../../../components/ui/option-tip';
+import { NumberInput } from '../../../components/ui/field-inputs';
 import { Select, SelectOption } from '../../../components/ui/select';
 
 export function Choice({ tip, choices, value, onChange }: {
@@ -19,8 +20,8 @@ export function Field({ tip, ...props }: ComponentProps<'input'> & { tip: Option
 export function Numeric({ tip, value, min, max, onChange }: {
   tip: OptionTipText; value: number; min: number; max: number; onChange: (value: number) => void;
 }) {
-  return <Field tip={tip} type="number" min={min} max={max} value={value}
-    onChange={event => onChange(Number(event.target.value))} />;
+  return <OptionField tip={tip}><NumberInput min={min} max={max} value={value}
+    onChange={event => onChange(Number(event.target.value))} /></OptionField>;
 }
 
 export function Checkbox({ tip, checked, onChange }: { tip: OptionTipText; checked: boolean; onChange: (value: boolean) => void }) {

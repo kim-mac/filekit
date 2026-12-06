@@ -8,18 +8,29 @@ import {
 } from '../../video/model';
 import type { VideoSource } from '../../video/types';
 import type { AnimationOptions, FrameOptions } from './panels';
+import type { Orientation } from '../image/geometry';
+import type { ReactNode } from 'react';
+import type { VideoJob } from '../../video/types';
 
 export interface VideoToolContext {
   state: VideoState;
   selection: VideoRange;
   time: number;
   sources: readonly VideoSource[];
+  revision?: object;
+  cropTarget?: HTMLElement | null;
+  cropPreviewReady?: boolean;
+  setCropOrientation?: (orientation: Orientation) => void;
+  audioDuration?: (file: File, signal: AbortSignal) => Promise<number>;
+  download?: (job: VideoJob) => void;
+  downloadFeedback?: ReactNode;
+  downloading?: boolean;
   snapTrim?: (options: TrimOptions, signal: AbortSignal, progress: (value: ToolProgress) => void) => Promise<TrimOptions>;
 }
 
 export interface MergeOptions { crossfade: number; sources: readonly VideoSource[] }
 
-const allChannels = { mute: false, gain: 100, normalize: false, extract: 'off' } satisfies AudioOptions;
+const allChannels = { mute: false, gain: 100, normalize: false } satisfies AudioOptions;
 
 function record(input: unknown) {
   if (input === null || typeof input !== 'object') throw new Error('Choose video tool settings.');
@@ -37,6 +48,14 @@ function oneOf<T extends string | number>(value: unknown, options: readonly T[])
   const selected = options.find(option => option === value);
   if (selected === undefined) throw new Error('Choose one of the displayed settings.');
   return selected;
+}
+
+function cropBounds(value: unknown) {
+  if (value === undefined) return;
+  const data = record(value);
+  const bounds = { left: num(data.left, 0, 1), top: num(data.top, 0, 1), right: num(data.right, 0, 1), bottom: num(data.bottom, 0, 1) };
+  if (bounds.left >= bounds.right || bounds.top >= bounds.bottom) throw new Error('Choose a crop with width and height.');
+  return bounds;
 }
 
 export const videoTools = new CategoryRegistry<VideoState, VideoToolContext>('video');
@@ -68,12 +87,16 @@ const trim: VideoTool<TrimOptions> = {
 const crop: VideoTool<CropOptions> = {
   id: 'crop', category: 'video', name: 'Crop & rotate', icon: Crop, actionLabel: 'Apply crop & rotate',
   defaultOptions: { preset: 'free', left: 0, top: 0, width: 100, height: 100, rotation: 0, flipX: false, flipY: false },
+  getApplyError(_options, context) {
+    return context.cropPreviewReady ? undefined : 'Wait for a video preview that shows the current framing.';
+  },
   parseOptions(input) {
     const data = record(input);
     return {
       preset: oneOf(data.preset, ['free', '16:9', '9:16', '1:1', '4:5']),
       left: num(data.left, 0, 100), top: num(data.top, 0, 100), width: num(data.width, 1, 100), height: num(data.height, 1, 100),
       rotation: oneOf(data.rotation, [0, 90, 180, 270]), flipX: data.flipX === true, flipY: data.flipY === true,
+      bounds: cropBounds(data.bounds),
     };
   },
   async apply(state, options) { return cropVideo(state, options); },
@@ -92,20 +115,21 @@ const resize: VideoTool<ResizeOptions> = {
 };
 
 const audio: VideoTool<AudioOptions> = {
-  id: 'audio', category: 'video', name: 'Audio', icon: AudioLines, actionLabel: 'Apply audio', rememberOptions: true,
+  id: 'audio', category: 'video', name: 'Audio', icon: AudioLines, actionLabel: false, rememberOptions: true,
   defaultOptions: allChannels,
   parseOptions(input) {
     const data = record(input);
     if (data.replacement !== undefined && !(data.replacement instanceof File)) throw new Error('Choose a local audio file.');
     return { mute: data.mute === true, gain: num(data.gain, 0, 400), normalize: data.normalize === true,
-      replacement: data.replacement, extract: oneOf(data.extract, ['off', 'mp3', 'm4a', 'wav']) };
+      replacement: data.replacement, loopReplacement: data.loopReplacement === true,
+      extract: data.extract === undefined ? undefined : oneOf(data.extract, ['off', 'mp3', 'm4a', 'wav'] as const) };
   },
-  async apply(state, { mute, gain, normalize, replacement, extract }) {
+  async apply(state, { mute, gain, normalize, replacement, loopReplacement, extract }) {
     return {
       ...state,
-      job: extract === 'off' ? (state.job?.kind === 'audio' ? undefined : state.job) : { kind: 'audio', format: extract },
+      job: extract && extract !== 'off' ? { kind: 'audio', format: extract } : state.job?.kind === 'audio' ? undefined : state.job,
       segments: state.segments.map(segment => ({
-        ...segment, muted: mute, gain, normalize, replacement,
+        ...segment, muted: mute, gain, normalize, replacement, loopReplacement,
         replacementOffset: replacement === segment.replacement ? segment.replacementOffset : segment.at,
         replacementRate: replacement === segment.replacement ? segment.replacementRate : 1,
       })),

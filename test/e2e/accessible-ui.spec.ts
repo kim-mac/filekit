@@ -50,10 +50,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await audit('clipboard fallback');
     await region.getByRole('button', { name: 'Dismiss notice' }).click();
 
-    await page.getByRole('region', { name: 'Canvas' })
-      .getByRole('button', { name: 'Original image information', exact: true }).click();
+    const detailsTrigger = page.getByRole('region', { name: 'Canvas' })
+      .getByRole('button', { name: 'Original image information', exact: true });
+    await detailsTrigger.click();
+    await expect(page.getByRole('dialog', { name: 'Original image details' })).toBeVisible();
     await audit('details');
     await page.keyboard.press('Escape');
+    await expect(detailsTrigger).toBeFocused();
     await outputFormat(page).focus();
     await expect(outputFormat(page)).toBeFocused();
     await audit('format picker');

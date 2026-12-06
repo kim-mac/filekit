@@ -3,6 +3,7 @@ import type { VideoProgress, VideoWorkerApi } from '../video/types';
 import { inspect, stepVideoFrame } from './video/input';
 import { exportVideo, exportZip, preview, thumbnail } from './video/pipeline';
 import { snapTrim } from './video/remux';
+import { openAudio } from './audio/codecs';
 
 const staticAsset = /^\/workers\/[\w.-]+\.(?:js|mjs|wasm)$/;
 const load = globalThis.fetch.bind(globalThis);
@@ -35,6 +36,11 @@ async function run<T>(report: VideoProgress, work: (publish: VideoProgress) => P
 
 expose({
   inspect: (file, report) => run(report, publish => inspect(file, publish)),
+  async audioDuration(file) {
+    const audio = await openAudio(file);
+    try { return audio.info.duration; }
+    finally { audio.dispose(); }
+  },
   snapTrim: (source, options, report) => run(report, publish => snapTrim(source, options, publish)),
   preview: (source, report) => run(report, publish => preview(source, publish)),
   thumbnail,

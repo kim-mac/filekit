@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { fontFaces, pathsOverlay, textFonts, type Overlay } from '../../../lib/tools/pdf/overlay';
 import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
 import { Button } from '../../ui/button';
+import { FilePicker, NumberInput } from '../../ui/field-inputs';
 import { Notice } from '../../ui/notice';
 import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox, OptionField, OptionLabel, type OptionTipText } from '../../ui/option-tip';
@@ -31,7 +32,7 @@ function Numeric({ tip, value, min, max, step, change }: {
   tip: OptionTipText; value: number; min?: number; max?: number; step?: number; change: (value: number) => void;
 }) {
   const formatted = Math.round(value * 100) / 100;
-  return <OptionField tip={tip}><input key={formatted} type="number" step={step ?? 'any'}
+  return <OptionField tip={tip}><NumberInput key={formatted} step={step ?? 'any'}
     defaultValue={formatted} min={min} max={max} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
     onBlur={event => {
       const input = event.currentTarget;
@@ -73,11 +74,8 @@ function InsertProperties({ panel, prepareImage, insert, run }: {
     },
   }} />;
   if (panel === 'image') return <>
-    <OptionField className="field pdf-field" tip={tips.stampImage}>
-      <input type="file" accept="image/*" disabled={busy} onChange={event => {
-        const file = event.target.files?.[0];
-        event.target.value = '';
-        if (!file) return;
+    <FilePicker tip={tips.stampImage} buttonLabel="Choose image" accept="image/*" disabled={busy}
+      onFile={file => {
         setBusy(true);
         setImageError('');
         void (async () => {
@@ -85,7 +83,6 @@ function InsertProperties({ panel, prepareImage, insert, run }: {
           await insert({ id: '', kind: 'image', image: result.image, box: { x: 0, y: 0, ...result.size } }, 'Image');
         })().catch(() => setImageError('Could not open the stamp image. Try a PNG or JPG.')).finally(() => setBusy(false));
       }} />
-    </OptionField>
     {busy && <span role="status">Preparing image…</span>}
     {imageError && <span role="alert">{imageError}</span>}
   </>;

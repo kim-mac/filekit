@@ -52,6 +52,9 @@ test('previews and exports PDF pages when the worker lacks OffscreenCanvas', asy
   await selectTool(page, 'PDF to images');
   await chooseOption(page.getByLabel('Resolution (DPI)', { exact: true }), '72');
   const output = await download(page, 'Export page images');
+  const options = page.getByRole('complementary', { name: 'Tool options', exact: true });
+  await expect(options.getByRole('link', { name: 'Save again', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Export', exact: true }).getByRole('link', { name: 'Save again' })).toHaveCount(0);
   const image = sharp(output.bytes);
   expect(await image.metadata()).toMatchObject({ width: 400, height: 300 });
   expect((await image.stats()).channels[0].min).toBeLessThan(128);

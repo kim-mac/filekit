@@ -46,7 +46,6 @@
 .workspace-context .tool-description h3 { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .workspace-context .tool-description h3 svg { flex: none; color: var(--accent); width: 20px; height: 20px; }
 .workspace-context .tool-description p { margin: 4px 0 0; }
-.workspace-context input[type="checkbox"] { accent-color: var(--accent); }
 .workspace-sheet-trigger { grid-area: sheet-trigger; }
 .workspace-sheet-trigger button, .workspace-sheet-close[data-slot="button"] { min-height: 44px; }
 .workspace-sheet-close[data-slot="button"] { position: absolute; z-index: 5; top: 12px; right: 12px; width: 44px; }

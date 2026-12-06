@@ -65,7 +65,7 @@ const toolGroups = [
 ];
 
 interface Selection { document: string; ids: Set<string>; anchor: string; focus: string }
-interface Download extends ExportResult { file?: string; pdf: boolean; originalBytes?: number }
+interface Download extends ExportResult { file?: string; tool?: string; pdf: boolean; originalBytes?: number }
 type ExportOrigin = 'card' | 'tool' | 'file';
 interface ExportOptions {
   groups?: number[][];
@@ -88,6 +88,7 @@ export function PdfWorkspace() {
   const [exporting, setExporting] = useState<{ id: string; progress: ToolProgress; origin: ExportOrigin; ocr: boolean }>();
   const exportToken = useRef<AbortController>(undefined);
   const [download, setDownload] = useState<Download>();
+  const [separateTool, setSeparateTool] = useState<string>();
   const [estimates, setEstimates] = useState<{ files: typeof openFiles; values: readonly (number | null)[] }>();
   const [missingText, setMissingText] = useState<{ options: ConversionOptions; pages: number[] }>();
   const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'warning'; text: string; retry?: () => void }>();
@@ -234,6 +235,7 @@ export function PdfWorkspace() {
   });
 
   function clearOutput() {
+    setSeparateTool(undefined);
     setMissingText(undefined);
     setDownload(undefined);
     setNotice(undefined);
@@ -484,6 +486,8 @@ export function PdfWorkspace() {
     clearOutput();
     const text = options?.text;
     const ocr = text?.kind === 'ocr';
+    const tool = origin === 'tool' && (options?.raster || options?.groups || text?.kind === 'conversion') ? activeTool : undefined;
+    setSeparateTool(tool);
     setExporting({ id: entry.id, progress: exportStart, ocr, origin });
     try {
       const needsFlatten = !options?.raster && final.some(page => page.kind === 'pdf' && page.lineage !== undefined);
@@ -511,7 +515,7 @@ export function PdfWorkspace() {
             pdf: true, originalBytes });
         } else if (result.blob && text.kind === 'conversion') {
           setDownload({ blob: result.blob, name: `${request.baseName}.${text.options.format}`,
-            pdf: false });
+            pdf: false, tool });
           if (result.limited) setNotice({ type: 'warning', text: 'Some page images were resized to fit Word or this device’s export limits.' });
         } else if (result.kind === 'conversion' && text.kind === 'conversion') {
           setMissingText({ pages: result.missingPages, options: text.options });
@@ -527,7 +531,7 @@ export function PdfWorkspace() {
       if (command === 'protect') documents.edit(entry.id, { kind: 'protect', blob: result.blob }, command);
       if (command === 'unlock') documents.checkpointUnlocked(entry, final, result.blob);
       if (!options?.groups && !options?.raster && !options?.archive) documents.markExported(entry.id, exportSettings, result.blob.size);
-      setDownload({ ...result, file: origin === 'file' ? entry.id : undefined, pdf: !options?.raster && !options?.archive,
+      setDownload({ ...result, file: origin === 'file' ? entry.id : undefined, tool, pdf: !options?.raster && !options?.archive,
         originalBytes: entry.stack.original.size || fileEstimates.get(entry.id)?.bytes || result.blob.size });
       if (result.compression && compressionEstimate &&
         Math.abs(result.compression.after - compressionEstimate.after) / compressionEstimate.after > .1) {
@@ -694,6 +698,11 @@ export function PdfWorkspace() {
             navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools', onActivate: openOptions }} verticalLayout="(width >= 840px)"
             emptyContext={{ activeId: '', pages: [], selected: [], documents: [], mobile, canRender, metadata: null }}
             addFileHint="Add a PDF or image" onToolChange={id => {
+            if (separateTool) {
+              setSeparateTool(undefined);
+              setDownload(undefined);
+              setNotice(undefined);
+            }
             setActiveTool(id);
             if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
               focusPage(pageIndex);
@@ -706,6 +715,9 @@ export function PdfWorkspace() {
                 'page-numbers': numbering?.options },
               onApply: command => { void useTool(command); },
             } : undefined} />
+          {notice && separateTool === activeTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}
+            onRetry={notice.retry}>{notice.text}</Notice>}
+          {download?.tool === activeTool && <ExportDownload download={download} />}
           {missingText && selected && activeTool === 'pdf-convert' && <div className="tool-feedback">
             <Notice onDismiss={() => setMissingText(undefined)}>
               <p>{missingText.pages.length === 1 ? 'Page' : 'Pages'} {missingText.pages.slice(0, 8).join(', ')}
@@ -808,12 +820,12 @@ export function PdfWorkspace() {
                   <Archive aria-hidden /> Export ZIP
                 </Button>}
               </div>}
-            {notice && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
-            {download?.pdf && !download.file && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
+            {notice && !separateTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
+            {download?.pdf && !download.file && !download.tool && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
               {download.compression ? compressionSummary(download.compression.before, download.compression.after)
                 : `${formatBytes(download.originalBytes ?? download.blob.size)} → ${formatBytes(download.blob.size)}`}
             </p>}
-            {!download?.file && <ExportDownload download={download} />}
+            {!download?.file && !download?.tool && <ExportDownload download={download} />}
           </div>
         </WorkspaceCard>
       </div>
