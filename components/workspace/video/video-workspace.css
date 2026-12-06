@@ -1,7 +1,4 @@
-.video-export-settings { border: 1px solid var(--line); border-radius: 12px; padding-inline: var(--space-3); }
-.video-export-settings > * + * { border-top: 1px solid var(--line); }
-.video-export-settings > .option-checkbox { display: flex; }
-.video-setting-block { display: grid; gap: var(--space-2); padding-block: var(--space-2); }
+.video-setting-block { display: grid; gap: var(--space-2); }
 .video-page .video-setting-block [data-slot="select-trigger"] { min-height: 44px; }
 .video-page .select-field { display: block; }
 .video-page .file-list[data-view] .file-thumbnail img { object-fit: cover; }

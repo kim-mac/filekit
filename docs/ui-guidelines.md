@@ -5,6 +5,7 @@
 - Use a 4 px spacing scale. Use 4–8 px within controls, 8–12 px between related fields, and 16 px for card padding and gaps between cards.
 - Keep Canvas or Preview and Files in the wider desktop column. Stack cards on small screens in the order Preview, Tools, Files, Export.
 - Let file cards, including the Add file card, wrap to the next row. Use a single-line filename with ellipsis and expose the full name on the file button. Keep metadata and actions reachable at every width.
+- Wrap file details as whole values in grid and list views. Keep each separator with the value that follows it. Truncate any value wider than the card with an ellipsis and expose the full value in a tooltip.
 - Use Inter at 14 px for body text and controls, 12 px for helper text, and 16 px for card headings. Use 27–39 px for the workspace title. Set body line height to 1.5. Align values at the trailing edge of label–value pairs and use tabular figures for dimensions, counts, and percentages.
 - Use the grayscale surface and text tokens in `app/globals.css`. Reserve red for errors. Check WCAG AA contrast in both color schemes.
 - Keep the collapsed landing page within one desktop viewport at 1280×720 and larger common desktop sizes. Let the page scroll on narrow screens and when more room is needed.
@@ -15,6 +16,8 @@
 - Use `--accent` for primary fills, active text, selected borders, focus outlines, checkbox fills, slider ranges, and timeline markers. Use `--accent-hover` for hovered primary fills and `--accent-foreground` for text and icons on either fill.
 - Use `--accent-subtle` for the selected file, active tool and category, and waveform range. Pair it with `--ink` for ordinary content or `--accent` for active labels. Keep unselected surfaces grayscale.
 - Use the shared hover and pressed styles for box-like actions such as buttons, cards, tool list items, chips, file cards, menu items, and dropdown options. Use `--accent-subtle` for the fill or `--accent` for the edge. Filled primary buttons use `--accent-hover` with `--accent-foreground`. Touch uses the pressed state. Keyboard focus adds a solid two-pixel outline.
+- On hover, change only the text color of inline links to `--accent`. Keep their underline where present.
+- Keep the FileKit navbar wordmark visually unchanged on hover. Show its focus ring with `:focus-visible`.
 - Keep checkboxes, radios, switches, and toggles free of hover boxes, outlines, and background tints. Use a pointer cursor and, if needed, a subtle change to the control itself. Reserve their green fill for the checked or on state.
 - Mark destructive actions with `data-tone="danger"` or the destructive button variant to use the red interaction tokens. Disabled controls skip the interaction highlight. Unavailable controls that remain focusable for their tooltip keep a visible focus ring.
 - Use the shared 120 ms color transition and honor `prefers-reduced-motion`.
@@ -24,6 +27,7 @@
 
 - Use `WorkspaceShell` for the workspace header, file picker, drag-and-drop target, and responsive card grid. Supply the category icon, title, subtitle, and intake handler.
 - Use `WorkspaceCard` for the Canvas or Preview region and the Export region. Place the `PreviewToolbar` above the image or waveform. Use the footer for file facts or playback controls.
+- Use equal vertical padding on each row of bordered settings groups, including between the last row and the bottom border.
 - Use `FilesStrip` with a default grid or list view. The shared card provides the view switch and file ordering. Pass thumbnail content, metadata, and the category’s file action handlers.
 - Use `WorkspaceTools` with the category registry and selected file’s edit session. At 1,366 px and wider with a fine pointer, size the tool column to its labels within a width limit and wrap long labels. At narrower widths the buttons wrap into a grid above the options. On desktop, the shared sidebar button and `[` shortcut collapse the list to icons with tooltips. Remember the preference for each category.
 - Give focused editing controls priority over workspace shortcuts. While focus is in the Blur editor or its controls, the bracket keys adjust brush size.

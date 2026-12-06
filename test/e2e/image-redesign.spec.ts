@@ -31,7 +31,7 @@ test('keeps unchanged PNG bytes and measures the optimized edited output', async
   const card = fileRow(page, 'transparent.png');
   const size = card.locator('.file-size');
   await expect(estimate).toHaveText(`${original.length} B`);
-  await expect(size).toHaveAttribute('title', `Original: ${original.length} B`);
+  await expect(size).toHaveAttribute('title', `≈ ${original.length} B (Original: ${original.length} B)`);
   await expect(page.getByText(/^ZIP:/)).toHaveCount(0);
   const untouched = await downloadResult(page, 'Export image');
   expect(sha256(untouched.bytes)).toBe(sha256(original));

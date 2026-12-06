@@ -749,7 +749,7 @@ export function PdfWorkspace() {
             const thumbnail = entry.stack.cursor === 0 ? entry.thumbnail : undefined;
             const index = entries.indexOf(entry);
             const processing = exporting?.id === entry.id || work?.id === entry.id;
-            const status = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
+            const details = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
               : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
                 : entry.status === 'queued' ? 'Queued' : 'Could not open';
             return {
@@ -758,7 +758,7 @@ export function PdfWorkspace() {
               fallbackIcon: file?.image ? undefined : FileText,
               thumbnailContent: !thumbnail && cover && canRender
                 ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
-              accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, status,
+              accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, details,
               estimatedBytes: fileEstimates.get(entry.id)?.bytes ?? undefined, originalBytes: entry.stack.original.size || undefined,
               edited: hasUnexportedEdits(entry.stack, entry.exported?.stack),
               processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',

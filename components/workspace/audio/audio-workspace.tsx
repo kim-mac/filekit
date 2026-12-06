@@ -539,8 +539,8 @@ export function AudioWorkspace() {
         id: entry.id, name, baseName: entry.baseName, extension, fallbackIcon: Music,
         menuOnly: true, accent: 'green' as const, preview: entry.card && <MiniWaveform peaks={entry.card.peaks} selected={entry.id === selectedId} />,
         selected: entry.id === selectedId, processing: !entry.info && !entry.error, error: entry.error,
-        status: entry.error ? 'Unable to open' : summary
-          ? `${audioFormats[summary.format]} · ${summary.duration === undefined ? 'Updating…' : formatTime(summary.duration, 1)}`
+        details: entry.error ? 'Unable to open' : summary
+          ? [audioFormats[summary.format], summary.duration === undefined ? 'Updating…' : formatTime(summary.duration, 1)]
           : 'Reading audio',
         estimatedBytes: summary?.bytes, originalBytes: entry.merge ? undefined : entry.info?.size,
         edited: hasUnexportedEdits(entry.stack, entry.exported),

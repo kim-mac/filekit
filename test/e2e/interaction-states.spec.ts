@@ -14,6 +14,37 @@ async function color(control: Locator, token: string) {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`wordmark and text link hover stay free of boxes in ${colorScheme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Fine pointer and interaction color checks');
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.goto('/');
+    await waitForFonts(page);
+
+    const appearance = (element: Element) => {
+      const { color, backgroundColor, borderColor, boxShadow, outlineStyle, textDecorationLine } = getComputedStyle(element);
+      return { color, backgroundColor, borderColor, boxShadow, outlineStyle, textDecorationLine };
+    };
+    const logo = page.getByRole('link', { name: 'FileKit home' });
+    const idleLogo = await logo.evaluate(appearance);
+    await logo.hover();
+    expect.soft(await logo.evaluate(appearance)).toEqual(idleLogo);
+    await page.keyboard.press('Tab');
+    await expect(logo).toBeFocused();
+    await expect(logo).toHaveCSS('outline-style', 'solid');
+    await expect(logo).toHaveCSS('outline-color', await color(logo, '--accent'));
+    await logo.blur();
+
+    for (const name of ['Licenses', '@kimwmac on X']) {
+      const link = page.getByRole('link', { name, exact: true });
+      await page.mouse.move(0, 0);
+      const idle = await link.evaluate(appearance);
+      const accent = await color(link, '--accent');
+      expect(idle.color).not.toBe(accent);
+      await link.hover();
+      expect.soft(await link.evaluate(appearance)).toEqual({ ...idle, color: accent });
+    }
+  });
+
   test(`shared hover and keyboard focus use the accent in ${colorScheme}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium', 'Fine pointer and interaction color checks');
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
