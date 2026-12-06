@@ -31,11 +31,14 @@ test('GitHub, privacy, and theme controls align on every navbar', async ({ page,
   }
 });
 
-test('the theme menu follows System and applies saved themes before hydration', async ({ page, isMobile }) => {
+test('the theme menu and logo follow System and apply saved themes before hydration', async ({ page, isMobile }, info) => {
+  if (isMobile) await page.setViewportSize({ width: 441, height: 780 });
   await page.addInitScript(() => {
     const captureFirstStyledFrame = () => {
-      if (document.body && getComputedStyle(document.body).getPropertyValue('--ground')) {
+      if (document.querySelector('.wordmark') && getComputedStyle(document.body).getPropertyValue('--ground')) {
         document.documentElement.dataset.firstFrameBackground = getComputedStyle(document.body).backgroundColor;
+        const visibleMark = [...document.querySelectorAll('.wordmark img')].find(image => image.getClientRects().length);
+        document.documentElement.dataset.firstFrameMark = visibleMark?.getAttribute('src') ?? '';
       } else {
         requestAnimationFrame(captureFirstStyledFrame);
       }
@@ -49,6 +52,23 @@ test('the theme menu follows System and applies saved themes before hydration', 
   const body = page.locator('body');
   const light = 'rgb(245, 245, 245)';
   const dark = 'rgb(20, 20, 20)';
+  const logo = page.getByRole('link', { name: 'FileKit home' }).locator('img:visible');
+  const markPath = (mode: 'light' | 'dark') => `/brand/${mode}/icon-64.png`;
+  const expectLogo = async (mode: 'light' | 'dark') => {
+    await expect(logo).toHaveAttribute('src', markPath(mode));
+    await expect(logo).toHaveJSProperty('naturalWidth', 64);
+    await expect(logo).toHaveCSS('height', '20px');
+  };
+  const captureNavbar = async (mode: 'light' | 'dark') => {
+    if (info.project.name !== 'desktop-chromium') return;
+    await waitForFonts(page);
+    await page.mouse.move(0, 0);
+    const path = info.outputPath(`navbar-${mode}.png`);
+    await page.getByRole('banner').screenshot({ path, animations: 'disabled' });
+    await info.attach(`Navbar in ${mode} mode`, { path, contentType: 'image/png' });
+  };
+  await expectLogo('light');
+  await captureNavbar('light');
   if (!isMobile) {
     await theme.focus();
     await expect(page.getByRole('tooltip', { name: 'Theme' })).toBeVisible();
@@ -58,6 +78,7 @@ test('the theme menu follows System and applies saved themes before hydration', 
   await expect(page.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await expect(body).toHaveCSS('background-color', dark);
+  await expectLogo('dark');
   await page.getByRole('link', { name: 'Images', exact: true }).click();
   await expect(page).toHaveURL('/images/');
   await expect(body).toHaveCSS('background-color', dark);
@@ -69,6 +90,9 @@ test('the theme menu follows System and applies saved themes before hydration', 
   await expect(body).toHaveCSS('background-color', dark);
   await expect(root).toHaveCSS('color-scheme', 'dark');
   await expect(root).toHaveAttribute('data-first-frame-background', dark);
+  await expect(root).toHaveAttribute('data-first-frame-mark', markPath('dark'));
+  await expectLogo('dark');
+  await captureNavbar('dark');
   await page.unroute(scripts);
   await page.reload();
 
@@ -82,14 +106,18 @@ test('the theme menu follows System and applies saved themes before hydration', 
   await expect(body).toHaveCSS('background-color', light);
   await expect(root).toHaveCSS('color-scheme', 'light');
   await expect(root).toHaveAttribute('data-first-frame-background', light);
+  await expect(root).toHaveAttribute('data-first-frame-mark', markPath('light'));
+  await expectLogo('light');
   await page.unroute(scripts);
   await page.reload();
 
   await theme.click();
   await page.getByRole('menuitemradio', { name: 'System' }).click();
   await expect(body).toHaveCSS('background-color', dark);
+  await expectLogo('dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(body).toHaveCSS('background-color', light);
+  await expectLogo('light');
   await page.reload();
   await theme.click();
   await expect(page.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
