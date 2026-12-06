@@ -865,6 +865,7 @@ input:is([type="checkbox"], [type="radio"], [type="range"]) { accent-color: var(
 
 /* Launch pages and the shared search dialog */
 .home-intake { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-4); color: var(--muted); }
+@media (pointer: coarse) { .home-intake [data-slot="button"] { min-height: 44px; } }
 .home-drop-overlay { position: fixed; inset: var(--space-4); z-index: 45; display: grid; place-items: center; border-radius: 16px; border: 2px dashed var(--accent); background: var(--accent-subtle); color: var(--ink); font-size: 1.4rem; font-weight: 700; pointer-events: none; }
 .intake-notice { display: grid; gap: var(--space-2); margin-block: var(--space-3); }
 .intake-notice .notice { padding: var(--space-3); }

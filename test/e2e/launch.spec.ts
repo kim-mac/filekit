@@ -7,7 +7,7 @@ import { comparisons } from '../../lib/launch/comparisons';
 import { knownPages } from '../../lib/launch/discovery';
 import { absolute } from '../../lib/launch/metadata';
 import registry from '../../lib/launch/registry.generated.json';
-import { downloadResult, fixturePath, pick, sendFiles, waitForFonts, waitForImage } from './helpers';
+import { downloadResult, fixturePath, sendFiles, waitForFonts, waitForImage } from './helpers';
 
 test('opens global search, fuzzy-matches tools, and lists recent tools first', async ({ page, isMobile }) => {
   await page.goto('/');
@@ -65,7 +65,7 @@ test('opens the majority workspace and retains other files until their links are
 
 test('opens the file picker from home and reports unsupported files', async ({ page }) => {
   await page.goto('/');
-  const chooser = page.waitForEvent('filechooser');
+  const chooser = page.waitForEvent('filechooser', { timeout: 12_000 });
   await page.getByRole('button', { name: 'Open a file' }).click();
   await (await chooser).setFiles(fixturePath('unsupported.txt'));
   await expect(page.locator('.intake-notice').getByRole('alert')).toContainText('unsupported.txt');
@@ -74,7 +74,9 @@ test('opens the file picker from home and reports unsupported files', async ({ p
 
 test('an image conversion page exports the advertised format', async ({ page }) => {
   await page.goto('/tools/png-to-jpg/');
-  await pick(page, 'transparent.png');
+  const chooser = page.waitForEvent('filechooser', { timeout: 12_000 });
+  await page.getByRole('button', { name: /Drop images here/ }).click();
+  await (await chooser).setFiles(fixturePath('transparent.png'));
   await waitForImage(page, 'transparent.png');
   const { bytes, name } = await downloadResult(page, 'Export image');
   expect(name).toBe('transparent.jpg');
@@ -213,7 +215,7 @@ test.describe('with the offline app installed', () => {
     await expect(page).toHaveURL('/tools/compress-pdf/');
     await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Compress a PDF' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Compress a PDF', level: 1 })).toBeVisible();
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
