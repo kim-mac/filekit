@@ -27,6 +27,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const logo = page.getByRole('link', { name: 'FileKit home' });
     const idleLogo = await logo.evaluate(appearance);
     await logo.hover();
+    await expect.poll(() => logo.evaluate(element => element.matches(':hover'))).toBe(true);
     expect.soft(await logo.evaluate(appearance)).toEqual(idleLogo);
     await page.keyboard.press('Tab');
     await expect(logo).toBeFocused();
@@ -40,8 +41,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const idle = await link.evaluate(appearance);
       const accent = await color(link, '--accent');
       expect(idle.color).not.toBe(accent);
-      await link.hover();
-      expect.soft(await link.evaluate(appearance)).toEqual({ ...idle, color: accent });
+      await expect.poll(async () => {
+        await link.hover();
+        return link.evaluate(appearance);
+      }).toEqual({ ...idle, color: accent });
     }
   });
 

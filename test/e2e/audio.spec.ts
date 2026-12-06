@@ -369,7 +369,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const tools = page.getByRole('region', { name: 'Tools', exact: true });
       await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
       await page.mouse.move(0, 0);
-      await expect(tools).toHaveScreenshot(`audio-tools-collapsed-${colorScheme}.png`, { animations: 'disabled', maxDiffPixelRatio: .018 });
+      // Text rasterization differs between Windows and Linux in this crop.
+      const platform = process.platform === 'win32' ? '-windows' : '';
+      await expect(tools).toHaveScreenshot(`audio-tools-collapsed-${colorScheme}${platform}.png`, { animations: 'disabled', maxDiffPixelRatio: .018 });
     } else {
       const regions = ['Preview', 'Tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));
       const positions = await Promise.all(regions.map(async region => (await region.boundingBox())!.y));
