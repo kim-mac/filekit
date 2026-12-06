@@ -69,9 +69,10 @@ if (missing.length) {
   console.error(`Missing browser package notices: ${missing.join(', ')}`);
   process.exitCode = 1;
 }
-for (const [pkg, path] of entries) {
+const licensePaths = new Set([...notices.matchAll(/\]\((\/licenses\/[^)]+)\)/g)].map(([, path]) => path));
+for (const path of licensePaths) {
   if (!(await stat(join('out', path)).catch(() => null))?.isFile()) {
-    console.error(`Missing distributed license for ${pkg}: ${path}`);
+    console.error(`Missing distributed license or notice: ${path}`);
     process.exitCode = 1;
   }
 }

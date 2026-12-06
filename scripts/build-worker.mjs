@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
@@ -200,6 +200,10 @@ await Promise.all(['cmaps', 'iccs', 'standard_fonts', 'wasm'].map(directory =>
   copyAsset(resolve(pdf, directory), resolve(pdfAssets, directory), true)));
 await Promise.all([
   ['PDF.js-Apache-2.0.txt', resolve(pdf, 'LICENSE')],
+  ['PDF.js-CMaps.txt', resolve(pdf, 'cmaps/LICENSE')],
+  ['PDF.js-ICC.txt', resolve(pdf, 'iccs/LICENSE')],
+  ['PDF.js-Foxit.txt', resolve(pdf, 'standard_fonts/LICENSE_FOXIT')],
+  ['PDF.js-Liberation.txt', resolve(pdf, 'standard_fonts/LICENSE_LIBERATION')],
   ['pdf-lib-MIT.txt', require.resolve('pdf-lib/LICENSE.md')],
   ['pdf-lib-standard-fonts-MIT.txt', require.resolve('@pdf-lib/standard-fonts/LICENSE.md')],
   ['pdf-lib-upng-MIT.txt', require.resolve('@pdf-lib/upng/LICENSE')],
@@ -209,6 +213,9 @@ await Promise.all([
   ['QPDF-Apache-2.0.txt', resolve('licenses/pdf/QPDF-Apache-2.0.txt')],
   ['QPDF-NOTICE.md', resolve('licenses/pdf/QPDF-NOTICE.md')],
 ].map(([filename, source]) => copyFile(source, resolve(pdfLicenses, filename))));
+const pdfWasmLicenses = (await readdir(resolve(pdf, 'wasm'))).filter(file => file.startsWith('LICENSE_'));
+await Promise.all(pdfWasmLicenses.map(file =>
+  copyFile(resolve(pdf, 'wasm', file), resolve(pdfLicenses, `PDF.js-${file.slice('LICENSE_'.length)}.txt`))));
 
 const { ocrAssets } = await import('./ocr-assets.mjs');
 await mkdir('.cache/browser-build', { recursive: true });
