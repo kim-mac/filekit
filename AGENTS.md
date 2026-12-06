@@ -12,6 +12,8 @@ Follow these rules for every task in this repository.
 7. Follow the [UI guidelines](docs/ui-guidelines.md) for layout, controls, accessibility, and notices.
 8. Ship every new option with the shared info tip and keep its text in the category’s `option-tips.ts`. In one or two plain-language sentences, explain what the option does and when to change it or which setting to use.
 
+9. Never open the Cloudflare, GitHub, or any other account dashboard in a browser, and never type, read, copy, or log passwords, tokens, or credentials. If a deploy or check needs a dashboard action, stop and ask the user to do it.
+
 ## Testing
 
 - Locally, run only `npm run test:quick` and any focused tests for the files you changed. The quick command runs all unit and golden tests, then desktop Chromium tests for the committed and uncommitted changes relative to `origin/main`. Shared or unrecognized code changes run the full desktop Chromium suite. To focus on one or more areas, use a command such as `npm run test:quick -- pdf audio`.

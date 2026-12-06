@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchButton } from './command-palette';
+import { useFileIntake } from './file-intake';
 import { ScrollArea } from './ui/scroll-area';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -70,9 +72,11 @@ function GitHubLink() {
 
 export function SiteHeader({ current }: { current?: Category }) {
   const pathname = usePathname();
+  const intake = useFileIntake();
   useEffect(() => { if (current) preloadCategoryEngine(current); }, [current]);
 
   return (
+    <>
     <header className="site-header page-container" data-accent={current ? 'green' : undefined}>
       <div className="site-brand">
         <Link href="/" prefetch={false} className="wordmark" aria-label="FileKit home" aria-current={pathname === '/' ? 'page' : undefined}>
@@ -83,8 +87,10 @@ export function SiteHeader({ current }: { current?: Category }) {
         {current && <CategorySwitcher current={current} />}
       </div>
       <TooltipProvider delayDuration={350}>
-        <div className="site-actions"><GitHubLink /><PrivacyStatus /><ThemeMenu /></div>
+        <div className="site-actions"><SearchButton /><GitHubLink /><PrivacyStatus /><ThemeMenu /></div>
       </TooltipProvider>
     </header>
+    {intake?.notice}
+    </>
   );
 }

@@ -1,5 +1,8 @@
 'use client';
 
+import { useIntakeFiles } from '../../file-intake';
+import type { LaunchProps } from '../../../lib/launch/workspace-launch';
+
 import { Archive, ArrowDownToLine, AudioLines, FileUp, Music, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { audioError } from '../../../lib/audio/errors';
@@ -93,8 +96,8 @@ function fileSummary(entry: Entry) {
   return { format, duration, rate, bytes: duration === undefined ? undefined : estimateAudioBytes(format, duration, rate, channels, bitrate) };
 }
 
-export function AudioWorkspace() {
-  const [activeTool, setActiveTool] = useToolSelection(audioTools, 'trim');
+export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchProps<'audio'> = {}) {
+  const [activeTool, setActiveTool] = useToolSelection(audioTools, tool ?? 'trim');
   const picker = useRef<HTMLInputElement>(null);
   const emptyPicker = useRef<HTMLButtonElement>(null);
   const filesList = useRef<HTMLUListElement>(null);
@@ -131,7 +134,7 @@ export function AudioWorkspace() {
   const targetStack = staged?.next ?? stack;
   const info = selected?.info;
   const ready = entries.filter(entry => entry.info);
-  const conversion = conversionOf(selected);
+  const conversion = selected || !launchFormat ? conversionOf(selected) : { ...defaultAudioConvert, format: launchFormat };
   const { sampleRate, channels } = conversion;
   const format = outputFormat(conversion.format, info?.originalFormat);
   // Playback uses the chosen rate and channels. Bitrate and tags only affect the exported bytes.
@@ -312,7 +315,9 @@ export function AudioWorkspace() {
 
   const addFiles = useCallback((files: File[]) => inspectFiles(files.map(file => ({
     id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'audio'), stack: createEditStack(file),
-  })), true), [inspectFiles]);
+    output: launchFormat ? { ...defaultAudioConvert, format: launchFormat } : undefined,
+  })), true), [launchFormat, inspectFiles]);
+  useIntakeFiles('audio', filesLocked, addFiles);
 
   useEffect(() => {
     function paste(event: ClipboardEvent) {
@@ -490,7 +495,7 @@ export function AudioWorkspace() {
   };
   const selectedSummary = selected && fileSummary(selected);
 
-  return <WorkspaceShell title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked}
+  return <WorkspaceShell embedded={embedded} title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Audio and video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>

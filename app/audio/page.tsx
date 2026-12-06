@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { categoryMetadata } from '../../lib/launch/metadata';
 import { SiteHeader } from '../../components/site-header';
 import { AudioWorkspace } from '../../components/workspace/audio/audio-workspace';
 
-export const metadata: Metadata = { title: 'Audio · FileKit' };
+export const metadata = categoryMetadata.audio;
 
 export default function AudioPage() {
   return <div className="audio-page editor-page">

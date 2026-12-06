@@ -147,7 +147,7 @@ jobs:
       - name: Repeat the Audio export dropdown regression
         if: matrix.shard == 5
         run: npm run test:e2e -- --project=desktop-chromium test/e2e/select.spec.ts --grep 'audio export dropdown' --repeat-each=5
-      - name: Audit PWA installability with Lighthouse
+      - name: Audit PWA installability and launch pages with Lighthouse
         if: ${{ !cancelled() && matrix.shard == 1 }}
         env:
           NO_UPDATE_CHECK: '1'
@@ -169,6 +169,13 @@ jobs:
               if (audit?.score !== 1) process.exitCode = 1;
             }
           '
+          mkdir -p lighthouse-launch
+          for slug in remove-background compress-pdf mp4-to-mp3; do
+            npx --yes lighthouse@13.7.0 "http://127.0.0.1:4173/tools/$slug/" --only-categories=performance,seo \
+              --preset=desktop --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+              --output=json --output-path="./lighthouse-launch/$slug.json"
+          done
+          node scripts/check-lighthouse.mjs lighthouse-launch/*.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
@@ -179,8 +186,10 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() && matrix.shard == 1 }}
         with:
-          name: lighthouse-pwa
-          path: lighthouse-pwa.json
+          name: lighthouse-reports
+          path: |
+            lighthouse-pwa.json
+            lighthouse-launch/
           if-no-files-found: warn
           retention-days: 3
       - name: Measure desktop WASM

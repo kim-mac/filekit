@@ -1,5 +1,8 @@
 'use client';
 
+import { useIntakeFiles } from '../../file-intake';
+import type { LaunchProps } from '../../../lib/launch/workspace-launch';
+
 import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FilePlus2, FileText, LayoutGrid, Redo2, ShieldCheck, Square, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import type { EditCommand, ToolProgress } from '../../../lib/core/contracts';
@@ -77,7 +80,7 @@ interface ExportOptions {
   text?: PdfTextOperation;
 }
 
-export function PdfWorkspace() {
+export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}) {
   const [device, setDevice] = useState<'desktop' | 'mobile'>();
   useEffect(() => setDevice(isMobileDevice() ? 'mobile' : 'desktop'), []);
   const mobile = device === 'mobile';
@@ -97,7 +100,7 @@ export function PdfWorkspace() {
   const [strip, setStrip] = useState(false);
   const [editableHighlights, setEditableHighlights] = useState(false);
   const [flattenFields, setFlattenFields] = useState(false);
-  const [activeTool, setActiveTool] = useToolSelection(pdfTools, 'organize');
+  const [activeTool, setActiveTool] = useToolSelection(pdfTools, tool ?? 'organize');
   const [draftStamp, setDraftStamp] = useState<DraftStamp>();
   const [readMetadata, setReadMetadata] = useState<{ primary: Blob; value?: PdfMetadata; failed?: boolean }>();
   const [zoomControls, setZoomControls] = useState<HTMLDivElement | null>(null);
@@ -135,6 +138,7 @@ export function PdfWorkspace() {
   const { mergeHistory } = documents;
   const exportSettings = JSON.stringify([strip, editableHighlights, flattenFields]);
   const editing = activeTool === 'edit' && ready && !encrypted;
+  useIntakeFiles('pdf', locked || !device || editing, documents.addFiles);
   const sidebars = useWorkspaceSidebars('pdf', false, editing || Boolean(documents.lockedFile));
   const { toolList, openOptions } = sidebars;
   const primarySources = new Set(pages.flatMap(page => page.kind === 'blank' ? [] : [page.source]));
@@ -568,7 +572,7 @@ export function PdfWorkspace() {
   }
 
   if (editing && selected) {
-    return <FocusedPdfEditor entry={selected} pages={pages} initialPage={pageIndex} sources={sources}
+    return <FocusedPdfEditor embedded={embedded} entry={selected} pages={pages} initialPage={pageIndex} sources={sources}
       mobile={mobile} prepareImage={documents.prepareImage} onCheckpoint={(blob, forms) => {
         documents.checkpoint(selected, pages, blob, forms);
         clearOutput();
@@ -589,8 +593,8 @@ export function PdfWorkspace() {
 
   return (
     <div className="pdf-workspace editor-page" data-accent="green">
-    <SiteHeader current="pdf" />
-    <WorkspaceShell title="PDF" description="Organize, edit, convert, and secure PDFs" icon={FileText}
+    {!embedded && <SiteHeader current="pdf" />}
+    <WorkspaceShell embedded={embedded} title="PDF" description="Organize, edit, convert, and secure PDFs" icon={FileText}
       columns={{ category: 'pdf', ...sidebars.layout, height }}
       locked={locked || !device} onFiles={documents.addFiles} picker={<input ref={picker} aria-label="PDF and image files" type="file"
         multiple accept={accepted} disabled={locked || !device} hidden onChange={event => {
@@ -709,6 +713,7 @@ export function PdfWorkspace() {
               setView('single');
             }
           }}
+            defaults={format ? { 'pdf-convert': { ...(pdfTools.get('pdf-convert').defaultOptions as object), format } } : undefined}
             session={selected && context ? {
               revision: selected.stack, context,
               initialOptions: { compress: saved.compression, metadata: metadata === undefined ? undefined : { value: metadata },

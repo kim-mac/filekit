@@ -1,0 +1,221 @@
+import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
+import { readFileSync } from 'node:fs';
+import { categories } from '../../lib/core/categories';
+import { taskPages, toolHref } from '../../lib/launch/catalog';
+import { comparisons } from '../../lib/launch/comparisons';
+import { knownPages } from '../../lib/launch/discovery';
+import { absolute } from '../../lib/launch/metadata';
+import registry from '../../lib/launch/registry.generated.json';
+import { downloadResult, fixturePath, pick, sendFiles, waitForFonts, waitForImage } from './helpers';
+
+test('opens global search, fuzzy-matches tools, and lists recent tools first', async ({ page, isMobile }) => {
+  await page.goto('/');
+  const search = page.getByRole('button', { name: 'Search FileKit' });
+  await search.click();
+  const input = page.getByRole('combobox', { name: 'Search categories, tools, and actions' });
+  await input.fill('cmprs pdf');
+  await input.press('Enter');
+  await expect(page).toHaveURL('/tools/compress-pdf/');
+  await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
+  if (isMobile) await search.click();
+  else await page.keyboard.press('Control+k');
+  await expect(input).toBeFocused();
+  await expect(page.getByRole('listbox').getByRole('option').first()).toHaveText('Compress a PDF');
+  await input.fill('toggle theme');
+  await input.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', /^(dark|light)$/);
+});
+
+for (const entry of [
+  { path: '/images/', fixture: 'transparent.png', method: 'drop' },
+  { path: '/pdf/', fixture: 'pdf/scan.pdf', method: 'paste' },
+  { path: '/audio/', fixture: 'audio/tone.wav', method: 'drop' },
+  { path: '/video/', fixture: 'video/bars.webm', method: 'drop' },
+] as const) {
+  test('routes home ' + entry.method + ' to ' + entry.path + ' with the file loaded', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open a file' }).focus();
+    await expect(async () => {
+      if (new URL(page.url()).pathname === '/') await sendFiles(page, entry.method, [entry.fixture], true);
+      await expect(page).toHaveURL(entry.path, { timeout: 800 });
+    }).toPass({ timeout: 15_000 });
+    const name = entry.fixture.split('/').at(-1)!;
+    await expect(page.getByRole('region', { name: 'Files', exact: true }).getByRole('button', {
+      name: 'Actions for ' + name, exact: true,
+    })).toBeVisible();
+    expect(decodeURIComponent(page.url())).not.toContain(name);
+  });
+}
+
+test('opens the majority workspace and retains other files until their links are used', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Choose files', { exact: true }).setInputFiles([
+    'pdf/scan.pdf', 'transparent.png', 'oriented.png', 'unsupported.txt',
+  ].map(fixturePath));
+  await expect(page).toHaveURL('/images/');
+  await waitForImage(page, 'transparent.png');
+  await expect(page.locator('.intake-notice').getByRole('alert')).toContainText('unsupported.txt');
+  await expect(page.getByRole('status').filter({ hasText: 'Open the remaining files' })).toContainText('scan.pdf');
+  await page.getByRole('link', { name: 'Open in PDF' }).click();
+  await expect(page).toHaveURL('/pdf/');
+  await expect(page.getByRole('region', { name: 'Files', exact: true }).getByText('scan.pdf', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open in PDF' })).toHaveCount(0);
+});
+
+test('opens the file picker from home and reports unsupported files', async ({ page }) => {
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Open a file' }).click();
+  await (await chooser).setFiles(fixturePath('unsupported.txt'));
+  await expect(page.locator('.intake-notice').getByRole('alert')).toContainText('unsupported.txt');
+  await expect(page).toHaveURL('/');
+});
+
+test('an image conversion page exports the advertised format', async ({ page }) => {
+  await page.goto('/tools/png-to-jpg/');
+  await pick(page, 'transparent.png');
+  await waitForImage(page, 'transparent.png');
+  const { bytes, name } = await downloadResult(page, 'Export image');
+  expect(name).toBe('transparent.jpg');
+  expect(await sharp(bytes).metadata()).toMatchObject({ format: 'jpeg' });
+});
+
+test('renders public reference pages without JavaScript', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  try {
+    const page = await context.newPage();
+    for (const [path, heading] of [
+      ['/about/', 'About FileKit'], ['/formats/', 'Supported formats and limits'],
+      ['/privacy/', 'FileKit privacy'], ['/tools/compress-pdf/', 'Compress a PDF'],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+    }
+    await expect(page.getByText(/To compress a PDF without uploading/)).toBeVisible();
+    for (const [slug, comparison] of Object.entries(comparisons)) {
+      await page.goto('/compare/' + slug + '/');
+      await expect(page.getByRole('table')).toBeVisible();
+      await expect(page.locator('time')).toHaveAttribute('datetime', comparison.checked);
+      await expect(page.getByRole('link', { name: new RegExp('source for') })).toHaveCount(5);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test('exports all tool pages, matching metadata and structured steps, and discovery assets', async ({ request }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Static artifact matrix only needs one project');
+  const [sitemap, robots, llms, full] = await Promise.all(['/sitemap.xml', '/robots.txt', '/llms.txt', '/llms-full.txt']
+    .map(async path => {
+      const response = await request.get(path);
+      expect(response.ok(), path).toBe(true);
+      return response.text();
+    }));
+  expect(robots).toMatch(/User-Agent: \*\s+Allow: \//i);
+  expect(robots).toContain(absolute('/sitemap.xml'));
+  for (const path of knownPages) expect(sitemap).toContain('<loc>' + absolute(path) + '</loc>');
+  for (let index = 0; index < taskPages.length; index += 8) {
+    await Promise.all(taskPages.slice(index, index + 8).map(async task => {
+      const path = toolHref(task.slug);
+      const response = await request.get(path);
+      expect(response.ok(), path).toBe(true);
+      const html = await response.text();
+      const canonical = absolute(path);
+      expect(html).toContain('rel="canonical" href="' + canonical + '"');
+      expect(html).toContain('property="og:image" content="' + absolute('/share/' + task.slug + '.png') + '"');
+      expect(html).toContain('name="twitter:card" content="summary_large_image"');
+      expect(html).toContain('class="empty-state empty-picker"');
+      expect(html).toMatch(/<h1>[^<]+<\/h1><p>To /);
+      const nodes = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)]
+        .flatMap(match => JSON.parse(match[1])['@graph']);
+      const schema = Object.fromEntries(nodes.map(node => [node['@type'], node]));
+      expect(schema.Organization.sameAs).toHaveLength(2);
+      expect(schema.WebSite.url).toBe(absolute('/'));
+      expect(schema.SoftwareApplication.url).toBe(canonical);
+      expect(schema.HowTo.step.map(({ text }: { text: string }) => text)).toEqual(task.steps);
+      expect(schema.FAQPage.mainEntity.map(({ name, acceptedAnswer }: { name: string; acceptedAnswer: { text: string } }) =>
+        ({ question: name, answer: acceptedAnswer.text }))).toEqual(task.faq);
+      expect(schema.BreadcrumbList.itemListElement.at(-1).item).toBe(canonical);
+      expect(llms).toContain(canonical);
+      expect(full).toContain(canonical);
+
+    }));
+  }
+  for (const slug of ['filekit', ...categories.map(({ href }) => href.split('/')[1]), 'compress-pdf']) {
+    const response = await request.get('/share/' + slug + '.png');
+    expect(response.ok()).toBe(true);
+    expect(await sharp(await response.body()).metadata()).toMatchObject({ format: 'png', width: 1200, height: 630 });
+  }
+  expect(readFileSync('docs/cloudflare-redirects.csv', 'utf8').trim().split(/\r?\n/).map(row => row.split(','))).toEqual([
+    ['www.filekit.xyz/', 'https://filekit.xyz/', '301', 'TRUE', 'FALSE', 'TRUE', 'TRUE'],
+    ['filekit-2aj.pages.dev/', 'https://filekit.xyz/', '301', 'TRUE', 'FALSE', 'TRUE', 'TRUE'],
+  ]);
+});
+
+test('selects the registered tool in each tool page workspace', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'One pass through the registered editor tools');
+  test.setTimeout(120_000);
+  for (const tool of registry.filter(tool => !tool.inExport)) {
+    const task = taskPages.find(({ workspace }) => workspace.category === tool.category && workspace.tool === tool.id);
+    expect(task, tool.name).toBeDefined();
+    await page.goto(toolHref(task!.slug));
+    await expect(page.getByRole('tab', { name: tool.name, selected: true, exact: true })).toBeVisible();
+  }
+});
+
+test('new routes and handoff make only same-origin read requests', async ({ page, context, baseURL }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'One pass through the static launch routes');
+  test.setTimeout(120_000);
+  const paths = ['/', '/about/', '/formats/', '/privacy/', '/tools/', '/compare/',
+    ...Object.keys(comparisons).map(slug => '/compare/' + slug + '/'),
+    '/tools/remove-background/', '/tools/compress-pdf/', '/tools/mp4-to-mp3/', '/tools/video-to-gif/'];
+  const violations: string[] = [];
+  context.on('request', request => {
+    const url = new URL(request.url());
+    if (url.protocol === 'blob:' || url.protocol === 'data:') return;
+    if (url.origin !== baseURL || request.method() !== 'GET' || request.postDataBuffer() || /transparent\.png/i.test(url.href)) {
+      violations.push(request.method() + ' ' + url.href);
+    }
+  });
+  for (const path of paths) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+  await page.goto('/');
+  await page.getByLabel('Choose files', { exact: true }).setInputFiles(fixturePath('transparent.png'));
+  await waitForImage(page, 'transparent.png');
+  expect(violations).toEqual([]);
+});
+
+test('captures the Compress PDF tool page', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'One reference viewport');
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/tools/compress-pdf/');
+  await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
+  await waitForFonts(page);
+  await expect(page).toHaveScreenshot('compress-pdf-tool.png', { animations: 'disabled', maxDiffPixelRatio: .04 });
+});
+
+
+test.describe('with the offline app installed', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('opens a launch page from search and can reload it offline after a visit', async ({ page, context }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'One service worker navigation check');
+    await page.goto('/');
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), undefined, { timeout: 45_000 });
+    await page.getByRole('button', { name: 'Search FileKit' }).click();
+    const input = page.getByRole('combobox', { name: 'Search categories, tools, and actions' });
+    await input.fill('compress pdf');
+    await input.press('Enter');
+    await expect(page).toHaveURL('/tools/compress-pdf/');
+    await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Compress a PDF' })).toBeVisible();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
+  });
+});

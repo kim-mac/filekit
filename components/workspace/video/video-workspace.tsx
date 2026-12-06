@@ -1,5 +1,8 @@
 'use client';
 
+import { useIntakeFiles } from '../../file-intake';
+import type { LaunchProps } from '../../../lib/launch/workspace-launch';
+
 import { Archive, ArrowDownToLine, FileUp, RectangleHorizontal, Redo2, Undo2, Video } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatTime } from '../../../lib/audio/settings';
@@ -90,7 +93,7 @@ function videoError(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function VideoWorkspace() {
+export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProps<'video'> = {}) {
   const picker = useRef<HTMLInputElement>(null);
   const emptyPicker = useRef<HTMLButtonElement>(null);
   const filesList = useRef<HTMLUListElement>(null);
@@ -130,7 +133,7 @@ export function VideoWorkspace() {
   const [time, setTime] = useState(0);
   const [download, setDownload] = useState<VideoResult & { file?: string }>();
   const mergeHistory = useMergeHistory<ReadyEntry>(addMerged);
-  const [activeTool, setActiveTool] = useToolSelection(videoTools, 'trim');
+  const [activeTool, setActiveTool] = useToolSelection(videoTools, tool ?? 'trim');
   const [theater, setTheater] = useState(false);
   const [cropTarget, setCropTarget] = useState<HTMLDivElement | null>(null);
   const [cropOrientation, setCropOrientation] = useState<Orientation>(1);
@@ -338,10 +341,11 @@ export function VideoWorkspace() {
   const addFiles = useCallback((files: File[]) => {
     if (!files.length || filesLocked || editing.current || intakeId.current) return;
     const items: Entry[] = files.map(file => ({ id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'video'),
-      stack: createEditStack(file), overrides: {} }));
+      stack: createEditStack(file), overrides: format ? { format } : {} }));
     setEntries(previous => [...previous, ...items]);
     void inspectFiles(items);
-  }, [filesLocked, inspectFiles]);
+  }, [filesLocked, format, inspectFiles]);
+  useIntakeFiles('video', filesLocked, addFiles);
 
   useEffect(() => {
     function paste(event: ClipboardEvent) {
@@ -570,7 +574,7 @@ export function VideoWorkspace() {
   const summary = selected && isReady(selected) ? fileSummary(selected) : undefined;
   const fastTrim = source?.commands.some(command => command.toolId === 'trim') && state && settings && canCopyVideo(state, settings);
 
-  return <WorkspaceShell title="Video" description="Trim, compress, and convert videos" icon={Video} locked={filesLocked}
+  return <WorkspaceShell embedded={embedded} title="Video" description="Trim, compress, and convert videos" icon={Video} locked={filesLocked}
     columns={{ category: 'video', ...sidebars.layout }}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Video files" type="file" accept={inputFormats} multiple hidden
@@ -625,6 +629,7 @@ export function VideoWorkspace() {
           if (downloadTool) clearOutput();
           setActiveTool(id);
         }}
+        defaults={animation ? { animation: { ...(videoTools.get('animation').defaultOptions as object), format: animation } } : undefined}
         session={selected && isReady(selected) && source ? {
           context: {
             state: selected.state, selection: range, time: Math.min(time, duration), sources, audioDuration,
@@ -678,7 +683,7 @@ export function VideoWorkspace() {
         empty="Added videos will appear here." onMove={move} announcement={announcement} listRef={filesList} />
       <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
-          <VideoExportSettingsFields info={info} state={state} settings={settings ?? defaultVideoSettings} disabled={locked}
+          <VideoExportSettingsFields info={info} state={state} settings={settings ?? (format ? { ...defaultVideoSettings, format } : defaultVideoSettings)} disabled={locked}
             onChange={changeSettings} />
           <ExportSummary detail={summary && `${summary.format} · ${summary.width} × ${summary.height} px`}
             bytes={summary?.bytes} files={ready.map(entry => fileSummary(entry).bytes)} />

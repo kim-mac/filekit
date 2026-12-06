@@ -1,0 +1,206 @@
+[
+  {
+    "category": "image",
+    "id": "resize",
+    "name": "Resize",
+    "inExport": false
+  },
+  {
+    "category": "image",
+    "id": "crop",
+    "name": "Crop",
+    "inExport": false
+  },
+  {
+    "category": "image",
+    "id": "blur",
+    "name": "Blur",
+    "inExport": false
+  },
+  {
+    "category": "image",
+    "id": "remove-background",
+    "name": "Remove background",
+    "inExport": false
+  },
+  {
+    "category": "image",
+    "id": "upscale",
+    "name": "Upscale",
+    "inExport": false
+  },
+  {
+    "category": "image",
+    "id": "convert",
+    "name": "Convert",
+    "inExport": true
+  },
+  {
+    "category": "pdf",
+    "id": "organize",
+    "name": "Organize",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "edit",
+    "name": "Edit",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "merge",
+    "name": "Merge",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "split",
+    "name": "Split / extract",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "ocr",
+    "name": "OCR",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "pdf-convert",
+    "name": "Convert",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "images",
+    "name": "Images to PDF",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "page-images",
+    "name": "PDF to images",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "protect",
+    "name": "Protect",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "unlock",
+    "name": "Unlock",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "watermark",
+    "name": "Watermark",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "metadata",
+    "name": "Metadata",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "compress",
+    "name": "Compress",
+    "inExport": false
+  },
+  {
+    "category": "pdf",
+    "id": "page-numbers",
+    "name": "Page numbers",
+    "inExport": false
+  },
+  {
+    "category": "audio",
+    "id": "trim",
+    "name": "Trim & cut",
+    "inExport": false
+  },
+  {
+    "category": "audio",
+    "id": "fade",
+    "name": "Fade",
+    "inExport": false
+  },
+  {
+    "category": "audio",
+    "id": "volume",
+    "name": "Volume",
+    "inExport": false
+  },
+  {
+    "category": "audio",
+    "id": "speed",
+    "name": "Speed & pitch",
+    "inExport": false
+  },
+  {
+    "category": "audio",
+    "id": "merge",
+    "name": "Merge",
+    "inExport": false
+  },
+  {
+    "category": "audio",
+    "id": "convert",
+    "name": "Convert",
+    "inExport": true
+  },
+  {
+    "category": "video",
+    "id": "trim",
+    "name": "Trim & cut",
+    "inExport": false
+  },
+  {
+    "category": "video",
+    "id": "crop",
+    "name": "Crop & rotate",
+    "inExport": false
+  },
+  {
+    "category": "video",
+    "id": "speed",
+    "name": "Speed",
+    "inExport": false
+  },
+  {
+    "category": "video",
+    "id": "merge",
+    "name": "Merge",
+    "inExport": false
+  },
+  {
+    "category": "video",
+    "id": "audio",
+    "name": "Audio",
+    "inExport": false
+  },
+  {
+    "category": "video",
+    "id": "resize",
+    "name": "Resize & compress",
+    "inExport": false
+  },
+  {
+    "category": "video",
+    "id": "animation",
+    "name": "Video to GIF/WebP",
+    "inExport": false
+  },
+  {
+    "category": "video",
+    "id": "frames",
+    "name": "Extract frames",
+    "inExport": false
+  }
+]

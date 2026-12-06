@@ -28,7 +28,7 @@
 .header { justify-content: space-between; padding-block: 8px; }
 .title { display: flex; min-width: 0; align-items: center; gap: 12px; }
 .title > svg { flex: none; color: var(--accent); }
-.title h1, .header > h1 { flex: none; font-size: 18px; font-weight: 650; }
+.title :is(h1, h2), .header > :is(h1, h2) { flex: none; font-size: 18px; font-weight: 650; }
 .title div { min-width: 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }
 .title :is(span, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .title small { font-size: 12px; color: var(--muted); }
@@ -229,7 +229,7 @@
   .title { display: grid; gap: 0; }
   .title > svg { display: none; }
   .title div { border: 0; padding: 0; }
-  .title h1, .header > h1 { font-size: 15px; }
+  .title :is(h1, h2), .header > :is(h1, h2) { font-size: 15px; }
   .title span { font-size: 11px; }
   .headerActions button { font-size: 12px; padding-inline: 8px; }
   .bar { justify-content: space-between; gap: 2px; padding-inline: 4px; }

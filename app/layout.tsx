@@ -3,11 +3,18 @@ import type { ReactNode } from 'react';
 import { OfflineApp } from '../components/pwa/offline-app';
 import { TouchFeedback } from '../components/touch-feedback';
 import { initTheme } from '../lib/theme-preference';
+import { CommandPalette } from '../components/command-palette';
+import { FileIntake } from '../components/file-intake';
+import { StructuredData, siteSchema } from '../components/structured-data';
+import { searchEntries } from '../lib/launch/catalog';
+import { homeMetadata } from '../lib/launch/metadata';
+import { SITE_URL } from '../lib/site-config';
 import './globals.css';
 import '../components/workspace/workspace-cards.css';
 
 export const metadata: Metadata = {
-  title: 'FileKit',
+  ...homeMetadata,
+  metadataBase: new URL(SITE_URL),
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
@@ -35,7 +42,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head><script dangerouslySetInnerHTML={{ __html: initTheme }} /></head>
       <body>
         <TouchFeedback />
-        <OfflineApp>{children}</OfflineApp>
+        <StructuredData nodes={siteSchema} />
+        <OfflineApp><FileIntake><CommandPalette entries={searchEntries}>{children}</CommandPalette></FileIntake></OfflineApp>
       </body>
     </html>
   );
