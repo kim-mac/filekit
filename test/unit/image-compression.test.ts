@@ -14,12 +14,13 @@ it('returns the smallest candidate when the target is impossible', async () => {
 
 it('keeps a losslessly stripped original when the encoded candidate is no smaller', () => {
   const original = { size: 90 };
-  expect(chooseCompression({ size: 101 }, original, 100)).toBe(original);
-  expect(chooseCompression({ size: 90 }, original, 100)).toBe(original);
+  expect(chooseCompression({ size: 101 }, original)).toBe(original);
+  expect(chooseCompression({ size: 90 }, original)).toBe(original);
 });
 
-it('rejects oversized candidates even when no reusable original is available', () => {
-  expect(chooseCompression({ size: 101 }, undefined, 100)).toBeUndefined();
+it('keeps an encoded download when there is no reusable original', () => {
+  const encoded = { size: 101 };
+  expect(chooseCompression(encoded, undefined)).toBe(encoded);
 });
 
 it('rejects palette candidates that change alpha even when RGB is identical', () => {

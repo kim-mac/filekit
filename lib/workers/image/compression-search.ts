@@ -25,7 +25,6 @@ export async function searchImageQuality<T extends { size: number }>(
   return best;
 }
 
-export function chooseCompression<T extends { size: number }>(encoded: T, original: T | undefined, limit: number): T | undefined {
-  if (original && original.size <= limit && original.size <= encoded.size) return original;
-  if (encoded.size <= limit) return encoded;
+export function chooseCompression<T extends { size: number }>(encoded: T, original: T | undefined): T {
+  return original && original.size <= encoded.size ? original : encoded;
 }

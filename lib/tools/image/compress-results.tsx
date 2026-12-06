@@ -19,27 +19,33 @@ export function CompressionRow({ item, comparing, onCompare }: {
 }) {
   const { file, result, error } = item;
   const url = useObjectUrl(result?.blob);
-  const saved = result?.blob ? (1 - result.blob.size / file.original.size) * 100 : 0;
+  const uploadBytes = file.original.size;
+  const baseline = result?.baseline;
+  const beforeBytes = baseline?.bytes ?? uploadBytes;
+  const saved = result ? ((beforeBytes - result.blob.size) / beforeBytes) * 100 : 0;
+  const format = result?.format === 'webp' ? 'WebP' : result?.format.toUpperCase();
   return <li className="compression-row">
     <strong className="compression-name" title={file.original.name}>{file.original.name}</strong>
     {error && <p className="section-note" role="status">{error}</p>}
     {result && <>
-      {url && result.blob ? <>
-        <p className="compression-measure" data-original-bytes={file.original.size} data-compressed-bytes={result.blob.size}>
-          {formatBytes(file.original.size)} → {formatBytes(result.blob.size)} · {saved.toFixed(1)}% saved
-        </p>
-        <p className="section-note">{formatDimensions(result)} · {result.format.toUpperCase()}</p>
-        <div className="compression-actions">
-          <Button type="button" variant="outline" aria-expanded={comparing} onClick={onCompare}
-            aria-label={`Compare ${file.original.name}`}>Compare</Button>
-          <Button asChild variant="outline">
-            <a href={url} download={result.name} aria-label={`Download ${result.name}`}>Download</a>
-          </Button>
-        </div>
-      </> : <p className="section-note">No download fits within the original file size.</p>}
+      <p className="compression-measure" data-original-bytes={uploadBytes} data-baseline-bytes={beforeBytes}
+        data-compressed-bytes={result.blob.size}>
+        {baseline && `${baseline.edited ? 'Edited image' : `${format} baseline`}: `}
+        {formatBytes(beforeBytes)} → {formatBytes(result.blob.size)} · {Math.abs(saved).toFixed(1)}% {saved < 0 ? 'larger' : 'saved'}
+      </p>
+      {baseline && result.blob.size > uploadBytes && <p className="section-note">
+        Larger than the original upload ({formatBytes(uploadBytes)}){baseline.edited ? ' because of the edits.' : '.'}
+      </p>}
+      <p className="section-note">{formatDimensions(result)} · {format}</p>
+      {url && <div className="compression-actions">
+        <Button type="button" variant="outline" aria-expanded={comparing} onClick={onCompare}
+          aria-label={`Compare ${file.original.name}`}>Compare</Button>
+        <Button asChild variant="outline">
+          <a href={url} download={result.name} aria-label={`Download ${result.name}`}>Download</a>
+        </Button>
+      </div>}
       {result.alreadyOptimized && <p className="section-note">Already optimized</p>}
-      {result.keptOriginalFormat && <p className="section-note">Kept the original format to avoid a larger file.</p>}
-      {result.targetMissed && <p className="section-note">Target size could not be reached.{url && ' The smallest result is available to download.'}</p>}
+      {result.targetMissed && <p className="section-note">Target size could not be reached. The smallest result is available to download.</p>}
       {result.metadataUnavailable && <p className="section-note">Metadata could not be copied to this output.</p>}
       {result.firstFrameOnly && <p className="section-note">The output contains the first frame of the animation.</p>}
     </>}

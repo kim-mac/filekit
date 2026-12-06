@@ -124,7 +124,7 @@ export default function CompressPanel({ value, context }: { value: CompressionOp
   }
 
   async function compare(item: CompletedCompression) {
-    if (task.current || !item.result?.blob) return;
+    if (task.current || !item.result) return;
     if (comparison?.item === item) {
       setComparison(undefined);
       return;
@@ -149,8 +149,9 @@ export default function CompressPanel({ value, context }: { value: CompressionOp
     }
   }
 
-  const outputs = results.flatMap(({ result }) => result?.blob ? [{ blob: result.blob, name: result.name }] : []);
-  const saved = results.reduce((sum, { file, result }) => sum + (result?.blob ? file.original.size - result.blob.size : 0), 0);
+  const outputs = results.flatMap(({ result }) => result ? [{ blob: result.blob, name: result.name }] : []);
+  const saved = results.reduce((sum, { file, result }) =>
+    sum + (result ? (result.baseline?.bytes ?? file.original.size) - result.blob.size : 0), 0);
   async function zip() {
     if (task.current || !outputs.length) return;
     const signal = start([clients[0]]);
@@ -202,7 +203,7 @@ export default function CompressPanel({ value, context }: { value: CompressionOp
     {options.format === 'original' && files.some(file => file.format === 'gif' || file.format === 'heic') &&
       <Notice variant="warning" announce={false}>GIF uses the first frame and saves as WebP. HEIC saves as JPG, or WebP if it has transparency.</Notice>}
     {options.format === 'original' && files.some(file => file.format === 'jpeg' && file.hasAlpha) &&
-      <Notice variant="warning" announce={false}>JPG images with transparent edits save as WebP to keep the transparency.</Notice>}
+      <Notice variant="warning" announce={false}>JPG images with transparent edits save as PNG to keep the transparency.</Notice>}
     {options.format === 'jpeg' && <p className="section-note">JPG fills transparent areas with white.</p>}
     {mobile && <p className="section-note">Mobile compression uses one image at a time, up to 16 MP and 8,192 px per side.</p>}
     {validation && files.length > 0 && <p className="section-note" role="status">{validation}</p>}
@@ -219,7 +220,9 @@ export default function CompressPanel({ value, context }: { value: CompressionOp
     </Button>}
     {error && <Notice variant="error" onDismiss={() => setError('')}>{error}</Notice>}
     {results.length > 0 && <div className="compression-results">
-      {results.length > 1 && <p role="status"><strong>Total saved {formatBytes(saved)}</strong></p>}
+      {results.length > 1 && outputs.length > 0 && <p role="status">
+        <strong>{saved < 0 ? `Total size increased by ${formatBytes(-saved)}` : `Total saved ${formatBytes(saved)}`}</strong>
+      </p>}
       <ul role="list" aria-label="Compression results">
         {results.map(item => <CompressionRow key={item.file.id} item={item}
           comparing={comparison?.item === item} onCompare={() => void compare(item)} />)}

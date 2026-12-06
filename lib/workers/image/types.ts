@@ -58,13 +58,11 @@ export interface CompressionRequest extends ImageRequest {
   readonly mobile: boolean;
 }
 
-export interface CompressionResult extends Size {
-  readonly blob?: Blob;
-  readonly name: string;
+export interface CompressionResult extends Size, ImageExport {
   readonly format: InputFormat;
+  readonly baseline?: { readonly bytes: number; readonly edited: boolean };
   readonly alreadyOptimized: boolean;
   readonly targetMissed: boolean;
-  readonly keptOriginalFormat: boolean;
   readonly metadataUnavailable: boolean;
   readonly firstFrameOnly: boolean;
 }

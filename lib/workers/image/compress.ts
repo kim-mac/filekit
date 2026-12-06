@@ -14,10 +14,10 @@ const qualities = {
   avif: { balanced: 78, smaller: 62, smallest: 45, max: 90 },
 };
 type Source = Awaited<ReturnType<typeof decodeImage>>;
-type Candidate = { blob: Blob; size: number; width: number; height: number; format: CompressionResult['format'] };
+type Candidate = { blob: Blob; size: number; width: number; height: number };
 
-function candidate(blob: Blob, { width, height }: { width: number; height: number }, format: Candidate['format']): Candidate {
-  return { blob, size: blob.size, width, height, format };
+function candidate(blob: Blob, { width, height }: { width: number; height: number }): Candidate {
+  return { blob, size: blob.size, width, height };
 }
 
 // An opaque palette must keep overall error low and avoid large local
@@ -57,36 +57,37 @@ export async function compressRaster(
   const { frame, format: sourceFormat, orientation } = source;
   const alpha = hasTransparency(raster);
   const format = options.format !== 'original' ? options.format :
-    sourceFormat === 'gif' || alpha && (sourceFormat === 'jpeg' || sourceFormat === 'heic') ? 'webp' :
+    alpha && sourceFormat === 'jpeg' ? 'png' :
+    sourceFormat === 'gif' || alpha && sourceFormat === 'heic' ? 'webp' :
     sourceFormat === 'heic' ? 'jpeg' : sourceFormat;
   const target = targetBytes(options);
-  const budget = Math.min(target ?? file.size, file.size);
   const bounds = compressionSize(raster, options, request.mobile);
   const unedited = request.commands.every(({ toolId }) => toolId === 'convert');
   const sameSize = bounds.width === frame.width && bounds.height === frame.height;
-  const canReuseOriginal = unedited && sameSize;
-  const original = canReuseOriginal ? await originalEncoding(file, source, options.keepMetadata) : undefined;
-  const fallback = original ? candidate(original, frame, sourceFormat) : undefined;
-  const sameOutput = canReuseOriginal && format === sourceFormat;
+  const sameOutput = unedited && sameSize && format === sourceFormat;
+  const useUploadBaseline = sameOutput && !options.limitDimensions;
+  const budget = useUploadBaseline ? Math.min(target ?? file.size, file.size) : target ?? Infinity;
+  const original = sameOutput ? await originalEncoding(file, source, options.keepMetadata) : undefined;
+  const fallback = useUploadBaseline && original ? candidate(original, frame) : undefined;
   // Metadata can contain an embedded thumbnail with pixels removed by edits.
   const preserve = options.keepMetadata && sameOutput && orientation === 1 && format !== 'avif';
   const canOptimizePng = sameOutput && original && sourceFormat === 'png' && orientation === 1;
   const withoutMetadata = new WeakSet<Blob>();
+  let baseline: Candidate | undefined;
 
-  function finish(best?: Candidate): CompressionResult {
-    const result = best ?? { width: bounds.width, height: bounds.height, format };
+  function finish(best: Candidate): CompressionResult {
     return {
-      width: result.width, height: result.height, format: result.format, blob: best?.blob,
-      name: result.format === 'heic' ? file.name : outputName(file.name, result.format, request.baseName),
-      alreadyOptimized: best === fallback && Boolean(fallback),
-      keptOriginalFormat: best === fallback && Boolean(fallback) && !sameOutput,
-      targetMissed: target !== undefined && (!best || best.size > target),
-      metadataUnavailable: Boolean(best && best !== fallback && options.keepMetadata && withoutMetadata.has(best.blob)),
-      firstFrameOnly: Boolean(best && best !== fallback && (source.animated || sourceFormat === 'gif')),
+      width: best.width, height: best.height, format, blob: best.blob,
+      name: outputName(file.name, format, request.baseName),
+      baseline: baseline && { bytes: baseline.size, edited: !unedited || !sameSize },
+      alreadyOptimized: best === fallback,
+      targetMissed: target !== undefined && best.size > target,
+      metadataUnavailable: withoutMetadata.has(best.blob),
+      firstFrameOnly: best !== fallback && (source.animated || sourceFormat === 'gif'),
     };
   }
 
-  if (sameOutput && fallback && (source.animated || target !== undefined && fallback.size <= target)) return finish(fallback);
+  if (fallback && (source.animated || target !== undefined && fallback.size <= target)) return finish(fallback);
 
   const start = resizeRaster(raster, bounds);
   // JPEG's encoder flattens in place. Preserve the source when it is needed
@@ -118,9 +119,13 @@ export async function compressRaster(
 
     let result: Candidate;
     if (format === 'png') {
+      if (atInitialSize && !useUploadBaseline) {
+        const png = await withMetadata(await encodeImage(pixels, defaultConvertOptions));
+        baseline = remember(candidate(png, size));
+      }
       const optimized = atInitialSize && canOptimizePng ? await optimizePng(original, 2) :
         await withMetadata(await encodeOptimizedPng(pixels));
-      result = remember(candidate(optimized, size, format));
+      result = remember(candidate(optimized, size));
       const tryPalette = target !== undefined ? result.size > budget : options.preset !== 'balanced';
       if (tryPalette && !alpha && pixels.width * pixels.height <= 8_000_000) {
         const { quantizePng } = await import('./extended-codecs');
@@ -130,23 +135,32 @@ export async function compressRaster(
           const decoded = await decodeImage(png);
           if (!paletteLooksClose(pixels, decoded.frame)) continue;
           const clean = stripImageMetadata(png, await png.arrayBuffer(), 'png') ?? png;
-          const next = remember(candidate(await withMetadata(clean), size, format));
+          const next = remember(candidate(await withMetadata(clean), size));
           if (next.size < result.size) result = next;
           if (target === undefined || result.size <= budget) break;
         }
       }
     } else {
-      const encode = async (quality: number) => remember(candidate(await withMetadata(
-        await encodeImage(pixels, { ...defaultConvertOptions, format, quality }),
-      ), size, format));
       const steps = qualities[format];
-      result = target === undefined ? await encode(steps[options.preset]) : await searchImageQuality(budget, 30, steps.max, encode);
+      const encode = async (quality: number) => {
+        if (atInitialSize && baseline && quality === steps.max) return baseline;
+        const blob = await withMetadata(await encodeImage(pixels, { ...defaultConvertOptions, format, quality }));
+        return remember(candidate(blob, size));
+      };
+      if (atInitialSize && !useUploadBaseline) baseline = await encode(steps.max);
+      if (target === undefined) {
+        result = await encode(steps[options.preset]);
+        if (useUploadBaseline && !fallback && result.size > budget) {
+          result = await searchImageQuality(budget, 30, steps[options.preset], encode);
+        }
+      } else {
+        result = baseline && atInitialSize && baseline.size <= budget ? baseline :
+          await searchImageQuality(budget, 30, steps.max, encode);
+      }
     }
     if (target === undefined || result.size <= budget || Math.max(size.width, size.height) <= floor) {
-      const encoded = result.size <= budget ? result : smallest!;
-      const best = !sameOutput && encoded.size < file.size && (target === undefined || encoded.size <= target)
-        ? encoded : chooseCompression(encoded, fallback, file.size);
-      return finish(best);
+      const encoded = target !== undefined && result.size <= budget ? result : smallest ?? result;
+      return finish(chooseCompression(encoded, fallback));
     }
     size = fitWithinEdge(bounds, Math.max(floor, Math.floor(Math.max(size.width, size.height) * 0.85)));
     atInitialSize = false;

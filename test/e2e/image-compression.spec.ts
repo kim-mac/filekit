@@ -64,6 +64,8 @@ test('hits a target size and reports when a smaller target is impossible', async
   await expect(results(page)).toHaveCount(0);
   await compress.click();
   await expect(results(page)).toContainText('Target size could not be reached.');
+  const smallest = await save(page, results(page).getByRole('link', { name: /Download/ }));
+  expect(smallest.bytes.length).toBeGreaterThan(1);
 });
 
 test('compresses the whole batch, reports total savings, and downloads a ZIP', async ({ page }) => {
@@ -79,12 +81,28 @@ test('compresses the whole batch, reports total savings, and downloads a ZIP', a
   expect(Object.keys(unzipSync(await readFile((await zip.path())!)))).toEqual(['teapot-clutter.jpg', 'transparent.png']);
 });
 
-test('keeps the original bytes when already optimized', async ({ page }) => {
+for (const name of [optimized, 'optimized-transparent.png']) {
+  test(`keeps the original bytes when ${name} is already optimized`, async ({ page }) => {
+    await openImages(page, fixturePath(name));
+    await panel(page).getByRole('button', { name: 'Compress image', exact: true }).click();
+    await expect(results(page)).toContainText('Already optimized');
+    const output = await save(page, results(page).getByRole('link', { name: /Download/ }));
+    expect(sha256(output.bytes)).toBe(sha256(await fixtureBytes(name)));
+  });
+}
+
+test('Max dimensions above the input preserve its dimensions and still produce a download', async ({ page }) => {
   await openImages(page, fixturePath(optimized));
-  await panel(page).getByRole('button', { name: 'Compress image', exact: true }).click();
-  await expect(results(page)).toContainText('Already optimized');
+  const tool = panel(page);
+  await tool.getByRole('checkbox', { name: 'Max dimensions' }).check();
+  await tool.getByRole('spinbutton', { name: 'Maximum width' }).fill('200');
+  await tool.getByRole('spinbutton', { name: 'Maximum height' }).fill('200');
+  await tool.getByRole('button', { name: 'Compress image', exact: true }).click();
+  await expect(results(page)).toContainText(/WebP baseline.*→.*% saved/);
+  await expect(results(page)).toContainText('Larger than the original upload (158 B)');
   const output = await save(page, results(page).getByRole('link', { name: /Download/ }));
-  expect(sha256(output.bytes)).toBe(sha256(await fixtureBytes(optimized)));
+  expect(await sharp(output.bytes).metadata()).toMatchObject({ format: 'webp', width: 96, height: 64 });
+  expect(output.bytes.length).toBeGreaterThan((await fixtureBytes(optimized)).length);
 });
 
 test('changing a setting cancels compression and allows a new run', async ({ page }) => {

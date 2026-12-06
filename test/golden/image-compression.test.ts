@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { beforeAll, expect, it } from 'vitest';
+import { defaultBackground } from '../../lib/tools/image/background-options';
 import { defaultCompression } from '../../lib/tools/image/compress-options';
 import { decodeImage, encodeImage } from '../../lib/workers/image/codecs';
-import { compressRaster } from '../../lib/workers/image/compress';
-import { compressImage } from '../../lib/workers/image/pipeline';
+import { compressImage, compressionReference } from '../../lib/workers/image/pipeline';
 import { initializeWasm } from './wasm';
 
 beforeAll(initializeWasm, 30_000);
@@ -65,18 +65,52 @@ it.each(['crop', 'maximum width'] as const)('honors %s when the requested encodi
   const result = await compressImage({ id: constraint, original, commands, mobile: false, options: {
     ...defaultCompression, format: 'avif', limitDimensions: constraint === 'maximum width', width: String(width),
   } }, () => {});
-  expect(result).toMatchObject({ width, format: 'avif', alreadyOptimized: false, blob: undefined });
+  expect(result).toMatchObject({ width, format: 'avif', alreadyOptimized: false });
+  expect(result.blob?.size).toBeGreaterThan(original.size);
+  expect(result.blob.size).toBeLessThanOrEqual(result.baseline!.bytes);
 });
 
-it('keeps transparency added to a JPEG by an edit', async () => {
+it('compares a background-removed JPEG with the edited PNG and downloads it', async () => {
   const original = await fixture('bg/teapot-clutter.jpg');
-  const source = await decodeImage(original);
-  const raster = new ImageData(32, 24);
-  const result = await compressRaster({ id: 'alpha-edit', original, mobile: false, options: defaultCompression,
-    commands: [{ toolId: 'remove-background', options: {} }],
-  }, source, raster, () => {});
-  expect(result.format).toBe('webp');
-  expect((await decodeImage(result.blob!)).frame.data[3]).toBe(0);
+  const commands = [{ toolId: 'remove-background', options: {
+    ...defaultBackground, mask: { id: 'split', width: 2, height: 1, tier: 'Lite', provider: 'wasm',
+      alpha: new Blob([Uint8Array.of(0, 255)]) },
+  } }];
+  const request = { id: 'alpha-edit', original, commands };
+  const { frame } = await decodeImage(original);
+  const baseline = await compressionReference({ ...request, size: frame }, () => {});
+  const result = await compressImage({ ...request, mobile: false, options: defaultCompression }, () => {});
+  expect(result).toMatchObject({ format: 'png', baseline: { bytes: baseline.size, edited: true }, alreadyOptimized: false });
+  expect(result.blob.size).toBeGreaterThan(original.size);
+  expect(result.blob.size).toBeLessThan(baseline.size);
+  const { frame: output } = await decodeImage(result.blob);
+  expect(output.data[3]).toBe(0);
+  expect(output.data.at(-1)).toBe(255);
+});
+
+it('uses an encoded baseline when Max dimensions are larger than the input', async () => {
+  const original = await fixture('reference.webp');
+  const { frame } = await decodeImage(original);
+  const baseline = await encodeImage(frame, { format: 'webp', quality: 96, background: '#ffffff' });
+  const result = await compressImage({ id: 'large-max', original, commands: [], mobile: false, options: {
+    ...defaultCompression, limitDimensions: true,
+    width: String(frame.width + 100), height: String(frame.height + 100),
+  } }, () => {});
+  expect(result).toMatchObject({ format: 'webp', width: frame.width, height: frame.height,
+    baseline: { bytes: baseline.size, edited: false }, alreadyOptimized: false });
+  expect(result.blob.size).toBeGreaterThan(original.size);
+});
+
+it('returns the smallest edited output when the target is below the upload size', async () => {
+  const original = await fixture('reference.webp');
+  const result = await compressImage({ id: 'missed-target', original, commands: [], mobile: false, options: {
+    ...defaultCompression, format: 'avif', mode: 'target', target: '0.001',
+  } }, () => {});
+  expect(result).toMatchObject({ format: 'avif', targetMissed: true, alreadyOptimized: false });
+  const { frame } = await decodeImage(original);
+  const minimum = await encodeImage(frame, { format: 'avif', quality: 30, background: '#ffffff' });
+  expect(result.blob?.size).toBe(minimum.size);
+  expect(minimum.size).toBeGreaterThan(original.size);
 });
 
 it.each([false, true])('handles embedded JPEG metadata with retention set to %s', async keepMetadata => {
