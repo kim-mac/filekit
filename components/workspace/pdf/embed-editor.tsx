@@ -66,6 +66,7 @@ export interface EditorProps {
   entry: PdfEntry;
   pages: readonly PageRef[];
   initialPage: number;
+  embedded?: boolean;
   sources: ReadonlyMap<string, { blob: Blob; pages: number }>;
   mobile: boolean;
   prepareImage: PdfWorkerApi['prepareImage'];
@@ -130,11 +131,14 @@ export function FocusedPdfEditor(props: EditorProps) {
   }
   const failed = (message: string) => <div className={styles.loading}><Notice variant="error" onRetry={retry}>{message}</Notice></div>;
   const back = <Button variant="outline" onClick={() => props.onDone(initial.initialPage)}>Done editing</Button>;
-  return <main className={styles.editorMain} data-accent="green">
+  const Frame = props.embedded ? 'div' : 'main';
+  const Title = props.embedded ? 'h2' : 'h1';
+  const header = <header className={styles.header}><Title>PDF editor</Title>{back}</header>;
+  return <Frame className={styles.editorMain} data-accent="green">
     <section aria-label="PDF editor" className={styles.editor}>
       <TooltipProvider delayDuration={350}>
         {!blob && <>
-          <header className={styles.header}><h1>PDF editor</h1>{back}</header>
+          {header}
           {failure ? failed(failure) : <div className={styles.loading}><JobProgress label="Editor progress" update={progress} /></div>}
         </>}
         {blob && engine && <Viewer key={attempt} engine={engine.engine} plugins={plugins} accent="var(--accent)"
@@ -143,14 +147,14 @@ export function FocusedPdfEditor(props: EditorProps) {
             name: documentBaseName(initial.entry),
             source: async () => ({ kind: 'bytes', bytes: new Uint8Array(await blob.arrayBuffer()) }),
           }]}
-          fallback={<><header className={styles.header}><h1>PDF editor</h1>{back}</header>{loading}</>}
-          renderError={error => <><header className={styles.header}><h1>PDF editor</h1>{back}</header>{failed(editorError(error))}</>}>
-          <DocumentGate fallback={<><header className={styles.header}><h1>PDF editor</h1>{back}</header>{loading}</>}
-            error={() => <><header className={styles.header}><h1>PDF editor</h1>{back}</header>{failed(editorError())}</>}>
+          fallback={<>{header}{loading}</>}
+          renderError={error => <>{header}{failed(editorError(error))}</>}>
+          <DocumentGate fallback={<>{header}{loading}</>}
+            error={() => <>{header}{failed(editorError())}</>}>
             <EditorSession {...initial} onCheckpoint={props.onCheckpoint} onDone={props.onDone} worker={worker} source={blob} />
           </DocumentGate>
         </Viewer>}
       </TooltipProvider>
     </section>
-  </main>;
+  </Frame>;
 }

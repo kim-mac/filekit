@@ -155,7 +155,7 @@ function StageScrollArea({ axis, token }: { axis: 'x' | 'y'; token?: StageTokenP
   </ScrollArea>;
 }
 
-export function EditorSession({ entry, pages, sources, initialPage, mobile, prepareImage, onCheckpoint, onDone, worker, source }: EditorProps & {
+export function EditorSession({ entry, pages, sources, initialPage, embedded, mobile, prepareImage, onCheckpoint, onDone, worker, source }: EditorProps & {
   worker: PdfWorkerClient; source: Blob;
 }) {
   const documents = useDocuments();
@@ -539,7 +539,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
   return <WorkspaceProgress>
     <header className={styles.header}>
       <div className={styles.title}>
-        <FileText size={22} aria-hidden /><h1>PDF Editor</h1>
+        <FileText size={22} aria-hidden />{embedded ? <h2>PDF Editor</h2> : <h1>PDF Editor</h1>}
         <div><span title={outputName}>{outputName}</span><small>{facts}</small></div>
       </div>
       <div className={styles.headerActions}>

@@ -1,8 +1,9 @@
-import { useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { TooltipProvider } from '../ui/tooltip';
 import { WorkspaceProgress } from './workspace-progress';
 
-export function WorkspaceShell({ title, description, icon: Icon, picker, children, locked, onFiles, columns }: {
+export function WorkspaceShell({ title, description, icon: Icon, picker, children, locked, onFiles, columns, embedded }: {
+  embedded?: boolean;
   title: string;
   description: string;
   icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
@@ -13,9 +14,12 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
   columns?: { category: string; leftCollapsed: boolean; rightCollapsed: boolean; theater: boolean; height?: number };
 }) {
   const [dragging, setDragging] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const depth = useRef(0);
+  const Frame = embedded ? 'section' : 'main';
   return (
-    <main className={`workspace page-container ${dragging ? 'is-dragging' : ''}`}
+    <Frame aria-label={embedded ? title + ' workspace' : undefined} inert={embedded && !mounted} className={`workspace page-container ${dragging ? 'is-dragging' : ''}`}
       onDragEnter={event => {
         if (!event.dataTransfer.types.includes('Files')) return;
         event.preventDefault();
@@ -37,13 +41,13 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
         setDragging(false);
         if (!locked) onFiles(Array.from(event.dataTransfer.files));
       }}>
-      <div className="workspace-heading">
+      {embedded ? picker : <div className="workspace-heading">
         <div className="workspace-title">
           <span className="workspace-icon"><Icon size={24} aria-hidden /></span>
           <div><h1>{title}</h1><p>{description}</p></div>
         </div>
         {picker}
-      </div>
+      </div>}
       <TooltipProvider delayDuration={500}><WorkspaceProgress>
         <div className={columns ? 'workspace-grid workspace-columns' : 'workspace-grid'}
           style={columns?.height === undefined ? undefined : { '--workspace-custom-height': `${columns.height}px` } as CSSProperties}
@@ -51,6 +55,6 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
           data-custom-height={columns?.height !== undefined || undefined}
           data-right-collapsed={columns?.rightCollapsed} data-theater={columns?.theater}>{children}</div>
       </WorkspaceProgress></TooltipProvider>
-    </main>
+    </Frame>
   );
 }

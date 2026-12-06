@@ -1,5 +1,8 @@
 'use client';
 
+import { useIntakeFiles } from '../file-intake';
+import type { LaunchProps } from '../../lib/launch/workspace-launch';
+
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArrowDownToLine, ChevronLeft, ChevronRight, Columns2, Copy, Image, ImagePlus, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 import { processingMessage } from '../../lib/core/processing-error';
@@ -116,8 +119,8 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
   return { message, step, totalSteps: zip ? 4 : 3, tiles: update?.tiles, download: update?.download };
 }
 
-export function ImageWorkspace() {
-  const [activeTool, setActiveTool] = useToolSelection(imageTools, 'resize');
+export function ImageWorkspace({ embedded, tool, format }: LaunchProps<'image'> = {}) {
+  const [activeTool, setActiveTool] = useToolSelection(imageTools, tool ?? 'resize');
   const [client] = useState(() => new ImageWorkerClient());
   const [estimator] = useState(() => new SizeEstimator());
   const [entries, setEntries] = useState<readonly Entry[]>([]);
@@ -378,7 +381,7 @@ export function ImageWorkspace() {
   const addFiles = useCallback((files: readonly File[]) => {
     if (!files.length) return;
     const added = files.map((file): Entry => ({
-      id: crypto.randomUUID(), stack: createEditStack(file), status: 'pending',
+      id: crypto.randomUUID(), stack: createEditStack(file), output: format ? { ...keepOriginalOptions, format } : undefined, status: 'pending',
     }));
     setEntries((current) => [...current, ...added]);
     setSelectedId((current) => current ?? added[0].id);
@@ -386,7 +389,8 @@ export function ImageWorkspace() {
     setNotice('');
     setExportError('');
     setExportWarnings([]);
-  }, []);
+  }, [format]);
+  useIntakeFiles('image', workspaceLocked, addFiles);
 
   function remove(entry: Entry) {
     const index = entries.indexOf(entry);
@@ -589,7 +593,7 @@ export function ImageWorkspace() {
   };
 
   return (
-    <WorkspaceShell title="Images" description="Edit, convert, and enhance images" icon={Image}
+    <WorkspaceShell embedded={embedded} title="Images" description="Edit, convert, and enhance images" icon={Image}
       locked={workspaceLocked} onFiles={addFiles}
       picker={<input ref={picker} aria-label="Image files" type="file" multiple accept={inputFormats} hidden
         onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
@@ -765,7 +769,7 @@ export function ImageWorkspace() {
             <div className="export-content">
               <ImageExportSettings info={selectedInfo}
                 stack={selected?.stack}
-                value={selected?.output ?? selectedInfo?.conversion ?? keepOriginalOptions}
+                value={selected?.output ?? selectedInfo?.conversion ?? (format ? { ...keepOriginalOptions, format } : keepOriginalOptions)}
                 disabled={toolsDisabled} onChange={output => {
                   if (!selected) return;
                   updateEntry(selected.id, { output, exportError: undefined });

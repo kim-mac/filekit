@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '../../../lib/launch/metadata';
 import { SiteHeader } from '../../../components/site-header';
 import { Card } from '../../../components/ui/card';
 
-export const metadata: Metadata = { title: 'Licenses · FileKit' };
+export const metadata = pageMetadata('/about/licenses/', 'Licenses · FileKit', 'Open-source licenses and third-party notices for FileKit.');
 
 const licenses = [
   { name: 'bg0 browser library', license: 'bg0-Apache-2.0.txt', terms: 'Apache-2.0' },

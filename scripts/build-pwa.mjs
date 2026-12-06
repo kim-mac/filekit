@@ -15,9 +15,13 @@ const files = (await readdir(output, { recursive: true, withFileTypes: true }))
 
 for (const file of files) {
   // The export is the allowlist. Exclude source maps and server configuration.
-  const page = /^(?:(?:audio|images|pdf|video|about\/licenses)\/)?(?:index\.(?:html|txt)|(?:__[^/]+\/)*__[^/]+\.txt)$/.test(file);
+  const shellPage = /^(?:(?:audio|images|pdf|video|about\/licenses)\/)?(?:index\.(?:html|txt)|(?:__[^/]+\/)*__[^/]+\.txt)$/.test(file);
+  const publicPage = /^(?:tools|compare)(?:\/[a-z0-9-]+)?\/|^(?:about|formats|privacy)\//.test(file) &&
+    /(?:^|\/)(?:index\.(?:html|txt)|__[^/]+\.txt)$/.test(file);
+  const page = shellPage || publicPage;
+  const discovery = /^(?:robots\.txt|sitemap\.xml|llms(?:-full)?\.txt|share\/[a-z0-9-]+\.png)$/.test(file);
   const staticFile = /^(_next\/static|brand|fonts|licenses|workers|bg-runtime|bg-model-source|bg-models|upscale-models|face-models)\//.test(file);
-  if (!page && file !== 'manifest.webmanifest' && (!staticFile || file.endsWith('.map'))) continue;
+  if (!page && !discovery && file !== 'manifest.webmanifest' && (!staticFile || file.endsWith('.map'))) continue;
   const path = `/${page ? file.replace(/index\.html$/, '') : file}`;
   const verified = /^(bg-models\/chunks\/|upscale-models\/chunks\/|face-models\/yunet\.onnx$)/.test(file) || file.endsWith('.traineddata');
   const hash = verified ? undefined : await digest(file);
@@ -26,7 +30,7 @@ for (const file of files) {
     /^workers\/(?:mozjpeg|squoosh|webp)_[\w-]+\.wasm$/.test(file) ||
     /^workers\/pdf\/(?:cmaps\/|iccs\/|standard_fonts\/|wasm\/|[^/]+\.(?:mjs|js)$|embedpdf-3\.4\.0\.wasm$)/.test(file);
   const shellFile = /^(_next\/static\/|brand\/|fonts\/)/.test(file) && !file.endsWith('.wasm');
-  if (page || file === 'manifest.webmanifest' || shellFile || coreWorker) {
+  if (shellPage || file === 'manifest.webmanifest' || shellFile || coreWorker) {
     precache.push(path);
   }
 }

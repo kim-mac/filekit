@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { categoryMetadata } from '../../lib/launch/metadata';
 import { SiteHeader } from '../../components/site-header';
 import { ImageWorkspace } from '../../components/workspace/image-workspace';
 
-export const metadata: Metadata = { title: 'Images · FileKit' };
+export const metadata = categoryMetadata.image;
 
 export default function ImagesPage() {
   return (

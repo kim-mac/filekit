@@ -24,10 +24,11 @@ export function useDesktopToolsLayout(query: string) {
 
 export function ToolPanel<State, Context>({
   registry, session, emptyContext, onBusyChange, onToolChange, onToolActivate, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
-  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress,
+  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress, defaults,
 }: {
   registry: CategoryRegistry<State, Context>;
   emptyContext: Context;
+  defaults?: Readonly<Record<string, unknown>>;
   session?: {
     context: Context;
     initialOptions: Readonly<Record<string, unknown>>;
@@ -75,7 +76,7 @@ export function ToolPanel<State, Context>({
   const drafts = draft && draft.revision === revision ? draft.options : {};
   if (!activeId) return null;
   const tool = registry.get(activeId);
-  const options = drafts[activeId] ?? session?.initialOptions[activeId] ?? tool.defaultOptions;
+  const options = drafts[activeId] ?? session?.initialOptions[activeId] ?? defaults?.[activeId] ?? tool.defaultOptions;
 
   function cancelPreparation() {
     activeJob.current?.abort();

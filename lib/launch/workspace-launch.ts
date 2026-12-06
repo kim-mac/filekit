@@ -1,0 +1,15 @@
+import type { OutputFormat } from '../tools/image/formats';
+import type { AudioFormat } from '../audio/types';
+import type { Category } from '../core/contracts';
+
+export type WorkspaceLaunch =
+  | { category: 'image'; tool?: string; format?: OutputFormat }
+  | { category: 'pdf'; tool?: string; format?: 'txt' | 'md' | 'docx' }
+  | { category: 'audio'; tool?: string; format?: AudioFormat }
+  | { category: 'video'; tool?: string; format?: 'mp4' | 'webm'; animation?: 'gif' | 'webp' };
+
+export type LaunchProps<C extends Category> = Omit<Extract<WorkspaceLaunch, { category: C }>, 'category'> & {
+  embedded?: boolean;
+};
+
+export type SearchEntry = { title: string; href: string; keywords: string };

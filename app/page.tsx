@@ -1,4 +1,5 @@
 import { Code, ShieldCheck, UserX } from 'lucide-react';
+import { HomeIntake } from '../components/home-intake';
 import { CategoryGrid } from '../components/category-grid';
 import { SiteFooter } from '../components/site-footer';
 import { SiteHeader } from '../components/site-header';
@@ -17,6 +18,7 @@ export default function HomePage() {
               <li><Code size={15} aria-hidden />Open source</li>
               <li><ShieldCheck size={15} aria-hidden />Local</li>
             </ul>
+            <HomeIntake />
           </div>
           <CategoryGrid />
         </main>

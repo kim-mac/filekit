@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { categoryMetadata } from '../../lib/launch/metadata';
 import { SiteHeader } from '../../components/site-header';
 import { VideoWorkspace } from '../../components/workspace/video/video-workspace';
 
-export const metadata: Metadata = { title: 'Video · FileKit' };
+export const metadata = categoryMetadata.video;
 
 export default function VideoPage() {
   return <div className="video-page editor-page">

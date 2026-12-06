@@ -47,8 +47,8 @@ export async function pick(page: Page, ...names: string[]) {
   await page.getByLabel('Image files').setInputFiles(names.map(fixturePath));
 }
 
-export async function sendFiles(page: Page, method: 'drop' | 'paste', names: string[]) {
-  const payload = await Promise.all(names.map(async (name) => ({ name, bytes: [...await fixtureBytes(name)] })));
+export async function sendFiles(page: Page, method: 'drop' | 'paste', names: string[], basename = false) {
+  const payload = await Promise.all(names.map(async (name) => ({ name: basename ? name.split('/').at(-1)! : name, bytes: [...await fixtureBytes(name)] })));
   await page.evaluate(({ method, payload }) => {
     const data = new DataTransfer();
     for (const { name, bytes } of payload) data.items.add(new File([new Uint8Array(bytes)], name));

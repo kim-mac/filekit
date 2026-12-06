@@ -1,0 +1,57 @@
+import type { Category } from '../core/contracts';
+import { outputFormats } from '../tools/image/formats';
+import { audioFormats } from '../audio/settings';
+
+export const imageInputs = ['jpg', 'png', 'webp', 'avif', 'gif', 'heic'] as const;
+export const audioInputs = ['mp3', 'wav', 'aac', 'm4a', 'ogg', 'opus', 'flac'] as const;
+export const videoInputs = ['mp4', 'mov', 'webm', 'mkv'] as const;
+export const videoOutputs = ['mp4', 'webm'] as const;
+export const formats = {
+  image: { input: imageInputs, output: Object.values(outputFormats).map(format => format.extension),
+    detail: 'JPEG and HEIF aliases are accepted. Animated images use the first frame. Resize and Upscale cap output at 64 MP on desktop and 16 MP on mobile. Background removal on iOS caps the original-stage export at 1,280 pixels on the long edge.' },
+  pdf: { input: ['pdf', ...imageInputs], output: ['pdf', 'png', 'jpg', 'webp', 'txt', 'md', 'docx'],
+    detail: 'Images can become PDF pages. PDF page images are limited to 64 MP on desktop and 16 MP on mobile. OCR needs a language pack on first use.' },
+  audio: { input: [...audioInputs, ...videoInputs], output: Object.keys(audioFormats),
+    detail: 'Audio can read a video’s audio track. Export uses AAC in M4A and Opus in Ogg or WebM. File size and duration depend on browser memory.' },
+  video: { input: videoInputs, output: [...videoOutputs, 'gif', 'webp (animated)', 'png', 'jpg', 'mp3', 'm4a', 'wav'],
+    detail: 'Codec availability varies by browser. GIF, animated WebP, still frames, and audio tracks are exported from their tool panels.' },
+} satisfies Record<Category, { input: readonly string[]; output: readonly string[]; detail: string }>;
+
+const mimeCategories = new Map<string, Category>([
+  ['application/pdf', 'pdf'], ['image/jpeg', 'image'], ['image/png', 'image'],
+  ['image/webp', 'image'], ['image/avif', 'image'], ['image/gif', 'image'],
+  ['image/heic', 'image'], ['image/heif', 'image'], ['audio/mpeg', 'audio'],
+  ['audio/wav', 'audio'], ['audio/x-wav', 'audio'], ['audio/aac', 'audio'],
+  ['audio/mp4', 'audio'], ['audio/ogg', 'audio'], ['audio/opus', 'audio'],
+  ['audio/flac', 'audio'], ['audio/webm', 'audio'], ['video/mp4', 'video'],
+  ['video/quicktime', 'video'], ['video/webm', 'video'], ['video/x-matroska', 'video'],
+]);
+const extensions = new Map<string, Category>([
+  ...[...imageInputs, 'jpeg', 'heif'].map(extension => [extension, 'image'] as const),
+  ...audioInputs.map(extension => [extension, 'audio'] as const),
+  ...[...videoInputs, 'm4v'].map(extension => [extension, 'video'] as const),
+  ['pdf', 'pdf'],
+]);
+
+export function fileCategory(file: Pick<File, 'name' | 'type'>): Category | undefined {
+  const extension = /\.([^./]+)$/.exec(file.name)?.[1]?.toLowerCase();
+  return mimeCategories.get(file.type.toLowerCase()) ?? (extension ? extensions.get(extension) : undefined);
+}
+
+export function groupFiles(files: readonly File[]) {
+  const groups = new Map<Category, File[]>();
+  const unsupported: string[] = [];
+  for (const file of files) {
+    const category = fileCategory(file);
+    if (!category) {
+      unsupported.push(file.name);
+      continue;
+    }
+    const group = groups.get(category) ?? [];
+    group.push(file);
+    groups.set(category, group);
+  }
+  // Ties follow the order in which the user added files.
+  const first = [...groups].sort(([, a], [, b]) => b.length - a.length)[0]?.[0];
+  return { groups, unsupported, first };
+}

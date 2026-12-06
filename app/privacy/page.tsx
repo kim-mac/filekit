@@ -1,0 +1,28 @@
+import { LaunchArticle } from '../../components/launch-article';
+import { pageMetadata } from '../../lib/launch/metadata';
+import { GITHUB_URL } from '../../lib/site-config';
+
+export const metadata = pageMetadata('/privacy/', 'Privacy and local file processing · FileKit', 'FileKit processes files in your browser and uses no accounts, cookies or analytics beacons. Verify local processing yourself.');
+
+export default function Privacy() {
+  return <LaunchArticle title="FileKit privacy">
+    <p>Files you open, edit, and export in FileKit stay on your device. FileKit uses no accounts, tracking cookies, third-party scripts, or analytics beacons.</p>
+    <section>
+      <h2>What stays in my browser?</h2>
+      <p>Original files, file names, previews, extracted metadata, edit history, and outputs stay local. Workspace edits live in tab memory. FileKit can remember settings such as your theme, recent tool links, and signature assets you explicitly choose to save locally.</p>
+    </section>
+    <section>
+      <h2>What does the server see?</h2>
+      <p>Cloudflare serves the static site. Its edge receives standard request information, including IP address, browser headers, requested page or asset paths, and timing. Optional codecs and models download from the same origin. FileKit sends no file contents or file names in these requests.</p>
+    </section>
+    <section>
+      <h2>How can I check that a file stays local?</h2>
+      <ol>
+        <li>Open your browser’s developer tools and select Network. Clear the request list.</li>
+        <li>Open a sample file, edit it, and export it. Look for same-origin reads of the app and its assets. File processing sends no upload requests.</li>
+        <li>After the assets you need are ready, turn on airplane mode or switch your browser offline. Repeat the edit and export on the same page.</li>
+      </ol>
+      <p><a href={GITHUB_URL}>Read the FileKit source on GitHub</a></p>
+    </section>
+  </LaunchArticle>;
+}
