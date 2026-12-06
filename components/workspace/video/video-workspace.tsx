@@ -659,8 +659,8 @@ export function VideoWorkspace() {
           selected: entry.id === selectedId, processing: !entry.info && !entry.error, disabled: filesLocked, error: entry.error,
           onRetry: entry.error ? () => void inspectFiles([entry]) : undefined,
           ready: isReady(entry) && !actionsLocked,
-          status: entry.error ? 'Unable to open' : summary
-            ? `${summary.format} · ${formatTime(summary.duration, 1)} · ${summary.width} × ${summary.height}` : 'Reading video',
+          details: entry.error ? 'Unable to open' : summary
+            ? [summary.format, formatTime(summary.duration, 1), `${summary.width} × ${summary.height}`] : 'Reading video',
           estimatedBytes: summary?.bytes, originalBytes: entry.merge ? undefined : entry.info?.size,
           edited: hasUnexportedEdits(entry.stack, entry.exported),
           exportProgress: fileExport === entry.id ? exportJob : undefined,

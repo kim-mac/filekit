@@ -14,7 +14,7 @@ export function VideoExportSettingsFields({ info, state, settings, disabled, onC
   onChange: (changes: Partial<VideoExportSettings>) => void;
 }) {
   return <DisabledOptions reason={!state ? 'Add a file to export' : disabled ? 'Wait for the current operation to finish.' : undefined}>
-  <div className="video-export-settings">
+  <div className="export-settings">
     <div className="video-setting-block">
       <VideoSelect tip={tips.format} value={settings.format} disabled={disabled}
         onChange={format => onChange({ format: format as VideoExportSettings['format'] })}>

@@ -40,10 +40,15 @@ async function exportPdf(page: Page, name: string) {
 async function auditThemes(page: Page, info: TestInfo) {
   if (!['desktop-chromium', 'android-chromium'].includes(info.project.name)) return;
   await waitForFonts(page);
+  const panel = page.getByRole('complementary', { name: 'Tool options' });
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    await expect(page.locator('.workspace-context')).toHaveCSS('color',
-      colorScheme === 'dark' ? 'rgb(245, 245, 245)' : 'rgb(23, 23, 23)');
+    const ink = colorScheme === 'dark' ? 'rgb(245, 245, 245)' : 'rgb(23, 23, 23)';
+    await expect(panel).toHaveCSS('color', ink);
+    // Chromium can update the panel before its labels when the scheme changes.
+    for (const label of await panel.locator('.option-label > label:visible').all()) {
+      await expect(label).toHaveCSS('color', ink);
+    }
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
   }

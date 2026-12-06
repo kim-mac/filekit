@@ -21,7 +21,7 @@ export interface FileTileProps {
   exportDownload?: ReactNode;
   fallbackIcon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
   selected: boolean;
-  status: string;
+  details: string | readonly string[];
   estimatedBytes?: number;
   originalBytes?: number;
   edited?: boolean;
@@ -48,7 +48,7 @@ export interface FileTileProps {
 }
 
 export function FileTile({
-  id, name, baseName, extension, thumbnail, thumbnailContent, preview, fallbackIcon: Icon = Image, selected, status, processing, error, disabled, ready,
+  id, name, baseName, extension, thumbnail, thumbnailContent, preview, fallbackIcon: Icon = Image, selected, details, processing, error, disabled, ready,
   menuOnly, accent, exportProgress, exportDownload, onRetry, estimatedBytes, originalBytes, edited,
   canMoveLeft, canMoveRight, dragSource, dropTarget, onSelect, onDownload, onCopy, copyLabel, onRemove, onRename, onMove, onDrag, onDragEnd,
 }: FileTileProps) {
@@ -57,6 +57,8 @@ export function FileTile({
   const [invalid, setInvalid] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const inputId = useId();
+  const detailValues = typeof details === 'string' ? [details] : details;
+  const estimatedSize = !processing && !error && estimatedBytes !== undefined ? `≈ ${formatBytes(estimatedBytes)}` : undefined;
   const originalSize = estimatedBytes !== undefined && originalBytes !== undefined ? `Original: ${formatBytes(originalBytes)}` : undefined;
   const focusAfterRename = useRef(false);
   const input = useRef<HTMLInputElement>(null);
@@ -138,15 +140,15 @@ export function FileTile({
                 ) : <Icon size={21} aria-hidden />)}
               </span>
               <span className="file-name">{name}</span>
-              <small className={error ? 'file-error' : ''}>
+              <small className={error ? 'file-details file-error' : 'file-details'}>
                 {processing && <LoaderCircle size={12} className="file-spinner" aria-hidden />}
-                {status}
-                {!processing && !error && estimatedBytes !== undefined && <>
-                  {' · '}<span className="file-size" data-estimated-bytes={estimatedBytes}
-                    title={originalSize}>
-                    ≈ {formatBytes(estimatedBytes)}
-                  </span>
-                </>}
+                {detailValues.map((value, index) => <span className="file-detail" key={index} title={value}>
+                  {index > 0 && ' · '}{value}
+                </span>)}
+                {estimatedSize && <span className="file-detail file-size" data-estimated-bytes={estimatedBytes}
+                  title={originalSize ? `${estimatedSize} (${originalSize})` : estimatedSize}>
+                  {' · '}{estimatedSize}
+                </span>}
                 {edited && <span className="file-edited">Edited</span>}
               </small>
               {preview}

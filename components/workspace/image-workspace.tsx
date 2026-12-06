@@ -703,21 +703,21 @@ export function ImageWorkspace() {
                 const output = entryOutput(entry);
                 const tileCopyStatus = copyEntry?.id === entry.id ? copyStatus : undefined;
                 const processing = applying || tileCopyStatus === 'copying' || entry.id === exportProgress?.id || entry.id === work?.id;
-                const status = tileCopyStatus === 'copying' ? 'Copying…'
+                const details = tileCopyStatus === 'copying' ? 'Copying…'
                   : tileCopyStatus === 'copied' ? 'Copied'
                   : entry.id === exportProgress?.id ? exportProgress.stage
                   : entry.id === work?.id ? previewProgress?.id === entry.id ? previewProgress.stage : 'Checking'
                   : applying ? 'Applying edit'
                   : entry.exportError ? 'Export failed'
                   : entry.info && output && entry.status === 'ready' ? output.format === 'ico'
-                    ? `ICO · ${(output.iconSizes ?? iconSizes).join(', ')} px`
-                    : `${output.format === 'jpeg' ? 'JPG' : outputFormats[output.format].label} · ${formatDimensions(entry.info)}`
+                    ? ['ICO', `${(output.iconSizes ?? iconSizes).join(', ')} px`]
+                    : [output.format === 'jpeg' ? 'JPG' : outputFormats[output.format].label, formatDimensions(entry.info)]
                   : entry.status === 'pending' ? 'Queued'
                   : entry.status === 'paused' ? 'Canceled' : 'Could not open';
                 return {
                   id: entry.id, name: fileName(entry), thumbnail: entry.thumbnail, menuOnly: true, accent: 'green' as const,
                   baseName: entry.baseName ?? originalBaseName(entry.stack.original.name), extension: fileExtension(entry),
-                  selected: entry.id === selected?.id, processing, status,
+                  selected: entry.id === selected?.id, processing, details,
                   estimatedBytes: fileEstimate(entry)?.bytes ?? undefined, originalBytes: entry.stack.original.size,
                   edited: hasUnexportedEdits(entry.stack, entry.exported),
                   error: entry.error || entry.exportError, ready: entry.status === 'ready', disabled: workspaceLocked,

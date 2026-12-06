@@ -31,7 +31,7 @@ test('keeps unchanged PNG bytes and measures the optimized edited output', async
   const card = fileRow(page, 'transparent.png');
   const size = card.locator('.file-size');
   await expect(estimate).toHaveText(`${original.length} B`);
-  await expect(size).toHaveAttribute('title', `Original: ${original.length} B`);
+  await expect(size).toHaveAttribute('title', `≈ ${original.length} B (Original: ${original.length} B)`);
   await expect(page.getByText(/^ZIP:/)).toHaveCount(0);
   const untouched = await downloadResult(page, 'Export image');
   expect(sha256(untouched.bytes)).toBe(sha256(original));
@@ -157,7 +157,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const tools = page.getByRole('region', { name: 'Tools', exact: true });
       await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
       await page.mouse.move(0, 0);
-      await expect(tools).toHaveScreenshot(`images-tools-collapsed-${colorScheme}.png`, { animations: 'disabled', maxDiffPixelRatio: .018 });
+      // Text rasterization differs enough between Windows and Linux in this crop.
+      const platform = process.platform === 'win32' ? '-windows' : '';
+      await expect(tools).toHaveScreenshot(`images-tools-collapsed-${colorScheme}${platform}.png`, { animations: 'disabled', maxDiffPixelRatio: .018 });
       await tools.getByRole('button', { name: 'Expand tools', exact: true }).click();
     } else {
       const cards = page.getByRole('region', { name: /^(Canvas|Tools|Files|Export)$/ });
