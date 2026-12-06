@@ -22,7 +22,14 @@ test('opens a focused editor and virtualizes a 320-page document', async ({ page
   expect(await editor.locator('[data-editor-page]').count()).toBeLessThan(12);
   const thumbnails = editor.getByRole('navigation', { name: 'Page thumbnails' });
   if (!await thumbnails.isVisible()) await editor.getByRole('button', { name: 'Page thumbnails' }).click();
-  await thumbnails.getByRole('button', { name: 'Go to page 3' }).click();
+  const scrollbar = thumbnails.locator('[data-slot="scroll-area-scrollbar"]');
+  await expect(scrollbar.locator('[data-slot="scroll-area-thumb"]')).toBeVisible();
+  const track = (await scrollbar.boundingBox())!;
+  await page.mouse.click(track.x + track.width / 2, track.y + track.height - 4);
+  const third = thumbnails.getByRole('button', { name: 'Go to page 3', exact: true });
+  await expect(third).toHaveCount(0);
+  await page.mouse.click(track.x + track.width / 2, track.y + 4);
+  await third.click();
   await expect(editor.getByText('3 / 320', { exact: true })).toBeVisible();
   await editor.getByRole('button', { name: 'Done editing' }).click();
   await expect(page.getByRole('tab', { name: 'Organize' })).toBeVisible();
@@ -119,6 +126,82 @@ async function typeOnForm(page: Page) {
   await choose(page, 'Type on form');
   await expect(button(page, 'Toggle checkbox 1')).toBeVisible();
 }
+
+test('Type on form fits, moves, resizes, and re-edits text with matching exported geometry', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop pointer and PDF geometry coverage');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, fixturePath('pdf/flat-vector.pdf'));
+  await typeOnForm(page);
+  await choose(page, 'Type in box 1');
+  const editor = page.getByRole('textbox', { name: 'PDF text entry' });
+  const size = properties(page).getByRole('spinbutton', { name: 'Form text size (pt)' });
+  const automatic = properties(page).getByRole('checkbox', { name: 'Fit text automatically' });
+  await expect(size).toHaveValue('11');
+  const long = 'Volunteer registration from the neighborhood association, with an additional contact';
+  await editor.fill(long);
+  await expect(size).toHaveValue('7');
+  await editor.press('Escape');
+  const formBox = (text: string) => page.getByRole('button', { name: `Form text: ${text}`, exact: true });
+  const placed = formBox(long);
+  await expect(placed).toBeVisible();
+  await expect(placed).toHaveAttribute('aria-pressed', 'true');
+  const wrapped = getDocument({ data: await exportPdf(page) });
+  try {
+    const wrappedPage = await (await wrapped.promise).getPage(1);
+    const lines = (await wrappedPage.getTextContent()).items;
+    const start = lines.find(item => 'str' in item && item.str.includes('Volunteer registration'));
+    const end = lines.find(item => 'str' in item && item.str.includes('contact'));
+    if (!start || !('transform' in start) || !end || !('transform' in end)) throw new Error('Wrapped text was not exported.');
+    expect(start.transform[5] - end.transform[5]).toBeGreaterThan(4);
+  } finally {
+    await wrapped.destroy();
+  }
+  const original = (await placed.boundingBox())!;
+  await gesture(page, placed, [[.45, .5], [.60, 2.8]], false, 'chromium');
+  await expect.poll(async () => (await placed.boundingBox())!.y).toBeGreaterThan(original.y + 20);
+  const moved = (await placed.boundingBox())!;
+  const corner = page.getByRole('button', { name: 'Resize form text from bottom right' });
+  await gesture(page, corner, [[.5, .5], [.5, 4]], false, 'chromium');
+  await expect.poll(async () => (await placed.boundingBox())!.height).toBeGreaterThan(moved.height + 25);
+  await placed.press('Shift+ArrowDown');
+  await expect.poll(async () => (await placed.boundingBox())!.y).toBeGreaterThan(moved.y + 5);
+  await placed.dblclick();
+  await expect(editor).toHaveValue(long);
+  await editor.fill('Updated form entry');
+  await size.fill('9');
+  await size.press('Enter');
+  await expect(automatic).not.toBeChecked();
+  await editor.press('Escape');
+  const updated = formBox('Updated form entry');
+  await expect(updated).toBeVisible();
+  await updated.press('Delete');
+  await expect(updated).toHaveCount(0);
+  await choose(page, 'Undo');
+  await expect(updated).toBeVisible();
+  await choose(page, 'Redo');
+  await expect(updated).toHaveCount(0);
+  await choose(page, 'Undo');
+  await expect(updated).toBeVisible();
+  const paper = (await surface(page).boundingBox())!;
+  const final = (await updated.boundingBox())!;
+  const scale = paper.width / 432;
+  const x = (final.x - paper.x) / scale;
+  const y = (final.y - paper.y) / scale;
+  const bytes = await exportPdf(page);
+  const task = getDocument({ data: bytes });
+  try {
+    const document = await task.promise;
+    const exported = await document.getPage(1);
+    const entry = (await exported.getTextContent()).items.find(item => 'str' in item && item.str === 'Updated form entry');
+    expect(entry && 'transform' in entry).toBe(true);
+    if (!entry || !('transform' in entry)) throw new Error('The form entry was not drawn into the exported page.');
+    expect(entry.transform[0]).toBeCloseTo(9, 1);
+    expect(Math.abs(entry.transform[4] - x)).toBeLessThan(1.5);
+    expect(Math.abs(480 - entry.transform[5] - y - 9 * .987)).toBeLessThan(2);
+  } finally {
+    await task.destroy();
+  }
+});
 
 test('fills flat form spots, toggles marks, and exports on-page text even with editable annotations', async ({
   page, isMobile, browserName, context, baseURL,
@@ -578,6 +661,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     }
     await page.setViewportSize(original);
+    if (info.project.name === 'android-chromium') {
+      const panel = properties(page);
+      const scroll = panel.locator('[data-slot="scroll-area-viewport"]');
+      const height = panel.getByRole('spinbutton', { name: 'Height (pt)', exact: true });
+      await height.scrollIntoViewIfNeeded();
+      await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+      const track = panel.locator('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]');
+      await expect(track).toBeVisible();
+      const field = (await height.boundingBox())!;
+      expect((await track.boundingBox())!.x - (field.x + field.width)).toBeGreaterThanOrEqual(1);
+      await scroll.evaluate(element => { element.scrollTop = 0; });
+    }
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
     await expect(paper).toBeVisible();

@@ -7,6 +7,7 @@ import type { ToolDefinition } from '../../core/contracts';
 import { CategoryRegistry } from '../../core/registry';
 import type { RasterOptions } from '../../workers/pdf/types';
 import type { CompressionOptions } from './compression';
+import type { CompressionTarget } from './compression-estimates';
 import type { DocumentOperation, SecurityRequest } from './document-operations';
 import { a4, defaultImageLayout, letter, parseRanges, splitGroups, type ImageLayout } from './layout';
 import type { PageOperation, PdfPageOperation, PageRef } from './pages';
@@ -37,7 +38,7 @@ export interface PdfToolContext {
   onDraftStamp?: (stamp: DraftStamp | undefined) => void;
   prepareImage?: (blob: Blob, removeBackground: boolean) => Promise<{ image: Blob }>;
   originalBytes?: number;
-  compressionSource?: Blob;
+  compressionTarget?: CompressionTarget;
   metadata?: PdfMetadata | null;
   metadataError?: string;
   encrypted?: boolean;

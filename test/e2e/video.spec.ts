@@ -15,7 +15,7 @@ const player = (page: Page) => page.locator('[data-video-player]');
 const exportPanel = (page: Page) => page.getByRole('region', { name: 'Export', exact: true });
 const exportAction = (page: Page, name: string) => exportPanel(page).getByRole('button', { name, exact: true });
 const exportVideo = (page: Page) => exportAction(page, 'Export video');
-const toolsPanel = (page: Page) => page.getByRole('complementary', { name: 'Editing and export', exact: true }).getByRole('tabpanel');
+const toolsPanel = (page: Page) => page.getByRole('complementary', { name: 'Tool options', exact: true }).getByRole('tabpanel');
 const videoOption = (page: Page, name: string) => toolsPanel(page).getByLabel(name, { exact: true });
 const videoAction = (page: Page, name: string) => toolsPanel(page).getByRole('button', { name, exact: true });
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo video edit', exact: true });
@@ -687,7 +687,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await page.setViewportSize(original);
     if (isMobile) {
-      const regions = ['Preview', 'Video tools', 'Export', 'Files'].map(name => page.getByRole('region', { name, exact: true }));
+      const regions = ['Preview', 'Video tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));
       const positions = await Promise.all(regions.map(async region => (await region.boundingBox())!.y));
       expect(positions).toEqual([...positions].sort((a, b) => a - b));
     }

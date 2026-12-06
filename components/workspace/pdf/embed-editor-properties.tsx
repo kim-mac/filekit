@@ -8,7 +8,8 @@ import { Notice } from '../../ui/notice';
 import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox, OptionField, OptionLabel, type OptionTipText } from '../../ui/option-tip';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
-import type { FormMark, FormTyping } from './embed-editor-form-typing';
+import { formTextSize, isFormText, type FormMark, type FormTyping } from './embed-editor-form-typing';
+import { ScrollArea } from '../../ui/scroll-area';
 import { IconButton, type EditorPanel, type InsertTool } from './embed-editor-toolbar';
 import { SignatureControls, type Signature } from './pdf-signatures';
 import styles from './embed-editor.module.css';
@@ -152,12 +153,22 @@ export function EditorProperties({
         onChange={event => setFlatten(event.target.checked)} />}
     </>;
   } else if (panel === 'type-on-form') {
+    const entry = isFormText(selected) ? selected : undefined;
+    const size = typing.draft ? typing.fontSize : entry?.fontSize;
+    const override = typing.draft ? typing.draft.override : entry && formTextSize(entry);
     content = <>
       <OptionField tip={tips.formFont}>
         <Select value={typing.font} onValueChange={selection => typing.setFont(selection as FormTyping['font'])}>
           {textFonts.map(font => <SelectOption key={font} value={font}>{fontFaces[font].label}</SelectOption>)}
         </Select>
       </OptionField>
+      {size !== undefined && <div className={styles.formOptions} data-form-text-properties>
+        <Numeric tip={tips.formFontSize} value={size} min={7} max={72} change={next => typing.resizeFont(entry, next)} />
+        <OptionCheckbox className="pdf-checkbox" tip={tips.formAutoFit} checked={override === undefined}
+          onChange={event => typing.resizeFont(entry, event.target.checked ? undefined : size)} />
+      </div>}
+      {entry && !typing.draft && <Button type="button" variant="outline" data-tone="danger"
+        onClick={() => typing.remove(entry)}><Trash2 aria-hidden /> Delete text box</Button>}
       <fieldset>
         <legend><OptionLabel tip={tips.formEntry} /></legend>
         <div className={styles.formOptions}>
@@ -232,6 +243,8 @@ export function EditorProperties({
         className={styles.expandProperties} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
       <IconButton label="Close properties" icon={X} onClick={close} />
     </div>
-    <fieldset disabled={lock} className={styles.propertiesContent}>{content}</fieldset>
+    <ScrollArea className={styles.propertiesScroll}>
+      <fieldset disabled={lock} className={styles.propertiesContent}>{content}</fieldset>
+    </ScrollArea>
   </aside>;
 }

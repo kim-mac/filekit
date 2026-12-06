@@ -1,4 +1,5 @@
 import { List } from 'lucide-react';
+import { ScrollArea } from '../ui/scroll-area';
 import { Popover } from 'radix-ui';
 import { outputFormats } from '../../lib/tools/image/formats';
 import type { ImageInfo } from '../../lib/workers/image/types';
@@ -25,11 +26,14 @@ export function ImageDetails({ info }: { info: ImageInfo }) {
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="image-details" data-accent="green" aria-label="Original image details" align="start" sideOffset={8} collisionPadding={12}>
-          <dl>
-            {data.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-          </dl>
-          {details?.hasLocation && <p className="section-note">Contains location data. Exports remove it by default.</p>}
+        <Popover.Content className="image-details" data-accent="green" aria-label="Original image details"
+          side="top" align="start" sideOffset={8} collisionPadding={12}>
+          <ScrollArea className="popover-scroll-area image-metadata-scroll">
+            <dl>
+              {data.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            </dl>
+            {details?.hasLocation && <p className="section-note">Contains location data. Exports remove it by default.</p>}
+          </ScrollArea>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

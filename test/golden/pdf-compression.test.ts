@@ -4,7 +4,7 @@ import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from 'pdf-lib'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, expect, it, vi } from 'vitest';
 import { defaultCompressionOptions, parseCompressionOptions } from '../../lib/tools/pdf/compression';
-import { compressPdf, estimateCompression } from '../../lib/workers/pdf/compress';
+import { compressPdf, prepareCompressionTrials } from '../../lib/workers/pdf/compress';
 import { initializeWasm, readWasm } from './wasm';
 
 const presets = ['light', 'balanced', 'strong'] as const;
@@ -138,13 +138,44 @@ it('preserves a shared image when an annotation appearance reuses its resources'
   expect(output.getPage(0).node.Annots()?.size()).toBe(1);
 });
 
-it('estimates higher savings with stronger compression', async () => {
+it('produces progressively smaller image-heavy PDFs and estimates all three within 10%', async () => {
   const input = await fixture('image-heavy');
-  const estimates = await Promise.all(presets.map(preset => estimateCompression(input, parseCompressionOptions({ preset }))));
+  const trial = await prepareCompressionTrials(input, wasmBinary);
+  const outputs = await Promise.all(presets.map(async preset => {
+    const options = parseCompressionOptions({ preset });
+    const estimate = await trial(options);
+    const { blob } = await compressPdf(input, options, () => {}, wasmBinary);
+    expect(Math.abs(blob.size - estimate) / blob.size).toBeLessThanOrEqual(.1);
+    return { estimate, size: blob.size };
+  }));
+  const [{ size: light }, { size: balanced }, { size: strong }] = outputs;
+  expect(light).toBeGreaterThan(balanced);
+  expect(balanced).toBeGreaterThan(strong);
+  const estimates = outputs.map(({ estimate }) => estimate);
   expect(estimates[0]).toBeLessThan(input.size / 4);
   expect(estimates[1]).toBeLessThan(estimates[0]);
   expect(estimates[2]).toBeLessThan(estimates[1]);
   expect(estimates[2]).toBeGreaterThan(0);
+});
+
+it('accounts for lossless savings on a large PDF without embedded images', async () => {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const page = pdf.addPage();
+  const comments = (`%${'padding '.repeat(128)}\n`).repeat(17_000);
+  page.node.set(PDFName.of('Contents'), pdf.context.register(pdf.context.stream(comments)));
+  const input = new Blob([new Uint8Array(await pdf.save())]);
+  expect(input.size).toBeGreaterThan(16 * 1024 * 1024);
+  const trial = await prepareCompressionTrials(input, wasmBinary);
+  const options = parseCompressionOptions({ preset: 'balanced' });
+  const startTrial = performance.now();
+  const estimated = await trial(options);
+  const startExport = performance.now();
+  const { after } = await compressPdf(input, options, () => {}, wasmBinary);
+  if (process.env.FILEKIT_PDF_COMPRESSION_REPORT) {
+    console.log(`Large PDF: trial ${(startExport - startTrial).toFixed(0)} ms, export ${(performance.now() - startExport).toFixed(0)} ms`);
+  }
+  expect(estimated).toBeLessThan(input.size / 10);
+  expect(Math.abs(after - estimated) / estimated).toBeLessThanOrEqual(.1);
 });
 
 it('returns the exact original when rewriting would increase its size', async () => {

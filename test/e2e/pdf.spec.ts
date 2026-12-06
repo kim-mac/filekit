@@ -118,15 +118,13 @@ test('shows page quick actions on hover or touch and edits only that page', asyn
   const file = files(page).getByRole('button', { name: /^mixed\.pdf/ });
   const estimate = file.locator('.file-size');
   await expect(file).toContainText('4 pages');
-  const rotate = page.getByRole('button', { name: 'Rotate page 2' });
+  await expect(page.getByRole('button', { name: /^Rotate page \d/ })).toHaveCount(0);
+  const original = await estimate.getAttribute('data-estimated-bytes');
+  await pageButton(page, 2).click();
+  await organize(page, 'Rotate right').click();
+  await pageButton(page, 1).click();
+  await expect.poll(() => estimate.getAttribute('data-estimated-bytes')).not.toBe(original);
   const remove = page.getByRole('button', { name: 'Delete page 3' });
-  if (!isMobile) {
-    await expect(rotate).toHaveCSS('pointer-events', 'none');
-    await pageButton(page, 2).hover();
-  }
-  await expect(rotate).toHaveCSS('pointer-events', 'auto');
-  if (isMobile) await rotate.tap();
-  else await rotate.click();
   const beforeDelete = Number(await estimate.getAttribute('data-estimated-bytes'));
   if (!isMobile) await pageButton(page, 3).hover();
   await expect(remove).toHaveCSS('pointer-events', 'auto');

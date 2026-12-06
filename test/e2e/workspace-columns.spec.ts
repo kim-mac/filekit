@@ -14,7 +14,7 @@ for (const { category, picker, file, tool } of [
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/${category.toLowerCase()}/`);
       const left = page.getByRole('region', { name: `${category} tools`, exact: true });
-      const right = page.getByRole('complementary', { name: 'Editing and export' });
+      const right = page.getByRole('complementary', { name: 'Tool options' });
       const row = () => Promise.all([left.boundingBox(), preview(page).boundingBox(), right.boundingBox()]);
       for (const loaded of [false, true]) {
         if (loaded) {
@@ -32,18 +32,42 @@ for (const { category, picker, file, tool } of [
           for (const box of columns) expect(Math.abs(box.height - baseHeight)).toBeLessThanOrEqual(1);
         }
       }
-      await page.setViewportSize({ width, height: 680 });
-      await page.getByRole('tab', { name: category === 'PDF' ? 'Metadata' : 'Crop & rotate', exact: true }).click();
-      const options = right.locator('.workspace-context-content');
-      await expect.poll(() => options.evaluate(card => card.scrollHeight - card.clientHeight)).toBeGreaterThan(0);
-      const before = (await preview(page).boundingBox())!.height;
-      const action = right.getByRole('button', { name: category === 'PDF' ? 'Export PDF' : 'Export video', exact: true });
-      await action.scrollIntoViewIfNeeded();
-      await expect(action).toBeInViewport();
-      expect(await options.evaluate(card => card.scrollTop)).toBeGreaterThan(0);
-      expect((await preview(page).boundingBox())!.height).toBe(before);
     });
   }
+
+  test(`${category} keeps Export aligned with Files at desktop widths and stacks both below 1024px`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout sweep');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`/${category.toLowerCase()}/`);
+    await page.getByLabel(picker, { exact: true }).setInputFiles(fixturePath(file));
+    const files = page.getByRole('region', { name: 'Files', exact: true });
+    const exportCard = page.getByRole('region', { name: 'Export', exact: true });
+    const options = page.getByRole('complementary', { name: 'Tool options' });
+    const action = exportCard.getByRole('button', { name: category === 'PDF' ? 'Export PDF' : 'Export video', exact: true });
+    await expect(action).toBeEnabled();
+    await expect(options.getByRole('region', { name: 'Export', exact: true })).toHaveCount(0);
+    for (const width of [1024, 1280, 1366, 1440, 1023, 768]) {
+      await page.setViewportSize({ width, height: 768 });
+      const [list, output, right, top, submit] = (await Promise.all([
+        files.boundingBox(), exportCard.boundingBox(), options.boundingBox(), preview(page).boundingBox(), action.boundingBox(),
+      ])).map(box => box!);
+      expect(list.y, `${width}px`).toBeGreaterThanOrEqual(Math.max(top.y + top.height, right.y + right.height));
+      expect(submit.x).toBeGreaterThan(output.x);
+      expect(submit.x + submit.width).toBeLessThan(output.x + output.width);
+      expect(submit.y + submit.height).toBeLessThan(output.y + output.height);
+      if (width >= 1024) {
+        expect(list.y).toBeCloseTo(output.y, 0);
+        expect(list.x + list.width).toBeCloseTo(output.x - 16, 0);
+        expect(output.x).toBeCloseTo(right.x, 0);
+        expect(output.width).toBeCloseTo(right.width, 0);
+      } else {
+        expect(output.y).toBeGreaterThanOrEqual(list.y + list.height);
+        expect(output.x).toBeCloseTo(list.x, 0);
+        expect(output.width).toBeCloseTo(list.width, 0);
+      }
+    }
+  });
 
   test(`${category} sidebars collapse, reopen, and persist independently`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'Desktop sidebar layout');
@@ -54,7 +78,7 @@ for (const { category, picker, file, tool } of [
     const tab = page.getByRole('tab', { name: tool, exact: true });
     await expect(tab).toBeEnabled();
     const tools = page.getByRole('region', { name: `${category} tools`, exact: true });
-    const options = page.getByRole('complementary', { name: 'Editing and export' });
+    const options = page.getByRole('complementary', { name: 'Tool options' });
     const panel = page.getByRole('tabpanel', { name: tool, exact: true });
     const expandTools = button(page, `Expand ${category} tools`);
     await expect(expandTools).toBeVisible();
@@ -70,6 +94,7 @@ for (const { category, picker, file, tool } of [
     await expect(panel).toBeHidden();
     await expect.poll(async () => (await preview(page).boundingBox())!.width).toBeGreaterThan(expandedWidth + 100);
     await expect(button(page, 'Expand tool options')).toBeFocused();
+    await expect(button(page, category === 'PDF' ? 'Export PDF' : 'Export video')).toBeEnabled();
     await button(page, 'Expand tool options').click();
     await expect(panel).toBeVisible();
     await button(page, 'Collapse tool options').click();
@@ -87,14 +112,17 @@ for (const { category, picker, file, tool } of [
     await expect(button(page, 'Expand tool options')).toBeVisible();
     await page.keyboard.press('BracketRight');
     await expect(button(page, 'Collapse tool options')).toBeVisible();
+    const filesCard = page.getByRole('region', { name: 'Files', exact: true });
+    await expect.poll(async () => {
+      const [files, right] = await Promise.all([filesCard.boundingBox(), options.boundingBox()]);
+      return Math.abs(files!.x + files!.width + 16 - right!.x);
+    }).toBeLessThan(0.5);
     const [left, middle, right, files] = await Promise.all([
-      tools.boundingBox(), preview(page).boundingBox(), options.boundingBox(),
-      page.getByRole('region', { name: 'Files', exact: true }).boundingBox(),
+      tools.boundingBox(), preview(page).boundingBox(), options.boundingBox(), filesCard.boundingBox(),
     ]);
     expect(left!.x).toBeLessThan(middle!.x);
     expect(right!.x).toBeGreaterThan(middle!.x);
     expect(files!.x).toBeCloseTo(left!.x, 0);
-    expect(files!.x + files!.width).toBeCloseTo(right!.x + right!.width, 0);
     expect(files!.y).toBeGreaterThan(middle!.y + middle!.height);
 
     const other = category === 'PDF' ? 'Video' : 'PDF';
@@ -130,7 +158,8 @@ test('Video uses a tall desktop player, theater mode and player fullscreen', asy
   await theater.click();
   await expect(theater).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('region', { name: 'Video tools', exact: true })).toBeHidden();
-  await expect(page.getByRole('complementary', { name: 'Editing and export' })).toBeHidden();
+  await expect(page.getByRole('complementary', { name: 'Tool options' })).toBeHidden();
+  await expect(button(page, 'Export video')).toBeEnabled();
   await expect.poll(async () => (await player.boundingBox())!.width).toBeGreaterThan(width + 300);
   await theater.click();
   await expect(page.getByRole('region', { name: 'Video tools', exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { chooseOption, expectContrast, fixturePath, toolTab, waitForFonts } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -23,6 +24,18 @@ async function expectNoHorizontalOverflow(page: Page, selectors: string) {
     return rect.width > 0 && (rect.left < -1 || rect.right > document.documentElement.clientWidth + 1 ||
       item.scrollWidth > item.clientWidth + 1);
   }).map(item => item.className || item.tagName))).toEqual([]);
+}
+
+async function expectScrollbarClear(area: Locator, content: Locator) {
+  const scrollbar = area.locator('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]').first();
+  await expect(scrollbar).toBeVisible();
+  await expect.poll(async () => {
+    const track = (await scrollbar.boundingBox())!;
+    const contentRight = await content.evaluateAll(items => Math.max(0, ...items
+      .map(item => item.getBoundingClientRect()).filter(box => box.width > 0).map(box => box.right)));
+    if (!contentRight) return 0;
+    return track.x - contentRight;
+  }).toBeGreaterThanOrEqual(1);
 }
 
 test('PDF rail groups all tools and keeps the workspace within supported desktop widths', async ({ page }, info) => {
@@ -86,15 +99,71 @@ test('page grid supports checkboxes, marquee, keyboard, size and footer navigati
   await expect(selection).toHaveText('4 selected');
 });
 
+test('PDF preview height is adjustable and Fit page follows the available space', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop pointer and keyboard coverage');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPdf(page);
+  const handle = page.getByRole('separator', { name: 'Resize PDF preview' });
+  await handle.scrollIntoViewIfNeeded();
+  const initial = Number(await handle.getAttribute('aria-valuenow'));
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 96, { steps: 5 });
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 96));
+  await handle.press('ArrowDown');
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 80));
+  await openPdf(page);
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 80));
+  await handle.press('Home');
+  await expect(handle).toHaveAttribute('aria-valuenow', await handle.getAttribute('aria-valuemin') ?? '');
+  await handle.dblclick();
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial));
+  await button(page, 'Single page').click();
+  const image = workspace(page).getByRole('img', { name: 'Preview of page 1' });
+  await expect(image).toBeVisible();
+  await button(page, 'Zoom in').click();
+  await chooseOption(page.getByRole('combobox', { name: 'Page zoom' }), 'fit');
+  await expect(page.getByRole('combobox', { name: 'Page zoom' })).toHaveText('Fit page');
+  await handle.press('Home');
+  await expect.poll(async () => image.evaluate(img => {
+    const bounds = img.getBoundingClientRect();
+    const stage = img.closest('.pdf-single')!.getBoundingClientRect();
+    return bounds.top >= stage.top - 1 && bounds.bottom <= stage.bottom + 1 &&
+      bounds.left >= stage.left - 1 && bounds.right <= stage.right + 1;
+  })).toBe(true);
+});
+
+test('Compress and Organize fit in the PDF options column at 1366×768', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openPdf(page, 'convert-columns');
+  const viewport = page.locator('.workspace-context-content > [data-slot="scroll-area-viewport"]');
+  const fits = () => expect.poll(() => viewport.evaluate(area => area.scrollHeight - area.clientHeight)).toBeLessThanOrEqual(1);
+  await fits();
+  await toolTab(page, 'Compress').click();
+  await expect(page.getByRole('status', { name: 'Compression estimates' })).toContainText('all presets give about the same result');
+  await fits();
+  await chooseOption(page.getByRole('combobox', { name: 'Compression preset' }), 'custom');
+  await expect(page.locator('[data-preset="custom"][data-bytes]')).toBeVisible();
+  await fits();
+});
+
 test('mobile PDF tools scroll and the contextual options open in a bottom sheet', async ({ page, isMobile }, info) => {
   test.skip(!isMobile || info.project.name !== 'android-chromium', 'Mobile Chromium sheet coverage');
   await openPdf(page);
   const tools = page.getByRole('tablist', { name: 'PDF tools' });
   await expect(tools.getByRole('tab')).toHaveCount(toolNames.length);
+  const track = page.getByRole('region', { name: 'PDF tools', exact: true })
+    .locator('[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"]');
+  await expect(track).toBeVisible();
+  const lastTab = (await toolTab(page, 'Page numbers').boundingBox())!;
+  expect((await track.boundingBox())!.y - (lastTab.y + lastTab.height)).toBeGreaterThanOrEqual(1);
   await toolTab(page, 'Page numbers').click();
   await button(page, 'Tool options').click();
   await expect(button(page, 'Close tool options')).toBeFocused();
-  const options = page.getByRole('complementary', { name: 'Editing and export' });
+  const options = page.getByRole('complementary', { name: 'Tool options' });
   await expect(options).toHaveCSS('position', 'fixed');
   await expect(options.getByRole('tabpanel', { name: 'Page numbers' })).toBeVisible();
   await button(page, 'Close tool options').click();
@@ -111,6 +180,61 @@ test('mobile PDF tools scroll and the contextual options open in a bottom sheet'
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`PDF scroll areas show their themed tracks in ${colorScheme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Desktop scrollbar snapshots');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await openPdf(page, 'large');
+    await toolTab(page, 'Metadata').click();
+    const thumb = '[data-slot="scroll-area-thumb"]';
+    const toolRail = page.getByRole('region', { name: 'PDF tools' });
+    const toolOptions = page.getByRole('complementary', { name: 'Tool options' });
+    await expectScrollbarClear(toolRail, toolRail.getByRole('tab'));
+    await expectScrollbarClear(toolOptions, toolOptions.getByRole('tabpanel').locator('input, textarea, button'));
+    await expect(workspace(page).locator(thumb)).toBeVisible();
+    await expect(workspace(page).locator('.pdf-thumbnail img')).toHaveCount(8);
+    await page.locator('.pdf-file-thumbnail').scrollIntoViewIfNeeded();
+    await expect(page.locator('.pdf-file-thumbnail img')).toBeVisible();
+    await button(page, 'Select all pages').focus();
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.mouse.move(0, 0);
+    await expect(page).toHaveScreenshot(`pdf-scroll-areas-${colorScheme}.png`, {
+      fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025,
+    });
+  });
+
+  test(`file, dropdown, and PDF editor scrollbars clear their content in ${colorScheme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Desktop scrollbar geometry');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await openPdf(page, 'large');
+    await toolTab(page, 'Edit').click();
+    const editor = page.getByRole('region', { name: 'PDF editor' });
+    const pages = editor.getByRole('navigation', { name: 'Page thumbnails' });
+    await expectScrollbarClear(pages, pages.getByRole('button', { name: /Go to page/ }));
+    await button(page, 'Page list').click();
+    await expectScrollbarClear(pages, pages.getByRole('button', { name: /Go to page/ }));
+    await button(page, 'Done editing').click();
+
+    const buffer = await readFile(fixturePath('pdf/convert-columns.pdf'));
+    await page.getByLabel('PDF and image files').setInputFiles(Array.from({ length: 12 }, (_, index) => ({
+      name: `text-${index + 1}.pdf`, mimeType: 'application/pdf', buffer,
+    })));
+    await button(page, 'Show list view').click();
+    const files = page.getByRole('region', { name: 'Files', exact: true });
+    await expectScrollbarClear(files, files.locator('.file-list > li'));
+
+    await page.setViewportSize({ width: 1280, height: 320 });
+    await page.goto('/images/');
+    await page.getByLabel('Image files', { exact: true }).setInputFiles(fixturePath('transparent.png'));
+    const format = page.getByRole('combobox', { name: 'Output format' });
+    await expect(format).toBeEnabled();
+    await format.click();
+    const listbox = page.getByRole('listbox');
+    await expectScrollbarClear(listbox, listbox.getByRole('option'));
+    await page.keyboard.press('Escape');
+  });
+
   test(`PDF grid, single page and focused Forms in ${colorScheme} at supported widths`, async ({ page, isMobile }, info) => {
     test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium snapshots and axe');
     test.setTimeout(90_000);
@@ -123,7 +247,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
         expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
       };
-      const capture = (name: string) => expect(page).toHaveScreenshot(
+      const capture = (name: string) => expect.soft(page).toHaveScreenshot(
         `pdf-${name}-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
         { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 },
       );

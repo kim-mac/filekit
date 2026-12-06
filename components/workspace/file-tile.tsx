@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, Check, Copy, Download, Ellipsis, Image, LoaderCircle, Pencil, X } from 'lucide-react';
+import { ScrollArea } from '../ui/scroll-area';
 import { DropdownMenu } from 'radix-ui';
 import { useId, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent, type ReactNode } from 'react';
 import { sanitizeBaseName } from '../../lib/core/file-name';
@@ -169,14 +170,16 @@ export function FileTile({
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
                   <DropdownMenu.Content className="file-menu" data-accent={accent} sideOffset={4} align={menuOnly ? 'end' : 'start'}>
-                    {menuOnly && <>
-                      <DropdownMenu.Item onSelect={() => setDraft(baseName)}><Pencil size={16} aria-hidden /> Rename</DropdownMenu.Item>
-                      <DropdownMenu.Item disabled={!ready} onSelect={onDownload}><Download size={16} aria-hidden /> Download</DropdownMenu.Item>
-                    </>}
-                    {copyLabel && <DropdownMenu.Item disabled={!onCopy} onSelect={onCopy}><Copy size={16} aria-hidden /> {copyLabel}</DropdownMenu.Item>}
-                    <DropdownMenu.Item disabled={!canMoveLeft} onSelect={() => onMove(-1)}><ArrowLeft size={16} aria-hidden /> Move left</DropdownMenu.Item>
-                    <DropdownMenu.Item disabled={!canMoveRight} onSelect={() => onMove(1)}><ArrowRight size={16} aria-hidden /> Move right</DropdownMenu.Item>
-                    {menuOnly && <DropdownMenu.Item data-tone="danger" onSelect={onRemove}><X size={16} aria-hidden /> Remove</DropdownMenu.Item>}
+                    <ScrollArea className="menu-scroll-area">
+                      {menuOnly && <>
+                        <DropdownMenu.Item onSelect={() => setDraft(baseName)}><Pencil size={16} aria-hidden /> Rename</DropdownMenu.Item>
+                        <DropdownMenu.Item disabled={!ready} onSelect={onDownload}><Download size={16} aria-hidden /> Download</DropdownMenu.Item>
+                      </>}
+                      {copyLabel && <DropdownMenu.Item disabled={!onCopy} onSelect={onCopy}><Copy size={16} aria-hidden /> {copyLabel}</DropdownMenu.Item>}
+                      <DropdownMenu.Item disabled={!canMoveLeft} onSelect={() => onMove(-1)}><ArrowLeft size={16} aria-hidden /> Move left</DropdownMenu.Item>
+                      <DropdownMenu.Item disabled={!canMoveRight} onSelect={() => onMove(1)}><ArrowRight size={16} aria-hidden /> Move right</DropdownMenu.Item>
+                      {menuOnly && <DropdownMenu.Item data-tone="danger" onSelect={onRemove}><X size={16} aria-hidden /> Remove</DropdownMenu.Item>}
+                    </ScrollArea>
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>

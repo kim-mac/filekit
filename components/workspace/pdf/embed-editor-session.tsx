@@ -7,10 +7,10 @@ import { RenderLayer, usePictureState } from '@embedpdf/react/render';
 import { useCapability, useDocuments, useKernel, usePage, usePageList, type PageRef } from '@embedpdf/react/runtime';
 import { SearchLayer, useSearch, useSearchState } from '@embedpdf/react/search';
 import { copySelection, SelectionClipboard, SelectionHandles, SelectionLayer, SelectionMenu, useSelection } from '@embedpdf/react/selection';
-import { Scrollbar, Stage, useStage, useStageState } from '@embedpdf/react/stage';
+import { Stage, useScrollMetrics, useStage, useStageState, type StageTokenProp } from '@embedpdf/react/stage';
 import { Dialog, Popover } from 'radix-ui';
 import { ArrowDownToLine, ChevronLeft, ChevronRight, FileText, LayoutGrid, List, Minus, PanelLeft, Plus, Redo2, ScanLine, Settings2, Square, Undo2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ToolProgress } from '../../../lib/core/contracts';
 import { formatBytes } from '../../../lib/tools/image/size-estimate';
 import { editorPageLineage, imagePage } from '../../../lib/tools/pdf/pages';
@@ -21,6 +21,7 @@ import type { Overlay, Point } from '../../../lib/tools/pdf/overlay';
 import type { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
+import { ScrollArea } from '../../ui/scroll-area';
 import { Select, SelectOption } from '../../ui/select';
 import { OptionCheckbox } from '../../ui/option-tip';
 import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
@@ -30,13 +31,14 @@ import { thumbnailsToken, type EditorProps } from './embed-editor';
 import { EditorToolBar, IconButton, type EditorPanel } from './embed-editor-toolbar';
 import { EditorProperties } from './embed-editor-properties';
 import { SignField, formFieldControls, signatureFieldsToken } from './embed-editor-form-fields';
-import { FormTypingLayer, formTextOverflow, useEditorFormTyping, type FormTyping, type Placement } from './embed-editor-form-typing';
+import { FormTypingLayer, formTextOverflow, isFormText, useEditorFormTyping, type FormTyping, type Placement } from './embed-editor-form-typing';
 import { documentBaseName } from './use-pdf-documents';
 import styles from './embed-editor.module.css';
 
 const nudgeDirection = new Map([
   ['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]],
 ] as const);
+const formTextHandles = { Handle: () => null, RotationHandle: () => null };
 
 function EditorPage({ index, place, type, typing, spots, focusPage }: {
   index: number; place?: (page: PageRef, center: Point, rotation: number) => void;
@@ -44,6 +46,7 @@ function EditorPage({ index, place, type, typing, spots, focusPage }: {
   typing: FormTyping; spots: readonly FormSpot[]; focusPage: () => void;
 }) {
   const picture = usePictureState();
+  const selectedFormText = useAnnotationState(state => isFormText(state.selected[0]));
   const page = usePage();
   const gesture = useRef<AbortController>(undefined);
   const placing = Boolean(place || type);
@@ -84,7 +87,7 @@ function EditorPage({ index, place, type, typing, spots, focusPage }: {
     <RenderLayer />
     <SearchLayer />
     <SelectionLayer />
-    <AnnotationLayer />
+    <AnnotationLayer components={typing.enabled && selectedFormText ? formTextHandles : undefined} />
     <FormLayer controls={formFieldControls} />
     <FormTypingLayer typing={typing} spots={spots} focusPage={focusPage} place={spot => typeAt(spot.box, spot)} />
     {picture.slow && picture.status === 'loading' && <span className={styles.pageLoading}>Rendering page {index + 1}…</span>}
@@ -104,18 +107,52 @@ function ThumbnailRail({ count, current, jump }: { count: number; current: numbe
       <IconButton label="Thumbnail grid" icon={LayoutGrid} aria-pressed={view === 'grid'} onClick={() => setView('grid')} />
       <IconButton label="Page list" icon={List} aria-pressed={view === 'list'} onClick={() => setView('list')} />
     </div>
-    {view === 'grid' ? <Stage token={thumbnailsToken} className={styles.thumbStage}
-      pageChrome={page => <button type="button" className={styles.thumbButton}
-        aria-label={`Go to page ${page.pageIndex + 1}`} aria-current={current === page.pageIndex ? 'page' : undefined}
-        onClick={() => jump(page.pageIndex)}><span>{page.pageIndex + 1}</span></button>}>
-      {() => <RenderLayer thumbnail />}
-    </Stage> : <ol className={styles.thumbList}>
+    {view === 'grid' ? <div className={styles.thumbStage}>
+      <Stage token={thumbnailsToken} className={styles.stage}
+        pageChrome={page => <button type="button" className={styles.thumbButton}
+          aria-label={`Go to page ${page.pageIndex + 1}`} aria-current={current === page.pageIndex ? 'page' : undefined}
+          onClick={() => jump(page.pageIndex)}><span>{page.pageIndex + 1}</span></button>}>
+        {() => <RenderLayer thumbnail />}
+      </Stage>
+      <StageScrollArea axis="y" token={thumbnailsToken} />
+    </div> : <ScrollArea className={styles.thumbStage}><ol className={styles.thumbList}>
       {Array.from({ length: count }, (_, index) => <li key={index}>
         <Button ref={current === index ? listPage : undefined} variant="ghost" aria-current={current === index ? 'page' : undefined}
           aria-label={`Go to page ${index + 1}`} onClick={() => jump(index)}>Page {index + 1}</Button>
       </li>)}
-    </ol>}
+    </ol></ScrollArea>}
   </nav>;
+}
+
+function StageScrollArea({ axis, token }: { axis: 'x' | 'y'; token?: StageTokenProp }) {
+  const stage = useStage(token);
+  const metrics = useScrollMetrics(token);
+  const viewport = useRef<HTMLDivElement>(null);
+  const synchronized = useRef<number>(undefined);
+  const vertical = axis === 'y';
+  const position = vertical ? metrics.scrollTop : metrics.scrollLeft;
+  useLayoutEffect(() => {
+    const area = viewport.current;
+    if (!area) return;
+    const property = vertical ? 'scrollTop' : 'scrollLeft';
+    if (Math.abs(area[property] - position) >= 1) {
+      area[property] = position;
+      synchronized.current = area[property];
+    }
+  }, [vertical, position, metrics.scrollHeight, metrics.scrollWidth]);
+
+  // The stage virtualizes page surfaces. The spacer mirrors its document
+  // extent so the shared scrollbar can drive the stage without mounting pages.
+  return <ScrollArea className={styles.stageScroll} direction={vertical ? 'vertical' : 'horizontal'} style={{ position: 'absolute' }} viewport={{
+    ref: viewport, tabIndex: -1,
+    onScroll(event) {
+      const offset = vertical ? event.currentTarget.scrollTop : event.currentTarget.scrollLeft;
+      if (offset !== synchronized.current) stage.scrollTo(vertical ? { top: offset } : { left: offset });
+      synchronized.current = undefined;
+    },
+  }}>
+    <div aria-hidden style={vertical ? { height: metrics.scrollHeight } : { width: metrics.scrollWidth, height: 1 }} />
+  </ScrollArea>;
 }
 
 export function EditorSession({ entry, pages, sources, initialPage, mobile, prepareImage, onCheckpoint, onDone, worker, source }: EditorProps & {
@@ -252,6 +289,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       }
       if (event.target instanceof Element) {
         if (event.target.closest('[role=dialog], [role=menu]')) return;
+        if (event.target.closest('[data-form-text-box]') && (key.startsWith('arrow') || key === 'enter' || key === 'escape')) return;
         if (event.target.closest('input, select, textarea, [role=combobox], [role=listbox], [contenteditable=true]') && !(key === 'escape' && find)) return;
       }
       let action: (() => void) | undefined;
@@ -513,14 +551,16 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Content className={styles.menu} data-accent="green" sideOffset={6} align="end" collisionPadding={12} aria-label="PDF export options">
-              <div className={styles.exportOptions}>
-                <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.editable} checked={editable} disabled={Boolean(busy)}
-                  onChange={event => { setEditable(event.target.checked); setOutput(undefined); }} />
-                {fields.length > 0 && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
-                  checked={flatten} disabled={Boolean(busy)}
-                  onChange={event => { setFlatten(event.target.checked); setOutput(undefined); }} />}
-                {entry.details?.encrypted && <p>The exported PDF opens without a password.</p>}
-              </div>
+              <ScrollArea className="popover-scroll-area">
+                <div className={styles.exportOptions}>
+                  <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.editable} checked={editable} disabled={Boolean(busy)}
+                    onChange={event => { setEditable(event.target.checked); setOutput(undefined); }} />
+                  {fields.length > 0 && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
+                    checked={flatten} disabled={Boolean(busy)}
+                    onChange={event => { setFlatten(event.target.checked); setOutput(undefined); }} />}
+                  {entry.details?.encrypted && <p>The exported PDF opens without a password.</p>}
+                </div>
+              </ScrollArea>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
@@ -586,7 +626,6 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
           setSignatureTarget(field);
         }}>
           <Stage className={styles.stage} overlay={<>
-            <Scrollbar axis="y" /><Scrollbar axis="x" />
             {activeTool === 'pointer' && <>
               {mobile && <SelectionHandles />}
               {textSelection.canCopy() && <SelectionMenu>
@@ -602,6 +641,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
               typing={typing} spots={flat ? typing.pageSpots[page.pageIndex] ?? [] : []} focusPage={focusPage} />}
           </Stage>
         </SignField.Provider>
+        <StageScrollArea axis="y" /><StageScrollArea axis="x" />
       </div>
       {allowProperties && <EditorProperties key={panel ?? (selected ? 'selection' : activeTool)} activeTool={activeTool} panel={panel} selected={selected} current={current}
         prepareImage={prepareImage} insert={insert} pending={pending} fields={fillable} xfa={formKind === 'xfa'} flatten={flatten}
@@ -613,7 +653,7 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
         run={run} update={(patch: AnnotationPatch) => run(() => annotation.selection.update(patch), 'Could not change the selected object.')} />}
     </div>
     <footer className={styles.footer}>
-      <p>{flat ? 'Click a marker or anywhere on the page. Tab adds a box below.' :
+      <p>{flat ? 'Click a marker or anywhere on the page. Double-click a text box to edit it.' :
         'Editing existing PDF text isn’t supported. Add a text box to place new text.'}</p>
       {flat && typing.pending && <span role="status">Finding form spots…</span>}
       {flat && typing.failed && <span role="status">Form spots are unavailable. You can still type anywhere.</span>}
@@ -634,12 +674,14 @@ export function EditorSession({ entry, pages, sources, initialPage, mobile, prep
       <Dialog.Portal>
         <Dialog.Overlay className="pdf-dialog-overlay" />
         <Dialog.Content className="pdf-dialog" data-accent="green">
-          <Dialog.Title>Apply redactions?</Dialog.Title>
-          <Dialog.Description>This permanently removes content in {pending === 1 ? 'the marked area' : `all ${pending} marked areas`}, including copies of those pages in this document. You can’t undo this in the editor.</Dialog.Description>
-          <div className="pdf-actions">
-            <Dialog.Close asChild><Button variant="outline">Cancel</Button></Dialog.Close>
-            <Button onClick={applyRedactions}>Confirm redactions</Button>
-          </div>
+          <ScrollArea className="dialog-scroll-area">
+            <Dialog.Title>Apply redactions?</Dialog.Title>
+            <Dialog.Description>This permanently removes content in {pending === 1 ? 'the marked area' : `all ${pending} marked areas`}, including copies of those pages in this document. You can’t undo this in the editor.</Dialog.Description>
+            <div className="pdf-actions">
+              <Dialog.Close asChild><Button variant="outline">Cancel</Button></Dialog.Close>
+              <Button onClick={applyRedactions}>Confirm redactions</Button>
+            </div>
+          </ScrollArea>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

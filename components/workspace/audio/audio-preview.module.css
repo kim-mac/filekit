@@ -225,7 +225,6 @@
   outline-offset: 2px;
 }
 
-.details { overflow-y: auto; max-height: var(--radix-popover-content-available-height); }
 .cover { width: 72px; height: 72px; object-fit: contain; border-radius: 6px; margin-top: var(--space-2); }
 
 @media (any-pointer: coarse) {

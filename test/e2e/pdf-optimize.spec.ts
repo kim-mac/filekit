@@ -42,6 +42,8 @@ async function auditThemes(page: Page, info: TestInfo) {
   await waitForFonts(page);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await expect(page.locator('.workspace-context')).toHaveCSS('color',
+      colorScheme === 'dark' ? 'rgb(245, 245, 245)' : 'rgb(23, 23, 23)');
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
   }
@@ -55,8 +57,15 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   await page.getByLabel('JPEG quality', { exact: true }).fill('65');
   await page.getByLabel('Grayscale images', { exact: true }).check();
   await page.getByLabel('Fast web view', { exact: true }).check();
-  await expect(page.getByRole('tabpanel', { name: 'Compress' }).getByRole('status')).toHaveText(/MB → ≈ .+ estimated/);
+  const panel = page.getByRole('tabpanel', { name: 'Compress' });
+  await expect(panel.locator('[data-preset]')).toHaveText(Array.from({ length: 4 }, () => /^≈ .+ \(−[\d.]+%\)$/), { timeout: 25_000 });
+  const bytesFor = async (preset: string) => Number(await panel.locator(`[data-preset="${preset}"]`).getAttribute('data-bytes'));
+  const [light, balanced, strong, custom] = await Promise.all(['light', 'balanced', 'strong', 'custom'].map(bytesFor));
+  expect(light).toBeGreaterThan(balanced);
+  expect(balanced).toBeGreaterThan(strong);
   const bytes = await exportPdf(page, 'Compress PDF');
+  console.log(`PDF compression estimate ${custom} bytes, output ${bytes.length} bytes`);
+  expect(Math.abs(bytes.length - custom) / custom).toBeLessThanOrEqual(.1);
   expect(bytes.length).toBeLessThan(100_000);
   expect(bytes.subarray(0, 1000).includes('/Linearized')).toBe(true);
   await expect(sizeResult(page)).toHaveText(/MB → .+% smaller/);
@@ -64,6 +73,23 @@ test('Compress shows an estimate and downloads a smaller PDF', async ({ page }, 
   await auditThemes(page, info);
   await action(page, 'Undo');
   await expect(sizeResult(page)).toHaveCount(0);
+});
+
+test('Compress summarizes similar estimates for a text-only PDF', async ({ page }) => {
+  await open(page, 'convert-columns');
+  await select(page, 'Compress');
+  const panel = page.getByRole('tabpanel', { name: 'Compress' });
+  await expect(panel.getByRole('status', { name: 'Compression estimates' })).toHaveText(
+    /^This PDF is mostly text and vector graphics, so all presets give about the same result: ≈ .+ \((?:−[\d.]+|0)%\)\. Presets make a bigger difference on PDFs with photos or scans\.$/,
+    { timeout: 25_000 },
+  );
+  await expect(panel.locator('[data-preset]')).toHaveCount(0);
+  const preset = panel.getByRole('combobox', { name: 'Compression preset' });
+  await expect(preset).toBeEnabled();
+  await chooseOption(preset, 'custom');
+  await expect(panel.getByRole('status', { name: 'Compression estimates' })).toContainText('all presets give about the same result');
+  await expect(panel.locator('[data-preset]')).toHaveCount(1);
+  await expect(panel.locator('[data-preset="custom"][data-bytes]')).toBeVisible();
 });
 
 test('uses the exact original PDF size and bytes until metadata removal is enabled', async ({ page }) => {

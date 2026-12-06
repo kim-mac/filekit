@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSy
 import type { Category } from '../../lib/core/contracts';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { ScrollArea } from '../ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import './workspace-sidebars.css';
 
@@ -127,7 +128,9 @@ export function WorkspaceToolSidebar({ title, sidebars }: { title: string; sideb
       <h2 id={titleId}>{title}</h2>
       <WorkspaceToolListToggle title={title} collapsed={leftCollapsed} controls={listId} onClick={toggleLeft} />
     </div>
-    <div className="workspace-tool-list" id={listId} ref={setToolList} />
+    <ScrollArea className="workspace-tool-list" direction="both" id={listId}>
+      <div ref={setToolList} />
+    </ScrollArea>
   </Card>;
 }
 
@@ -166,24 +169,27 @@ export function WorkspaceOptionsSidebar({ sidebars, icon: Icon, children }: {
     trigger.current?.focus();
   }
 
+  const options = <aside ref={aside} className="workspace-card workspace-context"
+    aria-label="Tool options" data-sheet-open={sheet}
+    onBlur={event => {
+      if (sheet && event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget) &&
+          !event.relatedTarget.closest('.select-menu')) setSheet(false);
+    }}
+    onKeyDown={event => { if (sheet && event.key === 'Escape' && !event.defaultPrevented) closeSheet(); }}>
+    <SidebarButton label={rightCollapsed ? 'Expand tool options' : 'Collapse tool options'} shortcut="]"
+      expanded={!rightCollapsed} controls={optionsId} onClick={toggleRight} buttonRef={optionsToggle}>
+      {rightCollapsed ? <Icon aria-hidden /> : <PanelRight aria-hidden />}
+    </SidebarButton>
+    {sheet && <Button ref={close} className="workspace-sheet-close" size="icon" variant="outline"
+      aria-label="Close tool options" title="Close tool options" onClick={closeSheet}><X aria-hidden /></Button>}
+    <ScrollArea className="workspace-context-content" id={optionsId}>{children}</ScrollArea>
+  </aside>;
+
   return <>
     <div className="workspace-sheet-trigger">
       <Button ref={trigger} type="button" variant="outline" aria-controls={optionsId}
         aria-expanded={sheet} onClick={() => { sidebars.openOptions(); setSheet(true); }}><Settings2 aria-hidden /> Tool options</Button>
     </div>
-    <aside ref={aside} className="workspace-card workspace-context" aria-label="Editing and export" data-sheet-open={sheet}
-      onBlur={event => {
-        if (sheet && event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget) &&
-            !event.relatedTarget.closest('.select-menu')) setSheet(false);
-      }}
-      onKeyDown={event => { if (sheet && event.key === 'Escape' && !event.defaultPrevented) closeSheet(); }}>
-      <SidebarButton label={rightCollapsed ? 'Expand tool options' : 'Collapse tool options'} shortcut="]"
-        expanded={!rightCollapsed} controls={optionsId} onClick={toggleRight} buttonRef={optionsToggle}>
-        {rightCollapsed ? <Icon aria-hidden /> : <PanelRight aria-hidden />}
-      </SidebarButton>
-      {sheet && <Button ref={close} className="workspace-sheet-close" size="icon" variant="outline"
-        aria-label="Close tool options" title="Close tool options" onClick={closeSheet}><X aria-hidden /></Button>}
-      <div className="workspace-context-content" id={optionsId}>{children}</div>
-    </aside>
+    {options}
   </>;
 }

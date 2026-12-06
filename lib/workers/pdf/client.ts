@@ -104,8 +104,8 @@ export class PdfWorkerClient {
     return this.call(worker => worker.formSpots(index));
   }
 
-  estimateCompression(blob: Blob, options: CompressionOptions) {
-    return this.call(worker => worker.estimateCompression(blob, options));
+  estimateCompression(blob: Blob, options: readonly CompressionOptions[], report: (index: number, bytes?: number) => void) {
+    return this.call(worker => worker.estimateCompression(blob, options, proxy(report)));
   }
 
   metadata(blob: Blob) {

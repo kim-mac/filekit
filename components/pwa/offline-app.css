@@ -9,9 +9,10 @@
 }
 .privacy-status {
   max-width: min(336px, calc(100vw - 32px));
-  max-height: min(520px, var(--radix-popover-content-available-height));
-  overflow-y: auto;
   font-size: var(--text-body);
+}
+.privacy-status .popover-scroll-area [data-slot="scroll-area-viewport"] {
+  max-height: min(494px, calc(var(--radix-popover-content-available-height) - 26px));
 }
 .privacy-status-arrow { fill: var(--surface); }
 .offline-categories { margin-block: 8px 12px; display: grid; gap: 8px; }

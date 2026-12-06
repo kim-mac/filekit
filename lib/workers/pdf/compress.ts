@@ -247,10 +247,13 @@ function imagePredictor(image: PDFRawStream, flate: boolean, width: number, chan
 }
 
 function candidates(pdf: PDFDocument, { dpi }: CompressionOptions) {
+  const images = pdf.context.enumerateIndirectObjects().filter((entry): entry is [PDFRef, PDFRawStream] =>
+    isStream(entry[1], imageName));
+  if (!images.length) return [];
   const placements = imagePlacements(pdf);
   const limit = maxPixels();
-  return pdf.context.enumerateIndirectObjects().flatMap(([ref, image]) => {
-    if (!isStream(image, imageName) || !image.dict.keys().every(key => imageKeys.has(key.decodeText()))) return [];
+  return images.flatMap(([ref, image]) => {
+    if (!image.dict.keys().every(key => imageKeys.has(key.decodeText()))) return [];
     const placement = placements.get(image);
     if (!placement) return [];
     const width = number(image.dict.lookup(name('Width'))) ?? 0;
@@ -401,6 +404,15 @@ async function read(blob: Blob) {
   return PDFDocument.load(await blob.arrayBuffer(), { updateMetadata: false, throwOnInvalidObject: true });
 }
 
+async function rewrite(pdf: PDFDocument, linearize: boolean, wasmBinary?: Uint8Array) {
+  const prepared = new Blob([new Uint8Array(await pdf.save({ updateFieldAppearances: false, addDefaultPage: false }))], { type: 'application/pdf' });
+  const { rewritePdf } = await import('./unlock');
+  return rewritePdf(prepared, [
+    '--warning-exit-0', '--object-streams=generate', '--recompress-flate', '--compression-level=9',
+    ...(linearize ? ['--linearize'] : []),
+  ], wasmBinary);
+}
+
 export async function compressPdf(blob: Blob, options: CompressionOptions, report: ReportPdfProgress, wasmBinary?: Uint8Array) {
   report({ message: 'Reading PDF', step: 0, totalSteps: 3 });
   const pdf = await read(blob);
@@ -416,38 +428,48 @@ export async function compressPdf(blob: Blob, options: CompressionOptions, repor
   }
   deduplicateImages(pdf);
   report({ message: 'Saving PDF', step: ++step, totalSteps });
-  const prepared = new Blob([new Uint8Array(await pdf.save({ updateFieldAppearances: false, addDefaultPage: false }))], { type: 'application/pdf' });
-  const { rewritePdf } = await import('./unlock');
-  const rewritten = await rewritePdf(prepared, [
-    '--warning-exit-0', '--object-streams=generate', '--recompress-flate', '--compression-level=9',
-    ...(options.linearize ? ['--linearize'] : []),
-  ], wasmBinary);
+  const rewritten = await rewrite(pdf, options.linearize, wasmBinary);
   const output = rewritten.size < blob.size ? rewritten : blob;
   report({ message: 'PDF ready', step: ++step, totalSteps });
   return { blob: output, before: blob.size, after: output.size };
 }
 
-export async function estimateCompression(blob: Blob, options: CompressionOptions): Promise<number> {
+export async function prepareCompressionTrials(blob: Blob, wasmBinary?: Uint8Array) {
+  if (blob.size <= 16 * 1024 * 1024) {
+    return async (options: CompressionOptions) => (await compressPdf(blob, options, () => {}, wasmBinary)).after;
+  }
   const pdf = await read(blob);
   removeThumbnails(pdf);
-  const duplicates = deduplicateImages(pdf);
-  const images = candidates(pdf, options);
-  // Encode one small sample from the largest eligible stream. Keep estimates for larger source
-  // rasters and the remaining streams arithmetic so editing settings stays responsive.
-  const sample = images.reduce<Candidate | undefined>((largest, candidate) =>
-    candidate.width * candidate.height <= 4_000_000 && candidate.image.contents.length > (largest?.image.contents.length ?? 0)
-      ? candidate : largest, undefined);
-  const sampleEdge = Math.min(384, sample?.edge ?? 0);
-  const encoded = sample ? await encodeCandidate(sample, options, sampleEdge) : undefined;
-  const quality = .18 + .82 * (options.quality / 100) ** 2;
-  const saved = images.reduce((sum, candidate) => {
-    const { image, edge, width, height, gray } = candidate;
-    const scale = edge / Math.max(width, height);
-    const color = options.grayscale && !gray ? .7 : 1;
-    const estimatedBytes = candidate === sample && encoded
-      ? Math.round(encoded.bytes.length * (edge / sampleEdge) ** 2)
-      : Math.max(320, image.contents.length * scale ** 2 * quality * color);
-    return sum + Math.max(0, image.contents.length - estimatedBytes);
-  }, duplicates);
-  return Math.max(1, Math.min(blob.size, Math.round(blob.size - saved)));
+  deduplicateImages(pdf);
+  const structuralSizes = new Map<boolean, number>();
+  return async (options: CompressionOptions) => {
+    const { linearize } = options;
+    let structuralSize = structuralSizes.get(linearize);
+    if (structuralSize === undefined) {
+      structuralSize = (await rewrite(pdf, linearize, wasmBinary)).size;
+      structuralSizes.set(linearize, structuralSize);
+    }
+    const savings = await sampleImageSavings(pdf, options);
+    return Math.max(1, Math.min(blob.size, Math.round(structuralSize - savings)));
+  };
+}
+
+async function sampleImageSavings(pdf: PDFDocument, options: CompressionOptions) {
+  const images = candidates(pdf, options).sort((a, b) => b.image.contents.length - a.image.contents.length);
+  let saved = 0;
+  // Measure the largest streams individually. Group the remaining ones by encoded size
+  // and test the middle stream of each group at the real output DPI and quality.
+  const groups = [...images.slice(0, 4).map(image => [image])];
+  const tail = images.slice(4);
+  const groupSize = Math.max(1, Math.ceil(tail.length / 4));
+  for (let index = 0; index < tail.length; index += groupSize) groups.push(tail.slice(index, index + groupSize));
+  for (const group of groups) {
+    const sample = group[Math.floor(group.length / 2)];
+    const encoded = await encodeCandidate(sample, options);
+    if (!encoded) continue;
+    const ratio = 1 - encoded.bytes.length / sample.image.contents.length;
+    if (ratio <= 0 && !(options.grayscale && !sample.gray)) continue;
+    saved += ratio * group.reduce((sum, candidate) => sum + candidate.image.contents.length, 0);
+  }
+  return saved;
 }

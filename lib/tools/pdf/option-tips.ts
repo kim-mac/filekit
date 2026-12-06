@@ -12,6 +12,8 @@ export const pdfOptionTips = {
     signatureFont: ['Script font', 'Changes the handwriting style of a typed signature. Pick the one that makes your name easy to read.'],
     signatureImage: ['Signature image', 'Uses a picture of your signature and removes light paper from the background. Choose a clear, tightly cropped photo or scan for the best result.'],
     formFont: ['Font', 'Changes the typeface for text you place over a form. Choose one that matches the form’s existing labels.'],
+    formFontSize: ['Form text size (pt)', 'Shows the current text size. Enter a size to keep it fixed when you type or resize the box.'],
+    formAutoFit: ['Fit text automatically', 'Shrinks wide text to 7 pt before wrapping it. Turn this off to keep your chosen size.'],
     formEntry: ['Form entry type', 'Chooses what to place on a flat form. Use Text for answers, Checkmark or X for boxes, Dot for circles, and Date to insert today’s date.'],
     formQuickActions: ['Quick actions', 'Starts placing text, a mark, or today’s date on the page. Pick an action, then click or tap where it belongs.'],
     fill: ['Fill', 'Colors the inside of a shape. Choose no fill if the content underneath should stay visible.'],

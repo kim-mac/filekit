@@ -1,5 +1,6 @@
 'use client';
 
+import { ScrollArea } from './ui/scroll-area';
 import { Check, Monitor, Moon, Sun, SunMoon } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useSyncExternalStore } from 'react';
@@ -23,14 +24,16 @@ export function ThemeMenu() {
     </ControlHint>
     <DropdownMenu.Portal>
       <DropdownMenu.Content className="category-menu theme-menu" align="end" sideOffset={8}>
-        <DropdownMenu.RadioGroup value={theme}>
-          {choices.map(({ value, label, icon: Icon }) => (
-            <DropdownMenu.RadioItem key={value} value={value} onSelect={() => setTheme(value)}>
-              <Icon size={17} aria-hidden />{label}
-              <DropdownMenu.ItemIndicator className="theme-menu-indicator"><Check size={16} aria-hidden /></DropdownMenu.ItemIndicator>
-            </DropdownMenu.RadioItem>
-          ))}
-        </DropdownMenu.RadioGroup>
+        <ScrollArea className="menu-scroll-area">
+          <DropdownMenu.RadioGroup value={theme}>
+            {choices.map(({ value, label, icon: Icon }) => (
+              <DropdownMenu.RadioItem key={value} value={value} onSelect={() => setTheme(value)}>
+                <Icon size={17} aria-hidden />{label}
+                <DropdownMenu.ItemIndicator className="theme-menu-indicator"><Check size={16} aria-hidden /></DropdownMenu.ItemIndicator>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </ScrollArea>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
   </DropdownMenu.Root>;

@@ -47,7 +47,7 @@ test('reads original metadata locally, strips GPS on export and captures dark mo
   const details = page.getByRole('dialog', { name: 'Original image details' });
   for (const text of ['JPG (JPEG)', 'RGB', '8 bit', 'No', 'FileKit Test Camera', 'Sample One', '2024-06-15 12:30:00 +00:00',
     'sRGB', 'Contains location data. Exports remove it by default.']) {
-    await expect(details.getByText(text, { exact: true })).toBeVisible();
+    await expect(details.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
   }
   await waitForFonts(page);
   await waitForEstimates(page);
