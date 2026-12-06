@@ -448,6 +448,9 @@ test('moves and resizes a crop on the playing video and exports the selected qua
   const shape = videoOption(page, 'Crop shape');
   await expect(crop).toBeVisible();
   await expect(output).toHaveText('320 × 180');
+  await videoOption(page, 'Width (%)').fill('75');
+  await expect(output).toHaveText('240 × 180');
+  await videoOption(page, 'Width (%)').fill('100');
   for (const [preset, dimensions] of [['16:9', '320 × 180'], ['9:16', '101 × 180'], ['4:5', '144 × 180'], ['1:1', '180 × 180']]) {
     await chooseOption(shape, preset);
     await expect(output).toHaveText(dimensions);

@@ -7,7 +7,7 @@ import { useDisabledReason } from '../../../components/ui/control-hint';
 import { FilePicker, NumberInput } from '../../../components/ui/field-inputs';
 import { Slider } from '../../../components/ui/slider';
 import { ChoiceGroup } from '../../../components/ui/choice-group';
-import { centeredCrop } from '../../core/crop-bounds';
+import { adjustCropBounds, centeredCrop } from '../../core/crop-bounds';
 import { combineOrientations, editGeometry, fullBounds, fullGeometry, geometrySize, orientBounds, orientedSize } from '../image/geometry';
 import { VideoCropOverlay } from './crop-overlay';
 import { Select, SelectOption } from '../../../components/ui/select';
@@ -116,6 +116,10 @@ export function CropPanel({ value, context, onChange }: PanelProps<CropOptions>)
   const size = orientedSize(source ?? { width: 1, height: 1 }, orientation);
   const bounds = value.bounds ?? fullBounds;
   const output = source && geometrySize(editGeometry(fullGeometry(source), bounds, orientation));
+  const percent = (fraction: number) => Number((fraction * 100).toFixed(2));
+  const width = bounds.right - bounds.left;
+  const height = bounds.bottom - bounds.top;
+  const updateBounds = (next: typeof bounds) => onChange({ ...value, bounds: next });
 
   function transform(changes: Partial<CropOptions>) {
     const next = { ...value, ...changes };
@@ -133,10 +137,20 @@ export function CropPanel({ value, context, onChange }: PanelProps<CropOptions>)
   return <div className="option-fields">
     {source && context.cropTarget && context.setCropOrientation &&
       <VideoCropOverlay target={context.cropTarget} size={size} bounds={bounds} aspect={cropRatios[value.preset]}
-        orientation={orientation} setOrientation={context.setCropOrientation} onChange={bounds => onChange({ ...value, bounds })} />}
+        orientation={orientation} setOrientation={context.setCropOrientation} onChange={updateBounds} />}
     <VideoSelect tip={tips.cropPreset} value={value.preset} onChange={preset => onChange({
       ...value, preset, bounds: preset === 'free' ? bounds : centeredCrop(size, cropRatios[preset]),
-    })} options={[[ 'free', 'Free'], ['16:9', '16:9'], ['9:16', '9:16'], ['1:1', '1:1'], ['4:5', '4:5']]} />
+    })} options={[[ 'free', 'Free crop'], ['16:9', '16:9 Landscape'], ['9:16', '9:16 Portrait'], ['1:1', '1:1 Square'], ['4:5', '4:5 Feed']]} />
+    {value.preset === 'free' && <div className="grid grid-cols-2 gap-2">
+      <NumericField tip={tips.cropLeft} suffix="%" value={percent(bounds.left)} min={0} max={percent(1 - width)} step={0.01}
+        onChange={left => updateBounds(adjustCropBounds(bounds, 'move', left / 100 - bounds.left, 0, size, 0))} />
+      <NumericField tip={tips.cropTop} suffix="%" value={percent(bounds.top)} min={0} max={percent(1 - height)} step={0.01}
+        onChange={top => updateBounds(adjustCropBounds(bounds, 'move', 0, top / 100 - bounds.top, size, 0))} />
+      <NumericField tip={tips.cropWidth} suffix="%" value={percent(width)} min={0.01} max={percent(1 - bounds.left)} step={0.01}
+        onChange={next => updateBounds(adjustCropBounds(bounds, 'right', next / 100 - width, 0, size, 0))} />
+      <NumericField tip={tips.cropHeight} suffix="%" value={percent(height)} min={0.01} max={percent(1 - bounds.top)} step={0.01}
+        onChange={next => updateBounds(adjustCropBounds(bounds, 'bottom', 0, next / 100 - height, size, 0))} />
+    </div>}
     <VideoSelect tip={tips.rotation} value={value.rotation} onChange={rotation => transform({ rotation })}
       options={[[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']]} />
     <Check tip={tips.flipX} checked={value.flipX} onChange={flipX => transform({ flipX })} />

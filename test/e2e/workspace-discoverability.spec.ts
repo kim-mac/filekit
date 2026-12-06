@@ -28,8 +28,8 @@ const workspaces = [
   { category: 'video', exportName: 'Export video', exportOptions: ['Format', 'Resolution', 'Quality', 'Keep metadata'], tools: {
     'Trim & cut': ['Trim action', 'Trim method', 'Cut segments'],
     'Crop & rotate': ['Crop shape', 'Left (%)', 'Top (%)', 'Width (%)', 'Height (%)', 'Rotate', 'Flip horizontally', 'Flip vertically'],
-    Speed: ['Video speed', 'Keep audio pitch'], Merge: ['Crossfade (seconds)'],
-    Audio: ['Mute audio', 'Volume (%)', 'Normalize loudness', 'Replace audio', 'Extract audio'],
+    Speed: ['Speed presets', 'Video speed', 'Keep audio pitch'], Merge: ['Crossfade (seconds)'],
+    Audio: ['Mute audio', 'Volume (%)', 'Normalize loudness', 'Replace audio', 'Audio format', 'Audio quality'],
     'Resize & compress': ['Resolution', 'Quality', 'Target file size (MB)'],
     'Video to GIF/WebP': ['Animation format', 'Animation range', 'Frames per second', 'Animation width (px)', 'Repeat animation'],
     'Extract frames': ['Image format', 'Frames to save'],
