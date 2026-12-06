@@ -3,7 +3,7 @@ import type { AudioFormat } from '../audio/types';
 import type { Category } from '../core/contracts';
 
 export type WorkspaceLaunch =
-  | { category: 'image'; tool?: string; format?: OutputFormat }
+  | { category: 'image'; tool?: string; format?: OutputFormat; compressionFormat?: 'jpeg' | 'png' }
   | { category: 'pdf'; tool?: string; format?: 'txt' | 'md' | 'docx' }
   | { category: 'audio'; tool?: string; format?: AudioFormat }
   | { category: 'video'; tool?: string; format?: 'mp4' | 'webm'; animation?: 'gif' | 'webp' };

@@ -67,7 +67,46 @@ function webpMetadata(view: DataView, bytes: Uint8Array) {
     start = end;
   }
   if (riffEnd < view.byteLength) removed.push([riffEnd, view.byteLength]);
-  return { removed, flags };
+  return { removed, flags, riffEnd };
+}
+
+// Only copy metadata between matching containers. Orientation has already
+// been applied to the raster, so callers exclude sources with a rotation tag.
+export async function copyImageMetadata(original: File, encoded: Blob, format: InputFormat,
+  width: number, height: number, alpha: boolean): Promise<Blob | undefined> {
+  const buffer = await original.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  if (format === 'jpeg' || format === 'png') {
+    const ranges = format === 'jpeg' ? jpegMetadata(bytes, view) : pngMetadata(view);
+    if (!ranges) return;
+    const chunks = ranges.filter(([start]) => format === 'jpeg' ? bytes[start] === 0xff && bytes[start + 1] !== 0xd9 :
+      start + 12 <= bytes.length && pngPrivateChunks.has(view.getUint32(start + 4)));
+    const insertAt = format === 'jpeg' ? 2 : 33; // SOI or end of IHDR.
+    if (!chunks.length) return encoded;
+    return new Blob([encoded.slice(0, insertAt), ...chunks.map(([start, end]) => original.slice(start, end)),
+      encoded.slice(insertAt)], { type: encoded.type });
+  }
+  if (format !== 'webp') return;
+  const source = webpMetadata(view, bytes);
+  if (!source) return;
+  const chunks = source.removed.filter(([start]) => start < source.riffEnd);
+  if (!chunks.length) return encoded;
+  const head = new Uint8Array(30);
+  head.set(new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8X'));
+  const header = new DataView(head.buffer);
+  const actual = new DataView(await encoded.slice(0, 30).arrayBuffer());
+  const start = actual.getUint32(12) === 0x56503858 ? 30 : 12;
+  const metadataSize = chunks.reduce((sum, [from, to]) => sum + to - from, 0);
+  header.setUint32(4, head.length + encoded.size - start + metadataSize - 8, true);
+  header.setUint32(16, 10, true);
+  head[20] = (alpha ? 0x10 : 0) | chunks.reduce((flags, [offset]) =>
+    flags | (view.getUint32(offset) === 0x45584946 ? 0x08 : 0x04), 0);
+  header.setUint16(24, (width - 1) & 0xffff, true);
+  head[26] = (width - 1) >>> 16;
+  header.setUint16(27, (height - 1) & 0xffff, true);
+  head[29] = (height - 1) >>> 16;
+  return new Blob([head, encoded.slice(start), ...chunks.map(([from, to]) => original.slice(from, to))], { type: encoded.type });
 }
 
 // A missing result means the caller should re-encode. Slice the container so

@@ -4,6 +4,16 @@ import type { SizeEstimator } from '../../../components/workspace/output-estimat
 import type { ResolvedOutput } from './formats';
 import type { Size } from './geometry';
 import type { UpscaleQuality } from './upscale-options';
+import type { EditStack } from '../../core/edit-stack';
+import type { ImageRequest } from '../../workers/image/types';
+import type { InputFormat } from './formats';
+
+export interface CompressionFile extends ImageRequest {
+  readonly stack: EditStack;
+  readonly format: InputFormat;
+  readonly pixels: number;
+  readonly hasAlpha: boolean;
+}
 
 export interface ImageToolContext {
   readonly original?: File;
@@ -23,4 +33,6 @@ export interface ImageToolContext {
   readonly resumeDrawing?: () => void;
   readonly setDraftSize: (size?: Size) => void;
   readonly disabled: boolean;
+  readonly compressionFiles?: readonly CompressionFile[];
+  readonly compressionPending?: boolean;
 }

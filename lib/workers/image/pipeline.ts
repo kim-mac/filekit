@@ -12,9 +12,10 @@ import models from '../upscale/models.json';
 import { mapSource, projectMatte, sourceMapping, type SourceMapping } from '../upscale/matte';
 import { applyRegionBlur } from './blur';
 import { decodeImage, encodeImage, encodeOptimizedPng } from './codecs';
+import { compressRaster } from './compress';
 import { hasTransparency, previewMaxEdge, renderGeometry, resizePreview, resizeRaster } from './pixels';
 import type {
-  ComparisonRequest, FileFailure, ImageExport, ImageExportRequest, ImageProgress, ImageRequest, ImageStage,
+  ComparisonRequest, CompressionReferenceRequest, CompressionRequest, FileFailure, ImageExport, ImageExportRequest, ImageProgress, ImageRequest, ImageStage,
   PreviewRequest, PreviewResult, ProgressCallback, ZipResult,
 } from './types';
 
@@ -256,14 +257,14 @@ async function rasterStage(
 }
 
 async function renderCheckpoint(
-  request: ImageRequest, program: RasterProgram, report: ReportStage, previewEdge?: number, retainAI = false,
+  request: ImageRequest, program: RasterProgram, report: ReportStage, previewEdge?: number, retainAI = false, source?: DecodedImage,
 ): Promise<RasterCheckpoint> {
   const bounded = previewEdge !== undefined && !program.aiKey;
   const reused = activeFile === request.id && activeAI?.key === program.aiKey ? activeAI?.raster : undefined;
   if (retainAI && program.aiKey && !reused) activeAI = undefined;
   const originalDetails = activePreview?.id === request.id ? activePreview.details : undefined;
   if (!bounded) releaseFullPreview();
-  const original = reused ?? (bounded
+  const original = reused ?? source ?? (bounded
     ? await previewSource({ ...request, maxEdge: previewEdge }, report)
     : await decodeOriginal(request.original, report, true, previewEdge !== undefined && !originalDetails));
   if (bounded) releaseFullPreview();
@@ -359,12 +360,12 @@ async function renderCheckpointPreview(request: PreviewRequest, program: RasterP
   };
 }
 
-async function prepareExport(request: ImageExportRequest, report: ReportStage): Promise<
+async function prepareExport(request: ImageExportRequest, report: ReportStage, compressionSource?: DecodedImage): Promise<
   { output: ResolvedOutput } & ({ frame: ImageData; blob?: never } | { blob: Blob; frame?: never })
 > {
   const program = rasterProgram(request.commands);
   if (program) {
-    const raster = await renderCheckpoint(request, program, report);
+    const raster = await renderCheckpoint(request, program, report, undefined, false, compressionSource);
     report('Applying edits');
     return finishCheckpoint(raster, program, false, raster.frame === activeAI?.raster.frame, request);
   }
@@ -373,13 +374,14 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage): 
   // existing in-place EXIF/crop path for files without a background edit.
   const hasBackground = request.commands.some(command => command.toolId === 'remove-background');
   const edited = request.commands.some(command => command.toolId !== 'convert');
-  const { frame: original, format, orientation, stripped } = await decodeOriginal(request.original, report, hasBackground, false, !edited);
+  const { frame: original, format, orientation, stripped } = compressionSource ??
+    await decodeOriginal(request.original, report, hasBackground, false, !edited);
   const state = await imageTools.replay({
-    geometry: fullGeometry(original, hasBackground ? 1 : orientation), output: keepOriginalOptions,
+    geometry: fullGeometry(original, hasBackground || compressionSource ? 1 : orientation), output: keepOriginalOptions,
   }, request.commands);
   const { geometry, output: conversion, backgroundEdit, blurEdits } = state;
   const output = exportOutput(format, conversion, request);
-  if (canReuseEncoding(format, output, edited)) {
+  if (!compressionSource && canReuseEncoding(format, output, edited)) {
     const blob = output.keepMetadata === true
       ? request.original.slice(0, request.original.size, outputFormats[output.format].mime) : stripped;
     if (blob) return { output, blob };
@@ -414,6 +416,32 @@ export function exportImage(request: ImageExportRequest, progress: ProgressCallb
   return encodeRequest(request, (stage, detail, tiles, download) => progress({ id: request.id, stage, detail, tiles, download, index: 1, total: 1 }));
 }
 
+function compressionProgress(id: string, progress: ProgressCallback): ReportStage {
+  return (stage, detail, tiles, download) => progress({ id, stage, detail, tiles, download, index: 1, total: 1 });
+}
+
+async function compressionInput(request: ImageRequest, report: ReportStage) {
+  const source = await decodeOriginal(request.original, report, true, false, true);
+  if (request.commands.every(({ toolId }) => toolId === 'convert')) return { source, frame: source.frame };
+  // Use the dense raster path shared with the AVIF encoder. Compression
+  // chooses its own output independently of the workspace Export card.
+  const prepared = await prepareExport({ ...request, output: { ...keepOriginalOptions, format: 'avif' } }, report, source);
+  return { source, frame: prepared.frame! };
+}
+
+export async function compressImage(request: CompressionRequest, progress: ProgressCallback) {
+  const report = compressionProgress(request.id, progress);
+  const { source, frame } = await compressionInput(request, report);
+  return compressRaster(request, source, frame, report);
+}
+
+export async function compressionReference(request: CompressionReferenceRequest, progress: ProgressCallback) {
+  const report = compressionProgress(request.id, progress);
+  const { frame } = await compressionInput(request, report);
+  report('Rendering preview');
+  return encodeImage(resizeRaster(frame, request.size), defaultConvertOptions);
+}
+
 function uniqueName(name: string, names: Set<string>) {
   const dot = name.lastIndexOf('.');
   let candidate = name;
@@ -422,6 +450,16 @@ function uniqueName(name: string, names: Set<string>) {
   }
   names.add(candidate.toLowerCase());
   return candidate;
+}
+
+export async function zipCompressed(files: readonly ImageExport[], progress: ProgressCallback) {
+  const zip = createBlobZip();
+  const names = new Set<string>();
+  for (const [index, file] of files.entries()) {
+    progress({ stage: 'Packaging', id: file.name, index: index + 1, total: files.length });
+    await zip.add(uniqueName(file.name, names), file.blob);
+  }
+  return zip.finish();
 }
 
 export async function exportZip(requests: readonly ImageExportRequest[], progress: ProgressCallback): Promise<ZipResult> {

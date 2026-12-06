@@ -1,5 +1,6 @@
 import {
-  Gravity, ImageMagick, MagickColors, MagickFormat, MagickGeometry, MagickReadSettings, initializeImageMagick,
+  DitherMethod, Gravity, ImageMagick, MagickColors, MagickFormat, MagickGeometry, MagickReadSettings,
+  QuantizeSettings, initializeImageMagick,
 } from '@imagemagick/magick-wasm';
 import { iconSizes, outputFormats, type ResolvedOutput } from '../../tools/image/formats';
 
@@ -11,6 +12,20 @@ export function initializeExtendedCodecs(wasm?: Uint8Array<ArrayBuffer>) {
       ready = undefined;
       throw error;
     });
+}
+
+export async function quantizePng(frame: ImageData, colors: number): Promise<Blob> {
+  await initializeExtendedCodecs();
+  const { width, height, data } = frame;
+  const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  const read = new MagickReadSettings({ width, height, depth: 8, format: MagickFormat.Rgba });
+  const settings = new QuantizeSettings();
+  settings.colors = colors;
+  settings.ditherMethod = DitherMethod.No;
+  return ImageMagick.read(pixels, read, image => {
+    image.quantize(settings);
+    return image.write(MagickFormat.Png8, bytes => new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+  });
 }
 
 const formats = { bmp: MagickFormat.Bmp3, gif: MagickFormat.Gif, tiff: MagickFormat.Tiff };

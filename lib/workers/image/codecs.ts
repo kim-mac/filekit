@@ -13,19 +13,19 @@ const decoders = {
   gif: () => import('@discourse/gif/decode.js'),
 };
 
-async function decodeWebp(buffer: ArrayBuffer): Promise<ImageData> {
+async function decodeWebp(buffer: ArrayBuffer) {
   const { default: decode } = await decoders.webp();
   const first = firstWebpFrame(buffer);
-  if (!first) return decode(buffer);
+  if (!first) return { frame: await decode(buffer), animated: false };
 
   const frame = await decode(first.buffer);
-  if (frame.width === first.width && frame.height === first.height) return frame;
+  if (frame.width === first.width && frame.height === first.height) return { frame, animated: true };
   const canvas = new ImageData(first.width, first.height);
   for (let row = 0; row < frame.height; row++) {
     const start = row * frame.width * 4;
     canvas.data.set(frame.data.subarray(start, start + frame.width * 4), ((row + first.y) * first.width + first.x) * 4);
   }
-  return canvas;
+  return { frame: canvas, animated: true };
 }
 
 export async function decodeImage(original: Blob, normalize = true, includeDetails = false, inspectMetadata = includeDetails) {
@@ -33,11 +33,12 @@ export async function decodeImage(original: Blob, normalize = true, includeDetai
   const format = detectFormat(buffer);
   const containerOriented = (format === 'heic' || format === 'avif') && hasContainerOrientation(buffer);
   let frame: ImageData | null;
+  let animated = false;
   if (format === 'heic' || containerOriented) {
     const { decodeHeif } = await import('./heif');
     frame = await decodeHeif(buffer);
   } else if (format === 'webp') {
-    frame = await decodeWebp(buffer);
+    ({ frame, animated } = await decodeWebp(buffer));
   } else {
     const { default: decode } = await decoders[format]();
     frame = await decode(buffer);
@@ -49,7 +50,7 @@ export async function decodeImage(original: Blob, normalize = true, includeDetai
   const orientation = isOrientation(tag) ? tag : 1;
   const details = includeDetails ? imageDetails(format, tags, hasTransparency(frame), format === 'png' ? pngProfile(buffer) : undefined) : undefined;
   const stripped = inspectMetadata && orientation === 1 ? stripImageMetadata(original, buffer, format) : undefined;
-  return { frame: normalize ? orient(frame, orientation) : frame, format, orientation, details, stripped };
+  return { frame: normalize ? orient(frame, orientation) : frame, format, orientation, animated, details, stripped };
 }
 
 export async function encodeImage(frame: ImageData, options: ResolvedOutput): Promise<Blob> {
@@ -58,7 +59,7 @@ export async function encodeImage(frame: ImageData, options: ResolvedOutput): Pr
   switch (format) {
     case 'jpeg': {
       const { default: encode } = await import('@jsquash/jpeg/encode.js');
-      bytes = await encode(flatten(frame, background), { quality });
+      bytes = await encode(flatten(frame, background), { quality, progressive: true, optimize_coding: true });
       break;
     }
     case 'png': {
@@ -98,5 +99,12 @@ export async function encodeOptimizedPng(frame: ImageData): Promise<Blob> {
   const { default: init, optimise_raw } = await import('@jsquash/oxipng/codec/pkg/squoosh_oxipng.js');
   await init();
   const bytes = optimise_raw(frame.data, frame.width, frame.height, 1, false, false);
+  return new Blob([bytes.buffer as ArrayBuffer], { type: outputFormats.png.mime });
+}
+
+export async function optimizePng(blob: Blob, level: number): Promise<Blob> {
+  const { default: init, optimise } = await import('@jsquash/oxipng/codec/pkg/squoosh_oxipng.js');
+  await init();
+  const bytes = optimise(new Uint8Array(await blob.arrayBuffer()), level, false, false);
   return new Blob([bytes.buffer as ArrayBuffer], { type: outputFormats.png.mime });
 }

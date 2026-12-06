@@ -11,6 +11,8 @@ import { originalBaseName } from '../../lib/core/file-name';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
 import { activeCommands, createEditStack, hasUnexportedEdits, recordEdit, redo, undo, type EditStack } from '../../lib/core/edit-stack';
 import { imageTools } from '../../lib/tools/image';
+import { defaultCompression } from '../../lib/tools/image/compress-options';
+import type { CompressionFile } from '../../lib/tools/image/context';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
 import { canReuseEncoding, iconSizes, keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
@@ -119,7 +121,7 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
   return { message, step, totalSteps: zip ? 4 : 3, tiles: update?.tiles, download: update?.download };
 }
 
-export function ImageWorkspace({ embedded, tool, format }: LaunchProps<'image'> = {}) {
+export function ImageWorkspace({ embedded, tool, format, compressionFormat }: LaunchProps<'image'> = {}) {
   const [activeTool, setActiveTool] = useToolSelection(imageTools, tool ?? 'resize');
   const [client] = useState(() => new ImageWorkerClient());
   const [estimator] = useState(() => new SizeEstimator());
@@ -151,6 +153,11 @@ export function ImageWorkspace({ embedded, tool, format }: LaunchProps<'image'> 
 
   const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
   const completed = entries.filter((entry) => entry.status === 'ready');
+  const compressionFiles = useMemo<CompressionFile[]>(() => activeTool === 'compress' ? entries.flatMap(entry =>
+    entry.status === 'ready' && entry.info ? [{
+      ...requestFor(entry), stack: entry.stack, format: entry.info.format, pixels: entry.info.width * entry.info.height,
+      hasAlpha: entry.info.hasAlpha,
+    }] : []) : [], [activeTool, entries]);
   const selectionIndex = selected ? entries.indexOf(selected) : -1;
   const shownPreview = preview?.id === selected?.id ? preview : undefined;
   const previewIsCurrent = Boolean(shownPreview && shownPreview.stack === selected?.stack);
@@ -737,6 +744,7 @@ export function ImageWorkspace({ embedded, tool, format }: LaunchProps<'image'> 
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
             <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
+              defaults={compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : undefined}
               onToolActivate={id => { if (id === 'blur' || id === 'crop') resumeDrawing(); }}
               disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
               emptyContext={{
@@ -751,6 +759,7 @@ export function ImageWorkspace({ embedded, tool, format }: LaunchProps<'image'> 
                   output: selectedOutput, estimator,
                   size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
                   previewTarget, setDraftSize, renderDraft, preparePreview, resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
+                  compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
                 },
                 initialOptions: {
                   ...Object.fromEntries(activeCommands(selected.stack)

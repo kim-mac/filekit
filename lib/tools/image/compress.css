@@ -1,0 +1,23 @@
+.compression-results, .compression-results ul, .compression-comparison {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.compression-row {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.compression-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compression-measure { font-variant-numeric: tabular-nums; }
+.compression-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.compression-comparison [aria-pressed="true"] { background: var(--accent-subtle); border-color: var(--accent); }
+.compression-viewport { overflow: auto; overflow-anchor: none; max-height: 320px; border-radius: 8px; }
+.compression-media { width: min(var(--compression-width), 100%, calc(320px * var(--comparison-ratio))); margin-inline: auto; }
+.compression-media[data-actual-size="true"] { width: var(--compression-width); }
+.compression-media .preview-media { width: 100%; }
+.compression-media[data-actual-size="true"] .comparison-slider { pointer-events: none; }
+.compression-media .comparison-slider [data-slot="slider-thumb"] { width: 44px; height: 44px; pointer-events: auto; }
