@@ -13,11 +13,27 @@ const iosPackage = join(dirname(require.resolve('@bg0/browser')), 'vendor/ios');
 const work = '.cache/bg0-assets';
 const publicRoot = 'public';
 const chunkSize = 23 * 2 ** 20;
+// Metadata copied from the pinned upstream revisions and their Git LFS pointers.
+// Builds only need the two ONNX downloads from the Hub resolver.
 const models = {
   lite: { repository: 'studioludens/birefnet-lite-512', revision: '4a3c40c36c94093cc1e724d9ea428b8fa4b57dc7',
-    bytes: 98_484_532, sha256: 'eff9216bb2f9d3f023d9c2b7196845a7485739ab1f231593633e4d2344ffc516' },
+    bytes: 98_484_532, sha256: 'eff9216bb2f9d3f023d9c2b7196845a7485739ab1f231593633e4d2344ffc516',
+    config: { model_type: 'swin', 'transformers.js_config': { dtype: 'fp16' } } },
   full: { repository: 'naddy24/birefnet-512-webgpu', revision: 'ca02a86c094927479e2be583abe87f8ea73fcfda',
-    bytes: 473_435_223 },
+    bytes: 473_435_223, sha256: '6ea208a51de23aab41f42489e5764d1c9d70896fbef5f0a0666404dcd3c3b3d8',
+    config: { model_type: 'birefnet' } },
+};
+const preprocessorConfig = {
+  do_normalize: true,
+  do_rescale: true,
+  do_resize: true,
+  feature_extractor_type: 'ViTFeatureExtractor',
+  image_mean: [0.485, 0.456, 0.406],
+  image_processor_type: 'ViTFeatureExtractor',
+  image_std: [0.229, 0.224, 0.225],
+  resample: 2,
+  rescale_factor: 0.00392156862745098,
+  size: { height: 512, width: 512 },
 };
 const args = process.argv.slice(2);
 if (args.includes('--pages') && process.env.CF_PAGES !== '1') process.exit(0);
@@ -108,35 +124,12 @@ async function stageChunks(file, bytes, sha256, manifestPath) {
 }
 
 async function stageModel(tier) {
-  const { repository, revision, bytes, sha256: expectedDigest } = models[tier];
-  const hub = `https://huggingface.co/${repository}`;
-  const raw = `${hub}/raw/${revision}`;
-  const resolve = `${hub}/resolve/${revision}`;
+  const { repository, revision, bytes, sha256, config } = models[tier];
   const model = 'onnx/model_fp16.onnx';
   const dir = join(publicRoot, 'bg-model-source', repository, 'resolve', revision);
-  // The Git LFS pointer belongs to the immutable upstream commit. It supplies
-  // the checksum independently of the redirected model download.
-  const metadata = join(work, 'source', repository, revision);
-  const supplied = process.env.FILEKIT_BG_ASSET_DIR;
-  async function text(path, suppliedName) {
-    const local = supplied ? join(supplied, suppliedName) : join(metadata, path);
-    try { return await readFile(local, 'utf8'); }
-    catch (error) { if (error.code !== 'ENOENT' || supplied) throw error; }
-    const content = curl(`${raw}/${path}`);
-    await write(local, content);
-    return content;
-  }
-  const pointer = await text(model, `${tier}.pointer`);
-  const sha256 = /^oid sha256:([a-f0-9]{64})$/m.exec(pointer)?.[1];
-  if (!sha256 || (expectedDigest && sha256 !== expectedDigest) || !pointer.startsWith('version https://git-lfs.github.com/spec/v1') ||
-    Number(/^size (\d+)$/m.exec(pointer)?.[1]) !== bytes) {
-    throw new Error(`The immutable ${tier} model pointer has unexpected metadata`);
-  }
-  const file = await acquire(`${resolve}/${model}`, `${tier}.onnx`, bytes, sha256);
-  for (const name of ['config.json', 'preprocessor_config.json']) {
-    const config = JSON.parse(await text(name, `${tier}-${name}`));
-    await write(join(dir, name), JSON.stringify(config));
-  }
+  const file = await acquire(`https://huggingface.co/${repository}/resolve/${revision}/${model}`, `${tier}.onnx`, bytes, sha256);
+  await write(join(dir, 'config.json'), JSON.stringify(config));
+  await write(join(dir, 'preprocessor_config.json'), JSON.stringify(preprocessorConfig));
   await stageChunks(file, bytes, sha256, join(dir, `${model}.json`));
   console.log(`Staged bg0 ${tier}, ${bytes} model bytes (${sha256})`);
 }
