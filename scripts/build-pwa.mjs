@@ -20,7 +20,7 @@ for (const file of files) {
     /(?:^|\/)(?:index\.(?:html|txt)|__[^/]+\.txt)$/.test(file);
   const page = shellPage || publicPage;
   const discovery = /^(?:robots\.txt|sitemap\.xml|llms(?:-full)?\.txt|share\/[a-z0-9-]+\.png)$/.test(file);
-  const staticFile = /^(_next\/static|flight|brand|fonts|licenses|workers|bg-runtime|bg-model-source|bg-models|upscale-models|face-models)\//.test(file);
+  const staticFile = /^(_next\/static|brand|fonts|licenses|workers|bg-runtime|bg-model-source|bg-models|upscale-models|face-models)\//.test(file);
   if (!page && !discovery && file !== 'manifest.webmanifest' && (!staticFile || file.endsWith('.map'))) continue;
   const path = `/${page ? file.replace(/index\.html$/, '') : file}`;
   const verified = /^(bg-models\/chunks\/|upscale-models\/chunks\/|face-models\/yunet\.onnx$)/.test(file) || file.endsWith('.traineddata');
@@ -30,7 +30,7 @@ for (const file of files) {
   const coreWorker = (!optionalCodec && /^workers\/[^/]+\.(?:js|mjs)$/.test(file)) ||
     /^workers\/(?:mozjpeg|squoosh|webp)_[\w-]+\.wasm$/.test(file) ||
     /^workers\/pdf\/(?:cmaps\/|iccs\/|standard_fonts\/|wasm\/|[^/]+\.(?:mjs|js)$|embedpdf-3\.4\.0\.wasm$)/.test(file);
-  const shellFile = /^(_next\/static\/|flight\/shell-|brand\/|fonts\/)/.test(file) && !file.endsWith('.wasm');
+  const shellFile = /^(_next\/static\/(?!flight\/)|_next\/static\/flight\/shell-|brand\/|fonts\/)/.test(file) && !file.endsWith('.wasm');
   if (shellPage || file === 'manifest.webmanifest' || shellFile || coreWorker) {
     precache.push(path);
   }

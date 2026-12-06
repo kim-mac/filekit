@@ -3,7 +3,8 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const output = 'out';
-const flight = join(output, 'flight');
+const flightPath = '_next/static/flight';
+const flight = join(output, flightPath);
 const hashes = new Set();
 await mkdir(flight, { recursive: true });
 
@@ -22,7 +23,7 @@ for (const file of (await readdir(output, { recursive: true })).sort()) {
       const shell = /^(?:(?:audio|images|pdf|video|about[\\/]licenses)[\\/])?index\.html$/.test(file);
       const name = `${shell ? 'shell-' : ''}${hash}.js`;
       scripts.set(name, code);
-      return `<script src="/flight/${name}"></script>`;
+      return `<script src="/${flightPath}/${name}"></script>`;
     }
     const hash = createHash('sha256').update(code.replace(/\r\n?/g, '\n')).digest('base64');
     hashes.add(`'sha256-${hash}'`);
