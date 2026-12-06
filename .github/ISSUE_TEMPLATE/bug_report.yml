@@ -1,0 +1,22 @@
+name: Bug report
+description: Report a reproducible problem in FileKit
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Tool, browser, and operating system
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the input format and settings. Use synthetic examples and remove personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

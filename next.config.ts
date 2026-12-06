@@ -1,6 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { NextConfig } from 'next';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
-import preview from './serve.json';
 
 export default function configure(phase: string): NextConfig {
   return {
@@ -11,7 +11,17 @@ export default function configure(phase: string): NextConfig {
     serverExternalPackages: ['@embedpdf/engine'],
     ...(phase === PHASE_DEVELOPMENT_SERVER && {
       async headers() {
-        return [{ source: '/:path*', headers: preview.headers[0].headers }];
+        const global = readFileSync('public/_headers', 'utf8').split(/\r?\n\r?\n/, 1)[0];
+        const headers = global.split(/\r?\n/).slice(1).map(line => {
+          const separator = line.indexOf(':');
+          return {
+            key: line.slice(0, separator).trim(),
+            // Next's development renderer emits live Flight scripts and HMR
+            // evaluates source-mapped modules. The static export uses hashes.
+            value: line.slice(separator + 1).trim().replace('# SCRIPT_HASHES', "'unsafe-inline' 'unsafe-eval'"),
+          };
+        });
+        return [{ source: '/:path*', headers }];
       },
     }),
   };

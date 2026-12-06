@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { setImageOutput, downloadResult, openImageWorkspace, pick, waitForImage, toolTab } from './helpers';
+import { setImageOutput, downloadResult, openImageWorkspace, outputFormat, pick, waitForImage, toolTab } from './helpers';
 
 async function dragCorner(page: Page, corner: Locator, isMobile: boolean, browserName: string) {
   await corner.scrollIntoViewIfNeeded();
@@ -91,7 +91,13 @@ test('crops, rotates, flips, and replays edits using each device’s controls', 
   await expect(actualSize).toHaveText('80 × 64 px');
 
   await action(toolTab(page, 'Resize'));
-  await setImageOutput(page, 'PNG');
+  if (isMobile) {
+    await setImageOutput(page, 'PNG');
+  } else {
+    await outputFormat(page).press('Enter');
+    await page.getByRole('option', { name: 'PNG', exact: true }).press('Enter');
+    await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'png');
+  }
   const { name, bytes } = await downloadResult(page, 'Export image');
   expect(name).toBe('oriented.png');
   const image = sharp(bytes);

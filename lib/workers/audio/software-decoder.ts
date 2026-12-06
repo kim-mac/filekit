@@ -1,5 +1,5 @@
 import { AudioSample, CustomAudioDecoder, registerDecoder, type AudioCodec, type EncodedPacket } from 'mediabunny';
-import createDecoderModule, { type DecoderModule } from '../../../vendor/audio/decoder.mjs';
+import type { DecoderModule } from '../../../vendor/audio/decoder.mjs';
 
 const codecs: Partial<Record<AudioCodec, string>> = {
   aac: 'aac', mp3: 'mp3float', flac: 'flac', opus: 'opus', vorbis: 'vorbis',
@@ -21,7 +21,12 @@ class SoftwareDecoder extends CustomAudioDecoder {
   }
 
   async init() {
-    this.wasm = await (module ??= createDecoderModule());
+    this.wasm = await (module ??= import('../../../vendor/audio/decoder.mjs')
+      .then(({ default: initialize }) => initialize())
+      .catch(error => {
+        module = undefined;
+        throw error;
+      }));
     const { description, sampleRate, numberOfChannels } = this.config;
     const data = description
       ? ArrayBuffer.isView(description) ? new Uint8Array(description.buffer, description.byteOffset, description.byteLength)

@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { pageMetadata } from '../../../lib/launch/metadata';
+import { browserNotices } from '../../../lib/launch/browser-notices.mjs';
 import { SiteHeader } from '../../../components/site-header';
 import { Card } from '../../../components/ui/card';
 
@@ -12,6 +14,7 @@ const licenses = [
 ];
 
 export default function LicensesPage() {
+  const browserPackages = browserNotices(readFileSync('THIRD_PARTY_NOTICES.md', 'utf8'));
   return (
     <>
       <SiteHeader />
@@ -27,7 +30,7 @@ export default function LicensesPage() {
         </ul>
         <h2>Face detection</h2>
         <ul>
-          <li><a href="/face-models/YuNet-MIT.txt">YuNet weights · MIT</a></li>
+          <li><a href="/licenses/YuNet-MIT.txt">YuNet weights · MIT</a></li>
         </ul>
         <h2>Upscale</h2>
         <ul>
@@ -42,6 +45,7 @@ export default function LicensesPage() {
           <li><a href="/licenses/Magick-WASM-Apache-2.0.txt">ImageMagick WASM · Apache-2.0</a></li>
           <li><a href="/licenses/Magick-WASM-NOTICE.txt">ImageMagick bundled library notices</a></li>
           <li><a href="/licenses/jSquash-Oxipng-Apache-2.0.txt">jSquash Oxipng · Apache-2.0</a></li>
+          <li><a href="/licenses/browser/Image-codec-NOTICE.md">Image codec sources, native dependencies, and replacement instructions</a></li>
         </ul>
         <h2>PDF tools</h2>
         <ul>
@@ -68,10 +72,13 @@ export default function LicensesPage() {
           <li><a href="/licenses/pdf/QPDF-Apache-2.0.txt">QPDF · Apache-2.0</a></li>
           <li><a href="/licenses/pdf/QPDF-NOTICE.md">QPDF third-party notices</a></li>
           <li><a href="/licenses/pdf/qpdf-wasm-ISC.txt">QPDF WASM wrapper · ISC</a></li>
-          <li><a href="/workers/pdf/cmaps/LICENSE">Adobe CMaps license</a></li>
-          <li><a href="/workers/pdf/standard_fonts/LICENSE_FOXIT">Foxit fonts license</a></li>
-          <li><a href="/workers/pdf/standard_fonts/LICENSE_LIBERATION">Liberation fonts license</a></li>
-          <li><a href="/workers/pdf/iccs/LICENSE">PDF.js ICC profiles license</a></li>
+          <li><a href="/licenses/pdf/PDF.js-CMaps.txt">Adobe CMaps license</a></li>
+          <li><a href="/licenses/pdf/PDF.js-Foxit.txt">Foxit fonts license</a></li>
+          <li><a href="/licenses/pdf/PDF.js-Liberation.txt">Liberation fonts license</a></li>
+          <li><a href="/licenses/pdf/PDF.js-ICC.txt">PDF.js ICC profiles license</a></li>
+          {['JBIG2', 'OPENJPEG', 'QCMS', 'QUICKJS'].map(codec => <li key={codec}>
+            <a href={`/licenses/pdf/PDF.js-${codec}.txt`}>{codec} license</a> · <a href={`/licenses/pdf/PDF.js-PDFJS_${codec}.txt`}>PDF.js wrapper license</a>
+          </li>)}
         </ul>
         <h2>Audio tools</h2>
         <ul>
@@ -93,6 +100,12 @@ export default function LicensesPage() {
         <ul>
           <li><a href="/licenses/audio/Mediabunny-MPL-2.0.txt">Mediabunny demuxing and muxing · MPL-2.0</a></li>
           <li><a href="/licenses/audio/NOTICE.md">Shared audio codecs and build sources</a></li>
+        </ul>
+        <h2>Browser packages and bundled libraries</h2>
+        <ul>
+          {browserPackages.map(({ name, terms, license, source }) => (
+            <li key={name}><a href={license}>{name} · {terms}</a> · <a href={source}>Source for {name}</a></li>
+          ))}
         </ul>
         <p><a href="/licenses/THIRD_PARTY_NOTICES.md">Third-party notices and model attribution</a></p>
         <p><a href="/licenses/ONNX-Runtime-ThirdPartyNotices.txt">ONNX Runtime third-party notices</a></p>

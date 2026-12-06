@@ -35,6 +35,14 @@ npm run dev
 
 To build and serve the Cloudflare Pages export locally, run `npm run build` and then `npm run preview`.
 
+## Verify local processing
+
+FileKit's Content Security Policy enforces the no-upload design with `connect-src 'self'`, which blocks browser connections to other origins. The static site has no upload endpoint. Open DevTools → Network, reload, and inspect the document's `Content-Security-Policy` response header. Then open, edit, and export a sample file. The network log should show only same-origin asset reads. In the Console, try `fetch('https://example.com/')` without any file data to see the browser block the request.
+
+The export hashes shared inline bootstrap scripts and serves Next.js's route-specific Flight payloads as same-origin scripts. The local static preview uses the same policy. Next.js development permits inline scripts and evaluation for live rendering and hot reload, while keeping `connect-src 'self'`.
+
+See [contributing](CONTRIBUTING.md) for setup and testing, and [security](SECURITY.md) for private reporting.
+
 ## Stack and licenses
 
 FileKit uses Next.js static export, React, TypeScript, Tailwind CSS, and Comlink Web Workers. Local processing uses WebAssembly codecs and engines, browser media APIs, and on-device models. Cloudflare Pages serves the static build. FileKit is [MIT-licensed](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for codecs, models, and other dependencies.

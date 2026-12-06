@@ -11,6 +11,10 @@ const licenses = resolve('public/licenses/pdf');
 const tesseract = dirname(require.resolve('tesseract.js/package.json'));
 const core = dirname(require.resolve('tesseract.js-core/package.json'));
 const docx = resolve(dirname(require.resolve('docx')), '..');
+const worker = resolve(tesseract, 'dist/worker.min.js');
+const binaries = ['tesseract-core', 'tesseract-core-simd'].flatMap(name =>
+  ['js', 'wasm'].map(extension => `${name}.${extension}`));
+export const ocrAssets = [worker, ...binaries.map(file => resolve(core, file))];
 
 const valid = (bytes, asset) => bytes?.length === asset.bytes &&
   createHash('sha256').update(bytes).digest('hex') === asset.sha256;
@@ -39,7 +43,7 @@ for (const { revision } of Object.values(models)) {
 
 // v7's browser worker loads in-memory packs by .code but reads .data when
 // initializing the language list. Match the pinned build before correcting it.
-const source = await readFile(resolve(tesseract, 'dist/worker.min.js'), 'utf8');
+const source = await readFile(worker, 'utf8');
 const languageNames = 'return"string"==typeof t?t:t.data})).join("+")';
 if (source.split(languageNames).length !== 2) throw new Error('Review the Tesseract in-memory language initialization patch.');
 await Promise.all([
@@ -47,11 +51,7 @@ await Promise.all([
     .replace(languageNames, languageNames.replace('t.data', 't.code'))
     .replace(/\n\/\/# sourceMappingURL=[^\n]*/u, '')),
   copyFile(resolve(tesseract, 'dist/worker.min.js.LICENSE.txt'), resolve(output, 'worker.min.js.LICENSE.txt')),
-  ...['tesseract-core', 'tesseract-core-simd'].flatMap(name =>
-    ['js', 'wasm'].map(extension => {
-      const file = `${name}.${extension}`;
-      return copyFile(resolve(core, file), resolve(output, file));
-    })),
+  ...binaries.map(file => copyFile(resolve(core, file), resolve(output, file))),
   copyFile(resolve(tesseract, 'LICENSE.md'), resolve(licenses, 'Tesseract.js-Apache-2.0.txt')),
   copyFile(resolve(core, 'LICENSE'), resolve(licenses, 'Tesseract-core-Apache-2.0.txt')),
   copyFile(resolve(dirname(require.resolve('wasm-feature-detect/package.json')), 'LICENSE'),
