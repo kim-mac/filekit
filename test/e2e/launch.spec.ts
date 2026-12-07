@@ -263,5 +263,7 @@ test.describe('with the offline app installed', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
+    await page.goto('/formats/');
+    await expect(page.getByRole('heading', { name: 'This page is unavailable offline' })).toBeVisible();
   });
 });

@@ -72,7 +72,8 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
     const tools = registries[id].list();
     for (const tool of tools) {
-      const chip = card.getByRole('link', { name: tool.name, exact: true });
+      const name = id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
+      const chip = card.getByRole('link', { name, exact: true });
       await expect(chip).toHaveAttribute('href', `${href}?tool=${tool.id}`);
       await expect(chip.locator('svg')).toHaveAttribute('aria-hidden', 'true');
     }
@@ -90,9 +91,9 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
   await expect(page).toHaveURL('/video/');
 });
 
-for (const { category, label, path, id, fallback } of [
+for (const { category, label, tabLabel, path, id, fallback } of [
   { category: 'Images', label: 'Crop', path: '/images/', id: 'crop', fallback: 'Resize' },
-  { category: 'Images', label: 'Compress', path: '/images/', id: 'compress', fallback: 'Resize' },
+  { category: 'Images', label: 'Compress', tabLabel: 'Compress image', path: '/images/', id: 'compress', fallback: 'Resize' },
   { category: 'PDF', label: 'Compress', path: '/pdf/', id: 'compress', fallback: 'Organize' },
   { category: 'Audio', label: 'Fade', path: '/audio/', id: 'fade', fallback: 'Trim & cut' },
   { category: 'Video', label: 'Extract frames', path: '/video/', id: 'frames', fallback: 'Trim & cut' },
@@ -103,7 +104,7 @@ for (const { category, label, path, id, fallback } of [
     if (category === 'PDF') await card.getByText('+6 more', { exact: true }).click();
     await card.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(`${path}?tool=${id}`);
-    const tool = page.getByRole('tab', { name: label, exact: true });
+    const tool = page.getByRole('tab', { name: tabLabel ?? label, exact: true });
     await expect(tool).toHaveAttribute('aria-selected', 'true');
     await page.reload();
     await expect(tool).toHaveAttribute('aria-selected', 'true');

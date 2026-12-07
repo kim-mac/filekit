@@ -29,8 +29,9 @@ export function CategoryGrid() {
     {categories.map(({ id, name, href }) => {
       const Icon = icons[id];
       const registry = registries[id];
-      const tools: ToolChip[] = registry.list().map(({ id, name, icon }) => ({
-        id, name, icon, href: `${href}?tool=${encodeURIComponent(id)}`,
+      const tools: ToolChip[] = registry.list().map(({ id: toolId, name, icon }) => ({
+        id: toolId, name: id === 'image' && toolId === 'compress' ? 'Compress' : name, icon,
+        href: `${href}?tool=${encodeURIComponent(toolId)}`,
       }));
       if (id === 'image' || id === 'audio') {
         const { icon } = registry.get('convert');

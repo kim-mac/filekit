@@ -29,8 +29,7 @@ export function HomeIntake() {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
     }
-    function leave(event: DragEvent) {
-      if (!event.dataTransfer?.types.includes('Files')) return;
+    function leave() {
       depth = Math.max(0, depth - 1);
       if (!depth) setDragging(false);
     }
