@@ -3,7 +3,7 @@ name: Task 35 visual capture
 on:
   push:
     branches: [task-35/launch-polish-sw-hotfix]
-    paths: [.github/workflows/task-35-visuals.yml, components/category-grid.tsx]
+    paths: [.github/workflows/task-35-visuals.yml, app/globals.css, components/category-grid.tsx]
 
 permissions:
   contents: read
