@@ -193,7 +193,32 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
     await expect(page.getByRole('heading', { name: 'FileKit.' })).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });
     for (const card of await page.locator('.category-card').all()) await expect(card).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 });
+    const footer = page.getByRole('contentinfo');
+    await expect(footer).toBeInViewport({ ratio: 1 });
+
+    const footerBounds = (await footer.boundingBox())!;
+    const cards = (await page.getByRole('region', { name: 'Tool categories' }).boundingBox())!;
+    const intake = page.getByRole('region', { name: 'Drop a file' });
+    const dropCard = (await intake.boundingBox())!;
+    const plus = (await intake.locator('.category-icon').boundingBox())!;
+    const title = (await intake.getByRole('heading').boundingBox())!;
+    const choose = (await intake.getByRole('button', { name: 'Choose file' }).boundingBox())!;
+    const paste = (await intake.getByRole('button', { name: 'Paste' }).boundingBox())!;
+    const privacy = (await intake.getByText('Nothing leaves this device').boundingBox())!;
+
+    expect(height - footerBounds.y - footerBounds.height, 'footer bottom inset').toBeLessThanOrEqual(32);
+    expect(footerBounds.y - cards.y - cards.height, 'gap above the footer').toBeGreaterThanOrEqual(16);
+    expect(title.x + title.width / 2).toBeCloseTo(dropCard.x + dropCard.width / 2, 0);
+    expect(plus.y + plus.height).toBeLessThan(title.y);
+    expect(choose.y).toBeCloseTo(paste.y, 0);
+    expect(choose.x).toBeLessThan(paste.x);
+    expect((choose.x + paste.x + paste.width) / 2).toBeCloseTo(dropCard.x + dropCard.width / 2, 0);
+    expect((plus.y + privacy.y + privacy.height) / 2).toBeCloseTo(dropCard.y + dropCard.height / 2, 0);
+    if (height === 1080) {
+      const heroGap = cards.y - dropCard.y - dropCard.height;
+      expect(heroGap).toBeGreaterThanOrEqual(48);
+      expect(heroGap).toBeLessThanOrEqual(64);
+    }
   });
 }
 

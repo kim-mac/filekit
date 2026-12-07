@@ -6,7 +6,7 @@ import { SiteHeader } from '../components/site-header';
 
 export default function HomePage() {
   return (
-    <>
+    <div className="home-page">
       <SiteHeader />
       <div className="home page-container">
         <main>
@@ -26,6 +26,6 @@ export default function HomePage() {
         </main>
         <SiteFooter />
       </div>
-    </>
+    </div>
   );
 }

@@ -79,16 +79,14 @@ export function HomeIntake() {
   }
 
   return <section className="home-intake" aria-labelledby="home-intake-title" data-drag-over={dragging || undefined}>
-    <div className="home-intake-heading">
-      <span className="category-icon"><Plus size={24} aria-hidden /></span>
-      <div>
-        <h2 id="home-intake-title">Drop a file</h2>
-        <p>We’ll open the right tools for it.</p>
-      </div>
+    <span className="category-icon"><Plus size={28} aria-hidden /></span>
+    <div>
+      <h2 id="home-intake-title">Drop a file</h2>
+      <p>We’ll open the right tools for it.</p>
     </div>
     <div className="home-intake-actions">
-      <Button type="button" onClick={intake?.openPicker}><FolderOpen aria-hidden />Choose file</Button>
-      <Button type="button" variant="outline" onClick={() => void pasteFile()} aria-keyshortcuts={apple ? 'Meta+V' : 'Control+V'}>
+      <Button type="button" size="lg" onClick={intake?.openPicker}><FolderOpen aria-hidden />Choose file</Button>
+      <Button type="button" size="lg" variant="outline" onClick={() => void pasteFile()} aria-keyshortcuts={apple ? 'Meta+V' : 'Control+V'}>
         <Clipboard aria-hidden />Paste <kbd aria-hidden="true">{apple ? '⌘' : 'Ctrl'} V</kbd>
       </Button>
     </div>
