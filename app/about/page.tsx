@@ -1,16 +1,17 @@
 import { LaunchArticle } from '../../components/launch-article';
+import { SupportContact } from '../../components/site-footer';
 import { pageMetadata } from '../../lib/launch/metadata';
-import { GITHUB_URL, SOCIAL_URL } from '../../lib/site-config';
+import { GITHUB_URL } from '../../lib/site-config';
 
-export const metadata = pageMetadata('/about/', 'About FileKit', 'FileKit is an open-source project by Kim, with on-device file tools and an auditable privacy model.');
+export const metadata = pageMetadata('/about/', 'About FileKit', 'FileKit is an open-source project with on-device file tools and an auditable privacy model.');
 
 export default function About() {
-  return <LaunchArticle title="About FileKit">
-    <p>FileKit is a free, open-source toolkit for editing and converting images, PDFs, audio, and video in your browser.</p>
+  return <LaunchArticle title="About FileKit" intro="Free, open-source tools for editing and converting images, PDFs, audio, and video in your browser.">
     <section>
       <h2>Who makes FileKit?</h2>
-      <p>FileKit is maintained by Kim and contributors. You can read the source, report issues, and propose changes in the MIT-licensed project.</p>
-      <p><a href={GITHUB_URL}>FileKit on GitHub</a> · <a href={SOCIAL_URL}>Kim on X</a> · <a href="/about/licenses/">Third-party licenses</a></p>
+      <p>FileKit is an MIT-licensed project maintained by open-source contributors. Read the source, report issues, or propose changes on GitHub.</p>
+      <p><a href={GITHUB_URL}>FileKit on GitHub</a> · <a href="/about/licenses/">Third-party licenses</a></p>
+      <SupportContact />
     </section>
     <section>
       <h2>How does FileKit keep files private?</h2>

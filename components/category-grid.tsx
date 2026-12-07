@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, AudioLines, FileText, Image, Video } from 'lucide-react';
+import { ArrowUpRight, AudioLines, FileText, Image, Music, Video } from 'lucide-react';
 import { categories } from '../lib/core/categories';
 import type { ToolDefinition } from '../lib/core/contracts';
 import { audioTools } from '../lib/tools/audio';
@@ -36,6 +36,7 @@ export function CategoryGrid() {
         const { icon } = registry.get('convert');
         tools.push({ id: 'convert', name: 'Convert format', icon, href: `${href}#export` });
       }
+      if (id === 'audio') tools.push({ id: 'extract', name: 'Extract', icon: Music, href: `${href}?tool=extract` });
       const remaining = tools.slice(initialToolCount);
       return <Card key={id} className="category-card">
         <Link className="category-link" data-stretched-link href={href} prefetch={false}>

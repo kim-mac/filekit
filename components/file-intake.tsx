@@ -20,6 +20,7 @@ export function FileIntake({ children }: { children: ReactNode }) {
   const picker = useRef<HTMLInputElement>(null);
   const pending = useRef(new Map<Category, File[]>());
   const [summary, setSummary] = useState<{ others: Category[]; unsupported: string[] }>();
+  const [announcement, setAnnouncement] = useState('');
 
   function go(category: Category) {
     const destination = categories.find(({ id }) => id === category)!;
@@ -31,7 +32,12 @@ export function FileIntake({ children }: { children: ReactNode }) {
     const { groups, unsupported, first } = groupFiles(files);
     pending.current = groups;
     setSummary({ others: [...groups.keys()].filter(category => category !== first), unsupported });
-    if (first) go(first);
+    if (first) {
+      const category = categories.find(({ id }) => id === first)!;
+      const count = groups.get(first)!.length;
+      setAnnouncement(`Opening ${count} ${count === 1 ? 'file' : 'files'} in ${category.name}.`);
+      go(first);
+    } else setAnnouncement('');
   }
 
   function takeFiles(category: Category) {
@@ -69,6 +75,7 @@ export function FileIntake({ children }: { children: ReactNode }) {
   );
 
   return <Intake.Provider value={{ openPicker: () => picker.current?.click(), routeFiles, takeFiles, notice }}>
+    <p className="sr-only" role="status">{announcement}</p>
     <input ref={picker} type="file" multiple hidden aria-label="Choose files" onChange={event => {
       routeFiles(Array.from(event.currentTarget.files ?? []));
       event.currentTarget.value = '';

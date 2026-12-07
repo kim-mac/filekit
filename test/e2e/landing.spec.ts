@@ -33,7 +33,7 @@ test('the shared navbar links to GitHub from every page', async ({ page }) => {
   }
 });
 
-test('the landing footer links to X and respects the contact email setting', async ({ page }) => {
+test('the landing footer links to X and the support address', async ({ page }) => {
   await page.goto('/');
   const footer = page.locator('footer');
   await expect(footer.getByRole('link', { name: 'Licenses' })).toHaveAttribute('href', '/about/licenses/');
@@ -41,13 +41,9 @@ test('the landing footer links to X and respects the contact email setting', asy
   await expect(contact).toHaveAttribute('href', 'https://x.com/kimwmac');
   await expect(contact).toHaveAttribute('target', '_blank');
   await expect(contact).toHaveAttribute('rel', 'noopener noreferrer');
-  if (CONTACT_EMAIL) {
-    await expect(footer.getByText(/or email/)).toBeVisible();
-    await expect(footer.getByRole('link', { name: CONTACT_EMAIL })).toHaveAttribute('href', `mailto:${CONTACT_EMAIL}`);
-  } else {
-    await expect(footer.getByText(/or email/)).toHaveCount(0);
-    await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
-  }
+  expect(CONTACT_EMAIL).toBe('support@filekit.xyz');
+  await expect(footer.getByText(/Bug or feature request\? Contact @kimwmac on X or email support@filekit\.xyz/)).toBeVisible();
+  await expect(footer.getByRole('link', { name: CONTACT_EMAIL })).toHaveAttribute('href', `mailto:${CONTACT_EMAIL}`);
 });
 
 test('the static footer includes the email link when configured', async ({ page }) => {
@@ -84,7 +80,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
     if (hasExport) {
       await expect(card.getByRole('link', { name: 'Convert format' })).toHaveAttribute('href', `${href}#export`);
     }
-    await expect(card.locator('.tool-chip:visible')).toHaveCount(tools.length + Number(hasExport));
+    await expect(card.locator('.tool-chip:visible')).toHaveCount(tools.length + Number(hasExport) + Number(id === 'audio'));
   }
 
   await less.click();
@@ -96,6 +92,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
 
 for (const { category, label, path, id, fallback } of [
   { category: 'Images', label: 'Crop', path: '/images/', id: 'crop', fallback: 'Resize' },
+  { category: 'Images', label: 'Compress', path: '/images/', id: 'compress', fallback: 'Resize' },
   { category: 'PDF', label: 'Compress', path: '/pdf/', id: 'compress', fallback: 'Organize' },
   { category: 'Audio', label: 'Fade', path: '/audio/', id: 'fade', fallback: 'Trim & cut' },
   { category: 'Video', label: 'Extract frames', path: '/video/', id: 'frames', fallback: 'Trim & cut' },
@@ -115,6 +112,44 @@ for (const { category, label, path, id, fallback } of [
     await expect(other).toHaveAttribute('aria-selected', 'true');
   });
 }
+
+test('the Audio Extract chip opens the workspace ready for a video', async ({ page }) => {
+  await page.goto('/');
+  const audio = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Audio', exact: true }) });
+  await audio.getByRole('link', { name: 'Extract', exact: true }).click();
+  await expect(page).toHaveURL('/audio/?tool=extract');
+  await expect(page.getByRole('button', { name: /Drop a video to extract its audio/ })).toBeVisible();
+  await page.getByLabel('Audio and video files').setInputFiles('test/fixtures/video/bars.mp4');
+  await expect(page.getByRole('button', { name: 'Export audio', exact: true })).toBeEnabled({ timeout: 25_000 });
+});
+
+test('the drop card aligns to Audio and Video on desktop and spans the mobile content', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The desktop context checks both layout breakpoints');
+  const box = async (selector: string) => {
+    const bounds = await page.locator(selector).boundingBox();
+    expect(bounds).toBeTruthy();
+    return bounds!;
+  };
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await waitForFonts(page);
+  let hero = await box('.home-intake');
+  const audio = await box('.category-card:nth-child(3)');
+  const video = await box('.category-card:nth-child(4)');
+  const heading = await box('.home-intro h1');
+  const values = await box('.home-values');
+  expect(hero.x).toBeCloseTo(audio.x, 0);
+  expect(hero.x + hero.width).toBeCloseTo(video.x + video.width, 0);
+  expect(hero.y).toBeCloseTo(heading.y, 0);
+  expect(hero.y + hero.height).toBeCloseTo(values.y + values.height, 0);
+  await page.setViewportSize({ width: 360, height: 800 });
+  hero = await box('.home-intake');
+  const content = await box('.home main');
+  const mobileValues = await box('.home-values');
+  expect(hero.x).toBeCloseTo(content.x, 0);
+  expect(hero.width).toBeCloseTo(content.width, 0);
+  expect(hero.y).toBeGreaterThan(mobileValues.y + mobileValues.height);
+});
 
 test('unknown tool links select the default tool', async ({ page }) => {
   await page.goto('/pdf/?tool=unknown');

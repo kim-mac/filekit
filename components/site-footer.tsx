@@ -1,5 +1,11 @@
 import { CONTACT_EMAIL, SOCIAL_URL } from '../lib/site-config';
 
+export function SupportContact({ email = CONTACT_EMAIL }: { email?: string }) {
+  return <p>Bug or feature request? Contact <a href={SOCIAL_URL} target="_blank" rel="noopener noreferrer">@kimwmac on X</a>
+    {email && <> or email <a href={`mailto:${email}`}>{email}</a></>}
+  </p>;
+}
+
 export function SiteFooter({ contactEmail = CONTACT_EMAIL }: { contactEmail?: string }) {
   return <footer className="home-footer">
     <nav aria-label="FileKit information">
@@ -10,8 +16,6 @@ export function SiteFooter({ contactEmail = CONTACT_EMAIL }: { contactEmail?: st
       <a href="/compare/">Compare</a>
       <a href="/about/licenses/">Licenses</a>
     </nav>
-    <p>Bug or feature request? Contact <a href={SOCIAL_URL} target="_blank" rel="noopener noreferrer">@kimwmac on X</a>
-      {contactEmail && <> or email <a href={`mailto:${contactEmail}`}>{contactEmail}</a></>}
-    </p>
+    <SupportContact email={contactEmail} />
   </footer>;
 }

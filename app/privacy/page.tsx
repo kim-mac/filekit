@@ -1,15 +1,15 @@
 import { LaunchArticle } from '../../components/launch-article';
 import { pageMetadata } from '../../lib/launch/metadata';
-import { GITHUB_URL } from '../../lib/site-config';
+import { CONTACT_EMAIL, GITHUB_URL } from '../../lib/site-config';
 
 export const metadata = pageMetadata('/privacy/', 'Privacy and local file processing · FileKit', 'FileKit processes files in your browser and uses no accounts, cookies or analytics beacons. Verify local processing yourself.');
 
 export default function Privacy() {
-  return <LaunchArticle title="FileKit privacy">
-    <p>Files you open, edit, and export in FileKit stay on your device. FileKit uses no accounts, tracking cookies, third-party scripts, or analytics beacons.</p>
+  return <LaunchArticle title="FileKit privacy" intro="Files you open, edit, and export in FileKit stay on your device.">
     <section>
       <h2>What stays in my browser?</h2>
       <p>Original files, file names, previews, extracted metadata, edit history, and outputs stay local. Workspace edits live in tab memory. FileKit can remember settings such as your theme, recent tool links, and signature assets you explicitly choose to save locally.</p>
+      <p>FileKit uses no accounts, tracking cookies, third-party scripts, or analytics beacons.</p>
     </section>
     <section>
       <h2>What does the server see?</h2>
@@ -25,6 +25,10 @@ export default function Privacy() {
         <li>After the assets you need are ready, turn on airplane mode or switch your browser offline. Repeat the edit and export on the same page.</li>
       </ol>
       <p><a href={GITHUB_URL}>Read the FileKit source on GitHub</a></p>
+    </section>
+    <section>
+      <h2>Privacy questions</h2>
+      <p>Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </section>
   </LaunchArticle>;
 }

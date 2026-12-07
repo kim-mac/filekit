@@ -35,7 +35,7 @@ for (const entry of [
 ] as const) {
   test('routes home ' + entry.method + ' to ' + entry.path + ' with the file loaded', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Open a file' }).focus();
+    await page.getByRole('button', { name: 'Choose file', exact: true }).focus();
     await expect(async () => {
       if (new URL(page.url()).pathname === '/') await sendFiles(page, entry.method, [entry.fixture], true);
       await expect(page).toHaveURL(entry.path, { timeout: 800 });
@@ -66,10 +66,56 @@ test('opens the majority workspace and retains other files until their links are
 test('opens the file picker from home and reports unsupported files', async ({ page }) => {
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser', { timeout: 12_000 });
-  await page.getByRole('button', { name: 'Open a file' }).click();
+  await page.getByRole('button', { name: 'Choose file', exact: true }).click();
   await (await chooser).setFiles(fixturePath('unsupported.txt'));
   await expect(page.locator('.intake-notice').getByRole('alert')).toContainText('unsupported.txt');
   await expect(page).toHaveURL('/');
+});
+
+test('the hero picker routes a supported file and announces it', async ({ page }) => {
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('region', { name: 'Drop a file' }).getByRole('button', { name: 'Choose file', exact: true }).press('Enter');
+  await (await chooser).setFiles(fixturePath('transparent.png'));
+  await expect(page).toHaveURL('/images/');
+  await expect(page.getByRole('status').filter({ hasText: 'Opening 1 file in Images.' })).toHaveCount(1);
+  await waitForImage(page, 'transparent.png');
+});
+
+test('the hero Paste button opens a clipboard file', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      read: async () => [{
+        types: ['text/plain', 'image/png'],
+        getType: async (type: string) => {
+          const image = atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==');
+          return new Blob([Uint8Array.from(image, char => char.charCodeAt(0))], { type });
+        },
+      }],
+    } });
+  });
+  await page.goto('/');
+  await page.getByRole('region', { name: 'Drop a file' }).getByRole('button', { name: 'Paste', exact: true }).click();
+  await expect(page).toHaveURL('/images/');
+});
+
+test('dragging a file over the page highlights the hero and clearing it resets the card', async ({ page }) => {
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Drop a file' });
+  await expect(async () => {
+    await page.evaluate(() => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['sample'], 'sample.pdf', { type: 'application/pdf' }));
+      document.querySelector('main')!.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer }));
+    });
+    await expect(card).toHaveAttribute('data-drag-over', 'true', { timeout: 500 });
+  }).toPass();
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['sample'], 'sample.pdf', { type: 'application/pdf' }));
+    document.querySelector('main')!.dispatchEvent(new DragEvent('dragleave', { bubbles: true, dataTransfer }));
+  });
+  await expect(card).not.toHaveAttribute('data-drag-over', 'true');
 });
 
 test('an image conversion page exports the advertised format', async ({ page }) => {

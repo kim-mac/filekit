@@ -10,14 +10,16 @@ export default function HomePage() {
       <SiteHeader />
       <div className="home page-container">
         <main>
-          <div className="home-intro">
-            <h1>FileKit<span>.</span></h1>
-            <p>File tools that run on your device.</p>
-            <ul className="home-values" role="list">
-              <li><UserX size={15} aria-hidden />No account</li>
-              <li><Code size={15} aria-hidden />Open source</li>
-              <li><ShieldCheck size={15} aria-hidden />Local</li>
-            </ul>
+          <div className="home-hero">
+            <div className="home-intro">
+              <h1>FileKit<span>.</span></h1>
+              <p>File tools that run on your device.</p>
+              <ul className="home-values" role="list">
+                <li><UserX size={15} aria-hidden />No account</li>
+                <li><Code size={15} aria-hidden />Open source</li>
+                <li><ShieldCheck size={15} aria-hidden />Local</li>
+              </ul>
+            </div>
             <HomeIntake />
           </div>
           <CategoryGrid />

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Category } from '../../lib/core/contracts';
+import { serviceWorkerHost } from '../../lib/pwa/hosts';
 import { reloadFileKit } from '../../lib/pwa/reload';
 import { Button } from '../ui/button';
 import { Notice } from '../ui/notice';
@@ -76,7 +77,14 @@ export function OfflineApp({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const workers = navigator.serviceWorker;
-    if (process.env.NODE_ENV !== 'production' || !workers) return;
+    if (!workers) return;
+    const host = serviceWorkerHost(location.hostname);
+    if (host === 'retire') {
+      void workers.getRegistrations().then(registrations =>
+        Promise.allSettled(registrations.map(current => current.unregister()))).catch(() => {});
+      return;
+    }
+    if (process.env.NODE_ENV !== 'production' || host !== 'register') return;
     let previous = workers.controller;
     let active = true;
     function changeController() {
