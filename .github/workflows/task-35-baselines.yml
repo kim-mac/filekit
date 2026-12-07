@@ -1,9 +1,9 @@
-name: Task 35 visual capture
+name: Task 35 baseline update
 
 on:
   push:
-    branches: [task-35/launch-polish-sw-hotfix]
-    paths: [.github/workflows/task-35-visuals.yml, app/globals.css, components/category-grid.tsx]
+    branches:
+      - task-35/launch-polish-sw-hotfix
 
 permissions:
   contents: read
