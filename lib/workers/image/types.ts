@@ -3,6 +3,8 @@ import type { UpscaleQuality } from '../../tools/image/upscale-options';
 import type { ConvertOptions, InputFormat, ResolvedOutput } from '../../tools/image/formats';
 import type { SourceMapping } from '../upscale/matte';
 import type { ImageDetails } from './metadata';
+import type { CompressionOptions } from '../../tools/image/compress-options';
+import type { Size } from '../../tools/image/geometry';
 
 export interface ImageRequest {
   readonly id: string;
@@ -51,6 +53,24 @@ export interface ImageExport {
   readonly name: string;
 }
 
+export interface CompressionRequest extends ImageRequest {
+  readonly options: CompressionOptions;
+  readonly mobile: boolean;
+}
+
+export interface CompressionResult extends Size, ImageExport {
+  readonly format: InputFormat;
+  readonly baseline?: { readonly bytes: number; readonly edited: boolean };
+  readonly alreadyOptimized: boolean;
+  readonly targetMissed: boolean;
+  readonly metadataUnavailable: boolean;
+  readonly firstFrameOnly: boolean;
+}
+
+export interface CompressionReferenceRequest extends ImageRequest {
+  readonly size: Size;
+}
+
 export interface FileFailure {
   readonly id: string;
   readonly message: string;
@@ -84,4 +104,7 @@ export interface ImageWorkerApi {
   renderComparison(request: ComparisonRequest): Promise<Blob>;
   exportImage(request: ImageExportRequest, onProgress: ProgressCallback): Promise<ImageExport>;
   exportZip(requests: readonly ImageExportRequest[], onProgress: ProgressCallback): Promise<ZipResult>;
+  compressImage(request: CompressionRequest, onProgress: ProgressCallback): Promise<CompressionResult>;
+  compressionReference(request: CompressionReferenceRequest, onProgress: ProgressCallback): Promise<Blob>;
+  zipCompressed(files: readonly ImageExport[], onProgress: ProgressCallback): Promise<Blob>;
 }

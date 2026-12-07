@@ -86,6 +86,17 @@ const videoConversions = videoInputs.flatMap(from => videoOutputs.filter(to => t
 
 const gif = toolPages.find(page => page.slug === 'video-to-gif')!;
 const word = toolPages.find(page => page.slug === 'pdf-to-word')!;
+const compressImage = toolPages.find(page => page.slug === 'compress-image')!;
+const compressionVariants: TaskPage[] = (['jpeg', 'png'] as const).map(format => {
+  const label = format === 'jpeg' ? 'JPG' : 'PNG';
+  return {
+    ...compressImage,
+    slug: 'compress-' + label.toLowerCase(), task: 'Compress ' + label, keywords: 'compress image ' + label,
+    workspace: { category: 'image', tool: 'compress', compressionFormat: format },
+    answer: 'To make a ' + label + ' smaller, open it in the FileKit workspace below. FileKit compresses the image in your browser.',
+    steps: ['Drop or select a ' + label + ' file.', compressImage.steps[1], compressImage.steps[2]],
+  };
+});
 const otherConversions: TaskPage[] = [
   { ...gif, slug: 'video-to-webp', task: 'Convert a video to animated WebP', workspace: { category: 'video', tool: 'animation', animation: 'webp' },
     answer: 'To make an animated WebP, open a video below, choose a range, and export WebP. The conversion runs entirely in your browser.',
@@ -103,7 +114,7 @@ const otherConversions: TaskPage[] = [
   }),
 ];
 
-export const taskPages = [...toolPages, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
+export const taskPages = [...toolPages, ...compressionVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
 if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw new Error('Duplicate tool page slug');
 
 export function toolHref(slug: string) {

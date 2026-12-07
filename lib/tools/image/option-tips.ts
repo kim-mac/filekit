@@ -3,6 +3,18 @@ import type { OptionTipText } from '../../../components/ui/option-tip';
 const transparencyFill = ['Fill transparent areas with', 'Replaces see-through parts with a solid color in JPG or BMP. Use white for a plain background, or match the color where you’ll place the image.'] as const;
 
 export const imageOptionTips = {
+  compress: {
+    mode: ['Compression mode', 'Use a quality preset for a quick result or Target size when you have a file-size limit.'],
+    preset: ['Quality preset', 'Balanced keeps the most detail. Choose Smaller or Smallest if you can trade some detail for a smaller file.'],
+    target: ['Target size', 'Sets the maximum size for each image. If encoding alone cannot reach it, FileKit gradually reduces the dimensions.'],
+    unit: ['Size unit', 'Use KB for small images or MB for larger photos. One MB equals 1,000 KB.'],
+    format: ['Output format', 'Keep the original format for compatibility. WebP and AVIF are usually much smaller and support transparent areas.'],
+    dimensions: ['Max dimensions', 'Fit each image inside a maximum width or height before compression. The image keeps its proportions and never enlarges.'],
+    width: ['Maximum width', 'Limits the width in pixels. Leave it blank to constrain the height only.'],
+    height: ['Maximum height', 'Limits the height in pixels. Leave it blank to constrain the width only.'],
+    metadata: ['Keep metadata', 'Keeps details such as the camera, date, and location when the image stays in a compatible format without edits or resizing. Leave this off when sharing images privately.'],
+    zoom: ['Comparison zoom', 'Fit shows the whole image. Use 100% to inspect individual pixels and scroll to see more of the image.'],
+  },
   export: {
     format: ['Output format', 'Chooses the type of image file you save. Keep the original for everyday edits, use JPG for photos you want to share widely, or PNG when you need a transparent background.'],
     quality: ['Quality', 'Higher keeps more detail but makes the file bigger. Start at 85 for photos and lower it if you need a smaller file.'],

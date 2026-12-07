@@ -131,3 +131,28 @@ export function hasContainerOrientation(buffer: ArrayBuffer): boolean {
   }
   return false;
 }
+
+// A still AVIF with only known image items can be reused without copying
+// EXIF or XMP. Leave unknown containers to the metadata-free encoder.
+export function isUnannotatedAvif(buffer: ArrayBuffer) {
+  const view = new DataView(buffer);
+  const top = [...boxes(view, 0, view.byteLength)];
+  if (top.at(-1)?.end !== view.byteLength || top.some(({ type }) => !['ftyp', 'meta', 'mdat'].includes(type))) return false;
+  const meta = top.find(({ type }) => type === 'meta');
+  if (!meta) return false;
+  const children = [...boxes(view, meta.start + 4, meta.end)];
+  if (children.at(-1)?.end !== meta.end || children.some(({ type }) =>
+    !['hdlr', 'pitm', 'iloc', 'iinf', 'iref', 'iprp', 'idat'].includes(type))) return false;
+  const info = children.find(({ type }) => type === 'iinf');
+  if (!info || info.end - info.start < 6) return false;
+  const version = view.getUint8(info.start);
+  if (version > 1 || (version === 1 && info.end - info.start < 8)) return false;
+  const count = version === 0 ? view.getUint16(info.start + 4) : view.getUint32(info.start + 4);
+  const items = [...boxes(view, info.start + (version === 0 ? 6 : 8), info.end)];
+  return count > 0 && items.length === count && items.at(-1)?.end === info.end && items.every(item => {
+    if (item.type !== 'infe' || item.end - item.start < 12) return false;
+    const itemVersion = view.getUint8(item.start);
+    const typeAt = itemVersion === 2 ? 8 : itemVersion === 3 ? 10 : -1;
+    return typeAt >= 0 && item.start + typeAt + 4 <= item.end && ['av01', 'grid'].includes(ascii(view, item.start + typeAt, 4));
+  });
+}

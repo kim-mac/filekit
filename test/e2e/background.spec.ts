@@ -123,6 +123,25 @@ test('Lite removal cancels, retries, caches weights, and replays background, cro
   expect(metadata).toMatchObject({ format: 'png', hasAlpha: true });
   expect((await photo.stats()).channels[3]).toMatchObject({ min: 0, max: 255 });
 
+  await toolTab(page, 'Compress image').click();
+  const compression = page.getByRole('tabpanel', { name: 'Compress image' });
+  await compression.getByRole('button', { name: 'Compress image', exact: true }).click();
+  const measures = compression.locator('.compression-measure');
+  await expect(measures).toHaveText(/^Edited image: .* → .* \d+[.]\d% saved$/);
+  const before = Number(await measures.getAttribute('data-baseline-bytes'));
+  const after = Number(await measures.getAttribute('data-compressed-bytes'));
+  expect(before).toBeGreaterThan(after);
+  await expect(measures).toContainText(`${((before - after) / before * 100).toFixed(1)}% saved`);
+  await expect(compression.getByText(/Larger than the original upload .* because of the edits/)).toBeVisible();
+  const pendingCompression = page.waitForEvent('download');
+  void pendingCompression.catch(() => {});
+  await compression.getByRole('link', { name: 'Download portrait-wind.png' }).click();
+  const compressed = await pendingCompression;
+  const compressedBytes = await readFile((await compressed.path())!);
+  expect(compressedBytes.length).toBe(after);
+  expect(await sharp(compressedBytes).metadata()).toMatchObject({ format: 'png', hasAlpha: true });
+  expect(await calls()).toBe(2);
+
   const firstDownloadCount = chunks;
   await toolTab(page, 'Remove background').click();
   await page.getByRole('radio', { name: 'Color', exact: true }).check();
