@@ -62,16 +62,14 @@ test('an old worker can update and load a route outside the precache', async ({ 
     await blocked.close();
 
     redeployed = true;
+    const previous = await page.evaluateHandle(() => navigator.serviceWorker.controller);
     await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
-    const changed = page.evaluate(() => new Promise<void>(resolve =>
-      navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true })));
-    await page.waitForFunction(async () => {
+    await expect.poll(() => page.evaluate(async previous => {
       const waiting = (await navigator.serviceWorker.getRegistration())?.waiting;
-      if (!waiting) return false;
-      waiting.postMessage('filekit-activate');
-      return true;
-    }, undefined, { timeout: 45_000 });
-    await changed;
+      waiting?.postMessage('filekit-activate');
+      return navigator.serviceWorker.controller !== previous;
+    }, previous), { timeout: 45_000 }).toBe(true);
+    await previous.dispose();
     expect((await page.goto(origin + '/old-link/'))?.status()).toBe(200);
     await expect(page).toHaveURL(origin + '/new-route/');
     await expect(page.getByRole('heading', { name: 'New route' })).toBeVisible();
