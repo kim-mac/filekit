@@ -25,13 +25,6 @@ jobs:
           node-version: '24.22.3'
           cache: npm
       - run: npm ci
-      - id: playwright
-        run: |
-          echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: ~/.cache/ms-playwright/
-          key: playwright-ubuntu-24.04-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - run: npx playwright install chromium
       - run: npm run build:worker
       - run: npm run build:export
@@ -39,22 +32,10 @@ jobs:
         run: |
           npm run test:e2e -- test/e2e/landing.spec.ts test/e2e/info-pages.spec.ts --project=desktop-chromium --project=android-chromium --grep 'captures the' --update-snapshots=all
           npm run test:e2e -- test/e2e/interaction-states.spec.ts --project=desktop-chromium --grep 'shared hover and keyboard focus use the accent in light' --update-snapshots=all
-      - name: Capture the updated pages
-        env:
-          FILEKIT_CAPTURE_VARIANT: after
-        run: npm run test:e2e -- test/e2e/task-35-capture.spec.ts --project=desktop-chromium
-      - name: Capture the pages at the task base commit
-        env:
-          FILEKIT_CAPTURE_VARIANT: before
-        run: |
-          git restore --source=37ab4f7 --worktree -- app components lib test/unit
-          npm run build:export
-          npm run test:e2e -- test/e2e/task-35-capture.spec.ts --project=desktop-chromium
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: task-35-visuals
+          name: task-35-baselines
           path: |
-            docs/screenshots/task-35/
             test/screenshots/*/home*.png
             test/screenshots/desktop-chromium/tools.png
             test/screenshots/desktop-chromium/about*.png
