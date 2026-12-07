@@ -159,7 +159,8 @@ test('touch gives pressed feedback and clears the highlight on release', async (
   test.skip(info.project.name !== 'android-chromium', 'Touch press is driven through Chromium');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const summary = page.locator('.category-more summary');
+  const pdf = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'PDF', exact: true }) });
+  const summary = pdf.locator('.category-more summary');
   await summary.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await summary.boundingBox())!;
   const idle = await color(summary, '--surface');
@@ -169,6 +170,6 @@ test('touch gives pressed feedback and clears the highlight on release', async (
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
   await expect(summary).toHaveCSS('background-color', pressed);
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect(page.getByRole('link', { name: 'Compress', exact: true })).toBeVisible();
+  await expect(pdf.getByRole('link', { name: 'Compress', exact: true })).toBeVisible();
   await expect(summary).toHaveCSS('background-color', idle);
 });
