@@ -179,6 +179,7 @@ button, a, label, summary { touch-action: manipulation; }
 @media (width >= 1024px) {
   .home-hero { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .home-hero > * { grid-column: span 2; }
+  .home-intro { display: flex; flex-direction: column; justify-content: space-between; }
 }
 @media (width < 560px) {
   .category-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -921,7 +922,7 @@ input:is([type="checkbox"], [type="radio"], [type="range"]) { accent-color: var(
 }
 .reference-page section > :is(p, ol, ul:not(.reference-tool-grid)) { max-width: 84ch; }
 .reference-page section:has(ol) li { padding-inline-start: var(--space-1); }
-.reference-page :is(h2 a, ol li::marker) { color: var(--accent); }
+.reference-page h2 a, .reference-page ol li::marker { color: var(--accent); }
 .reference-table {
   overflow-x: auto; margin-top: var(--space-3); border: 1px solid var(--line); border-radius: 8px;
 }

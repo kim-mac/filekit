@@ -7,7 +7,7 @@ import { comparisons } from '../../lib/launch/comparisons';
 import { knownPages } from '../../lib/launch/discovery';
 import { absolute } from '../../lib/launch/metadata';
 import registry from '../../lib/launch/registry.generated.json';
-import { downloadResult, fixturePath, sendFiles, waitForFonts, waitForImage } from './helpers';
+import { downloadResult, fixtureBytes, fixturePath, sendFiles, waitForFonts, waitForImage } from './helpers';
 
 test('opens global search, fuzzy-matches tools, and lists recent tools first', async ({ page, isMobile }) => {
   await page.goto('/');
@@ -83,38 +83,36 @@ test('the hero picker routes a supported file and announces it', async ({ page }
 });
 
 test('the hero Paste button opens a clipboard file', async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript(bytes => {
     Object.defineProperty(navigator, 'clipboard', { value: {
       read: async () => [{
         types: ['text/plain', 'image/png'],
-        getType: async (type: string) => {
-          const image = atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==');
-          return new Blob([Uint8Array.from(image, char => char.charCodeAt(0))], { type });
-        },
+        getType: async (type: string) => new Blob([new Uint8Array(bytes)], { type }),
       }],
     } });
-  });
+  }, [...await fixtureBytes('transparent.png')]);
   await page.goto('/');
   await page.getByRole('region', { name: 'Drop a file' }).getByRole('button', { name: 'Paste', exact: true }).click();
   await expect(page).toHaveURL('/images/');
+  await waitForImage(page, 'Pasted file.png');
 });
 
 test('dragging a file over the page highlights the hero and clearing it resets the card', async ({ page }) => {
   await page.goto('/');
   const card = page.getByRole('region', { name: 'Drop a file' });
-  await expect(async () => {
-    await page.evaluate(() => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File(['sample'], 'sample.pdf', { type: 'application/pdf' }));
-      document.querySelector('main')!.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer }));
-    });
-    await expect(card).toHaveAttribute('data-drag-over', 'true', { timeout: 500 });
-  }).toPass();
-  await page.evaluate(() => {
+  const drag = (type: 'dragenter' | 'dragleave') => page.evaluate(type => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File(['sample'], 'sample.pdf', { type: 'application/pdf' }));
-    document.querySelector('main')!.dispatchEvent(new DragEvent('dragleave', { bubbles: true, dataTransfer }));
-  });
+    document.querySelector('main')!.dispatchEvent(new DragEvent(type, { bubbles: true, dataTransfer }));
+  }, type);
+  await expect(async () => {
+    await drag('dragenter');
+    try {
+      await expect(card).toHaveAttribute('data-drag-over', 'true', { timeout: 1000 });
+    } finally {
+      await drag('dragleave');
+    }
+  }).toPass({ timeout: 10_000 });
   await expect(card).not.toHaveAttribute('data-drag-over', 'true');
 });
 

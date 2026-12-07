@@ -40,7 +40,7 @@ jobs:
         env:
           FILEKIT_CAPTURE_VARIANT: before
         run: |
-          git restore --source=37ab4f7 --worktree -- app components lib
+          git restore --source=37ab4f7 --worktree -- app components lib test/unit
           npm run build:export
           npm run test:e2e -- test/e2e/task-35-capture.spec.ts --project=desktop-chromium
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
