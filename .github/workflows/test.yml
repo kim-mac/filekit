@@ -1,43 +1,249 @@
-name: Task 35 baseline update
+name: Tests
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
+    inputs:
+      measure_wasm:
+        description: Compare single-threaded and desktop-threaded WASM
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
-  capture:
+  unit:
+    name: Unit and golden tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      FILEKIT_E2E_PREBUILT: '1'
-      NEXT_TELEMETRY_DISABLED: '1'
-      ONNXRUNTIME_NODE_INSTALL: skip
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '24.22.3'
           cache: npm
       - run: npm ci
-      - run: npx playwright install chromium
-      - run: npm run build:worker
-      - run: npm run build:export
-      - name: Update Linux screenshot baselines
-        run: |
-          npm run test:e2e -- test/e2e/landing.spec.ts test/e2e/info-pages.spec.ts --project=desktop-chromium --project=android-chromium --grep 'captures the' --update-snapshots=all
-          npm run test:e2e -- test/e2e/interaction-states.spec.ts --project=desktop-chromium --grep 'shared hover and keyboard focus use the accent in light' --update-snapshots=all
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - run: npm run test:unit
+
+  e2e:
+    name: Playwright (${{ matrix.shard }}/6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      FILEKIT_BG_E2E: '1'
+      FILEKIT_E2E_PREBUILT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          name: task-35-baselines
+          node-version: '24.22.3'
+          cache: npm
+      - run: npm ci
+      - id: playwright
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - id: browser-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright/
+          key: playwright-ubuntu-24.04-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - name: Ensure Playwright system dependencies
+        run: |
+          if npx playwright install-deps --dry-run chromium firefox webkit; then
+            exit 0
+          fi
+          sudo tee /etc/apt/apt.conf.d/99-filekit-ci >/dev/null <<'APT'
+          Acquire::http::Timeout "15";
+          Acquire::https::Timeout "15";
+          Acquire::Retries "2";
+          Acquire::Languages "none";
+          DPkg::Lock::Timeout "20";
+          APT
+          install_deps() {
+            sudo timeout --kill-after=10s 150s "$(command -v node)" node_modules/@playwright/test/cli.js \
+              install-deps chromium firefox webkit
+          }
+          if ! install_deps; then
+            sudo timeout --kill-after=10s 60s dpkg --configure -a
+            if [[ -f /etc/apt/apt-mirrors.txt ]]; then
+              sudo sed -i 's|^http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|' /etc/apt/apt-mirrors.txt
+            fi
+            install_deps
+          fi
+      - if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium firefox webkit
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.shard == 1 && steps.browser-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
+      - id: model-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
           path: |
-            test/screenshots/*/home*.png
-            test/screenshots/desktop-chromium/tools.png
-            test/screenshots/desktop-chromium/about*.png
-            test/screenshots/desktop-chromium/formats.png
-            test/screenshots/desktop-chromium/privacy.png
-            test/screenshots/desktop-chromium/compare*.png
+            .cache/bg0-assets/
+            .cache/ocr/
+          key: filekit-test-models-${{ hashFiles('scripts/bg-assets.mjs', 'scripts/ocr-models.json', 'vendor/bg0-browser-0.1.2.tgz') }}
+      - id: worker-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            public/workers/
+            public/licenses/
+            .cache/browser-build/
+          key: filekit-test-workers-${{ hashFiles('package-lock.json', 'scripts/build-worker.mjs', 'scripts/bg-assets.mjs', 'scripts/ocr-*', 'lib/**', 'licenses/**', 'patches/**', 'vendor/**', 'LICENSE', 'THIRD_PARTY_NOTICES.md') }}
+      - if: steps.worker-cache.outputs.cache-hit != 'true'
+        run: npm run build:worker
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.shard == 1 && steps.worker-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            public/workers/
+            public/licenses/
+            .cache/browser-build/
+          key: ${{ steps.worker-cache.outputs.cache-primary-key }}
+      - name: Stage verified background models and WASM runtime
+        run: npm run bg:assets -- lite ios
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.shard == 1 && steps.model-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .cache/bg0-assets/
+            .cache/ocr/
+          key: ${{ steps.model-cache.outputs.cache-primary-key }}
+      - run: npm run build:export
+      - name: Verify browser dependency notices and production audit
+        if: matrix.shard == 1
+        run: |
+          npm run licenses:check
+          npm audit --omit=dev --audit-level=high
+      - name: Provide audio output for browser tests
+        run: |
+          if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
+            sudo timeout --kill-after=10s 90s apt-get install -y pulseaudio pulseaudio-utils
+          fi
+          if ! pactl info >/dev/null 2>&1; then
+            pulseaudio --start --exit-idle-time=-1
+          fi
+          pactl load-module module-null-sink sink_name=filekit_ci
+          pactl set-default-sink filekit_ci
+      - name: Run each browser profile on this shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          # Sharding all projects together groups slow WebKit tests at the end.
+          # Rotate each profile's slice so slow spec groups also land on different jobs.
+          failed=0
+          slice="$SHARD"
+          for project in desktop-chromium desktop-firefox android-chromium desktop-webkit iphone-webkit; do
+            PLAYWRIGHT_BLOB_OUTPUT_DIR="blob-report/$project" \
+              npm run test:e2e -- --project="$project" --shard="$slice/6" --reporter=list,blob || failed=1
+            slice=$((slice % 6 + 1))
+          done
+          exit "$failed"
+      - name: Repeat the Audio export dropdown regression
+        if: matrix.shard == 5
+        run: npm run test:e2e -- --project=desktop-chromium test/e2e/select.spec.ts --grep 'audio export dropdown' --repeat-each=5
+      - name: Audit PWA installability and launch pages with Lighthouse
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        env:
+          NO_UPDATE_CHECK: '1'
+        run: |
+          node node_modules/serve/build/main.js --listen tcp://127.0.0.1:4173 --no-port-switching --no-etag --config ../.next/serve.json out &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 15 --retry-connrefused --max-time 15 http://127.0.0.1:4173/ > /dev/null
+          export CHROME_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
+          # Lighthouse 12 removed the installability audits. The browser matrix checks offline processing separately.
+          npx --yes lighthouse@11.7.1 http://127.0.0.1:4173/ --only-audits=installable-manifest,maskable-icon \
+            --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path=./lighthouse-pwa.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const { audits } = JSON.parse(readFileSync("lighthouse-pwa.json", "utf8"));
+            for (const name of ["installable-manifest", "maskable-icon"]) {
+              const audit = audits[name];
+              console.log(name, audit?.score, audit?.details?.items ?? audit?.errorMessage ?? "");
+              if (audit?.score !== 1) process.exitCode = 1;
+            }
+          '
+          mkdir -p lighthouse-launch
+          for slug in remove-background compress-pdf mp4-to-mp3; do
+            npx --yes lighthouse@13.7.0 "http://127.0.0.1:4173/tools/$slug/" --only-categories=performance,seo \
+              --preset=desktop --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+              --output=json --output-path="./lighthouse-launch/$slug.json"
+          done
+          node scripts/check-lighthouse.mjs lighthouse-launch/*.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-blob-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 3
+          overwrite: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        with:
+          name: lighthouse-reports
+          path: |
+            lighthouse-pwa.json
+            lighthouse-launch/
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Measure desktop WASM
+        if: matrix.shard == 1 && inputs.measure_wasm
+        run: npx playwright test --config playwright.benchmark.config.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.shard == 1 && inputs.measure_wasm }}
+        with:
+          name: wasm-benchmark
+          path: test-results/wasm-benchmark/
+          overwrite: true
+
+  test:
+    # Preserve the existing Tests / test status context for branch protection.
+    name: test
+    needs: [unit, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: playwright-blob-*
+          path: playwright-blobs/
+          merge-multiple: true
+      - name: Merge Playwright reports
+        run: |
+          find playwright-blobs -mindepth 2 -type f -name '*.zip' -exec mv -t playwright-blobs {} +
+          npm exec --yes --package="@playwright/test@$(node -p 'require("./package-lock.json").packages["node_modules/@playwright/test"].version')" -- playwright merge-reports --reporter=html playwright-blobs/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: playwright-report/
           if-no-files-found: error
+          overwrite: true
+      - name: Require the full suite and every browser report
+        if: ${{ always() }}
+        env:
+          UNIT_RESULT: ${{ needs.unit.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          echo "Unit and golden tests: $UNIT_RESULT, Playwright shards: $E2E_RESULT"
+          test "$UNIT_RESULT" = success
+          test "$E2E_RESULT" = success
+          test "$(find playwright-blobs -name '*.zip' | wc -l)" -eq 30
