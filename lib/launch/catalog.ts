@@ -90,10 +90,10 @@ const compressImage = toolPages.find(page => page.slug === 'compress-image')!;
 const beautify = toolPages.find(page => page.slug === 'beautify-screenshot')!;
 const beautifyVariants: TaskPage[] = [
   { ...beautify, slug: 'rounded-corners', task: 'Round image corners', keywords: 'rounded corners screenshot image beautify',
-    answer: 'Paste or open an image to round its corners. Choose a transparent background and save a PNG to keep the corners clear.',
+    answer: 'To round an image’s corners, paste or open it below. Choose a transparent background and save a PNG to keep the corners clear.',
     steps: [beautify.steps[0], 'Adjust Corner radius and select Transparent for clear corners.', beautify.steps[2]] },
   { ...beautify, slug: 'screenshot-background', task: 'Add a screenshot background', keywords: 'screenshot background gradient wallpaper beautify',
-    answer: 'Paste or open a screenshot to add a gradient, an abstract pattern, or a backdrop inspired by the image itself.',
+    answer: 'To add a screenshot background, paste or open a screenshot below and choose a gradient, an abstract pattern, or a backdrop inspired by the image itself.',
     steps: [beautify.steps[0], 'Choose a background, then adjust the padding to reveal it.', beautify.steps[2]] },
 ];
 const compressionVariants: TaskPage[] = (['jpeg', 'png'] as const).map(format => {
