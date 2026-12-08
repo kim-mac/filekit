@@ -3,6 +3,33 @@ import type { OptionTipText } from '../../../components/ui/option-tip';
 const transparencyFill = ['Fill transparent areas with', 'Replaces see-through parts with a solid color in JPG or BMP. Use white for a plain background, or match the color where you’ll place the image.'] as const;
 
 export const imageOptionTips = {
+  beautify: {
+    canvas: ['Canvas size', 'Changes the shape of the finished image. Use Auto to keep the screenshot’s size, or pick a social preset to fit the image inside that shape.'],
+    width: ['Canvas width', 'Sets the width before export scaling. Enter half the final width if you’re exporting at 2×.'],
+    height: ['Canvas height', 'Sets the height before export scaling. Enter half the final height if you’re exporting at 2×.'],
+    padding: ['Padding', 'Adds space around the image. Increase it to show more of the backdrop or set it to zero for an edge-to-edge image.'],
+    radius: ['Corner radius', 'Rounds the corners of the image. Set it to zero for square corners.'],
+    shadow: ['Shadow', 'Adds depth behind the image. Use Soft for a subtle lift or None for a flat look.'],
+    opacity: ['Shadow opacity', 'Controls how dark the shadow looks. Lower it when the background is already dark.'],
+    border: ['Inset border', 'Adds a thin line just inside the edge. Choose Light on a dark image or Dark on a light image.'],
+    background: ['Background', 'Fills the area around the image. Use From image for matching colors or Transparent to layer the result elsewhere.'],
+    preset: ['Gradient preset', 'Choose a smooth blend or a mesh of overlapping colors. Pick Custom to use your own colors and direction.'],
+    first: ['First color', 'Sets the color at the start of the gradient. Use a color that contrasts with the screenshot’s edges.'],
+    second: ['Second color', 'Sets the next gradient color. Pick a shade close to the first for a subtler blend.'],
+    third: ['Third color', 'Sets the color at the end of a three-color gradient. Use it for an accent color.'],
+    three: ['Use three colors', 'Adds a third color to the gradient. Use it for a more varied blend.'],
+    angle: ['Gradient angle', 'Turns the gradient around the canvas. Try 90° for a left-to-right blend.'],
+    solid: ['Solid background color', 'Fills the area around the image with a single color. Pick a shade that makes the screenshot stand out.'],
+    style: ['Abstract style', 'Chooses between soft color blobs, waves, grain, and glowing spots. Use Shuffle to change the pattern.'],
+    palette: ['Palette', 'Sets the colors used to draw the abstract background. Try a contrasting palette to make the image pop.'],
+    fromImage: ['Image background style', 'Blur enlarges and softens a copy of the image. Choose Color gradient for a smooth blend of the image’s most common colors.'],
+    frame: ['Window frame', 'Adds a window bar above the image. Use the macOS-style dots or a light or dark browser bar for screenshots.'],
+    caption: ['Caption position', 'Adds a short line above or below the image. Leave it off when the screenshot speaks for itself.'],
+    text: ['Caption text', 'Adds a single line of text. Keep it short so it stays readable on narrow canvases.'],
+    fontSize: ['Caption font size', 'Sets the text size before export scaling. Increase it for a caption that will be read on phones.'],
+    textColor: ['Caption color', 'Changes the text color. Choose a color that stands out against the area behind the caption.'],
+    scale: ['Export scale', 'Multiplies the canvas width and height. Use 2× for sharp text on high-density screens or 1× for a smaller file.'],
+  },
   compress: {
     mode: ['Compression mode', 'Use a quality preset for a quick result or Target size when you have a file-size limit.'],
     preset: ['Quality preset', 'Balanced keeps the most detail. Choose Smaller or Smallest if you can trade some detail for a smaller file.'],

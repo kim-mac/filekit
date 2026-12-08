@@ -7,6 +7,7 @@ import type { UpscaleQuality } from './upscale-options';
 import type { EditStack } from '../../core/edit-stack';
 import type { ImageRequest } from '../../workers/image/types';
 import type { InputFormat } from './formats';
+import type { BeautifyOptions } from './beautify-options';
 
 export interface CompressionFile extends ImageRequest {
   readonly stack: EditStack;
@@ -33,6 +34,10 @@ export interface ImageToolContext {
   readonly resumeDrawing?: () => void;
   readonly setDraftSize: (size?: Size) => void;
   readonly disabled: boolean;
+  readonly mobile?: boolean;
+  readonly beautifyHistory?: boolean;
+  readonly setBeautifyDraft?: (value?: BeautifyOptions) => void;
+  readonly backgroundSource?: (signal: AbortSignal, report: (update: ToolProgress) => void) => Promise<Blob>;
   readonly compressionFiles?: readonly CompressionFile[];
   readonly compressionPending?: boolean;
 }

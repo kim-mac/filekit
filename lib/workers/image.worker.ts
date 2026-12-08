@@ -1,6 +1,6 @@
 import { expose, releaseProxy, transfer, type Remote } from 'comlink';
 import {
-  compressImage, compressionReference, exportImage, exportZip, renderComparison, renderDraft, renderPreview,
+  compressImage, compressionReference, exportImage, exportZip, renderBeautifyDraft, renderComparison, renderDraft, renderPreview,
   retainPreview, releaseFullPreview, zipCompressed,
 } from './image/pipeline';
 import type { ImageWorkerApi, ProgressCallback } from './image/types';
@@ -22,6 +22,7 @@ const api: ImageWorkerApi = {
     const frame = await renderDraft(request);
     return frame && transfer(frame, [frame.data.buffer]);
   },
+  renderBeautifyDraft,
   renderPreview: withProgress(renderPreview),
   renderComparison,
   exportImage: withProgress(exportImage),

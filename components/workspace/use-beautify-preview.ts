@@ -1,0 +1,36 @@
+import { useEffect, useRef, useState } from 'react';
+import { processingMessage } from '../../lib/core/processing-error';
+import type { ImageWorkerClient } from '../../lib/workers/image-client';
+import type { BeautifyDraftRequest } from '../../lib/workers/image/types';
+
+export function useBeautifyPreview(client: ImageWorkerClient, request: BeautifyDraftRequest | undefined, paused: boolean) {
+  const [result, setResult] = useState<{ request: BeautifyDraftRequest; blob?: Blob; error?: string }>();
+  const pending = useRef<Promise<void>>(undefined);
+  useEffect(() => {
+    if (!request) {
+      setResult(undefined);
+      return;
+    }
+    if (paused) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      const next = (pending.current ?? Promise.resolve()).then(async () => {
+        if (!current) return;
+        try {
+          const blob = await client.renderBeautifyDraft(request);
+          if (current && blob) setResult({ request, blob });
+        } catch (error) {
+          if (current) setResult({ request, error: processingMessage(error, 'Could not preview Beautify. Change a setting to try again.') });
+        }
+      });
+      pending.current = next;
+    }, 85);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [client, request, paused]);
+  // Keep the last rendered draft visible while sliders move, but never
+  // show pixels from another file or history revision.
+  return request && result?.request.id === request.id && result.request.commands === request.commands ? result : undefined;
+}

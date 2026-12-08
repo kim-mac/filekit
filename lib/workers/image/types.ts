@@ -5,6 +5,7 @@ import type { SourceMapping } from '../upscale/matte';
 import type { ImageDetails } from './metadata';
 import type { CompressionOptions } from '../../tools/image/compress-options';
 import type { Size } from '../../tools/image/geometry';
+import type { BeautifyOptions } from '../../tools/image/beautify-options';
 
 export interface ImageRequest {
   readonly id: string;
@@ -22,6 +23,11 @@ export interface PreviewRequest extends ImageRequest {
 export interface ImageExportRequest extends ImageRequest {
   readonly format?: 'png';
   readonly output?: ConvertOptions;
+}
+
+export interface BeautifyDraftRequest extends Pick<ImageRequest, 'id' | 'commands'> {
+  readonly size: Size;
+  readonly options: BeautifyOptions;
 }
 
 export interface ComparisonRequest extends Pick<ImageRequest, 'id' | 'original'> {
@@ -100,6 +106,7 @@ export interface ImageWorkerApi {
   retainPreview(id: string): void;
   releaseFullPreview(): void;
   renderDraft(request: Pick<ImageRequest, 'id' | 'commands'>): Promise<ImageData | undefined>;
+  renderBeautifyDraft(request: BeautifyDraftRequest): Promise<Blob | undefined>;
   renderPreview(request: PreviewRequest, onProgress: ProgressCallback): Promise<PreviewResult>;
   renderComparison(request: ComparisonRequest): Promise<Blob>;
   exportImage(request: ImageExportRequest, onProgress: ProgressCallback): Promise<ImageExport>;

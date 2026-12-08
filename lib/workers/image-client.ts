@@ -1,6 +1,6 @@
 import { engineFailure, workerRecovery } from '../core/processing-error';
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
-import type { ComparisonRequest, ImageRequest, ImageWorkerApi, ProgressCallback } from './image/types';
+import type { BeautifyDraftRequest, ComparisonRequest, ImageRequest, ImageWorkerApi, ProgressCallback } from './image/types';
 import { startEngineWorker } from './start-engine-worker';
 
 export class ImageWorkerClient {
@@ -46,13 +46,21 @@ export class ImageWorkerClient {
     }
   }
 
-  async renderDraft(request: Pick<ImageRequest, 'id' | 'commands'>) {
+  renderDraft(request: Pick<ImageRequest, 'id' | 'commands'>) {
+    return this.runDraft(worker => worker.renderDraft(request));
+  }
+
+  renderBeautifyDraft(request: BeautifyDraftRequest) {
+    return this.runDraft(worker => worker.renderBeautifyDraft(request));
+  }
+
+  private async runDraft<Result>(invoke: (worker: Remote<ImageWorkerApi>) => Promise<Result>) {
     if (!this.remote || this.rejectDraft) return;
     let rejectDraft!: (error: Error) => void;
     const interrupted = new Promise<never>((_, reject) => { rejectDraft = reject; });
     this.rejectDraft = rejectDraft;
     try {
-      return await Promise.race([this.remote.renderDraft(request), interrupted]);
+      return await Promise.race([invoke(this.remote), interrupted]);
     } finally {
       if (this.rejectDraft === rejectDraft) this.rejectDraft = undefined;
     }

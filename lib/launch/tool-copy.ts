@@ -1,6 +1,10 @@
 type Copy = [slug: string, task: string, input: string, action: string, download: string, question: string, answer: string];
 
 export const toolCopy: Record<string, Copy> = {
+  'image/beautify': ['beautify-screenshot', 'Beautify a screenshot', 'a screenshot or image',
+    'Choose a social canvas, add padding and rounded corners, and pick a gradient, abstract, or solid background.',
+    'Copy the PNG to your clipboard or save it from Export. Use Apply beautify to keep the styling in your edit history.',
+    'Can I paste a screenshot directly?', 'Yes. Press Ctrl+V or ⌘+V in the workspace to paste a screenshot from your clipboard. The original and finished image stay on your device.'],
   'image/resize': ['resize-image', 'Resize an image', 'an image', 'Set a width and height or scale by percentage.', 'Apply Resize and download the image from Export.', 'Can I keep the aspect ratio?', 'Yes. Lock the aspect ratio to change both dimensions together.'],
   'image/crop': ['crop-image', 'Crop an image', 'an image', 'Drag the crop box or select an aspect ratio preset.', 'Apply the crop and download the image from Export.', 'Can I also rotate the image?', 'Yes. The Crop tool rotates and flips the image before export.'],
   'image/blur': ['blur-image', 'Blur part of an image', 'an image', 'Paint or draw a region and adjust its blur or pixelation.', 'Apply the effect and download the image from Export.', 'Can FileKit find faces?', 'Use Detect faces to suggest regions, then check and adjust them before exporting.'],

@@ -1,0 +1,8 @@
+@media (min-width: 1024px) and (any-pointer: fine) {
+  .beautify-settings {
+    max-block-size: clamp(260px, 47dvh, 540px);
+    overflow-y: auto;
+    padding: 2px 8px 6px 2px;
+    scrollbar-gutter: stable;
+  }
+}
