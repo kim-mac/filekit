@@ -58,3 +58,21 @@ it('composes after a matte and before a subsequent crop', async () => {
   expect(await image.metadata()).toMatchObject({ width: 32, height: 48 });
   expect([...await image.ensureAlpha().extract({ left: 16, top: 24, width: 1, height: 1 }).raw().toBuffer()]).toEqual([34, 68, 119, 255]);
 });
+
+it.each([false, true])('uses the displayed crop dimensions with a mobile matte (resize %s)', async resize => {
+  const screenshot = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: '#e96936' } }).png().toBuffer();
+  const original = new File([new Uint8Array(screenshot)], 'screenshot.png');
+  const request = { id: 'capped-beautify', original, commands: [
+    { toolId: 'remove-background', options: { mode: 'transparent', color: '#ffffff', mask: {
+      id: 'mobile-matte', width: 1, height: 1, alpha: new Blob([new Uint8Array([255])]), tier: 'Lite', provider: 'wasm', outputMaxEdge: 1280,
+    } } },
+    ...(resize ? [{ toolId: 'resize', options: { width: 2000, height: 2000 } }] : []),
+    { toolId: 'crop', options: { orientation: 1, bounds: { left: 0, top: 0, right: .5, bottom: .5 } } },
+  ] };
+  const source = (await renderPreview(request, () => {})).info;
+  expect(source).toMatchObject({ width: 640, height: 640 });
+  const composed = { ...request, commands: [...request.commands, { toolId: 'beautify', options: defaultBeautify }] };
+  expect((await renderPreview(composed, () => {})).info).toMatchObject({ width: 1472, height: 1472 });
+  const { blob } = await exportImage(composed, () => {});
+  expect(await sharp(Buffer.from(await blob.arrayBuffer())).metadata()).toMatchObject({ width: 1472, height: 1472 });
+});

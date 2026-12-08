@@ -3,9 +3,12 @@ import { processingMessage } from '../../lib/core/processing-error';
 import type { ImageWorkerClient } from '../../lib/workers/image-client';
 import type { BeautifyDraftRequest } from '../../lib/workers/image/types';
 
-export function useBeautifyPreview(client: ImageWorkerClient, request: BeautifyDraftRequest | undefined, paused: boolean) {
+export function useBeautifyPreview(
+  client: ImageWorkerClient, request: BeautifyDraftRequest | undefined, paused: boolean, refreshPreview: () => void,
+) {
   const [result, setResult] = useState<{ request: BeautifyDraftRequest; blob?: Blob; error?: string }>();
   const pending = useRef<Promise<void>>(undefined);
+  const cacheMiss = useRef<BeautifyDraftRequest['commands']>(undefined);
   useEffect(() => {
     if (!request) {
       setResult(undefined);
@@ -18,7 +21,16 @@ export function useBeautifyPreview(client: ImageWorkerClient, request: BeautifyD
         if (!current) return;
         try {
           const blob = await client.renderBeautifyDraft(request);
-          if (current && blob) setResult({ request, blob });
+          if (!current) return;
+          if (blob) {
+            cacheMiss.current = undefined;
+            setResult({ request, blob });
+          } else if (cacheMiss.current !== request.commands) {
+            cacheMiss.current = request.commands;
+            refreshPreview();
+          } else {
+            setResult({ request, error: 'Could not preview Beautify. Select the image again to retry.' });
+          }
         } catch (error) {
           if (current) setResult({ request, error: processingMessage(error, 'Could not preview Beautify. Change a setting to try again.') });
         }
@@ -29,7 +41,7 @@ export function useBeautifyPreview(client: ImageWorkerClient, request: BeautifyD
       current = false;
       window.clearTimeout(timer);
     };
-  }, [client, request, paused]);
+  }, [client, request, paused, refreshPreview]);
   // Keep the last rendered draft visible while sliders move, but never
   // show pixels from another file or history revision.
   return request && result?.request.id === request.id && result.request.commands === request.commands ? result : undefined;

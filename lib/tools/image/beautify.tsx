@@ -14,8 +14,10 @@ export const beautifyTool: ToolDefinition<ImageState, BeautifyOptions, ImageStat
   OptionsPanel: lazyEngine('image', () => import('./beautify-panel')),
   defaultOptions: defaultBeautify,
   parseOptions: parseBeautify,
-  async prepareOptions(options, context) {
-    return { ...options, mobile: context.mobile ?? false };
+  async prepareOptions(options, context, signal, report) {
+    const value = { ...options, mobile: context.mobile ?? false };
+    await context.preparePreview({ toolId: 'beautify', options: value }, signal, report);
+    return value;
   },
   async apply(input, options) {
     return { ...input, beautifyEdit: options };

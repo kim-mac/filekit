@@ -151,6 +151,16 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const [previewTarget, setPreviewTarget] = useState<HTMLDivElement | null>(null);
   const [draftSize, setDraftSize] = useState<Size>();
   const [beautifyDraft, setBeautifyDraft] = useState<BeautifyOptions>();
+  const changeBeautifyDraft = useCallback((options?: BeautifyOptions) => {
+    setBeautifyDraft(options);
+    if (options) {
+      setCopyFeedback(undefined);
+      setDownload(undefined);
+      setNotice('');
+      setExportError('');
+      setExportWarnings([]);
+    }
+  }, []);
   const picker = useRef<HTMLInputElement>(null);
   const fileStrip = useRef<HTMLUListElement>(null);
   const copyNotice = useRef<HTMLDivElement>(null);
@@ -189,7 +199,9 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     activeTool === 'beautify' && activeId && selectedInfo && liveBeautify && previewIsCurrent
       ? { id: activeId, commands: activeEdits, size: selectedInfo, options: { ...liveBeautify, mobile } }
       : undefined, [activeTool, activeId, selectedInfo, liveBeautify, previewIsCurrent, activeEdits, mobile]);
-  const stylePreview = useBeautifyPreview(client, styleRequest, jobsLocked || Boolean(work));
+  const refreshPreview = useCallback(() => setPreview(undefined), []);
+  const stylePreview = useBeautifyPreview(client, styleRequest, jobsLocked || Boolean(work), refreshPreview);
+  const stylePending = Boolean(styleRequest && stylePreview?.request !== styleRequest && !jobsLocked);
   const styleUrl = useObjectUrl(stylePreview?.blob);
   const styleSize = stylePreview?.blob && beautifyLayout(stylePreview.request.size, stylePreview.request.options).size;
   const comparisonUrl = useObjectUrl(!styleRequest && comparing && previewIsCurrent && selected?.stack.cursor &&
@@ -478,16 +490,19 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const copyImage = useCallback(async (entry: Entry, allowLarge = false) => {
     if (!canCopy || entry.status !== 'ready' || !entry.info) return;
     const { id, info } = entry;
+    const beautified = activeCommands(entry.stack).some(command => command.toolId === 'beautify');
+    function downloadPng(encoded?: ImageExport) {
+      setCopyFeedback(undefined);
+      setExportError('');
+      setExportWarnings([]);
+      setDownload(encoded);
+      setNotice(encoded ? 'Clipboard unavailable. PNG ready to save.' : '');
+      if (!encoded) setExportJob({ kind: 'image', entries: [{ ...entry, output: defaultConvertOptions }], clipboardFallback: true });
+    }
     if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined' ||
         ClipboardItem.supports?.(clipboardImageType) === false) {
-      if (activeCommands(entry.stack).some(command => command.toolId === 'beautify')) {
-        setCopyFeedback(undefined);
-        setDownload(undefined);
-        setNotice('');
-        setExportJob({ kind: 'image', entries: [{ ...entry, output: defaultConvertOptions }], clipboardFallback: true });
-        return;
-      }
-      setCopyFeedback({ id, status: 'error', message: 'This browser does not support copying images to the clipboard.' });
+      if (beautified) downloadPng();
+      else setCopyFeedback({ id, status: 'error', message: 'This browser does not support copying images to the clipboard.' });
       return;
     }
     if (!allowLarge && info.width * info.height > largeClipboardImagePixels) {
@@ -497,6 +512,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
 
     setCopyFeedback({ id, status: 'copying' });
     let encodeFailed = false;
+    let encoded: ImageExport | undefined;
     try {
       // Safari requires write() in the click or key event, before the worker can return a blob.
       let provideBlob!: (blob: Promise<Blob>) => void;
@@ -509,9 +525,9 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       const blob = Promise.resolve().then(async () => {
         if (clipboardBlocked) throw new Error('Clipboard access was blocked.');
         try {
-          const result = await client.run((worker, progress) =>
+          encoded = await client.run((worker, progress) =>
             worker.exportImage({ ...requestFor(entry), format: 'png' }, progress), () => {});
-          return result.blob;
+          return encoded.blob;
         } catch (error) {
           encodeFailed = true;
           throw error;
@@ -524,6 +540,10 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       if (failure) throw failure.reason;
       setCopyFeedback({ id, status: 'copied' });
     } catch {
+      if (beautified && !encodeFailed) {
+        downloadPng(encoded);
+        return;
+      }
       setCopyFeedback({ id, status: 'error', message: encodeFailed
         ? 'Could not prepare a PNG for the clipboard.'
         : 'Clipboard access was blocked or the image could not be written. Check your browser permissions.' });
@@ -651,7 +671,6 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     cancel: () => {
       setExportJob(undefined);
       setExportProgress(undefined);
-      if (styleRequest) setPreview(undefined);
       setNotice('Export canceled.');
     },
   };
@@ -714,7 +733,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
             ref={setStage}
             id={stageId}
             className={`preview-stage ${previewUrl ? 'checkerboard is-loaded' : ''} ${comparisonUrl ? 'is-comparing' : ''} ${viewport.panning ? 'is-panning' : ''} ${viewport.panTool ? 'is-pan-tool' : ''}`}
-            aria-busy={Boolean(selected && selected.id === work?.id)}
+            aria-busy={Boolean(selected && selected.id === work?.id) || stylePending}
             data-zoom={viewport.view.scale}
           >
             {!selected && (
@@ -731,7 +750,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                   ? undefined : `translate(${viewport.view.x}px, ${viewport.view.y}px) scale(${viewport.view.scale})`,
               }}>
                 <ImageComparison name={fileName(selected)} editedUrl={styleUrl ?? previewUrl} originalUrl={comparisonUrl}
-                  livePreview={Boolean(styleUrl)} width={styleUrl && styleSize ? styleSize.width : shownPreview.result.info.width}
+                  livePreview={Boolean(styleUrl)} fitOriginal={lastBeautify >= 0}
+                  width={styleUrl && styleSize ? styleSize.width : shownPreview.result.info.width}
                   height={styleUrl && styleSize ? styleSize.height : shownPreview.result.info.height}
                   position={split} onPositionChange={setSplit} />
               </div>
@@ -819,7 +839,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                   output: selectedOutput, estimator,
                   size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
                   previewTarget, setDraftSize, renderDraft, preparePreview, resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
-                  mobile, setBeautifyDraft, beautifyHistory,
+                  mobile, setBeautifyDraft: changeBeautifyDraft, beautifyHistory,
                   backgroundSource: backgroundRevision ? backgroundSource : undefined,
                   compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
                 },

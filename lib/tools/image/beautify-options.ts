@@ -101,7 +101,7 @@ export function parseBeautify(value: unknown): BeautifyOptions {
       !integer(fontSize, 12, 64) || !color(textColor) || typeof mobile !== 'boolean') {
     throw new Error('Check the canvas dimensions and Beautify settings.');
   }
-  return { ...options, text: text.trim() };
+  return options;
 }
 
 export interface BeautifyRect extends Size { readonly x: number; readonly y: number }

@@ -41,6 +41,7 @@ interface RasterCheckpoint {
   readonly size: Size;
   readonly frame: ImageData;
   readonly mapping: SourceMapping;
+  readonly comparison?: SourceMapping;
   readonly quality?: UpscaleQuality;
   readonly format: DecodedImage['format'];
   readonly details?: DecodedImage['details'];
@@ -224,17 +225,37 @@ async function applyRasterEdits(frame: ImageData, original: Size, state: ImageSt
   return frame;
 }
 
-// Resize and Upscale consume the edited raster at their position in history.
+// Resize, Upscale, and Beautify consume the edited raster at their position in history.
 // Later geometry and regions are expressed in the new pixel coordinate space.
-const isRasterStage = ({ toolId }: EditCommand) => toolId === 'upscale' || toolId === 'resize';
 const isBeautify = ({ toolId }: EditCommand) => toolId === 'beautify';
-const createsRaster = (command: EditCommand) => isRasterStage(command) || isBeautify(command);
+const createsRaster = ({ toolId }: EditCommand) => toolId === 'upscale' || toolId === 'resize' || toolId === 'beautify';
+
+function rasterCaps(commands: readonly EditCommand[]) {
+  const stageCaps = new Map<EditCommand, number>();
+  let resizes: EditCommand[] = [];
+  let cap: number | undefined;
+  let upscaled = false;
+  for (const command of commands) {
+    if (command.toolId === 'remove-background' && !upscaled) cap = (command.options as BackgroundOptions).mask?.outputMaxEdge;
+    if (command.toolId === 'resize') resizes.push(command);
+    if (command.toolId === 'beautify' && cap) {
+      stageCaps.set(command, cap);
+      for (const resize of resizes) stageCaps.set(resize, cap);
+    }
+    if (command.toolId === 'beautify' || command.toolId === 'upscale') {
+      resizes = [];
+      cap = undefined;
+      upscaled = command.toolId === 'upscale';
+    }
+  }
+  if (cap) for (const resize of resizes) stageCaps.set(resize, cap);
+  return { stageCaps, exportMaxEdge: cap };
+}
 
 function rasterProgram(commands: readonly EditCommand[]) {
   const lastStage = commands.findLastIndex(createsRaster);
   if (lastStage < 0) return;
   const lastBeautify = commands.findLastIndex(isBeautify);
-  const background = commands.findLast(({ toolId }) => toolId === 'remove-background');
   const conversion = commands.findLast(({ toolId }) => toolId === 'convert');
   // A composition starts a new source space. Keep the last background per
   // source space so replacing a later matte cannot erase an earlier edit.
@@ -253,13 +274,11 @@ function rasterProgram(commands: readonly EditCommand[]) {
   const maxEdge = (initialBackground?.options as BackgroundOptions | undefined)?.mask?.outputMaxEdge;
   const upscales = prefix.filter(({ toolId }) => toolId === 'upscale').map(({ options }) => parseUpscale(options));
   const lastUpscale = prefix.findLastIndex(({ toolId }) => toolId === 'upscale');
-  const lastReset = commands.findLastIndex(command => isBeautify(command) || command.toolId === 'upscale');
-  const exportMaxEdge = !background || commands.lastIndexOf(background) < lastReset ? undefined :
-    (background.options as BackgroundOptions).mask?.outputMaxEdge;
+  const { stageCaps, exportMaxEdge } = rasterCaps([...prefix, ...suffix]);
   const modelIds = upscales.map(({ mode }) => models[mode === 'photo' ? 'general' : 'anime'].sha256);
   const key = JSON.stringify([maxEdge, exportMaxEdge, prefix, modelIds]);
   const aiKey = lastUpscale < 0 ? undefined : JSON.stringify([maxEdge, prefix.slice(0, lastUpscale + 1), modelIds]);
-  return { prefix, suffix, conversion, beautified: lastBeautify >= 0, maxEdge, exportMaxEdge, key, aiKey, lastUpscale,
+  return { prefix, suffix, conversion, beautified: lastBeautify >= 0, maxEdge, stageCaps, exportMaxEdge, key, aiKey, lastUpscale,
     mobile: upscales.at(-1)?.mobile ?? false };
 }
 
@@ -295,6 +314,7 @@ async function renderCheckpoint(
   let frame = 'base' in original ? original.base : original.frame;
   let size = reused?.size ?? ('base' in original ? original : frame);
   let mapping = reused?.mapping ?? sourceMapping;
+  let comparison = reused?.comparison;
   let quality = reused?.quality;
   let state: ImageState = { geometry: fullGeometry(size), output: keepOriginalOptions };
   let first = !reused;
@@ -304,22 +324,25 @@ async function renderCheckpoint(
     if (!state.upscaleEdit && !state.resizeEdit && !state.beautifyEdit) continue;
     if (first && program.maxEdge) frame = resizePreview(frame, program.maxEdge);
     first = false;
+    const cap = program.stageCaps.get(command);
+    if (state.beautifyEdit && cap) frame = resizePreview(frame, cap);
     const nextMapping = mapSource(mapping, size, state.geometry);
     frame = await rasterStage(frame, size, state, mapping, bounded || frame === reused?.frame ? 'preserve' : 'orient');
     if (state.beautifyEdit) {
       report('Applying edits');
       const { composeBeautify } = await import('./beautify');
-      const cropped = geometrySize(state.geometry);
-      const cap = state.backgroundEdit?.mask?.outputMaxEdge;
-      const inputSize = cap ? fitWithinEdge(cropped, cap) : cropped;
-      frame = await composeBeautify(cap ? resizePreview(frame, cap) : frame, inputSize, state.beautifyEdit,
+      const sourceSize = cap ? fitWithinEdge(size, cap) : size;
+      const inputSize = geometrySize(scaleGeometry(state.geometry, size, sourceSize));
+      frame = await composeBeautify(frame, inputSize, state.beautifyEdit,
         bounded || index > program.lastUpscale ? previewEdge : undefined);
       size = beautifyLayout(inputSize, state.beautifyEdit).size;
+      comparison ??= nextMapping;
       mapping = sourceMapping;
+      quality = undefined;
     } else if (state.resizeEdit) {
       report('Applying edits');
       size = state.resizeEdit;
-      const edge = Math.min(bounded ? previewEdge : Infinity, program.exportMaxEdge ?? Infinity);
+      const edge = Math.min(bounded ? previewEdge : Infinity, cap ?? Infinity);
       frame = resizeRaster(frame, fitWithinEdge(size, edge));
     } else if (state.upscaleEdit) {
       const { runUpscale } = await import('../upscale/inference');
@@ -333,11 +356,11 @@ async function renderCheckpoint(
     if (program.aiKey && retainAI && index === program.lastUpscale && activeFile === request.id) {
       const memory = (globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined)?.deviceMemory;
       if (frame.data.byteLength <= upscaleCacheBudget(program.mobile, memory)) {
-        activeAI = { key: program.aiKey, raster: { frame, size, format, details, mapping, quality } };
+        activeAI = { key: program.aiKey, raster: { frame, size, format, details, mapping, comparison, quality } };
       }
     }
   }
-  return { frame, size, format, details, mapping, quality };
+  return { frame, size, format, details, mapping, comparison, quality };
 }
 
 function exportOutput(format: DecodedImage['format'], fallback: ImageState['output'], request?: ImageExportRequest) {
@@ -388,7 +411,7 @@ async function renderCheckpointPreview(request: PreviewRequest, program: RasterP
   const blob = await encodePreview(frame, hasAlpha, raster.format);
   return {
     blob, thumbnail: request.thumbnail ? await makeThumbnail(frame) : undefined,
-    mapping: mapSource(raster.mapping, raster.size, geometry),
+    mapping: raster.comparison ?? mapSource(raster.mapping, raster.size, geometry),
     info: { ...dimensions, exportMaxEdge: program.exportMaxEdge, hasAlpha, format: raster.format,
       details: raster.details, output, conversion, upscale: raster.quality },
   };
