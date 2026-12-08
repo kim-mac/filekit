@@ -7,7 +7,7 @@ import { comparisons } from '../../lib/launch/comparisons';
 import { knownPages } from '../../lib/launch/discovery';
 import { absolute } from '../../lib/launch/metadata';
 import registry from '../../lib/launch/registry.generated.json';
-import { downloadResult, fixturePath, sendFiles, waitForFonts, waitForImage } from './helpers';
+import { downloadResult, fixtureBytes, fixturePath, sendFiles, waitForFonts, waitForImage } from './helpers';
 
 test('opens global search, fuzzy-matches tools, and lists recent tools first', async ({ page, isMobile }) => {
   await page.goto('/');
@@ -35,7 +35,7 @@ for (const entry of [
 ] as const) {
   test('routes home ' + entry.method + ' to ' + entry.path + ' with the file loaded', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Open a file' }).focus();
+    await page.getByRole('button', { name: 'Choose file', exact: true }).focus();
     await expect(async () => {
       if (new URL(page.url()).pathname === '/') await sendFiles(page, entry.method, [entry.fixture], true);
       await expect(page).toHaveURL(entry.path, { timeout: 800 });
@@ -66,10 +66,54 @@ test('opens the majority workspace and retains other files until their links are
 test('opens the file picker from home and reports unsupported files', async ({ page }) => {
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser', { timeout: 12_000 });
-  await page.getByRole('button', { name: 'Open a file' }).click();
+  await page.getByRole('button', { name: 'Choose file', exact: true }).click();
   await (await chooser).setFiles(fixturePath('unsupported.txt'));
   await expect(page.locator('.intake-notice').getByRole('alert')).toContainText('unsupported.txt');
   await expect(page).toHaveURL('/');
+});
+
+test('the hero picker routes a supported file and announces it', async ({ page }) => {
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('region', { name: 'Drop a file' }).getByRole('button', { name: 'Choose file', exact: true }).press('Enter');
+  await (await chooser).setFiles(fixturePath('transparent.png'));
+  await expect(page).toHaveURL('/images/');
+  await expect(page.getByRole('status').filter({ hasText: 'Opening 1 file in Images.' })).toHaveCount(1);
+  await waitForImage(page, 'transparent.png');
+});
+
+test('the hero Paste button opens a clipboard file', async ({ page }) => {
+  await page.addInitScript(bytes => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      read: async () => [{
+        types: ['text/plain', 'image/png'],
+        getType: async (type: string) => new Blob([new Uint8Array(bytes)], { type }),
+      }],
+    } });
+  }, [...await fixtureBytes('transparent.png')]);
+  await page.goto('/');
+  await page.getByRole('region', { name: 'Drop a file' }).getByRole('button', { name: 'Paste', exact: true }).click();
+  await expect(page).toHaveURL('/images/');
+  await waitForImage(page, 'Pasted file.png');
+});
+
+test('dragging a file over the page highlights the hero and clearing it resets the card', async ({ page }) => {
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Drop a file' });
+  const drag = (type: 'dragenter' | 'dragleave') => page.evaluate(type => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['sample'], 'sample.pdf', { type: 'application/pdf' }));
+    document.querySelector('main')!.dispatchEvent(new DragEvent(type, { bubbles: true, dataTransfer }));
+  }, type);
+  await expect(async () => {
+    await drag('dragenter');
+    try {
+      await expect(card).toHaveAttribute('data-drag-over', 'true', { timeout: 1000 });
+    } finally {
+      await drag('dragleave');
+    }
+  }).toPass({ timeout: 10_000 });
+  await expect(card).not.toHaveAttribute('data-drag-over', 'true');
 });
 
 test('an image conversion page exports the advertised format', async ({ page }) => {
@@ -219,5 +263,7 @@ test.describe('with the offline app installed', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
+    await page.goto('/formats/');
+    await expect(page.getByRole('heading', { name: 'This page is unavailable offline' })).toBeVisible();
   });
 });

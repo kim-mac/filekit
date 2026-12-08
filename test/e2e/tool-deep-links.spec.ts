@@ -20,8 +20,10 @@ async function expectDestination(page: Page, category: string, destination: Dest
 }
 
 for (const { id, name, href } of categories) {
-  const destinations: Destination[] = registries[id].list().map(({ id, name }) => ({
-    name, suffix: `?tool=${id}`, tab: name,
+  const destinations: Destination[] = registries[id].list().map(({ id: toolId, name }) => ({
+    name: id === 'image' && toolId === 'compress' ? 'Compress' : name,
+    suffix: `?tool=${toolId}`,
+    tab: name,
   }));
   if (id === 'image' || id === 'audio') destinations.push({ name: 'Convert format', suffix: '#export' });
 
@@ -73,7 +75,8 @@ for (const { id, name, href } of categories) {
           await clickChip(page, destination);
           await page.reload();
           await expectDestination(page, href, destination);
-          await page.goto(href.slice(0, -1) + destination.suffix);
+          const offlineResponse = await page.goto(href.slice(0, -1) + destination.suffix);
+          expect(offlineResponse?.fromServiceWorker()).toBe(true);
           await expectDestination(page, href, destination);
           await context.setOffline(false);
         });

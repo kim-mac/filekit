@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { LaunchArticle } from '../../../components/launch-article';
+import { LaunchArticle, ReferenceTable } from '../../../components/launch-article';
 import { toolHref } from '../../../lib/launch/catalog';
 import { comparisons } from '../../../lib/launch/comparisons';
 import { pageMetadata } from '../../../lib/launch/metadata';
@@ -25,19 +25,21 @@ export async function generateMetadata(props: Props) {
 
 export default async function CompareAlternative(props: Props) {
   const { name, task, tool, checked, facts } = await getComparison(props);
-  return <LaunchArticle title={'FileKit vs ' + name}>
-    <p>See how the browser tools handle {task}, including where they process files, what limits apply, and how the web service is licensed.</p>
-    <p>Last checked <time dateTime={checked}>{checked}</time></p>
-    <div className="table-scroll">
-      <table>
-        <caption>Web tool comparison for {task}</caption>
+  return <LaunchArticle title={'FileKit vs ' + name} intro={`Compare file processing, accounts, limits, licensing, and pricing for ${task}.`}>
+    <section>
+      <h2>Web tool comparison</h2>
+      <p className="reference-meta">Last checked <time dateTime={checked}>{checked}</time></p>
+      <ReferenceTable caption={`Web tool comparison for ${task}`}>
         <thead><tr><th scope="col">Feature</th><th scope="col">FileKit</th><th scope="col">{name}</th></tr></thead>
         <tbody>{facts.map(({ label, filekit, other, source }) => <tr key={label}>
           <th scope="row">{label}</th><td>{filekit}</td>
-          <td>{other} <a href={source} aria-label={name + ' source for ' + label.toLowerCase()}>Source</a></td>
+          <td>{other} <a className="reference-meta" href={source} aria-label={name + ' source for ' + label.toLowerCase()}>Source</a></td>
         </tr>)}</tbody>
-      </table>
-    </div>
-    <p><a href={toolHref(tool)}>Open the FileKit tool</a> · <a href={GITHUB_URL}>FileKit source and MIT license</a> · <a href="/formats/">FileKit limits</a></p>
+      </ReferenceTable>
+    </section>
+    <section>
+      <h2>FileKit tools and documentation</h2>
+      <p><a href={toolHref(tool)}>Open the FileKit tool</a> · <a href={GITHUB_URL}>FileKit source and MIT license</a> · <a href="/formats/">FileKit limits</a></p>
+    </section>
   </LaunchArticle>;
 }

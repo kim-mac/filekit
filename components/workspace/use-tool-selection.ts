@@ -13,5 +13,5 @@ export function useToolSelection<State, Context>(registry: CategoryRegistry<Stat
   const [selection, setSelection] = useState<{ id: string; requested: string | null }>();
   const linkedTool = registry.list().find(({ id }) => id === requested);
   const id = selection?.requested === requested ? selection.id : linkedTool?.id ?? fallback;
-  return [id, (id: string) => setSelection({ id, requested })] as const;
+  return [id, (id: string) => setSelection({ id, requested }), requested] as const;
 }

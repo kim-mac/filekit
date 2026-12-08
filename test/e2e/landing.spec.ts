@@ -33,7 +33,7 @@ test('the shared navbar links to GitHub from every page', async ({ page }) => {
   }
 });
 
-test('the landing footer links to X and respects the contact email setting', async ({ page }) => {
+test('the landing footer links to X and the support address', async ({ page }) => {
   await page.goto('/');
   const footer = page.locator('footer');
   await expect(footer.getByRole('link', { name: 'Licenses' })).toHaveAttribute('href', '/about/licenses/');
@@ -41,13 +41,9 @@ test('the landing footer links to X and respects the contact email setting', asy
   await expect(contact).toHaveAttribute('href', 'https://x.com/kimwmac');
   await expect(contact).toHaveAttribute('target', '_blank');
   await expect(contact).toHaveAttribute('rel', 'noopener noreferrer');
-  if (CONTACT_EMAIL) {
-    await expect(footer.getByText(/or email/)).toBeVisible();
-    await expect(footer.getByRole('link', { name: CONTACT_EMAIL })).toHaveAttribute('href', `mailto:${CONTACT_EMAIL}`);
-  } else {
-    await expect(footer.getByText(/or email/)).toHaveCount(0);
-    await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
-  }
+  expect(CONTACT_EMAIL).toBe('support@filekit.xyz');
+  await expect(footer.getByText(/Bug or feature request\? Contact @kimwmac on X or email support@filekit\.xyz/)).toBeVisible();
+  await expect(footer.getByRole('link', { name: CONTACT_EMAIL })).toHaveAttribute('href', `mailto:${CONTACT_EMAIL}`);
 });
 
 test('the static footer includes the email link when configured', async ({ page }) => {
@@ -76,7 +72,8 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
     const tools = registries[id].list();
     for (const tool of tools) {
-      const chip = card.getByRole('link', { name: tool.name, exact: true });
+      const name = id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
+      const chip = card.getByRole('link', { name, exact: true });
       await expect(chip).toHaveAttribute('href', `${href}?tool=${tool.id}`);
       await expect(chip.locator('svg')).toHaveAttribute('aria-hidden', 'true');
     }
@@ -84,7 +81,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
     if (hasExport) {
       await expect(card.getByRole('link', { name: 'Convert format' })).toHaveAttribute('href', `${href}#export`);
     }
-    await expect(card.locator('.tool-chip:visible')).toHaveCount(tools.length + Number(hasExport));
+    await expect(card.locator('.tool-chip:visible')).toHaveCount(tools.length + Number(hasExport) + Number(id === 'audio'));
   }
 
   await less.click();
@@ -94,8 +91,9 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
   await expect(page).toHaveURL('/video/');
 });
 
-for (const { category, label, path, id, fallback } of [
+for (const { category, label, tabLabel, path, id, fallback } of [
   { category: 'Images', label: 'Crop', path: '/images/', id: 'crop', fallback: 'Resize' },
+  { category: 'Images', label: 'Compress', tabLabel: 'Compress image', path: '/images/', id: 'compress', fallback: 'Resize' },
   { category: 'PDF', label: 'Compress', path: '/pdf/', id: 'compress', fallback: 'Organize' },
   { category: 'Audio', label: 'Fade', path: '/audio/', id: 'fade', fallback: 'Trim & cut' },
   { category: 'Video', label: 'Extract frames', path: '/video/', id: 'frames', fallback: 'Trim & cut' },
@@ -106,7 +104,7 @@ for (const { category, label, path, id, fallback } of [
     if (category === 'PDF') await card.getByText('+6 more', { exact: true }).click();
     await card.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(`${path}?tool=${id}`);
-    const tool = page.getByRole('tab', { name: label, exact: true });
+    const tool = page.getByRole('tab', { name: tabLabel ?? label, exact: true });
     await expect(tool).toHaveAttribute('aria-selected', 'true');
     await page.reload();
     await expect(tool).toHaveAttribute('aria-selected', 'true');
@@ -115,6 +113,44 @@ for (const { category, label, path, id, fallback } of [
     await expect(other).toHaveAttribute('aria-selected', 'true');
   });
 }
+
+test('the Audio Extract chip opens the workspace ready for a video', async ({ page }) => {
+  await page.goto('/');
+  const audio = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Audio', exact: true }) });
+  await audio.getByRole('link', { name: 'Extract', exact: true }).click();
+  await expect(page).toHaveURL('/audio/?tool=extract');
+  await expect(page.getByRole('button', { name: /Drop a video to extract its audio/ })).toBeVisible();
+  await page.getByLabel('Audio and video files').setInputFiles('test/fixtures/video/bars.mp4');
+  await expect(page.getByRole('button', { name: 'Export audio', exact: true })).toBeEnabled({ timeout: 25_000 });
+});
+
+test('the drop card aligns to Audio and Video on desktop and spans the mobile content', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The desktop context checks both layout breakpoints');
+  const box = async (selector: string) => {
+    const bounds = await page.locator(selector).boundingBox();
+    expect(bounds).toBeTruthy();
+    return bounds!;
+  };
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await waitForFonts(page);
+  let hero = await box('.home-intake');
+  const audio = await box('.category-card:nth-child(3)');
+  const video = await box('.category-card:nth-child(4)');
+  const heading = await box('.home-intro h1');
+  const values = await box('.home-values');
+  expect(hero.x).toBeCloseTo(audio.x, 0);
+  expect(hero.x + hero.width).toBeCloseTo(video.x + video.width, 0);
+  expect(hero.y).toBeCloseTo(heading.y, 0);
+  expect(hero.y + hero.height).toBeCloseTo(values.y + values.height, 0);
+  await page.setViewportSize({ width: 360, height: 800 });
+  hero = await box('.home-intake');
+  const content = await box('.home main');
+  const mobileValues = await box('.home-values');
+  expect(hero.x).toBeCloseTo(content.x, 0);
+  expect(hero.width).toBeCloseTo(content.width, 0);
+  expect(hero.y).toBeGreaterThan(mobileValues.y + mobileValues.height);
+});
 
 test('unknown tool links select the default tool', async ({ page }) => {
   await page.goto('/pdf/?tool=unknown');
@@ -157,7 +193,32 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
     await expect(page.getByRole('heading', { name: 'FileKit.' })).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });
     for (const card of await page.locator('.category-card').all()) await expect(card).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 });
+    const footer = page.getByRole('contentinfo');
+    await expect(footer).toBeInViewport({ ratio: 1 });
+
+    const footerBounds = (await footer.boundingBox())!;
+    const cards = (await page.getByRole('region', { name: 'Tool categories' }).boundingBox())!;
+    const intake = page.getByRole('region', { name: 'Drop a file' });
+    const dropCard = (await intake.boundingBox())!;
+    const plus = (await intake.locator('.category-icon').boundingBox())!;
+    const title = (await intake.getByRole('heading').boundingBox())!;
+    const choose = (await intake.getByRole('button', { name: 'Choose file' }).boundingBox())!;
+    const paste = (await intake.getByRole('button', { name: 'Paste' }).boundingBox())!;
+    const privacy = (await intake.getByText('Nothing leaves this device').boundingBox())!;
+
+    expect(height - footerBounds.y - footerBounds.height, 'footer bottom inset').toBeLessThanOrEqual(32);
+    expect(footerBounds.y - cards.y - cards.height, 'gap above the footer').toBeGreaterThanOrEqual(16);
+    expect(title.x + title.width / 2).toBeCloseTo(dropCard.x + dropCard.width / 2, 0);
+    expect(plus.y + plus.height).toBeLessThan(title.y);
+    expect(choose.y).toBeCloseTo(paste.y, 0);
+    expect(choose.x).toBeLessThan(paste.x);
+    expect((choose.x + paste.x + paste.width) / 2).toBeCloseTo(dropCard.x + dropCard.width / 2, 0);
+    expect((plus.y + privacy.y + privacy.height) / 2).toBeCloseTo(dropCard.y + dropCard.height / 2, 0);
+    if (height === 1080) {
+      const heroGap = cards.y - dropCard.y - dropCard.height;
+      expect(heroGap).toBeGreaterThanOrEqual(48);
+      expect(heroGap).toBeLessThanOrEqual(64);
+    }
   });
 }
 

@@ -1,4 +1,4 @@
-import { LaunchArticle } from '../../components/launch-article';
+import { LaunchArticle, ReferenceTable } from '../../components/launch-article';
 import { categories } from '../../lib/core/categories';
 import { formatName } from '../../lib/launch/catalog';
 import { formats } from '../../lib/launch/formats';
@@ -6,22 +6,39 @@ import { pageMetadata } from '../../lib/launch/metadata';
 
 export const metadata = pageMetadata('/formats/', 'Supported file formats and limits · FileKit', 'Check supported image, PDF, audio, and video inputs, export formats, and device limits in FileKit.');
 
+const notes: Record<string, string> = {
+  jpg: 'Also called JPEG.',
+  gif: 'Animated input uses the first frame in Images.',
+  heic: 'HEIF files are also accepted.',
+  m4a: 'Audio export uses AAC.',
+  ogg: 'Audio export uses Opus.',
+  webm: 'Audio export uses Opus. Video codec support depends on your browser.',
+  'webp (animated)': 'Export from the animation tool.',
+  txt: 'Plain text.',
+  md: 'Markdown text.',
+  docx: 'Microsoft Word document.',
+};
+
 export default function Formats() {
-  return <LaunchArticle title="Supported formats and limits">
-    <p>FileKit opens and exports the formats below on your device. A file’s internal codec, browser support, and available memory can affect what opens or exports successfully.</p>
-    <div className="table-scroll">
-      <table>
-        <caption>Supported input and output formats by workspace</caption>
-        <thead><tr><th scope="col">Workspace</th><th scope="col">Input</th><th scope="col">Export</th></tr></thead>
-        <tbody>{categories.map(({ id, name, href }) => <tr key={id}>
-          <th scope="row"><a href={href}>{name}</a></th>
-          <td>{formats[id].input.map(formatName).join(', ')}</td>
-          <td>{formats[id].output.map(formatName).join(', ')}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>
+  return <LaunchArticle title="Supported formats and limits" intro="See which formats FileKit opens and exports in each workspace.">
+    {categories.map(({ id, name, href }) => {
+      const input: readonly string[] = formats[id].input;
+      const output: readonly string[] = formats[id].output;
+      return <section key={id}>
+        <h2><a href={href}>{name}</a></h2>
+        <ReferenceTable caption={`${name} input and export formats`}>
+          <thead><tr><th scope="col">Format</th><th scope="col">What you can do</th><th scope="col">Notes</th></tr></thead>
+          <tbody>{[...new Set([...input, ...output])].map(format => <tr key={format}>
+            <th scope="row">{format === 'webp (animated)' ? 'WebP (animated)' : formatName(format)}</th>
+            <td>{input.includes(format) ? (output.includes(format) ? 'Open and export' : 'Open') : 'Export'}</td>
+            <td>{notes[format] ?? '—'}</td>
+          </tr>)}</tbody>
+        </ReferenceTable>
+      </section>;
+    })}
     <section>
       <h2>What limits apply?</h2>
+      <p>A file’s internal codec, browser support, and available memory can affect what opens or exports successfully.</p>
       <ul>{categories.map(({ id, name }) => <li key={id}><strong>{name}</strong> — {formats[id].detail}</li>)}</ul>
     </section>
     <p><a href="/tools/">Browse editing and format conversion tools</a></p>

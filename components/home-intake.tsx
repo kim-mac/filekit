@@ -1,13 +1,20 @@
 'use client';
 
-import { FolderOpen } from 'lucide-react';
+import { Clipboard, FolderOpen, Plus, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { fileCategory } from '../lib/launch/formats';
 import { useFileIntake } from './file-intake';
 import { Button } from './ui/button';
 
 export function HomeIntake() {
   const intake = useFileIntake();
   const [dragging, setDragging] = useState(false);
+  const [apple, setApple] = useState(false);
+  const [pasteHint, setPasteHint] = useState('');
+
+  useEffect(() => {
+    setApple(/Mac|iPhone|iPad|iPod/.test(navigator.userAgent));
+  }, []);
 
   useEffect(() => {
     let depth = 0;
@@ -22,8 +29,7 @@ export function HomeIntake() {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
     }
-    function leave(event: DragEvent) {
-      if (!event.dataTransfer?.types.includes('Files')) return;
+    function leave() {
       depth = Math.max(0, depth - 1);
       if (!depth) setDragging(false);
     }
@@ -55,9 +61,36 @@ export function HomeIntake() {
     };
   }, [intake]);
 
-  return <div className="home-intake">
-    <Button onClick={intake?.openPicker}><FolderOpen aria-hidden />Open a file</Button>
-    <span>or drop or paste files anywhere</span>
-    {dragging && <div className="home-drop-overlay" aria-hidden="true">Drop files to open them</div>}
-  </div>;
+  async function pasteFile() {
+    setPasteHint('');
+    try {
+      const items = await navigator.clipboard.read();
+      const files = await Promise.all(items.flatMap(item => {
+        const type = item.types.find(type => fileCategory({ type, name: '' }));
+        if (!type) return [];
+        const extension = type === 'audio/mpeg' ? 'mp3' : type.split('/')[1].replace(/^x-/, '');
+        return [item.getType(type).then(blob => new File([blob], `Pasted file.${extension}`, { type }))];
+      }));
+      if (files.length) intake?.routeFiles(files);
+      else setPasteHint('No supported file found on the clipboard.');
+    } catch {
+      setPasteHint(`Use ${apple ? 'Command' : 'Ctrl'}+V or your device’s Paste command.`);
+    }
+  }
+
+  return <section className="home-intake" aria-labelledby="home-intake-title" data-drag-over={dragging || undefined}>
+    <span className="category-icon"><Plus size={28} aria-hidden /></span>
+    <div>
+      <h2 id="home-intake-title">Drop a file</h2>
+      <p>We’ll open the right tools for it.</p>
+    </div>
+    <div className="home-intake-actions">
+      <Button type="button" size="lg" onClick={intake?.openPicker}><FolderOpen aria-hidden />Choose file</Button>
+      <Button type="button" size="lg" variant="outline" onClick={() => void pasteFile()} aria-keyshortcuts={apple ? 'Meta+V' : 'Control+V'}>
+        <Clipboard aria-hidden />Paste <kbd aria-hidden="true">{apple ? '⌘' : 'Ctrl'} V</kbd>
+      </Button>
+    </div>
+    <p className="home-intake-private"><ShieldCheck size={14} aria-hidden />Nothing leaves this device</p>
+    <p className={pasteHint ? 'home-intake-hint' : 'sr-only'} role="status">{pasteHint}</p>
+  </section>;
 }

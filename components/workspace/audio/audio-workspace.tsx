@@ -97,7 +97,7 @@ function fileSummary(entry: Entry) {
 }
 
 export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchProps<'audio'> = {}) {
-  const [activeTool, setActiveTool] = useToolSelection(audioTools, tool ?? 'trim');
+  const [activeTool, setActiveTool, requested] = useToolSelection(audioTools, tool ?? 'trim');
   const picker = useRef<HTMLInputElement>(null);
   const emptyPicker = useRef<HTMLButtonElement>(null);
   const filesList = useRef<HTMLUListElement>(null);
@@ -504,7 +504,8 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
       {!selected && <div className="preview-stage">
         <button ref={emptyPicker} type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
           <span className="empty-icon"><FileUp size={30} aria-hidden /></span>
-          <strong>Drop audio or video here</strong><span><b>Choose files</b> or paste from the clipboard</span>
+          <strong>{requested === 'extract' ? 'Drop a video to extract its audio' : 'Drop audio or video here'}</strong>
+          <span><b>Choose files</b> or paste from the clipboard</span>
           <small>MP3, WAV, AAC, Opus, FLAC, MP4, MOV, WebM, MKV</small>
         </button>
       </div>}
