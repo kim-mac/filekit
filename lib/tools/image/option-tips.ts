@@ -3,6 +3,11 @@ import type { OptionTipText } from '../../../components/ui/option-tip';
 const transparencyFill = ['Fill transparent areas with', 'Replaces see-through parts with a solid color in JPG or BMP. Use white for a plain background, or match the color where you’ll place the image.'] as const;
 
 export const imageOptionTips = {
+  'image-to-text': {
+    language: ['Language', 'Select each language used in the image. Choose only the languages you expect to see for the best results.'],
+    area: ['Area', 'Use Whole image to read all visible text. Choose Select area to focus on one part of the image.'],
+    layout: ['Text layout', 'Keep line breaks to match the image, or join lines into paragraphs for easier editing.'],
+  },
   compress: {
     mode: ['Compression mode', 'Use a quality preset for a quick result or Target size when you have a file-size limit.'],
     preset: ['Quality preset', 'Balanced keeps the most detail. Choose Smaller or Smallest if you can trade some detail for a smaller file.'],

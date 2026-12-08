@@ -76,13 +76,14 @@ for (const [quality, { assets: packs, revision }] of Object.entries(ocr)) {
   const labels = { eng: 'English', spa: 'Spanish', fra: 'French', deu: 'German', por: 'Portuguese',
     hin: 'Hindi', chi_sim: 'Chinese', jpn: 'Japanese', ara: 'Arabic' };
   for (const code of Object.keys(packs).filter(code => code !== 'osd')) {
-    models.push({ category: 'pdf', label: `${labels[code]} (${quality})`, cache: 'filekit-ocr-models-v1',
+    const model = { label: `${labels[code]} OCR (${quality})`, cache: 'filekit-ocr-models-v1',
       paths: [`${ocrRoot}/${revision}/${code}.traineddata`, `${ocrRoot}/${ocr.fast.revision}/osd.traineddata`],
       runtime: [`${ocrRoot}/tesseract-worker.js`],
       alternatives: ['', '-simd'].map(suffix => ({ runtime: [
         `${ocrRoot}/tesseract-core${suffix}.js`, `${ocrRoot}/tesseract-core${suffix}.wasm`,
       ] })),
-    });
+    };
+    models.push({ category: 'pdf', ...model }, { category: 'image', ...model });
   }
 }
 

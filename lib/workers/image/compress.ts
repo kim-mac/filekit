@@ -57,7 +57,7 @@ export async function compressRaster(
   const { frame, format: sourceFormat, orientation } = source;
   const alpha = hasTransparency(raster);
   const format = options.format !== 'original' ? options.format :
-    alpha && sourceFormat === 'jpeg' ? 'png' :
+    sourceFormat === 'bmp' || alpha && sourceFormat === 'jpeg' ? 'png' :
     sourceFormat === 'gif' || alpha && sourceFormat === 'heic' ? 'webp' :
     sourceFormat === 'heic' ? 'jpeg' : sourceFormat;
   const target = targetBytes(options);
