@@ -37,6 +37,12 @@
   },
   {
     "category": "image",
+    "id": "image-to-text",
+    "name": "Image to text",
+    "inExport": false
+  },
+  {
+    "category": "image",
     "id": "beautify",
     "name": "Beautify",
     "inExport": false

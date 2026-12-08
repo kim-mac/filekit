@@ -33,11 +33,19 @@ describe('launch catalog', () => {
     expect(taskPages.find(page => page.slug === slug)?.workspace).toEqual({ category: 'image', tool: 'beautify' });
     expect(searchEntries.some(entry => entry.href === toolHref(slug))).toBe(true);
   });
+
+  it('routes all three image OCR pages to the Images tool', () => {
+    for (const slug of ['image-to-text', 'screenshot-to-text', 'jpg-to-text']) {
+      expect(taskPages.find(page => page.slug === slug)?.workspace).toMatchObject({ category: 'image', tool: 'image-to-text' });
+    }
+  });
 });
 
 describe('home intake', () => {
   it('uses available MIME types and falls back to case-insensitive extensions', () => {
     expect(fileCategory({ name: 'image.HEIC', type: '' })).toBe('image');
+    expect(fileCategory({ name: 'clipboard', type: 'image/x-ms-bmp' })).toBe('image');
+    expect(fileCategory({ name: 'image.BMP', type: '' })).toBe('image');
     expect(fileCategory({ name: 'untitled', type: 'application/pdf' })).toBe('pdf');
     expect(fileCategory({ name: 'recording.webm', type: 'audio/webm' })).toBe('audio');
     expect(fileCategory({ name: 'recording.webm', type: '' })).toBe('video');

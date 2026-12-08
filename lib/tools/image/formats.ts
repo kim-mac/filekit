@@ -17,7 +17,7 @@ export const outputFormats = {
 } as const;
 
 export type OutputFormat = keyof typeof outputFormats;
-export type InputFormat = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'heic';
+export type InputFormat = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'heic' | 'bmp';
 export type OutputSelection = 'original' | OutputFormat;
 export const iconSizes = [16, 32, 48, 64, 128, 256] as const;
 export type IconSize = typeof iconSizes[number];

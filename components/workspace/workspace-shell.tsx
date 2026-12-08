@@ -36,10 +36,11 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
         if (!depth.current) setDragging(false);
       }}
       onDrop={event => {
+        const handled = event.defaultPrevented;
         event.preventDefault();
         depth.current = 0;
         setDragging(false);
-        if (!locked) onFiles(Array.from(event.dataTransfer.files));
+        if (!handled && !locked) onFiles(Array.from(event.dataTransfer.files));
       }}>
       {embedded ? picker : <div className="workspace-heading">
         <div className="workspace-title">

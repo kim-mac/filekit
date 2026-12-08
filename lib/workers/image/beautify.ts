@@ -1,6 +1,7 @@
 import { beautifyLayout, type BeautifyOptions, type BeautifyRect } from '../../tools/image/beautify-options';
 import type { Size } from '../../tools/image/geometry';
 import { paintBeautifyBackground, rgb } from './beautify-background';
+import { paintCustomBackground } from './beautify-custom-background';
 import { resizeRaster } from './pixels';
 
 function blend(data: Uint8ClampedArray, i: number, red: number, green: number, blue: number, alpha: number) {
@@ -103,7 +104,12 @@ function paintWindow(output: ImageData, source: ImageData, layout: ReturnType<ty
 export async function composeBeautify(source: ImageData, size: Size, options: BeautifyOptions, previewEdge?: number) {
   const layout = beautifyLayout(size, options, options.mobile, previewEdge);
   const output = new ImageData(layout.size.width, layout.size.height);
-  paintBeautifyBackground(output, source, options);
+  if (options.background === 'custom-image' && options.customImage) {
+    const { loadBeautifyImage } = await import('./beautify-image-source');
+    paintCustomBackground(output, await loadBeautifyImage(options.customImage, previewEdge !== undefined), options, layout.scale);
+  } else {
+    paintBeautifyBackground(output, source, { ...options, seed: options.abstractSeeds?.[options.abstract] ?? options.seed });
+  }
   paintShadow(output, layout.window, layout.radius, layout.scale, options);
   paintWindow(output, source, layout, options);
   if (layout.caption.width >= 2 && layout.caption.height >= 3) {

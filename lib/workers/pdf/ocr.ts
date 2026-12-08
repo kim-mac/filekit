@@ -1,9 +1,8 @@
 import { PDFDocument } from 'pdf-lib';
-import { createWorker, OEM, PSM, type Worker as OcrEngine } from 'tesseract.js';
-import { simd } from 'wasm-feature-detect';
-import { loadEngine } from '../../core/engine-loader.mjs';
-import type { OcrOptions } from '../../tools/pdf/ocr-convert';
-import { loadOcrPacks, ocrAssetRoot } from './ocr-assets';
+import { PSM } from 'tesseract.js';
+import { ocrQuality, type OcrOptions } from '../../tools/pdf/ocr-convert';
+import { loadOcrPacks } from './ocr-assets';
+import { createOcrEngine, type OcrEngine } from './ocr-engine';
 import { addOcrText, hasExtractableText, placeOcrLine, type PlacedOcrWord } from './ocr-text';
 import type { PdfRenderer } from './render';
 import type { ReportPdfProgress } from './types';
@@ -32,9 +31,8 @@ export async function ocrPdf(blob: Blob, count: number, options: OcrOptions, mob
     if (!pending.length) return { blob, skipped, recognized: 0, empty: 0, limited };
     // Open one PDF.js document before any concurrent render requests use it.
     if (options.allPages) await renderer.page(id, blob, pending[0], mobile);
-    const { languages, orientation } = await loadOcrPacks(options, mobile, report);
-    const corePath = new URL(`tesseract-core${await simd() ? '-simd' : ''}.js`, ocrAssetRoot()).href;
-    const workerPath = new URL('tesseract-worker.js', ocrAssetRoot()).href;
+    const codes = options.language !== 'eng' && options.alsoEnglish ? ['eng', options.language] as const : [options.language];
+    const packs = await loadOcrPacks(codes, ocrQuality(options.quality, mobile), report);
     let next = 0;
     let completed = 0;
     let error: unknown;
@@ -49,23 +47,14 @@ export async function ocrPdf(blob: Blob, count: number, options: OcrOptions, mob
     async function run() {
       let index = -1;
       let last = -Infinity;
-      const engine = await loadEngine('OCR', async () => {
-        let rejectInit!: (reason: unknown) => void;
-        const initError = new Promise<never>((_, reject) => { rejectInit = reject; });
-        return Promise.race([createWorker(languages, OEM.LSTM_ONLY, {
-          corePath, workerPath, langPath: ocrAssetRoot().href, workerBlobURL: false, cacheMethod: 'none',
-          legacyCore: true, errorHandler: rejectInit,
-          logger: update => {
-            if (index < 0 || update.status !== 'recognizing text' || performance.now() - last < 100) return;
-            last = performance.now();
-            current.set(index, .15 + .85 * Math.min(1, Math.max(0, update.progress)));
-            progress(index, 'recognizing text');
-          },
-        }), initError]);
+      const engine = await createOcrEngine(packs, update => {
+        if (index < 0 || update.status !== 'recognizing text' || performance.now() - last < 100) return;
+        last = performance.now();
+        current.set(index, .15 + .85 * Math.min(1, Math.max(0, update.progress)));
+        progress(index, 'recognizing text');
       });
       engines.add(engine);
-      await engine.FS('writeFile', ['/osd.traineddata', orientation]);
-      await engine.setParameters({ tessedit_pageseg_mode: PSM.AUTO_OSD, user_defined_dpi: '300', debug_file: '/dev/null' });
+      await engine.setParameters({ tessedit_pageseg_mode: PSM.AUTO_OSD });
       while (!error && next < pending.length) {
         index = pending[next++];
         current.set(index, 0);

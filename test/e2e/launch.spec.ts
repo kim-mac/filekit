@@ -38,6 +38,9 @@ for (const entry of [
     await page.getByRole('button', { name: 'Choose file', exact: true }).focus();
     await expect(async () => {
       if (new URL(page.url()).pathname === '/') await sendFiles(page, entry.method, [entry.fixture], true);
+      if (entry.path === '/images/' && new URL(page.url()).pathname === '/') {
+        await page.getByRole('button', { name: 'Open in Images' }).click({ timeout: 1500 });
+      }
       await expect(page).toHaveURL(entry.path, { timeout: 800 });
     }).toPass({ timeout: 15_000 });
     const name = entry.fixture.split('/').at(-1)!;
@@ -93,6 +96,7 @@ test('the hero Paste button opens a clipboard file', async ({ page }) => {
   }, [...await fixtureBytes('transparent.png')]);
   await page.goto('/');
   await page.getByRole('region', { name: 'Drop a file' }).getByRole('button', { name: 'Paste', exact: true }).click();
+  await page.getByRole('button', { name: 'Open in Images' }).click();
   await expect(page).toHaveURL('/images/');
   await waitForImage(page, 'Pasted file.png');
 });

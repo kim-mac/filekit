@@ -1,6 +1,7 @@
 import { engineFailure, workerRecovery } from '../core/processing-error';
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
-import type { BeautifyDraftRequest, ComparisonRequest, ImageRequest, ImageWorkerApi, ProgressCallback } from './image/types';
+import type { BeautifyImage } from '../tools/image/beautify-options';
+import type { BeautifyDraftRequest, ComparisonRequest, ImageProgress, ImageRequest, ImageWorkerApi } from './image/types';
 import { startEngineWorker } from './start-engine-worker';
 
 export class ImageWorkerClient {
@@ -9,6 +10,7 @@ export class ImageWorkerClient {
   private rejectJob?: (error: Error) => void;
   private rejectDraft?: (error: Error) => void;
   private rejectComparison?: (error: Error) => void;
+  private rejectBeautifyImage?: (error: Error) => void;
 
   private async connect(signal: AbortSignal) {
     if (this.remote) return this.remote;
@@ -24,9 +26,9 @@ export class ImageWorkerClient {
     return this.remote;
   }
 
-  async run<Result>(
-    invoke: (worker: Remote<ImageWorkerApi>, progress: ProgressCallback) => Promise<Result>,
-    onProgress: ProgressCallback,
+  async run<Result, Update = ImageProgress>(
+    invoke: (worker: Remote<ImageWorkerApi>, progress: (update: Update) => void) => Promise<Result>,
+    onProgress: (update: Update) => void,
   ): Promise<Result> {
     if (this.rejectJob) throw new Error('An image job is already running.');
     const controller = new AbortController();
@@ -52,6 +54,19 @@ export class ImageWorkerClient {
 
   renderBeautifyDraft(request: BeautifyDraftRequest) {
     return this.runDraft(worker => worker.renderBeautifyDraft(request));
+  }
+
+  async prepareBeautifyImage(image: BeautifyImage) {
+    if (!this.remote) throw new Error(workerRecovery);
+    this.rejectBeautifyImage?.(new DOMException('Background image changed.', 'AbortError'));
+    let rejectPreparation!: (error: Error) => void;
+    const interrupted = new Promise<never>((_, reject) => { rejectPreparation = reject; });
+    this.rejectBeautifyImage = rejectPreparation;
+    try {
+      return await Promise.race([this.remote.prepareBeautifyImage(image), interrupted]);
+    } finally {
+      if (this.rejectBeautifyImage === rejectPreparation) this.rejectBeautifyImage = undefined;
+    }
   }
 
   private async runDraft<Result>(invoke: (worker: Remote<ImageWorkerApi>) => Promise<Result>) {
@@ -94,6 +109,8 @@ export class ImageWorkerClient {
     this.rejectDraft = undefined;
     this.rejectComparison?.(reason);
     this.rejectComparison = undefined;
+    this.rejectBeautifyImage?.(reason);
+    this.rejectBeautifyImage = undefined;
     this.remote?.[releaseProxy]();
     this.worker?.terminate();
     this.worker = undefined;

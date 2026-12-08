@@ -3,14 +3,14 @@ import {
   compressImage, compressionReference, exportImage, exportZip, renderBeautifyDraft, renderComparison, renderDraft, renderPreview,
   retainPreview, releaseFullPreview, zipCompressed,
 } from './image/pipeline';
-import type { ImageWorkerApi, ProgressCallback } from './image/types';
+import type { ImageOcrOutcome, ImageOcrRequest, ImageWorkerApi, OcrProgress } from './image/types';
 
-function withProgress<Request, Result>(run: (request: Request, progress: ProgressCallback) => Promise<Result>) {
-  return async (request: Request, progress: ProgressCallback) => {
+function withProgress<Request, Result, Update>(run: (request: Request, progress: (update: Update) => void) => Promise<Result>) {
+  return async (request: Request, progress: (update: Update) => void) => {
     try {
       return await run(request, progress);
     } finally {
-      (progress as unknown as Remote<ProgressCallback>)[releaseProxy]();
+      (progress as unknown as Remote<typeof progress>)[releaseProxy]();
     }
   };
 }
@@ -23,6 +23,10 @@ const api: ImageWorkerApi = {
     return frame && transfer(frame, [frame.data.buffer]);
   },
   renderBeautifyDraft,
+  async prepareBeautifyImage(image) {
+    const { prepareBeautifyImage } = await import('./image/beautify-image-source');
+    return prepareBeautifyImage(image);
+  },
   renderPreview: withProgress(renderPreview),
   renderComparison,
   exportImage: withProgress(exportImage),
@@ -30,5 +34,9 @@ const api: ImageWorkerApi = {
   compressImage: withProgress(compressImage),
   compressionReference: withProgress(compressionReference),
   zipCompressed: withProgress(zipCompressed),
+  recognizeImages: withProgress<ImageOcrRequest, ImageOcrOutcome[], OcrProgress>(async (request, progress) => {
+    const { recognizeImages } = await import('./image/ocr');
+    return recognizeImages(request, progress);
+  }),
 };
 expose(api);

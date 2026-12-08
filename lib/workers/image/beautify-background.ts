@@ -159,7 +159,10 @@ function fillTexture(frame: ImageData, sample: (x: number, y: number, row: numbe
   }
 }
 
-export function paintBeautifyBackground(frame: ImageData, source: ImageData, options: BeautifyOptions) {
+type BackgroundOptions = Pick<BeautifyOptions, 'background' | 'preset' | 'colors' | 'threeColors' | 'angle' |
+  'abstract' | 'palette' | 'seed' | 'fromImage' | 'solid'>;
+
+export function paintBeautifyBackground(frame: ImageData, source: ImageData, options: BackgroundOptions) {
   switch (options.background) {
     case 'transparent': return;
     case 'solid': {

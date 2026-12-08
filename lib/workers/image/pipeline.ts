@@ -178,7 +178,8 @@ export async function renderBeautifyDraft({ id, commands, size, options }: Beaut
   if (!frame) return;
   const { composeBeautify } = await import('./beautify');
   const painted = await composeBeautify(frame, size, parseBeautify(options), 960);
-  return encodePreview(painted, hasTransparency(painted), 'png');
+  const hasAlpha = hasTransparency(painted);
+  return { blob: await encodePreview(painted, hasAlpha, 'png'), hasAlpha };
 }
 
 export async function renderPreview(request: PreviewRequest, progress: ProgressCallback): Promise<PreviewResult> {
@@ -417,7 +418,7 @@ async function renderCheckpointPreview(request: PreviewRequest, program: RasterP
   };
 }
 
-async function prepareExport(request: ImageExportRequest, report: ReportStage, compressionSource?: DecodedImage): Promise<
+async function prepareExport(request: ImageExportRequest, report: ReportStage, compressionSource?: DecodedImage, rasterOnly = false): Promise<
   { output: ResolvedOutput } & ({ frame: ImageData; blob?: never } | { blob: Blob; frame?: never })
 > {
   const program = rasterProgram(request.commands);
@@ -432,13 +433,13 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage, c
   const hasBackground = request.commands.some(command => command.toolId === 'remove-background');
   const edited = request.commands.some(command => command.toolId !== 'convert');
   const { frame: original, format, orientation, stripped } = compressionSource ??
-    await decodeOriginal(request.original, report, hasBackground, false, !edited);
+    await decodeOriginal(request.original, report, hasBackground, false, !edited && !rasterOnly);
   const state = await imageTools.replay({
     geometry: fullGeometry(original, hasBackground || compressionSource ? 1 : orientation), output: keepOriginalOptions,
   }, request.commands);
   const { geometry, output: conversion, backgroundEdit, blurEdits } = state;
   const output = exportOutput(format, conversion, request);
-  if (!compressionSource && canReuseEncoding(format, output, edited)) {
+  if (!compressionSource && !rasterOnly && canReuseEncoding(format, output, edited)) {
     const blob = output.keepMetadata === true
       ? request.original.slice(0, request.original.size, outputFormats[output.format].mime) : stripped;
     if (blob) return { output, blob };
@@ -452,6 +453,12 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage, c
   const mapped = maxEdge ? scaleGeometry(geometry, original, bounded) : geometry;
   await applyRasterEdits(bounded, original, state);
   return { frame: renderGeometry(bounded, mapped, mode), output };
+}
+
+export async function renderOcrInput(request: ImageRequest, report: ReportStage) {
+  const prepared = await prepareExport(request, report, undefined, true);
+  if (!prepared.frame) throw new Error('Could not prepare this image for text recognition.');
+  return prepared.frame;
 }
 
 async function encodeRequest(request: ImageExportRequest, report: ReportStage): Promise<ImageExport> {

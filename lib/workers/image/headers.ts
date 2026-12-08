@@ -11,6 +11,7 @@ export function detectFormat(buffer: ArrayBuffer): InputFormat {
   if (bytes.byteLength >= 8 && bytes.getUint32(0) === 0x89504e47 && bytes.getUint32(4) === 0x0d0a1a0a) return 'png';
   if (ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') return 'webp';
   if (['GIF87a', 'GIF89a'].includes(ascii(bytes, 0, 6))) return 'gif';
+  if (ascii(bytes, 0, 2) === 'BM') return 'bmp';
 
   if (ascii(bytes, 4, 4) === 'ftyp' && bytes.byteLength >= 16) {
     const brands = [ascii(bytes, 8, 4)];
@@ -21,7 +22,7 @@ export function detectFormat(buffer: ArrayBuffer): InputFormat {
     if (brands.some((brand) => ['avif', 'avis'].includes(brand))) return 'avif';
     if (brands.some((brand) => ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'].includes(brand))) return 'heic';
   }
-  throw new Error('Unsupported image. Choose a JPG, PNG, WebP, AVIF, GIF, or HEIC file.');
+  throw new Error('Unsupported image. Choose a JPG, PNG, WebP, AVIF, GIF, HEIC, or BMP file.');
 }
 
 function* riffChunks(view: DataView) {

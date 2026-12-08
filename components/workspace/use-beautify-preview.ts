@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { processingMessage } from '../../lib/core/processing-error';
 import type { ImageWorkerClient } from '../../lib/workers/image-client';
-import type { BeautifyDraftRequest } from '../../lib/workers/image/types';
+import type { BeautifyDraftRequest, BeautifyDraftResult } from '../../lib/workers/image/types';
 
 export function useBeautifyPreview(
   client: ImageWorkerClient, request: BeautifyDraftRequest | undefined, paused: boolean, refreshPreview: () => void,
 ) {
-  const [result, setResult] = useState<{ request: BeautifyDraftRequest; blob?: Blob; error?: string }>();
+  const [result, setResult] = useState<{ request: BeautifyDraftRequest; error?: string } & Partial<BeautifyDraftResult>>();
   const pending = useRef<Promise<void>>(undefined);
   const cacheMiss = useRef<BeautifyDraftRequest['commands']>(undefined);
   useEffect(() => {
@@ -20,11 +20,11 @@ export function useBeautifyPreview(
       const next = (pending.current ?? Promise.resolve()).then(async () => {
         if (!current) return;
         try {
-          const blob = await client.renderBeautifyDraft(request);
+          const preview = await client.renderBeautifyDraft(request);
           if (!current) return;
-          if (blob) {
+          if (preview) {
             cacheMiss.current = undefined;
-            setResult({ request, blob });
+            setResult({ request, ...preview });
           } else if (cacheMiss.current !== request.commands) {
             cacheMiss.current = request.commands;
             refreshPreview();

@@ -59,6 +59,30 @@ it('composes after a matte and before a subsequent crop', async () => {
   expect([...await image.ensureAlpha().extract({ left: 16, top: 24, width: 1, height: 1 }).raw().toBuffer()]).toEqual([34, 68, 119, 255]);
 });
 
+it('exports full-resolution custom background detail and strips its EXIF metadata', async () => {
+  const screenshot = await sharp({ create: { width: 160, height: 120, channels: 3, background: '#224477' } }).png().toBuffer();
+  const width = 2400;
+  const height = 1800;
+  const pixels = Buffer.alloc(width * height * 3);
+  for (let x = 0; x < width; x++) pixels.fill(x % 2 ? 240 : 16, x * 3, x * 3 + 3);
+  for (let row = 1; row < height; row++) pixels.copy(pixels, row * width * 3, 0, width * 3);
+  const bytes = await sharp(pixels, { raw: { width, height, channels: 3 } })
+    .withExif({ IFD0: { Artist: 'Private background' } }).png().toBuffer();
+  const original = new File([new Uint8Array(screenshot)], 'screenshot.png');
+  const { blob } = await exportImage({ id: 'custom-beautify', original, commands: [
+    { toolId: 'beautify', options: {
+      ...defaultBeautify, canvas: 'custom', customWidth: width / 2, customHeight: height / 2, background: 'custom-image',
+      customImage: { id: 'background', blob: new Blob([new Uint8Array(bytes)]) }, shadow: 'none',
+    } },
+  ] }, () => {});
+  const image = sharp(Buffer.from(await blob.arrayBuffer()));
+  const metadata = await image.metadata();
+  expect(metadata).toMatchObject({ width, height });
+  expect(metadata.exif).toBeUndefined();
+  expect([...await image.ensureAlpha().extract({ left: 1998, top: 0, width: 2, height: 1 }).raw().toBuffer()])
+    .toEqual([16, 16, 16, 255, 240, 240, 240, 255]);
+});
+
 it.each([false, true])('uses the displayed crop dimensions with a mobile matte (resize %s)', async resize => {
   const screenshot = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: '#e96936' } }).png().toBuffer();
   const original = new File([new Uint8Array(screenshot)], 'screenshot.png');

@@ -14,6 +14,17 @@ export function initializeExtendedCodecs(wasm?: Uint8Array<ArrayBuffer>) {
     });
 }
 
+export async function decodeBmp(buffer: ArrayBuffer) {
+  await initializeExtendedCodecs();
+  return ImageMagick.read(new Uint8Array(buffer), new MagickReadSettings({ format: MagickFormat.Bmp }), image =>
+    image.getPixels(pixels => {
+      const { width, height } = image;
+      const rgba = pixels.toByteArray(0, 0, width, height, 'RGBA');
+      if (!rgba) throw new Error('Could not read the BMP pixels.');
+      return new ImageData(new Uint8ClampedArray(rgba), width, height);
+    }));
+}
+
 export async function quantizePng(frame: ImageData, colors: number): Promise<Blob> {
   await initializeExtendedCodecs();
   const { width, height, data } = frame;

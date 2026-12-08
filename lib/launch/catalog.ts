@@ -34,9 +34,11 @@ function toolPage(workspace: WorkspaceLaunch, label: string): TaskPage {
       'Where can I find supported formats?', 'See the FileKit formats page for inputs, outputs, and device limits.',
     ];
   return {
-    slug, task, workspace, keywords: label + ' ' + categoryLabel[workspace.category],
-    answer: 'To ' + task[0].toLowerCase() + task.slice(1) + ' without uploading, open ' + input + ' in the FileKit workspace below. FileKit processes it in your browser.',
-    steps: [(key === 'beautify' ? 'Paste, drop, or select ' : 'Drop or select ') + input + '.', action, download],
+    slug, task, workspace, keywords: label + ' ' + categoryLabel[workspace.category] + (slug === 'image-to-text' ? ' OCR' : ''),
+    answer: slug === 'image-to-text'
+      ? 'To extract text from an image, paste a screenshot or open a file below. The image stays on your device.'
+      : 'To ' + task[0].toLowerCase() + task.slice(1) + ' without uploading, open ' + input + ' in the FileKit workspace below. FileKit processes it in your browser.',
+    steps: [slug === 'image-to-text' ? 'Paste, drop, or select one or more images.' : (key === 'beautify' ? 'Paste, drop, or select ' : 'Drop or select ') + input + '.', action, download],
     faq: [{ question, answer }, ...sharedQuestions],
   };
 }
@@ -106,6 +108,15 @@ const compressionVariants: TaskPage[] = (['jpeg', 'png'] as const).map(format =>
     steps: ['Drop or select a ' + label + ' file.', compressImage.steps[1], compressImage.steps[2]],
   };
 });
+const imageOcr = toolPages.find(page => page.slug === 'image-to-text')!;
+const ocrVariants: TaskPage[] = ([
+  ['screenshot', 'Extract text from a screenshot', 'Paste a screenshot, or drop or select a saved screenshot.'],
+  ['jpg', 'Extract text from a JPG', 'Paste, drop, or select a JPG image.'],
+] as const).map(([kind, task, intake]) => ({
+  ...imageOcr, slug: kind + '-to-text', task, keywords: kind + ' to text OCR',
+  answer: `To extract text from a ${kind === 'jpg' ? 'JPG' : kind}, open it below. Edit, copy, or save the text as a TXT file.`,
+  steps: [intake, 'Choose the languages in the image. Use Select area to focus on a portion of the image.', imageOcr.steps[2]],
+}));
 const otherConversions: TaskPage[] = [
   { ...gif, slug: 'video-to-webp', task: 'Convert a video to animated WebP', workspace: { category: 'video', tool: 'animation', animation: 'webp' },
     answer: 'To make an animated WebP, open a video below, choose a range, and export WebP. The conversion runs entirely in your browser.',
@@ -123,7 +134,7 @@ const otherConversions: TaskPage[] = [
   }),
 ];
 
-export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
+export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...ocrVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
 if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw new Error('Duplicate tool page slug');
 
 export function toolHref(slug: string) {

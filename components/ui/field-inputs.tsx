@@ -12,20 +12,26 @@ export function NumberInput({ suffix, ...props }: Omit<ComponentProps<'input'>, 
   </span>;
 }
 
+export function FilePickerInput({ onFile, ...props }: Omit<ComponentProps<'input'>, 'type' | 'onChange' | 'hidden'> & {
+  onFile: (file: File) => void;
+}) {
+  const reason = useDisabledReason();
+  return <input {...props} type="file" hidden disabled={Boolean(reason || props.disabled)} data-slot="file-picker-input"
+    onChange={event => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = '';
+      if (file) onFile(file);
+    }} />;
+}
+
 export function FilePicker({ tip, buttonLabel, accept, disabled, onFile }: {
   tip: OptionTipText; buttonLabel: string; accept: string; disabled?: boolean; onFile: (file: File) => void;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const reason = useDisabledReason();
   return <div className="field" data-slot="file-picker">
     <OptionLabel tip={tip} htmlFor={id} />
-    <input ref={input} id={id} type="file" accept={accept} hidden disabled={Boolean(reason || disabled)} data-slot="file-picker-input"
-      onChange={event => {
-        const file = event.currentTarget.files?.[0];
-        event.currentTarget.value = '';
-        if (file) onFile(file);
-      }} />
+    <FilePickerInput ref={input} id={id} accept={accept} disabled={disabled} onFile={onFile} />
     <Button type="button" variant="outline" disabled={disabled} onClick={() => input.current?.click()}>{buttonLabel}</Button>
   </div>;
 }

@@ -3,7 +3,7 @@ import { imageOptionTips } from './option-tips';
 import { OutputEstimate } from '../../../components/workspace/output-estimate';
 import { Button } from '../../../components/ui/button';
 import { ChoiceGroup } from '../../../components/ui/choice-group';
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from 'lucide-react';
 import type { ImageToolContext } from './context';
@@ -22,9 +22,12 @@ const transformControls = [
   { label: 'Flip vertical', shortcut: 'V', orientation: 4, Icon: FlipVertical2 },
 ] as const;
 
-function CropEditor({ value, context, onChange }: PanelProps) {
+export function CropEditor({ value, context, onChange, children, label = 'Crop box' }: PanelProps & {
+  children?: ReactNode; label?: string;
+}) {
   const viewport = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const instructions = useId();
   const drag = useRef<{
     pointerId: number; handle: Handle; bounds: Bounds; x: number; y: number; viewport: DOMRect;
   } | null>(null);
@@ -106,7 +109,7 @@ function CropEditor({ value, context, onChange }: PanelProps) {
           />
         )}
         <div
-          ref={box} className="crop-box" role="group" aria-label="Crop box" aria-describedby="crop-instructions"
+          ref={box} className="crop-box" role="group" aria-label={label} aria-describedby={instructions}
           tabIndex={context.disabled ? -1 : 0} aria-disabled={context.disabled}
           style={{ left: `${left * 100}%`, top: `${top * 100}%`, right: `${(1 - right) * 100}%`, bottom: `${(1 - bottom) * 100}%` }}
           onPointerDown={(event) => startDrag(event, 'move')}
@@ -125,18 +128,20 @@ function CropEditor({ value, context, onChange }: PanelProps) {
             />
           ))}
         </div>
+        <span id={instructions} className="sr-only">Drag the box or its corners. Use arrow keys to move the focused box or corner.</span>
+        {children}
       </div>
     </div>
   );
 }
 
 interface PanelProps {
-  readonly context: ImageToolContext;
+  readonly context: Pick<ImageToolContext, 'size' | 'previewUrl' | 'setDraftSize' | 'disabled'>;
   readonly value: CropOptions;
   readonly onChange: (value: CropOptions) => void;
 }
 
-export default function CropOptionsPanel({ value, context, onChange }: PanelProps) {
+export default function CropOptionsPanel({ value, context, onChange }: PanelProps & { context: ImageToolContext }) {
   const { orientation, bounds, preset = 'Free' } = value;
   const dimension = geometrySize(editGeometry(fullGeometry(context.size), bounds, orientation));
 
