@@ -94,6 +94,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
 for (const { category, label, tabLabel, path, id, fallback } of [
   { category: 'Images', label: 'Crop', path: '/images/', id: 'crop', fallback: 'Resize' },
   { category: 'Images', label: 'Compress', tabLabel: 'Compress image', path: '/images/', id: 'compress', fallback: 'Resize' },
+  { category: 'Images', label: 'Beautify', path: '/images/', id: 'beautify', fallback: 'Resize' },
   { category: 'PDF', label: 'Compress', path: '/pdf/', id: 'compress', fallback: 'Organize' },
   { category: 'Audio', label: 'Fade', path: '/audio/', id: 'fade', fallback: 'Trim & cut' },
   { category: 'Video', label: 'Extract frames', path: '/video/', id: 'frames', fallback: 'Trim & cut' },
