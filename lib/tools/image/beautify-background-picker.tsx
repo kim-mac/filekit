@@ -1,12 +1,12 @@
 import { ImagePlus } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { clipboardFiles } from '../../../components/file-intake';
 import { Button } from '../../../components/ui/button';
 import { ControlHint, useDisabledReason } from '../../../components/ui/control-hint';
 import { FilePickerInput } from '../../../components/ui/field-inputs';
 import { Notice } from '../../../components/ui/notice';
 import { OptionLabel } from '../../../components/ui/option-tip';
 import { ScrollArea } from '../../../components/ui/scroll-area';
+import { clipboardFiles } from '../../core/clipboard-files';
 import { paintBeautifyBackground } from '../../workers/image/beautify-background';
 import { paintCustomBackground } from '../../workers/image/beautify-custom-background';
 import {

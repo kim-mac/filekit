@@ -1,11 +1,12 @@
 'use client';
 
-import { clipboardFiles, useIntakeFiles } from '../file-intake';
+import { useIntakeFiles } from '../file-intake';
 import type { LaunchProps } from '../../lib/launch/workspace-launch';
 import { fileCategory } from '../../lib/launch/formats';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArrowDownToLine, ChevronLeft, ChevronRight, Columns2, Copy, Image, ImagePlus, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import { clipboardFiles } from '../../lib/core/clipboard-files';
 import { processingMessage } from '../../lib/core/processing-error';
 import { isMobileDevice } from '../../lib/core/device';
 import { originalBaseName } from '../../lib/core/file-name';
