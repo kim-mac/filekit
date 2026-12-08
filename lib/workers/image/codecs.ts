@@ -39,14 +39,18 @@ export async function decodeImage(original: Blob, normalize = true, includeDetai
     frame = await decodeHeif(buffer);
   } else if (format === 'webp') {
     ({ frame, animated } = await decodeWebp(buffer));
+  } else if (format === 'bmp') {
+    const { decodeBmp } = await import('./extended-codecs');
+    frame = await decodeBmp(buffer);
   } else {
     const { default: decode } = await decoders[format]();
     frame = await decode(buffer);
   }
   if (!frame) throw new Error('The decoder returned no image.');
 
-  const tags = includeDetails || (!containerOriented && format !== 'gif') ? await readImageTags(buffer, includeDetails) : {};
-  const tag = !containerOriented && format !== 'gif' ? tags.exif?.Orientation?.value : 1;
+  const withExif = !containerOriented && format !== 'gif' && format !== 'bmp';
+  const tags = includeDetails || withExif ? await readImageTags(buffer, includeDetails) : {};
+  const tag = withExif ? tags.exif?.Orientation?.value : 1;
   const orientation = isOrientation(tag) ? tag : 1;
   const details = includeDetails ? imageDetails(format, tags, hasTransparency(frame), format === 'png' ? pngProfile(buffer) : undefined) : undefined;
   const stripped = inspectMetadata && orientation === 1 ? stripImageMetadata(original, buffer, format) : undefined;

@@ -7,7 +7,7 @@ export const audioInputs = ['mp3', 'wav', 'aac', 'm4a', 'ogg', 'opus', 'flac'] a
 export const videoInputs = ['mp4', 'mov', 'webm', 'mkv'] as const;
 export const videoOutputs = ['mp4', 'webm'] as const;
 export const formats = {
-  image: { input: imageInputs, output: Object.values(outputFormats).map(format => format.extension),
+  image: { input: [...imageInputs, 'bmp'], output: Object.values(outputFormats).map(format => format.extension),
     detail: 'JPEG and HEIF aliases are accepted. Animated images use the first frame. Resize and Upscale cap output at 64 MP on desktop and 16 MP on mobile. Compress image limits mobile output to 16 MP and 8,192 pixels per side. Background removal on iOS caps the original-stage export at 1,280 pixels on the long edge.' },
   pdf: { input: ['pdf', ...imageInputs], output: ['pdf', 'png', 'jpg', 'webp', 'txt', 'md', 'docx'],
     detail: 'Images can become PDF pages. PDF page images are limited to 64 MP on desktop and 16 MP on mobile. OCR needs a language pack on first use.' },
@@ -21,13 +21,14 @@ const mimeCategories = new Map<string, Category>([
   ['application/pdf', 'pdf'], ['image/jpeg', 'image'], ['image/png', 'image'],
   ['image/webp', 'image'], ['image/avif', 'image'], ['image/gif', 'image'],
   ['image/heic', 'image'], ['image/heif', 'image'], ['audio/mpeg', 'audio'],
+  ['image/bmp', 'image'], ['image/x-ms-bmp', 'image'],
   ['audio/wav', 'audio'], ['audio/x-wav', 'audio'], ['audio/aac', 'audio'],
   ['audio/mp4', 'audio'], ['audio/ogg', 'audio'], ['audio/opus', 'audio'],
   ['audio/flac', 'audio'], ['audio/webm', 'audio'], ['video/mp4', 'video'],
   ['video/quicktime', 'video'], ['video/webm', 'video'], ['video/x-matroska', 'video'],
 ]);
 const extensions = new Map<string, Category>([
-  ...[...imageInputs, 'jpeg', 'heif'].map(extension => [extension, 'image'] as const),
+  ...[...imageInputs, 'jpeg', 'heif', 'bmp'].map(extension => [extension, 'image'] as const),
   ...audioInputs.map(extension => [extension, 'audio'] as const),
   ...[...videoInputs, 'm4v'].map(extension => [extension, 'video'] as const),
   ['pdf', 'pdf'],

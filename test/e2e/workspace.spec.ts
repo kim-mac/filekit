@@ -17,6 +17,9 @@ test('intake through picker, drop, and paste isolates corrupt and unsupported fi
   await sendFiles(page, 'drop', ['reference.avif', 'unsupported.txt']);
   await sendFiles(page, 'paste', ['animated.gif', 'reference.webp', 'transparent.png']);
 
+  await expect(toolTab(page, 'Image to text')).toHaveAttribute('aria-selected', 'true');
+  await waitForImage(page, 'animated.gif');
+  await fileRow(page, 'oriented.jpg').locator('.select-file').click();
   await waitForImage(page, 'oriented.jpg');
   await expect(page.locator('.preview-dimensions')).toHaveText('64 × 96 px');
   await expect(fileRow(page, 'broken.jpg')).toContainText('could not be decoded');

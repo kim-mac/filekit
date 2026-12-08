@@ -1,10 +1,11 @@
-import type { EditCommand, ModelDownload } from '../../core/contracts';
+import type { EditCommand, ModelDownload, ToolProgress } from '../../core/contracts';
 import type { UpscaleQuality } from '../../tools/image/upscale-options';
 import type { ConvertOptions, InputFormat, ResolvedOutput } from '../../tools/image/formats';
 import type { SourceMapping } from '../upscale/matte';
 import type { ImageDetails } from './metadata';
 import type { CompressionOptions } from '../../tools/image/compress-options';
-import type { Size } from '../../tools/image/geometry';
+import type { Bounds, Size } from '../../tools/image/geometry';
+import type { ImageOcrResult, OcrLanguage } from '../../tools/image/ocr-options';
 
 export interface ImageRequest {
   readonly id: string;
@@ -96,6 +97,19 @@ export interface ImageProgress {
 
 export type ProgressCallback = (progress: ImageProgress) => void;
 
+export interface ImageOcrRequest {
+  readonly files: readonly (ImageRequest & { readonly area?: Bounds })[];
+  readonly languages: readonly OcrLanguage[];
+  readonly mobile: boolean;
+}
+
+export type ImageOcrOutcome = { readonly id: string } & (
+  { readonly result: ImageOcrResult; readonly error?: never } |
+  { readonly result?: never; readonly error: string }
+);
+
+export type OcrProgress = ToolProgress & { readonly file?: { readonly index: number; readonly total: number } };
+
 export interface ImageWorkerApi {
   retainPreview(id: string): void;
   releaseFullPreview(): void;
@@ -107,4 +121,5 @@ export interface ImageWorkerApi {
   compressImage(request: CompressionRequest, onProgress: ProgressCallback): Promise<CompressionResult>;
   compressionReference(request: CompressionReferenceRequest, onProgress: ProgressCallback): Promise<Blob>;
   zipCompressed(files: readonly ImageExport[], onProgress: ProgressCallback): Promise<Blob>;
+  recognizeImages(request: ImageOcrRequest, onProgress: (update: OcrProgress) => void): Promise<ImageOcrOutcome[]>;
 }

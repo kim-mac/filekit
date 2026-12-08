@@ -1,7 +1,8 @@
 'use client';
 
-import { useIntakeFiles } from '../file-intake';
+import { clipboardFiles, useIntakeFiles } from '../file-intake';
 import type { LaunchProps } from '../../lib/launch/workspace-launch';
+import { fileCategory } from '../../lib/launch/formats';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArrowDownToLine, ChevronLeft, ChevronRight, Columns2, Copy, Image, ImagePlus, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
@@ -12,7 +13,9 @@ import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
 import { activeCommands, createEditStack, hasUnexportedEdits, recordEdit, redo, undo, type EditStack } from '../../lib/core/edit-stack';
 import { imageTools } from '../../lib/tools/image';
 import { defaultCompression } from '../../lib/tools/image/compress-options';
-import type { CompressionFile } from '../../lib/tools/image/context';
+import type { CompressionFile, OcrFile } from '../../lib/tools/image/context';
+import { imageOcrId } from '../../lib/tools/image/ocr';
+import { createImageOcrState } from '../../lib/tools/image/ocr-state';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
 import { canReuseEncoding, iconSizes, keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
@@ -74,7 +77,7 @@ type CopyFeedback = { id: string } & (
 const clipboardImageType = 'image/png';
 const largeClipboardImagePixels = 40_000_000;
 const textInputTypes = ['text', 'search', 'email', 'url', 'tel', 'password', 'number'];
-const inputFormats = '.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif';
+const inputFormats = '.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,.bmp,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,image/bmp,image/x-ms-bmp';
 
 function requestFor({ id, stack, baseName, output }: Entry) {
   return { id, original: stack.original, commands: activeCommands(stack), baseName, output };
@@ -126,6 +129,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const [client] = useState(() => new ImageWorkerClient());
   const [estimator] = useState(() => new SizeEstimator());
   const [entries, setEntries] = useState<readonly Entry[]>([]);
+  const [ocrState, setOcrState] = useState(createImageOcrState);
+  const [ocrFiles, setOcrFiles] = useState<readonly OcrFile[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [preview, setPreview] = useState<Preview>();
   const [previewProgress, setPreviewProgress] = useState<ImageProgress>();
@@ -158,6 +163,11 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       ...requestFor(entry), stack: entry.stack, format: entry.info.format, pixels: entry.info.width * entry.info.height,
       hasAlpha: entry.info.hasAlpha,
     }] : []) : [], [activeTool, entries]);
+  if (ocrFiles.length !== completed.length ||
+    completed.some(({ id, stack }, index) => ocrFiles[index].id !== id || ocrFiles[index].stack !== stack)) {
+    setOcrFiles(completed.map(({ id, stack }) => ({ id, original: stack.original, commands: activeCommands(stack), stack })));
+  }
+  const ocrPending = entries.some(entry => entry.status === 'pending');
   const selectionIndex = selected ? entries.indexOf(selected) : -1;
   const shownPreview = preview?.id === selected?.id ? preview : undefined;
   const previewIsCurrent = Boolean(shownPreview && shownPreview.stack === selected?.stack);
@@ -396,12 +406,24 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     setNotice('');
     setExportError('');
     setExportWarnings([]);
+    return added[0].id;
   }, [format]);
-  useIntakeFiles('image', workspaceLocked, addFiles);
+  useIntakeFiles('image', workspaceLocked, (files, tool) => {
+    addFiles(files);
+    if (tool === imageOcrId) setActiveTool(tool);
+  });
 
   function remove(entry: Entry) {
     const index = entries.indexOf(entry);
     setEntries(entries.filter(({ id }) => id !== entry.id));
+    setOcrState(previous => {
+      if (!previous.records.has(entry.id) && !previous.areas.has(entry.id)) return previous;
+      const records = new Map(previous.records);
+      const areas = new Map(previous.areas);
+      records.delete(entry.id);
+      areas.delete(entry.id);
+      return { ...previous, records, areas };
+    });
     setCopyFeedback(previous => previous?.id === entry.id ? undefined : previous);
     if (entry.id === selected?.id) setSelectedId(entries[index + 1]?.id ?? entries[index - 1]?.id);
     if (entry.id === preview?.id) setPreview(undefined);
@@ -477,19 +499,14 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
 
   useLayoutEffect(() => {
     const paste = (event: ClipboardEvent) => {
-      if (workspaceLocked) return;
-      const clipboard = event.clipboardData;
-      if (!clipboard) return;
-      const files = Array.from(clipboard.files);
-      if (!files.length) {
-        for (const item of Array.from(clipboard.items)) {
-          const file = item.kind === 'file' ? item.getAsFile() : null;
-          if (file) files.push(file);
-        }
-      }
-      if (!files.length) return;
+      if (event.defaultPrevented || workspaceLocked) return;
+      const images = clipboardFiles(event.clipboardData).filter(file => fileCategory(file) === 'image');
+      if (!images.length) return;
       event.preventDefault();
-      addFiles(files);
+      setActiveTool(imageOcrId);
+      setSelectedId(addFiles(images));
+      setComparing(false);
+      viewport.setPanTool(false);
     };
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || (!event.metaKey && !event.ctrlKey) || event.altKey || workspaceLocked) return;
@@ -519,7 +536,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       window.removeEventListener('paste', paste);
       window.removeEventListener('keydown', keydown);
     };
-  }, [addFiles, canCopySelected, copyImage, edit, workspaceLocked, previewIsCurrent, selected]);
+  }, [addFiles, canCopySelected, copyImage, edit, workspaceLocked, previewIsCurrent, selected, setActiveTool, viewport.setPanTool]);
 
   function selectAdjacent(direction: number) {
     const next = entries[selectionIndex + direction];
@@ -665,7 +682,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                 <span className="empty-icon"><ImagePlus size={30} aria-hidden /></span>
                 <strong>Drop images here</strong>
                 <span><b>Choose files</b> or paste an image</span>
-                <small>JPG, PNG, WebP, AVIF, GIF, HEIC</small>
+                <small>JPG, PNG, WebP, AVIF, GIF, HEIC{activeTool === imageOcrId ? ', BMP' : ''}</small>
               </button>
             )}
             {selected && previewUrl && shownPreview && (
@@ -745,12 +762,15 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
         <aside className="workspace-sidebar" aria-label="Editing and export">
             <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
               defaults={compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : undefined}
-              onToolActivate={id => { if (id === 'blur' || id === 'crop') resumeDrawing(); }}
+              onToolActivate={id => {
+                if (id === 'blur' || id === 'crop' || id === imageOcrId) resumeDrawing();
+                if (id === imageOcrId) setComparing(false);
+              }}
               disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
               emptyContext={{
                 editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
                 estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,
-                renderDraft, preparePreview, disabled: true,
+                renderDraft, preparePreview, disabled: true, ocrFiles, ocrPending, ocrState, setOcrState,
               }}
               session={selected && selectedInfo && selectedOutput ? {
                 revision: selected.stack,
@@ -760,6 +780,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                   size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
                   previewTarget, setDraftSize, renderDraft, preparePreview, resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
                   compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
+                  ocrFiles, ocrPending, ocrState, setOcrState,
+                  ocrSelection: { id: selected.id, name: fileName(selected) },
                 },
                 initialOptions: {
                   ...Object.fromEntries(activeCommands(selected.stack)

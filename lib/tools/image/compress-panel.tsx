@@ -202,6 +202,8 @@ export default function CompressPanel({ value, context }: { value: CompressionOp
     <OptionCheckbox tip={tips.metadata} checked={options.keepMetadata} onChange={event => change('keepMetadata', event.currentTarget.checked)} />
     {options.format === 'original' && files.some(file => file.format === 'gif' || file.format === 'heic') &&
       <Notice variant="warning" announce={false}>GIF uses the first frame and saves as WebP. HEIC saves as JPG, or WebP if it has transparency.</Notice>}
+    {options.format === 'original' && files.some(file => file.format === 'bmp') &&
+      <p className="section-note">BMP files are compressed as PNG.</p>}
     {options.format === 'original' && files.some(file => file.format === 'jpeg' && file.hasAlpha) &&
       <Notice variant="warning" announce={false}>JPG images with transparent edits save as PNG to keep the transparency.</Notice>}
     {options.format === 'jpeg' && <p className="section-note">JPG fills transparent areas with white.</p>}

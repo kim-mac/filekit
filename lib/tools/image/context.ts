@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react';
 import type { EditCommand, ToolProgress } from '../../core/contracts';
 import type { ImageAIResults } from './ai-results';
 import type { SizeEstimator } from '../../../components/workspace/output-estimate';
@@ -7,12 +8,17 @@ import type { UpscaleQuality } from './upscale-options';
 import type { EditStack } from '../../core/edit-stack';
 import type { ImageRequest } from '../../workers/image/types';
 import type { InputFormat } from './formats';
+import type { ImageOcrState } from './ocr-state';
 
 export interface CompressionFile extends ImageRequest {
   readonly stack: EditStack;
   readonly format: InputFormat;
   readonly pixels: number;
   readonly hasAlpha: boolean;
+}
+
+export interface OcrFile extends ImageRequest {
+  readonly stack: EditStack;
 }
 
 export interface ImageToolContext {
@@ -35,4 +41,9 @@ export interface ImageToolContext {
   readonly disabled: boolean;
   readonly compressionFiles?: readonly CompressionFile[];
   readonly compressionPending?: boolean;
+  readonly ocrFiles?: readonly OcrFile[];
+  readonly ocrPending?: boolean;
+  readonly ocrSelection?: { readonly id: string; readonly name: string };
+  readonly ocrState: ImageOcrState;
+  readonly setOcrState: Dispatch<SetStateAction<ImageOcrState>>;
 }

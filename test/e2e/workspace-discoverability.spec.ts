@@ -7,6 +7,7 @@ const workspaces = [
     Blur: ['Region tool', 'Brush size', 'Effect', 'Strength', 'Invert selected regions'],
     'Remove background': ['Model', 'Background after removal'], Upscale: ['Scale', 'Image mode'],
     'Compress image': ['Compression mode', 'Quality preset', 'Output format', 'Max dimensions', 'Keep metadata'],
+    'Image to text': ['Language', 'Area', 'Text layout'],
   } },
   { category: 'audio', exportName: 'Export audio',
     exportOptions: ['Output format', 'Sample rate', 'Channels', 'Preserve metadata'], tools: {

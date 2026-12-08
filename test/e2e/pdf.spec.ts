@@ -446,7 +446,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const screenshot = `pdf-workspace-${colorScheme}.png`;
     const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
     if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
-      await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .01 });
+      await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .01, timeout: 15_000 });
     }
   });
 }

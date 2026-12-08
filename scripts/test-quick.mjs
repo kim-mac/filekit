@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const areas = {
   audio: ['audio', 'audio-preview'],
   image: [
-    'background', 'blur', 'clipboard', 'crop', 'file-management', 'image-compression', 'image-redesign', 'layout', 'performance',
+    'background', 'blur', 'clipboard', 'crop', 'file-management', 'image-compression', 'image-ocr', 'image-redesign', 'layout', 'performance',
     'preview-view', 'privacy', 'responsive-ui', 'upscale', 'workspace', 'workspace-ui',
   ],
   pdf: ['pdf', 'pdf-edit', 'pdf-layout', 'pdf-ocr-convert', 'pdf-optimize'],

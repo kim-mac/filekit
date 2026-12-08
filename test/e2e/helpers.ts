@@ -47,9 +47,9 @@ export async function pick(page: Page, ...names: string[]) {
   await page.getByLabel('Image files').setInputFiles(names.map(fixturePath));
 }
 
-export async function sendFiles(page: Page, method: 'drop' | 'paste', names: string[], basename = false) {
+export async function sendFiles(page: Page, method: 'drop' | 'paste', names: string[], basename = false, dropTarget = 'main') {
   const payload = await Promise.all(names.map(async (name) => ({ name: basename ? name.split('/').at(-1)! : name, bytes: [...await fixtureBytes(name)] })));
-  await page.evaluate(({ method, payload }) => {
+  await page.evaluate(({ method, payload, dropTarget }) => {
     const data = new DataTransfer();
     for (const { name, bytes } of payload) data.items.add(new File([new Uint8Array(bytes)], name));
     if (method === 'paste') {
@@ -58,9 +58,9 @@ export async function sendFiles(page: Page, method: 'drop' | 'paste', names: str
       Object.defineProperty(event, 'clipboardData', { value: data });
       window.dispatchEvent(event);
     } else {
-      document.querySelector('main')!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+      document.querySelector(dropTarget)!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
     }
-  }, { method, payload });
+  }, { method, payload, dropTarget });
 }
 
 export async function waitForImage(page: Page, name: string, timeout = 15_000) {

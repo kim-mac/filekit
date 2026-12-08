@@ -1,6 +1,6 @@
 import { engineFailure, workerRecovery } from '../core/processing-error';
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
-import type { ComparisonRequest, ImageRequest, ImageWorkerApi, ProgressCallback } from './image/types';
+import type { ComparisonRequest, ImageProgress, ImageRequest, ImageWorkerApi } from './image/types';
 import { startEngineWorker } from './start-engine-worker';
 
 export class ImageWorkerClient {
@@ -24,9 +24,9 @@ export class ImageWorkerClient {
     return this.remote;
   }
 
-  async run<Result>(
-    invoke: (worker: Remote<ImageWorkerApi>, progress: ProgressCallback) => Promise<Result>,
-    onProgress: ProgressCallback,
+  async run<Result, Update = ImageProgress>(
+    invoke: (worker: Remote<ImageWorkerApi>, progress: (update: Update) => void) => Promise<Result>,
+    onProgress: (update: Update) => void,
   ): Promise<Result> {
     if (this.rejectJob) throw new Error('An image job is already running.');
     const controller = new AbortController();
