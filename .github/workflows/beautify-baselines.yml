@@ -1,0 +1,38 @@
+name: Beautify Linux baselines
+
+on:
+  push:
+    branches: [task-36/beautify-screenshot]
+    paths: [.github/workflows/beautify-baselines.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      FILEKIT_E2E_PREBUILT: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run build:worker
+      - run: npm run build:export
+      - name: Refresh affected Linux screenshots
+        run: |
+          npx playwright test test/e2e/landing.spec.ts test/e2e/image-redesign.spec.ts test/e2e/layout.spec.ts test/e2e/navbar.spec.ts test/e2e/info-pages.spec.ts test/e2e/preview-view.spec.ts test/e2e/interaction-states.spec.ts test/e2e/blur.spec.ts test/e2e/upscale.spec.ts test/e2e/option-tips.spec.ts test/e2e/workspace-ui.spec.ts \
+            --project=desktop-chromium --project=android-chromium --update-snapshots=changed --grep 'captures the |home and workspace adapt|captures dark mode|shared hover and keyboard focus use the accent in light|adds adjustable regions|upscales after a crop|option tips work and are accessible|captures each workspace state'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: beautify-baselines
+          path: test/screenshots/
+          if-no-files-found: error
