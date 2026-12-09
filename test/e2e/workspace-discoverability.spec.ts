@@ -11,6 +11,7 @@ const workspaces = [
     'Compress image': ['Compression mode', 'Quality preset', 'Output format', 'Max dimensions', 'Keep metadata'],
     'Image to text': ['Language', 'Area', 'Text layout'],
     Text: ['Layer text', 'Style preset', 'Font', 'Upload font', 'Font size'],
+    Markup: ['Markup type', 'Color', 'Custom color', 'Thickness', 'Opacity', 'Corner radius'],
   } },
   { category: 'audio', exportName: 'Export audio',
     exportOptions: ['Output format', 'Sample rate', 'Channels', 'Preserve metadata'], tools: {

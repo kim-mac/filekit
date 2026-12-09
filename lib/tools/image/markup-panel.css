@@ -3,6 +3,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+.markup-panel .number-field:has(input[aria-disabled="true"]) .number-suffix { color: var(--ink); }
 .markup-picker button, .markup-swatches button, .markup-actions button, .markup-item-select { min-height: 44px; }
 .markup-picker button { justify-content: start; white-space: normal; text-align: start; }
 .markup-actions, .markup-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
