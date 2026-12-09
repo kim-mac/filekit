@@ -73,7 +73,7 @@ class FullBackgroundFailure extends Error {}
 let busy = false;
 
 export async function generateBackgroundMask(
-  original: Blob, model: BackgroundModel, results: ImageAIResults, releaseImageMemory: () => Promise<void> | undefined,
+  input: Blob | (() => Promise<Blob>), model: BackgroundModel, results: ImageAIResults, releaseImageMemory: () => Promise<void> | undefined,
   signal: AbortSignal, report: (update: ToolProgress) => void,
 ) {
   if (busy) throw new Error('Background removal is already in progress.');
@@ -84,16 +84,16 @@ export async function generateBackgroundMask(
     setMarker();
   }
   const mobile = isMobileDevice();
-  const request: RemovalRequest = {
-    original, model: modelForBg0(model, mobile || cachedFailure()), mobile, touchPoints: navigator.maxTouchPoints,
-  };
-  // The matte is computed from the immutable original. Background colors,
-  // fill modes and later edits all use the same source-space result.
-  const key = JSON.stringify(['bg0-0.1.2', model, request.model, request.mobile, request.touchPoints]);
+  const tier = modelForBg0(model, mobile || cachedFailure());
+  const touchPoints = navigator.maxTouchPoints;
+  // The matte is reused within one source coordinate space, including after a crop.
+  const key = JSON.stringify(['bg0-0.1.2', model, tier, mobile, touchPoints]);
   if (results.background?.key === key) return results.background.mask;
   busy = true;
   try {
     await releaseImageMemory();
+    const original = typeof input === 'function' ? await input() : input;
+    const request: RemovalRequest = { original, model: tier, mobile, touchPoints };
     const result = await runBackgroundWorker(request, signal, report).catch(async error => {
       if (!(error instanceof FullBackgroundFailure)) throw error;
       signal.throwIfAborted();

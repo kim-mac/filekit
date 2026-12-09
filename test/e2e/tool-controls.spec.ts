@@ -31,8 +31,11 @@ for (const [path, label, fixture] of workspaces) {
       const name = await tab.getAttribute('aria-label') ?? await tab.innerText();
       await tab.click();
       if (path === 'pdf' && name === 'Edit') {
-        await expectStyledControls(page.getByRole('region', { name: 'PDF editor' }), name);
-        await page.getByRole('button', { name: 'Done editing', exact: true }).click();
+        const editor = page.getByRole('region', { name: 'PDF editor' });
+        await expect(editor.getByRole('group', { name: 'PDF editing tools' })).toBeVisible();
+        await expectStyledControls(editor, name);
+        await editor.getByRole('button', { name: 'Done editing', exact: true }).click();
+        await expect(page.getByRole('tab', { name: 'Organize', exact: true, selected: true })).toBeVisible();
         continue;
       }
       const panel = page.locator('.tool-panel [role="tabpanel"]:visible');

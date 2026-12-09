@@ -92,12 +92,13 @@ test('crops, rotates, flips, and replays edits using each device’s controls', 
 
   await action(toolTab(page, 'Resize'));
   if (isMobile) {
-    await setImageOutput(page, 'PNG');
+    await action(outputFormat(page));
+    await action(page.getByRole('option', { name: 'PNG', exact: true }));
   } else {
     await outputFormat(page).press('Enter');
     await page.getByRole('option', { name: 'PNG', exact: true }).press('Enter');
-    await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'png');
   }
+  await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'png');
   const { name, bytes } = await downloadResult(page, 'Export image');
   expect(name).toBe('oriented.png');
   const image = sharp(bytes);

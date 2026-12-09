@@ -8,7 +8,7 @@ export const videoInputs = ['mp4', 'mov', 'webm', 'mkv'] as const;
 export const videoOutputs = ['mp4', 'webm'] as const;
 export const formats = {
   image: { input: [...imageInputs, 'bmp'], output: Object.values(outputFormats).map(format => format.extension),
-    detail: 'JPEG and HEIF aliases are accepted. Animated images use the first frame. Resize and Upscale cap output at 64 MP on desktop and 16 MP on mobile. Compress image limits mobile output to 16 MP and 8,192 pixels per side. Background removal on iOS caps the original-stage export at 1,280 pixels on the long edge.' },
+    detail: 'JPEG and HEIF aliases are accepted. Animated images use the first frame. Resize and Upscale cap output at 64 MP on desktop and 16 MP on mobile. Compress image and Beautify limit mobile output to 16 MP and 8,192 pixels per side. Background removal on iOS caps the original-stage export at 1,280 pixels on the long edge.' },
   pdf: { input: ['pdf', ...imageInputs], output: ['pdf', 'png', 'jpg', 'webp', 'txt', 'md', 'docx'],
     detail: 'Images can become PDF pages. PDF page images are limited to 64 MP on desktop and 16 MP on mobile. OCR needs a language pack on first use.' },
   audio: { input: [...audioInputs, ...videoInputs], output: Object.keys(audioFormats),

@@ -1,27 +1,29 @@
 'use client';
 
-import { clipboardFiles, useIntakeFiles } from '../file-intake';
+import { useIntakeFiles } from '../file-intake';
 import type { LaunchProps } from '../../lib/launch/workspace-launch';
 import { fileCategory } from '../../lib/launch/formats';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArrowDownToLine, ChevronLeft, ChevronRight, Columns2, Copy, Image, ImagePlus, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import { clipboardFiles } from '../../lib/core/clipboard-files';
 import { processingMessage } from '../../lib/core/processing-error';
 import { isMobileDevice } from '../../lib/core/device';
 import { originalBaseName } from '../../lib/core/file-name';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
 import { activeCommands, createEditStack, hasUnexportedEdits, recordEdit, redo, undo, type EditStack } from '../../lib/core/edit-stack';
 import { imageTools } from '../../lib/tools/image';
+import { beautifyLayout, defaultBeautify, type BeautifyImage, type BeautifyOptions } from '../../lib/tools/image/beautify-options';
 import { defaultCompression } from '../../lib/tools/image/compress-options';
 import type { CompressionFile, OcrFile } from '../../lib/tools/image/context';
 import { imageOcrId } from '../../lib/tools/image/ocr';
 import { createImageOcrState } from '../../lib/tools/image/ocr-state';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
-import { canReuseEncoding, iconSizes, keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
+import { canReuseEncoding, defaultConvertOptions, iconSizes, keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
 import { bmpBytes, formatBytes, formatDimensions, formatIconDimensions } from '../../lib/tools/image/size-estimate';
 import { ImageWorkerClient } from '../../lib/workers/image-client';
-import type { ImageExport, ImageInfo, ImageProgress, PreviewResult } from '../../lib/workers/image/types';
+import type { BeautifyDraftRequest, ImageExport, ImageInfo, ImageProgress, PreviewResult } from '../../lib/workers/image/types';
 import { Button } from '../ui/button';
 import { JobProgress } from '../ui/job-progress';
 import { Notice } from '../ui/notice';
@@ -36,6 +38,7 @@ import { ImageExportSettings } from './image-export-settings';
 import { SizeEstimator } from './output-estimate';
 import { PreviewPanButton, PreviewPanHint } from './preview-pan';
 import { usePreviewView } from './use-preview-view';
+import { useBeautifyPreview } from './use-beautify-preview';
 import { useObjectUrl } from './use-object-url';
 import { WorkspaceShell } from './workspace-shell';
 import { InlineWorkspaceProgress, WorkspacePreviewStage } from './workspace-progress';
@@ -67,6 +70,7 @@ interface ExportJob {
   readonly kind: 'image' | 'zip';
   readonly entries: readonly Entry[];
   readonly direct?: boolean;
+  readonly clipboardFallback?: boolean;
 }
 
 type CopyFeedback = { id: string } & (
@@ -152,11 +156,30 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const stageId = useId();
   const [previewTarget, setPreviewTarget] = useState<HTMLDivElement | null>(null);
   const [draftSize, setDraftSize] = useState<Size>();
+  const [beautifyDraft, setBeautifyDraft] = useState<BeautifyOptions>();
+  const prepareBeautifyImage = useCallback((image: BeautifyImage) => client.prepareBeautifyImage(image), [client]);
+  const changeBeautifyDraft = useCallback((options?: BeautifyOptions) => {
+    setBeautifyDraft(options);
+    if (options) {
+      setCopyFeedback(undefined);
+      setDownload(undefined);
+      setNotice('');
+      setExportError('');
+      setExportWarnings([]);
+    }
+  }, []);
   const picker = useRef<HTMLInputElement>(null);
   const fileStrip = useRef<HTMLUListElement>(null);
   const copyNotice = useRef<HTMLDivElement>(null);
 
   const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
+  const selectedInfo = selected?.info;
+  const activeId = selected?.id;
+  const activeStack = selected?.stack;
+  const activeEdits = useMemo(() => activeStack ? activeCommands(activeStack) : [], [activeStack]);
+  const beautifyHistory = activeStack?.commands.some(command => command.toolId === 'beautify') ?? false;
+  const liveBeautify = beautifyDraft ?? (beautifyHistory ? undefined : defaultBeautify);
+  const mobile = isMobileDevice();
   const completed = entries.filter((entry) => entry.status === 'ready');
   const compressionFiles = useMemo<CompressionFile[]>(() => activeTool === 'compress' ? entries.flatMap(entry =>
     entry.status === 'ready' && entry.info ? [{
@@ -184,10 +207,20 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const previewUrl = useObjectUrl(shownPreview?.result.blob);
   const mapping = shownPreview?.result.mapping;
   const comparisonKey = selected && mapping ? JSON.stringify([selected.id, mapping]) : undefined;
-  const comparisonUrl = useObjectUrl(comparing && previewIsCurrent && selected?.stack.cursor &&
+  const styleRequest = useMemo<BeautifyDraftRequest | undefined>(() =>
+    activeTool === 'beautify' && activeId && selectedInfo && liveBeautify && previewIsCurrent
+      ? { id: activeId, commands: activeEdits, size: selectedInfo, options: { ...liveBeautify, mobile } }
+      : undefined, [activeTool, activeId, selectedInfo, liveBeautify, previewIsCurrent, activeEdits, mobile]);
+  const refreshPreview = useCallback(() => setPreview(undefined), []);
+  const stylePreview = useBeautifyPreview(client, styleRequest, jobsLocked || Boolean(work), refreshPreview);
+  const draftHasAlpha = stylePreview?.request === styleRequest ? stylePreview?.hasAlpha : undefined;
+  const stylePending = Boolean(styleRequest && stylePreview?.request !== styleRequest && !jobsLocked);
+  const styleUrl = useObjectUrl(stylePreview?.blob);
+  const styleSize = stylePreview?.blob && beautifyLayout(stylePreview.request.size, stylePreview.request.options).size;
+  const comparisonUrl = useObjectUrl(!styleRequest && comparing && previewIsCurrent && selected?.stack.cursor &&
     before?.key === comparisonKey ? before?.blob : undefined);
   const previewSize = shownPreview?.result.info;
-  const canvasSize = previewSize && !comparisonUrl ? draftSize ?? previewSize : previewSize;
+  const canvasSize = (styleUrl && styleSize) || (previewSize && !comparisonUrl ? draftSize ?? previewSize : previewSize);
   const drawingTool = activeTool === 'blur' || activeTool === 'crop';
   const viewport = usePreviewView(stage, canvasSize, selected?.id, {
     onSwipe: entries.length > 1 ? selectAdjacent : undefined,
@@ -196,17 +229,47 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const resumeDrawing = () => viewport.setPanTool(false);
   const comparisonOriginal = selected?.stack.original;
   const beforeKey = before?.key;
-  const comparisonPending = Boolean(comparing && previewIsCurrent && !jobsLocked && !work &&
+  const comparisonPending = Boolean(!styleRequest && comparing && previewIsCurrent && !jobsLocked && !work &&
     comparisonKey && beforeKey !== comparisonKey);
-  const selectedInfo = selected?.info;
   const selectedOutput = selected && entryOutput(selected);
-  const selectionWarning = selectedInfo?.hasAlpha && selectedOutput && !outputFormats[selectedOutput.format].alpha
-    ? transparencyWarning(selectedOutput) : '';
+  const exportEntry = useMemo(() => {
+    if (!selected || !selected.info || !styleRequest) return selected;
+    const { options, size } = styleRequest;
+    return {
+      ...selected,
+      stack: recordEdit(selected.stack, { toolId: 'beautify', options }),
+      info: {
+        ...selected.info, ...beautifyLayout(size, options).size,
+        hasAlpha: draftHasAlpha ?? (options.background === 'transparent' || options.background === 'custom-image'),
+        conversion: defaultConvertOptions,
+      },
+    };
+  }, [draftHasAlpha, selected, styleRequest]);
+  const exportInfo = exportEntry?.info;
+  const exportOutput = exportEntry && entryOutput(exportEntry);
+  const selectionWarning = exportInfo?.hasAlpha && exportOutput && !outputFormats[exportOutput.format].alpha
+    ? transparencyWarning(exportOutput) : '';
   const warnings = [...new Set([selectionWarning, ...exportWarnings])].filter(warning => warning && !dismissedWarnings.has(warning));
-  const activeId = selected?.id;
-  const activeStack = selected?.stack;
-  const aiResults = useMemo<ImageAIResults>(() => ({}), [activeId]);
-  const editKey = useMemo(() => activeStack ? JSON.stringify(activeCommands(activeStack)) : '', [activeStack]);
+  const lastBeautify = activeEdits.findLastIndex(command => command.toolId === 'beautify');
+  const backgroundRevision = activeEdits[lastBeautify];
+  const aiResults = useMemo<ImageAIResults>(() => ({}), [activeId, backgroundRevision]);
+  const editKey = useMemo(() => JSON.stringify(activeEdits), [activeEdits]);
+  const backgroundSource = useCallback(async (signal: AbortSignal, report: (update: ToolProgress) => void) => {
+    if (!activeId || !activeStack || lastBeautify < 0) throw new Error('Select an image to remove its background.');
+    signal.throwIfAborted();
+    const abort = () => client.stop();
+    signal.addEventListener('abort', abort, { once: true });
+    try {
+      report({ message: 'Preparing the edited image', step: 1, totalSteps: 3 });
+      const { blob } = await client.run((worker, progress) => worker.exportImage({
+        id: activeId, original: activeStack.original, commands: activeEdits.slice(0, lastBeautify + 1), format: 'png',
+      }, progress), () => {});
+      signal.throwIfAborted();
+      return blob;
+    } finally {
+      signal.removeEventListener('abort', abort);
+    }
+  }, [activeId, activeStack, activeEdits, lastBeautify, client]);
   const renderDraft = useCallback(async (command: EditCommand) => {
     if (activeId && activeStack) {
       return client.renderDraft({ id: activeId, commands: [...activeCommands(activeStack), command] });
@@ -229,7 +292,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const toolsDisabled = !previewIsCurrent || selected?.status !== 'ready' || jobsLocked || Boolean(work);
 
   useEffect(() => {
-    if (!comparing || !previewIsCurrent || jobsLocked || work || !activeId || !comparisonOriginal ||
+    if (styleRequest || !comparing || !previewIsCurrent || jobsLocked || work || !activeId || !comparisonOriginal ||
         !comparisonKey || beforeKey === comparisonKey || !mapping) return;
     let current = true;
     client.renderComparison({ id: activeId, original: comparisonOriginal, mapping }).then(blob => {
@@ -241,7 +304,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       }
     });
     return () => { current = false; };
-  }, [activeId, beforeKey, client, comparing, comparisonKey, comparisonOriginal, jobsLocked, mapping, previewIsCurrent, work]);
+  }, [activeId, beforeKey, client, comparing, comparisonKey, comparisonOriginal, jobsLocked, mapping, previewIsCurrent, styleRequest, work]);
 
   const updateEntry = useCallback((id: string, update: Partial<Entry>) => {
     setEntries((current) => current.map((entry) => entry.id === id ? { ...entry, ...update } : entry));
@@ -307,9 +370,9 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     const output: NonNullable<ReturnType<typeof entryOutput>> = JSON.parse(estimateKey);
     const size = { width: estimateInfo.width, height: estimateInfo.height };
     const commands = activeCommands(estimateStack);
-    // Full PNG measurement replays regular edits. AI edits reuse the bounded preview.
+    // Expensive edits reuse the bounded preview for estimates.
     const measurePng = output.format === 'png' && !commands.some(command =>
-      command.toolId === 'upscale' || command.toolId === 'remove-background');
+      command.toolId === 'upscale' || command.toolId === 'remove-background' || command.toolId === 'beautify');
     const measurement = measurePng ? new ImageWorkerClient() : undefined;
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -349,6 +412,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       if (!pending) return;
       pending = false;
       setDownload(result && { ...result, file: exportJob.direct ? exportJob.entries[0].id : undefined });
+      if (result && exportJob.clipboardFallback) setNotice('Clipboard unavailable. PNG ready to save.');
       setExportError(error);
       setExportJob(undefined);
       setExportProgress(undefined);
@@ -395,13 +459,13 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     if (copyStatus === 'large' || copyStatus === 'error') copyNotice.current?.scrollIntoView({ block: 'nearest' });
   }, [copyFeedback, copyStatus]);
 
-  const addFiles = useCallback((files: readonly File[]) => {
+  const addFiles = useCallback((files: readonly File[], selectAdded = false) => {
     if (!files.length) return;
     const added = files.map((file): Entry => ({
       id: crypto.randomUUID(), stack: createEditStack(file), output: format ? { ...keepOriginalOptions, format } : undefined, status: 'pending',
     }));
     setEntries((current) => [...current, ...added]);
-    setSelectedId((current) => current ?? added[0].id);
+    setSelectedId((current) => selectAdded ? added[0].id : current ?? added[0].id);
     setDownload(undefined);
     setNotice('');
     setExportError('');
@@ -452,9 +516,19 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const copyImage = useCallback(async (entry: Entry, allowLarge = false) => {
     if (!canCopy || entry.status !== 'ready' || !entry.info) return;
     const { id, info } = entry;
+    const beautified = activeCommands(entry.stack).some(command => command.toolId === 'beautify');
+    function downloadPng(encoded?: ImageExport) {
+      setCopyFeedback(undefined);
+      setExportError('');
+      setExportWarnings([]);
+      setDownload(encoded);
+      setNotice(encoded ? 'Clipboard unavailable. PNG ready to save.' : '');
+      if (!encoded) setExportJob({ kind: 'image', entries: [{ ...entry, output: defaultConvertOptions }], clipboardFallback: true });
+    }
     if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined' ||
         ClipboardItem.supports?.(clipboardImageType) === false) {
-      setCopyFeedback({ id, status: 'error', message: 'This browser does not support copying images to the clipboard.' });
+      if (beautified) downloadPng();
+      else setCopyFeedback({ id, status: 'error', message: 'This browser does not support copying images to the clipboard.' });
       return;
     }
     if (!allowLarge && info.width * info.height > largeClipboardImagePixels) {
@@ -464,6 +538,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
 
     setCopyFeedback({ id, status: 'copying' });
     let encodeFailed = false;
+    let encoded: ImageExport | undefined;
     try {
       // Safari requires write() in the click or key event, before the worker can return a blob.
       let provideBlob!: (blob: Promise<Blob>) => void;
@@ -476,9 +551,9 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       const blob = Promise.resolve().then(async () => {
         if (clipboardBlocked) throw new Error('Clipboard access was blocked.');
         try {
-          const result = await client.run((worker, progress) =>
+          encoded = await client.run((worker, progress) =>
             worker.exportImage({ ...requestFor(entry), format: 'png' }, progress), () => {});
-          return result.blob;
+          return encoded.blob;
         } catch (error) {
           encodeFailed = true;
           throw error;
@@ -491,6 +566,10 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       if (failure) throw failure.reason;
       setCopyFeedback({ id, status: 'copied' });
     } catch {
+      if (beautified && !encodeFailed) {
+        downloadPng(encoded);
+        return;
+      }
       setCopyFeedback({ id, status: 'error', message: encodeFailed
         ? 'Could not prepare a PNG for the clipboard.'
         : 'Clipboard access was blocked or the image could not be written. Check your browser permissions.' });
@@ -503,7 +582,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       const images = clipboardFiles(event.clipboardData).filter(file => fileCategory(file) === 'image');
       if (!images.length) return;
       event.preventDefault();
-      setActiveTool(imageOcrId);
+      if (activeTool !== 'beautify') setActiveTool(imageOcrId);
       setSelectedId(addFiles(images));
       setComparing(false);
       viewport.setPanTool(false);
@@ -513,10 +592,10 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('textarea, [role="textbox"]'))) return;
       const key = event.key.toLowerCase();
-      if (key === 'c' && !event.shiftKey && canCopySelected && selected) {
+      if (key === 'c' && !event.shiftKey && canCopySelected && exportEntry) {
         if (target instanceof HTMLInputElement && textInputTypes.includes(target.type)) return;
         event.preventDefault();
-        if (!event.repeat) void copyImage(selected);
+        if (!event.repeat) void copyImage(exportEntry);
         return;
       }
       if (target instanceof HTMLInputElement) return;
@@ -536,7 +615,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       window.removeEventListener('paste', paste);
       window.removeEventListener('keydown', keydown);
     };
-  }, [addFiles, canCopySelected, copyImage, edit, workspaceLocked, previewIsCurrent, selected, setActiveTool, viewport.setPanTool]);
+  }, [activeTool, addFiles, canCopySelected, copyImage, edit, exportEntry, workspaceLocked, previewIsCurrent, selected, setActiveTool, viewport.setPanTool]);
 
   function selectAdjacent(direction: number) {
     const next = entries[selectionIndex + direction];
@@ -576,11 +655,12 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   }
 
   function startExport(kind: ExportJob['kind'], files: readonly Entry[], direct = false) {
+    const outputFiles = files.map(entry => exportEntry?.id === entry.id ? exportEntry : entry);
     setCopyFeedback(undefined);
     setDownload(undefined);
     setNotice('');
     setExportError('');
-    setExportWarnings(files.flatMap(entry => {
+    setExportWarnings(outputFiles.flatMap(entry => {
       const output = entryOutput(entry);
       return entry.info?.hasAlpha && output && !outputFormats[output.format].alpha ? [transparencyWarning(output)] : [];
     }));
@@ -588,7 +668,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     setEntries((current) => current.map((entry) => (
       entry.exportError && files.some(({ id }) => id === entry.id) ? { ...entry, exportError: undefined } : entry
     )));
-    setExportJob({ kind, entries: files, direct });
+    setExportJob({ kind, entries: outputFiles, direct });
   }
 
   function cancelPreview(entry: Entry) {
@@ -635,8 +715,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
               <PreviewPanButton active={viewport.panTool} onChange={viewport.setPanTool} />
             </div>
             <div className="preview-controls">
-              <Toggle size="sm" variant="outline" pressed={Boolean(comparing && selected?.stack.cursor)}
-                disabled={!previewIsCurrent || !selected?.stack.cursor || jobsLocked}
+              <Toggle size="sm" variant="outline" pressed={Boolean(!styleRequest && comparing && selected?.stack.cursor)}
+                disabled={!previewIsCurrent || !selected?.stack.cursor || jobsLocked || Boolean(styleRequest)}
                 onPressedChange={setComparing} aria-label="Compare">
                 <Columns2 aria-hidden /> Compare
               </Toggle>
@@ -674,7 +754,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
             ref={setStage}
             id={stageId}
             className={`preview-stage ${previewUrl ? 'checkerboard is-loaded' : ''} ${comparisonUrl ? 'is-comparing' : ''} ${viewport.panning ? 'is-panning' : ''} ${viewport.panTool ? 'is-pan-tool' : ''}`}
-            aria-busy={Boolean(selected && selected.id === work?.id)}
+            aria-busy={Boolean(selected && selected.id === work?.id) || stylePending}
             data-zoom={viewport.view.scale}
           >
             {!selected && (
@@ -690,8 +770,10 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                 transform: viewport.view.scale === 1 && viewport.view.x === 0 && viewport.view.y === 0
                   ? undefined : `translate(${viewport.view.x}px, ${viewport.view.y}px) scale(${viewport.view.scale})`,
               }}>
-                <ImageComparison name={fileName(selected)} editedUrl={previewUrl} originalUrl={comparisonUrl}
-                  width={shownPreview.result.info.width} height={shownPreview.result.info.height}
+                <ImageComparison name={fileName(selected)} editedUrl={styleUrl ?? previewUrl} originalUrl={comparisonUrl}
+                  livePreview={Boolean(styleUrl)} fitOriginal={lastBeautify >= 0}
+                  width={styleUrl && styleSize ? styleSize.width : shownPreview.result.info.width}
+                  height={styleUrl && styleSize ? styleSize.height : shownPreview.result.info.height}
                   position={split} onPositionChange={setSplit} />
               </div>
             )}
@@ -713,6 +795,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
           </WorkspacePreviewStage>
           {comparisonPending && <JobProgress label="Comparison progress"
             update={{ message: 'Preparing the original preview', step: 1, totalSteps: 1 }} />}
+          {stylePreview?.error && <Notice variant="error">{stylePreview.error}</Notice>}
           {work && previewUpdate && !applyJob && <>
             <JobProgress key={work.id} update={previewUpdate} label="Preview progress" statusClass="job-status" />
             <Button variant="outline" onClick={() => cancelPreview(work)}>Cancel preview</Button>
@@ -753,7 +836,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                     : entry.exportError ? () => startExport('image', [entry], true) : undefined,
                   exportProgress: exportJob?.direct && exportJob.entries[0].id === entry.id ? exportFeedback : undefined,
                   exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
-                  copyLabel: 'Copy image', onCopy: canCopy && entry.status === 'ready' ? () => void copyImage(entry) : undefined,
+                  copyLabel: 'Copy image', onCopy: canCopy && entry.status === 'ready' ?
+                    () => void copyImage(exportEntry?.id === entry.id ? exportEntry : entry) : undefined,
                   onRename: name => renameFile(entry, name), onSelect: () => selectFile(entry.id), onRemove: () => remove(entry),
                   onDownload: () => startExport('image', [entry], true),
                 };
@@ -779,13 +863,16 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                   output: selectedOutput, estimator,
                   size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
                   previewTarget, setDraftSize, renderDraft, preparePreview, resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
+                  mobile, setBeautifyDraft: changeBeautifyDraft, beautifyHistory, prepareBeautifyImage,
+                  backgroundSource: backgroundRevision ? backgroundSource : undefined,
                   compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
                   ocrFiles, ocrPending, ocrState, setOcrState,
                   ocrSelection: { id: selected.id, name: fileName(selected) },
                 },
                 initialOptions: {
-                  ...Object.fromEntries(activeCommands(selected.stack)
-                    .filter(command => imageTools.get(command.toolId).rememberOptions)
+                  ...Object.fromEntries(activeEdits
+                    .filter((command, index) => imageTools.get(command.toolId).rememberOptions &&
+                      (command.toolId !== 'remove-background' || index > lastBeautify))
                     .map(command => [command.toolId, command.options])),
                   resize: { width: selectedInfo.width, height: selectedInfo.height },
                 },
@@ -798,9 +885,9 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
 
           <WorkspaceCard title="Export" area="export">
             <div className="export-content">
-              <ImageExportSettings info={selectedInfo}
-                stack={selected?.stack}
-                value={selected?.output ?? selectedInfo?.conversion ?? (format ? { ...keepOriginalOptions, format } : keepOriginalOptions)}
+              <ImageExportSettings info={exportInfo}
+                stack={exportEntry?.stack}
+                value={exportEntry?.output ?? exportInfo?.conversion ?? (format ? { ...keepOriginalOptions, format } : keepOriginalOptions)}
                 disabled={toolsDisabled} onChange={output => {
                   if (!selected) return;
                   updateEntry(selected.id, { output, exportError: undefined });
@@ -809,11 +896,11 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                   setExportError('');
                   setExportWarnings([]);
                 }} />
-              {selected && selectedInfo && selectedOutput && <ExportSummary
-                detail={`${outputFormats[selectedOutput.format].label} · ${selectedOutput.format === 'ico'
-                  ? formatIconDimensions(selectedOutput.iconSizes ?? iconSizes) : formatDimensions(selectedInfo)}`}
-                bytes={fileEstimate(selected)?.bytes ?? undefined} exact={fileEstimate(selected)?.exact}
-                unavailable={fileEstimate(selected)?.bytes === null}
+              {exportEntry && exportInfo && exportOutput && <ExportSummary
+                detail={`${outputFormats[exportOutput.format].label} · ${exportOutput.format === 'ico'
+                  ? formatIconDimensions(exportOutput.iconSizes ?? iconSizes) : formatDimensions(exportInfo)}`}
+                bytes={fileEstimate(exportEntry)?.bytes ?? undefined} exact={fileEstimate(exportEntry)?.exact}
+                unavailable={Boolean(styleRequest) || fileEstimate(exportEntry)?.bytes === null}
                 files={completed.map(entry => fileEstimate(entry)?.bytes)} />}
               {warnings.length > 0 && (
                 <Notice variant="warning" announce={false}
@@ -825,12 +912,12 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
               <div className="export-buttons">
                 <Button disabled={selected?.status !== 'ready' || !previewIsCurrent || jobsLocked}
                   disabledReason={!selectedInfo ? 'Add a file to export' : undefined}
-                  onClick={() => selected && startExport('image', [selected])}>
+                  onClick={() => exportEntry && startExport('image', [exportEntry])}>
                   <ArrowDownToLine aria-hidden /> Export image
                 </Button>
                 <Button variant="outline" title="Copy as PNG" disabled={!canCopySelected && !copying} aria-disabled={copying || undefined}
                   disabledReason={!selectedInfo ? 'Add an image to copy it.' : undefined}
-                  aria-keyshortcuts="Control+C Meta+C" onClick={() => selected && void copyImage(selected)}>
+                  aria-keyshortcuts="Control+C Meta+C" onClick={() => exportEntry && void copyImage(exportEntry)}>
                   <Copy aria-hidden /> Copy image
                 </Button>
                 <Button className="export-zip" variant="outline"
@@ -850,9 +937,10 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                       : 'This image is over 40 megapixels. Some apps may reject it when you paste.'}</p>
                   </Notice>
                   <div className="copy-options">
-                    <Button variant="outline" disabled={jobsLocked} onClick={() => startExport('image', [copyEntry])}>Export instead</Button>
+                    <Button variant="outline" disabled={jobsLocked}
+                      onClick={() => startExport('image', [exportEntry?.id === copyEntry.id ? exportEntry : copyEntry])}>Export instead</Button>
                     {copyStatus === 'large' && <Button variant="ghost" disabled={!canCopy}
-                      onClick={() => void copyImage(copyEntry, true)}>Copy anyway</Button>}
+                      onClick={() => void copyImage(exportEntry?.id === copyEntry.id ? exportEntry : copyEntry, true)}>Copy anyway</Button>}
                   </div>
                 </div>
               )}

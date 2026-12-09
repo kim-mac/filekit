@@ -43,6 +43,12 @@
   },
   {
     "category": "image",
+    "id": "beautify",
+    "name": "Beautify",
+    "inExport": false
+  },
+  {
+    "category": "image",
     "id": "convert",
     "name": "Convert",
     "inExport": true

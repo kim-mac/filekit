@@ -6,6 +6,8 @@ const workspaces = [
     Resize: ['Preset', 'Units', 'Width', 'Height', 'Lock aspect ratio'], Crop: ['Crop ratio'],
     Blur: ['Region tool', 'Brush size', 'Effect', 'Strength', 'Invert selected regions'],
     'Remove background': ['Model', 'Background after removal'], Upscale: ['Scale', 'Image mode'],
+    Beautify: ['Canvas size', 'Padding', 'Corner radius', 'Shadow', 'Shadow opacity', 'Inset border',
+      'Background', 'Window frame', 'Caption position', 'Export scale'],
     'Compress image': ['Compression mode', 'Quality preset', 'Output format', 'Max dimensions', 'Keep metadata'],
     'Image to text': ['Language', 'Area', 'Text layout'],
   } },

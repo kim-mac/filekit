@@ -1,0 +1,73 @@
+.beautify-background-picker {
+  gap: var(--space-2);
+  min-width: 0;
+}
+.beautify-background-picker .option-label { font-weight: 690; }
+.beautify-swatches-scroll [data-slot="scroll-area-viewport"] { max-block-size: 216px; }
+.beautify-swatches { display: grid; gap: var(--space-2); padding: 4px; }
+.beautify-swatch-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: var(--space-2);
+}
+.beautify-swatch-heading {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--text-helper);
+  font-weight: 600;
+}
+.beautify-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.beautify-swatch canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: conic-gradient(var(--surface) 25%, var(--line) 0 50%, var(--surface) 0 75%, var(--line) 0) 0 0 / 12px 12px;
+}
+.beautify-swatch[aria-pressed="true"], .beautify-swatch[data-dragging] {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.beautify-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.beautify-swatch[aria-disabled="true"] { opacity: .52; }
+.beautify-upload-swatch {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  font-size: var(--text-helper);
+}
+.beautify-upload-swatch > * { pointer-events: none; }
+.beautify-output-size {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1024px) and (any-pointer: fine) {
+  .beautify-settings {
+    max-block-size: clamp(260px, 47dvh, 540px);
+    overflow-y: auto;
+    padding: 2px 8px 6px 2px;
+    scrollbar-gutter: stable;
+  }
+}

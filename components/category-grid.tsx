@@ -38,7 +38,9 @@ export function CategoryGrid() {
         tools.push({ id: 'convert', name: 'Convert format', icon, href: `${href}#export` });
       }
       if (id === 'audio') tools.push({ id: 'extract', name: 'Extract', icon: Music, href: `${href}?tool=extract` });
-      const remaining = tools.slice(initialToolCount);
+      // Keep the Images conversion chip visible alongside Beautify.
+      const visibleToolCount = id === 'image' ? initialToolCount + 1 : initialToolCount;
+      const remaining = tools.slice(visibleToolCount);
       return <Card key={id} className="category-card">
         <Link className="category-link" data-stretched-link href={href} prefetch={false}>
           <div className="category-top" aria-hidden="true">
@@ -46,7 +48,7 @@ export function CategoryGrid() {
           </div>
           <h2>{name}</h2>
         </Link>
-        <ToolChips tools={tools.slice(0, initialToolCount)} />
+        <ToolChips tools={tools.slice(0, visibleToolCount)} />
         {remaining.length > 0 && <details className="category-more">
           <summary><span className="category-more-label">+{remaining.length} more</span><span className="category-less-label">Show less</span></summary>
           <ToolChips tools={remaining} />

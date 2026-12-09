@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import registry from '../../lib/launch/registry.generated.json';
 import { registryIndex } from '../../lib/launch/registry-index';
-import { taskPages, toolHref } from '../../lib/launch/catalog';
+import { searchEntries, taskPages, toolHref } from '../../lib/launch/catalog';
 import { knownPages, llmsText } from '../../lib/launch/discovery';
 import { fileCategory, groupFiles } from '../../lib/launch/formats';
 import { absolute } from '../../lib/launch/metadata';
@@ -27,6 +27,11 @@ describe('launch catalog', () => {
       expect(steps).toHaveLength(3);
       expect(faq).toHaveLength(3);
     }
+  });
+
+  it.each(['beautify-screenshot', 'rounded-corners', 'screenshot-background'])('opens Beautify and indexes %s for search', slug => {
+    expect(taskPages.find(page => page.slug === slug)?.workspace).toEqual({ category: 'image', tool: 'beautify' });
+    expect(searchEntries.some(entry => entry.href === toolHref(slug))).toBe(true);
   });
 
   it('routes all three image OCR pages to the Images tool', () => {

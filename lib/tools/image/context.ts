@@ -8,6 +8,7 @@ import type { UpscaleQuality } from './upscale-options';
 import type { EditStack } from '../../core/edit-stack';
 import type { ImageRequest } from '../../workers/image/types';
 import type { InputFormat } from './formats';
+import type { BeautifyImage, BeautifyImagePreview, BeautifyOptions } from './beautify-options';
 import type { ImageOcrState } from './ocr-state';
 
 export interface CompressionFile extends ImageRequest {
@@ -39,6 +40,11 @@ export interface ImageToolContext {
   readonly resumeDrawing?: () => void;
   readonly setDraftSize: (size?: Size) => void;
   readonly disabled: boolean;
+  readonly mobile?: boolean;
+  readonly beautifyHistory?: boolean;
+  readonly setBeautifyDraft?: (value?: BeautifyOptions) => void;
+  readonly prepareBeautifyImage?: (image: BeautifyImage) => Promise<BeautifyImagePreview>;
+  readonly backgroundSource?: (signal: AbortSignal, report: (update: ToolProgress) => void) => Promise<Blob>;
   readonly compressionFiles?: readonly CompressionFile[];
   readonly compressionPending?: boolean;
   readonly ocrFiles?: readonly OcrFile[];

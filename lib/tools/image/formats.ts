@@ -1,6 +1,7 @@
 import { originalBaseName, sanitizeBaseName } from '../../core/file-name';
 import type { BackgroundOptions } from './background-options';
 import type { BlurEdit } from './blur-options';
+import type { BeautifyOptions } from './beautify-options';
 import type { ImageGeometry, Size } from './geometry';
 import type { UpscaleOptions } from './upscale-options';
 
@@ -40,6 +41,7 @@ export interface ImageState {
   readonly blurEdits?: readonly BlurEdit[];
   readonly upscaleEdit?: UpscaleOptions;
   readonly resizeEdit?: Size;
+  readonly beautifyEdit?: BeautifyOptions;
   readonly output: ConvertOptions;
 }
 

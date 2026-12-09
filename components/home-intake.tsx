@@ -2,9 +2,10 @@
 
 import { Clipboard, FolderOpen, Plus, ScanText, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { clipboardFiles } from '../lib/core/clipboard-files';
 import { fileCategory, groupFiles } from '../lib/launch/formats';
 import { imageOcrId } from '../lib/tools/image/ocr';
-import { clipboardFiles, useFileIntake } from './file-intake';
+import { useFileIntake } from './file-intake';
 import { Button } from './ui/button';
 
 export function HomeIntake() {

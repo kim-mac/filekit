@@ -1,6 +1,7 @@
 import { CategoryRegistry } from '../../core/registry';
 import type { ImageToolContext } from './context';
 import { blurTool } from './blur';
+import { beautifyTool } from './beautify';
 import { upscaleTool } from './upscale';
 import { convertTool } from './convert';
 import { compressTool } from './compress';
@@ -19,4 +20,5 @@ imageTools.register(removeBackgroundTool);
 imageTools.register(upscaleTool);
 imageTools.register(compressTool);
 imageTools.register(imageOcrTool);
+imageTools.register(beautifyTool);
 imageTools.register(convertTool, { visible: false });

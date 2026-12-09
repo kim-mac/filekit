@@ -167,8 +167,15 @@ test('extracts known text from four fixed samples using the self-hosted workers'
   ];
   for (const sample of samples) {
     await openTool(page);
-    if (sample.name === 'screenshot.png') await sendFiles(page, 'paste', [screenshot], true);
-    else await page.getByLabel('Image files').setInputFiles(fixturePath(`image-ocr/${sample.name}`));
+    if (sample.name === 'screenshot.png') {
+      const added = page.getByRole('button', { name: 'Actions for screenshot.png', exact: true });
+      await expect(async () => {
+        if (!await added.isVisible()) await sendFiles(page, 'paste', [screenshot], true);
+        await expect(added).toBeVisible({ timeout: 800 });
+      }).toPass({ timeout: 12_000 });
+    } else {
+      await page.getByLabel('Image files').setInputFiles(fixturePath(`image-ocr/${sample.name}`));
+    }
     if (sample.name === 'multilingual.jpg') {
       const spanish = page.getByRole('checkbox', { name: 'Spanish', exact: true });
       await expect(spanish).toBeEnabled();

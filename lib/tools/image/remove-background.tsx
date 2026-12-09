@@ -24,12 +24,13 @@ export const removeBackgroundTool: ToolDefinition<ImageState, BackgroundOptions,
     return (!options.mask || (options.mask.requestedModel ?? 'auto') !== model) &&
       aiResults.background?.mask.requestedModel !== model && (size.width * size.height >= 8_000_000 || (original?.size ?? 0) >= 8_000_000);
   },
-  async prepareOptions(options, { original, aiResults, releaseImageMemory }, signal, report) {
+  async prepareOptions(options, { original, aiResults, releaseImageMemory, backgroundSource }, signal, report) {
     const model = backgroundModel();
     if (options.mask && (options.mask.requestedModel ?? 'auto') === model) return options;
     if (!original) throw new Error('Add an image to remove its background.');
     const { generateBackgroundMask } = await loadPageEngine('background removal', () => import('../../workers/bg0/client'));
-    const mask = await generateBackgroundMask(original, model, aiResults, releaseImageMemory, signal, report);
+    const mask = await generateBackgroundMask(backgroundSource ? () => backgroundSource(signal, report) : original,
+      model, aiResults, releaseImageMemory, signal, report);
     return { ...options, mask };
   },
   async apply(input, options) {
