@@ -1,12 +1,16 @@
 .editor-page .workspace-grid.workspace-columns {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'preview' 'tools' 'sheet-trigger' 'context' 'files' 'export';
+  grid-template-areas: 'preview' 'tools' 'sheet-trigger' 'context' 'files';
   gap: 16px;
 }
 .editor-page .workspace-columns[data-category="pdf"] {
-  grid-template-areas: 'tools' 'preview' 'sheet-trigger' 'context' 'files' 'export';
+  grid-template-areas: 'tools' 'preview' 'sheet-trigger' 'context' 'files';
 }
 .workspace-columns > .preview-panel { grid-area: preview; align-self: start; }
+.workspace-files-row {
+  grid-area: files; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; min-width: 0;
+}
+.workspace-files-row > :is(.file-panel, .export-panel) { grid-area: auto; }
 .workspace-columns .workspace-card[data-slot="card"] { padding: 16px; }
 .editor-page .workspace:has(.workspace-columns) .workspace-title { padding-inline: 0; }
 .workspace-tool-sidebar { grid-area: tools; align-self: start; min-width: 0; }
@@ -46,8 +50,8 @@
 .workspace-sheet-trigger button, .workspace-sheet-close[data-slot="button"] { min-height: 44px; }
 .workspace-sheet-close[data-slot="button"] { position: absolute; z-index: 5; top: 12px; right: 12px; width: 44px; }
 
-.workspace-columns[data-theater="true"] :is(.workspace-tool-sidebar, .workspace-context, .workspace-sheet-trigger) { display: none; }
-.editor-page .workspace-columns[data-theater="true"] { grid-template-areas: 'preview' 'files' 'export'; }
+.workspace-columns[data-theater="true"] > :is(.workspace-tool-sidebar, .workspace-context, .workspace-sheet-trigger) { display: none; }
+.editor-page .workspace-columns[data-theater="true"] { grid-template-areas: 'preview' 'files'; }
 .workspace-columns[data-left-collapsed="true"] .workspace-tool-list :is(.tool-group > span, [role="tab"] > span),
 .workspace-columns[data-right-collapsed="true"] .workspace-context-content { display: none; }
 .workspace-columns[data-left-collapsed="true"] .workspace-tool-list [role="tab"] { justify-content: center; }
@@ -75,13 +79,17 @@
     --options-width: var(--export-width);
     --workspace-row-height: clamp(560px, calc(100svh - 126px), 900px);
     grid-template-columns: var(--tools-width) minmax(0, 1fr) var(--options-width);
-    grid-template-areas: 'tools preview context' 'files files export';
+    grid-template-areas: 'tools preview context' 'files files files';
     grid-template-rows: var(--workspace-row-height) auto;
     align-items: stretch;
     transition: grid-template-columns 180ms ease, column-gap 180ms ease;
   }
   .editor-page .workspace-columns[data-category="video"] {
     --workspace-row-height: max(640px, calc(60svh + 322px));
+  }
+  .editor-page .workspace-grid.workspace-columns[data-category="pdf"] {
+    --workspace-row-height: min(var(--workspace-custom-height, clamp(560px, calc(100svh - 126px), 900px)), max(560px, 105dvh));
+    grid-template-areas: 'tools preview context' 'files files files';
   }
   .editor-page .workspace-columns[data-theater="true"] {
     --workspace-row-height: max(640px, calc(72svh + 320px));
@@ -99,6 +107,9 @@
   }
   .workspace-columns .workspace-progress-host > :is(.pdf-grid, .pdf-single) { height: 100%; }
   .workspace-context-content { min-height: 0; }
+  .workspace-context-content:has(> [data-slot="scroll-area-scrollbar"]) > [data-slot="scroll-area-viewport"] {
+    overscroll-behavior: contain;
+  }
   .workspace-context > .workspace-sidebar-toggle {
     position: static;
     align-self: end;
@@ -114,7 +125,7 @@
   .editor-page .workspace-columns[data-theater="true"] {
     --tools-width: 0px; --options-width: 0px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'preview' 'files' 'export';
+    grid-template-areas: 'preview' 'files';
   }
   .workspace-tool-list .tool-bar[data-slot="tabs-list"], .workspace-tool-list .tool-group {
     flex-direction: column; align-items: stretch; width: 100%;
@@ -130,37 +141,8 @@
   }
 }
 
-@media (width >= 840px) {
-  .editor-page .workspace-columns[data-theater="true"] {
-    grid-template-columns: minmax(0, 1fr) var(--export-width);
-    grid-template-areas: 'preview preview' 'files export';
-  }
-}
-
-@media (width >= 840px) and (not (any-pointer: coarse)) {
-  .editor-page .workspace-grid.workspace-columns {
-    --options-width: var(--export-width);
-    --workspace-preview-min-height: 360px;
-    grid-template-rows: auto auto;
-  }
-  .workspace-columns > .preview-panel > .workspace-progress-host {
-    min-height: 0;
-  }
-  .workspace-columns .workspace-progress-host > .pdf-single { min-height: 0; }
-  .workspace-tool-list { min-height: 0; }
-  .workspace-context-content > [data-slot="scroll-area-viewport"] { overflow: visible !important; }
-  .workspace-context-content > [data-slot="scroll-area-viewport"] > div { height: 100%; }
-  .editor-page .workspace-context .tool-panel[data-docked] {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-    height: 100%;
-  }
-  .workspace-columns[data-right-collapsed="false"] .workspace-context > .workspace-sidebar-toggle {
-    position: absolute;
-    margin: 0;
-    z-index: 1;
-  }
-  .workspace-context .tool-panel[data-docked] .tool-description h3 { padding-inline-end: 36px; }
+@media (width >= 1024px) {
+  .workspace-files-row { grid-template-columns: minmax(0, 1fr) var(--export-width); }
 }
 
 @media (width >= 840px) and (pointer: fine) {

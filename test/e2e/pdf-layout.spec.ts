@@ -106,19 +106,16 @@ test('PDF preview height is adjustable and Fit page follows the available space'
   const handle = page.getByRole('separator', { name: 'Resize PDF preview' });
   await handle.scrollIntoViewIfNeeded();
   const initial = Number(await handle.getAttribute('aria-valuenow'));
-  const shortened = Math.max(Number(await handle.getAttribute('aria-valuemin')), initial - 96);
-  expect(shortened).toBeLessThan(initial);
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 96, { steps: 5 });
   await page.mouse.up();
-  await expect(handle).toHaveAttribute('aria-valuenow', String(shortened));
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 96));
   await handle.press('ArrowDown');
-  const adjusted = Math.min(initial, shortened + 16);
-  await expect(handle).toHaveAttribute('aria-valuenow', String(adjusted));
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 80));
   await openPdf(page);
-  await expect(handle).toHaveAttribute('aria-valuenow', String(adjusted));
+  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 80));
   await handle.press('Home');
   await expect(handle).toHaveAttribute('aria-valuenow', await handle.getAttribute('aria-valuemin') ?? '');
   await handle.dblclick();
@@ -138,24 +135,19 @@ test('PDF preview height is adjustable and Fit page follows the available space'
   })).toBe(true);
 });
 
-test('PDF keeps its tool header and Compress action visible while options scroll at 1366×768', async ({ page }, info) => {
+test('Compress and Organize fit in the PDF options column at 1366×768', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout');
   await page.setViewportSize({ width: 1366, height: 768 });
   await openPdf(page, 'convert-columns');
-  const viewport = page.getByRole('tabpanel').locator('[data-slot="scroll-area-viewport"]');
-  await expect(page.getByRole('heading', { name: 'Organize', exact: true })).toBeInViewport({ ratio: 1 });
+  const viewport = page.locator('.workspace-context-content > [data-slot="scroll-area-viewport"]');
+  const fits = () => expect.poll(() => viewport.evaluate(area => area.scrollHeight - area.clientHeight)).toBeLessThanOrEqual(1);
+  await fits();
   await toolTab(page, 'Compress').click();
   await expect(page.getByRole('status', { name: 'Compression estimates' })).toContainText('all presets give about the same result');
+  await fits();
   await chooseOption(page.getByRole('combobox', { name: 'Compression preset' }), 'custom');
   await expect(page.locator('[data-preset="custom"][data-bytes]')).toBeVisible();
-  const apply = button(page, 'Compress PDF');
-  const applyBefore = await apply.boundingBox();
-  const pageScroll = await page.evaluate(() => scrollY);
-  await viewport.evaluate(area => { area.scrollTop = area.scrollHeight; });
-  await expect.poll(() => viewport.evaluate(area => area.scrollTop)).toBeGreaterThan(0);
-  await expect(apply).toBeInViewport({ ratio: 1 });
-  expect(await apply.boundingBox()).toEqual(applyBefore);
-  expect(await page.evaluate(() => scrollY)).toBe(pageScroll);
+  await fits();
 });
 
 test('mobile PDF tools scroll and the contextual options open in a bottom sheet', async ({ page, isMobile }, info) => {
@@ -198,26 +190,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const toolRail = page.getByRole('region', { name: 'PDF tools' });
     const toolOptions = page.getByRole('complementary', { name: 'Tool options' });
     await expectScrollbarClear(toolRail, toolRail.getByRole('tab'));
-    await expectScrollbarClear(toolOptions, toolOptions.locator('[data-slot="scroll-area-viewport"] input, [data-slot="scroll-area-viewport"] textarea'));
+    await expectScrollbarClear(toolOptions, toolOptions.getByRole('tabpanel').locator('input, textarea, button'));
     await expect(workspace(page).locator(thumb)).toBeVisible();
-    // The short viewport can show just the selection controls at the top of the first row.
-    const pages = workspace(page).getByRole('region', { name: 'Pages in document' });
-    await pages.locator('.pdf-thumbnail').first().evaluate(thumbnail => {
-      const viewport = thumbnail.closest('[data-slot="scroll-area-viewport"]')!;
-      viewport.scrollTop += thumbnail.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-    });
-    await expect.poll(() => workspace(page).locator('.pdf-thumbnail').evaluateAll(thumbnails => {
-      const viewport = thumbnails[0]?.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
-      if (!viewport) return false;
-      const visible = thumbnails.filter(thumbnail => {
-        const bounds = thumbnail.getBoundingClientRect();
-        return bounds.top < viewport.bottom && bounds.bottom > viewport.top;
-      });
-      return visible.length > 0 && visible.every(thumbnail => {
-        const image = thumbnail.querySelector('img');
-        return image?.complete && image.naturalWidth > 0;
-      });
-    })).toBe(true);
+    await expect(workspace(page).locator('.pdf-thumbnail img')).toHaveCount(8);
     await page.locator('.pdf-file-thumbnail').scrollIntoViewIfNeeded();
     await expect(page.locator('.pdf-file-thumbnail img')).toBeVisible();
     await button(page, 'Select all pages').focus();

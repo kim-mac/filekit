@@ -102,7 +102,7 @@ test('draws, erases, moves, resizes, deletes, and replays blur regions', async (
   const rectangle = page.getByRole('group', { name: 'Blur rectangle 3' });
   await expect(rectangle).toBeVisible();
   const rectBefore = (await rectangle.boundingBox())!;
-  await draw([0.38, 0.54], [0.52, 0.64]);
+  await draw([0.38, 0.54], [0.45, 0.6]);
   const rectMoved = (await rectangle.boundingBox())!;
   expect(rectMoved.x).toBeGreaterThan(rectBefore.x + 5);
   await expect(button('Delete shape')).toBeVisible();
@@ -186,8 +186,8 @@ test('adds adjustable regions with the local face detector', async ({ page, isMo
   await expect(preview.locator('canvas')).toBeVisible();
   if (['desktop-chromium', 'android-chromium'].includes(testInfo.project.name)) {
     await waitForFonts(page);
-    await expect.soft(preview).toHaveScreenshot('blur.png', { animations: 'disabled', maxDiffPixelRatio: 0.04 });
-    await expect.soft(controls).toHaveScreenshot('blur-controls.png', { animations: 'disabled', maxDiffPixelRatio: 0.04 });
+    await expect(preview).toHaveScreenshot('blur.png', { animations: 'disabled', maxDiffPixelRatio: 0.04 });
+    await expect(controls).toHaveScreenshot('blur-controls.png', { animations: 'disabled', maxDiffPixelRatio: 0.04 });
   }
   await action(button('Delete shape'));
   await expect(face).toHaveCount(0);

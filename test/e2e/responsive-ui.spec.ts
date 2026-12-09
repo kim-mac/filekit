@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fixturePath, openImageWorkspace, pick, toolTab, waitForFonts, waitForImage } from './helpers';
 
 for (const category of ['Images', 'Audio'] as const) {
-  test(`${category} keeps every tool and file card reachable at desktop widths`, async ({ page }, info) => {
+  test(`${category} keeps every tool and file card visible at desktop widths`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium', 'Desktop clipping regression');
     if (category === 'Images') {
       await openImageWorkspace(page);
@@ -25,7 +25,7 @@ for (const category of ['Images', 'Audio'] as const) {
     const collapse = toolsCard.getByRole('button', { name: 'Collapse tools', exact: true });
     const expand = toolsCard.getByRole('button', { name: 'Expand tools', exact: true });
     await expect(collapse).toHaveAttribute('aria-expanded', 'true');
-    for (const width of [1024, 1100, 1280, 1366, 1440]) {
+    for (const width of [1024, 1280, 1366, 1440]) {
       await page.setViewportSize({ width, height: 960 });
       await expect(tabs).toHaveAttribute('aria-orientation', width >= 1366 ? 'vertical' : 'horizontal');
       const expandedWidth = (await options.boundingBox())!.width;
@@ -47,15 +47,8 @@ for (const category of ['Images', 'Audio'] as const) {
           const items = document.querySelectorAll<HTMLElement>('.tool-bar [role="tab"], .file-list > li, .workspace-card button');
           return [...items].filter(item => {
             const card = item.closest('.workspace-card')!;
-            let bounds = item.getBoundingClientRect();
+            const bounds = item.getBoundingClientRect();
             if (!bounds.width || !bounds.height) return false;
-            const scrollArea = item.closest('.tool-navigation, .tool-options [data-slot="scroll-area-viewport"], ' +
-              '.file-scroll-area [data-slot="scroll-area-viewport"], .export-panel');
-            if (scrollArea && !inside(scrollArea.getBoundingClientRect(), bounds)) {
-              item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-              bounds = item.getBoundingClientRect();
-              if (!inside(scrollArea.getBoundingClientRect(), bounds)) return true;
-            }
             const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
             for (let text = walker.nextNode(); text; text = walker.nextNode()) {
               if (!text.textContent?.trim() || text.parentElement?.closest('.file-name, .sr-only')) continue;

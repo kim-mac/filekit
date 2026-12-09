@@ -210,6 +210,7 @@ button, a, label, summary { touch-action: manipulation; }
 .workspace-title h1 { font-size: clamp(27px, 3.2vw, 39px); font-weight: 760; line-height: 1.07; letter-spacing: -.06em; }
 .workspace-title p { margin-top: 4px; color: var(--muted); font-size: var(--text-body); }
 .workspace-grid { display: grid; grid-template-areas: 'preview' 'tools' 'files' 'export'; gap: var(--space-4); min-width: 0; reading-flow: grid-rows; }
+.workspace-sidebar { display: contents; }
 .workspace-card[data-slot="card"] { padding: var(--space-4); gap: var(--space-3); border-radius: 16px; min-width: 0; }
 .preview-panel { grid-area: preview; }
 .file-panel { grid-area: files; }
@@ -595,9 +596,11 @@ button, a, label, summary { touch-action: manipulation; }
   .workspace-grid {
     grid-template-columns: minmax(0, 1fr) minmax(310px, 352px);
     grid-template-rows: auto 1fr;
-    grid-template-areas: 'preview tools' 'files export';
+    grid-template-areas: 'preview sidebar' 'files sidebar';
     gap: 16px 20px; align-items: start; reading-flow: grid-columns;
   }
+  .workspace-sidebar { grid-area: sidebar; display: grid; gap: 16px; }
+  .workspace-sidebar > .workspace-card { grid-area: auto; }
   .workspace-card[data-slot="card"] { padding: var(--space-4); }
   .preview-stage { height: clamp(270px, calc(100dvh - 335px), 690px); }
 }

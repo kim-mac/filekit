@@ -90,20 +90,6 @@
   color: var(--muted);
 }
 
-@media (width >= 840px) and (not (any-pointer: coarse)) {
-  .preview, .preview > :global(.workspace-progress-host) {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-  }
-  .preview { overflow-y: auto; }
-  .timeline, .waiting {
-    flex: 1;
-    height: auto;
-    min-height: 96px;
-  }
-}
-
 .timeline {
   --ruler-height: 40px;
   cursor: pointer;

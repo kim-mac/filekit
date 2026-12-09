@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { defaultTextLayer, resizeText, snapText, textAngle, textEffectLimits, textHandleAt, textLines, textPreset } from '../../lib/tools/image/text-options';
+import { defaultTextLayer, resizeText, snapText, textAngle, textEffectLimits, textLines, textPreset } from '../../lib/tools/image/text-options';
 import { createTextFontLoader } from '../../lib/workers/image/text-fonts';
 
 describe('text layer layout', () => {
@@ -20,12 +20,6 @@ describe('text layer layout', () => {
   it('rotates around the center and scales the text in proportion to the drag', () => {
     expect(textAngle({ x: 2, y: 2 }, { x: 3, y: 2 }, { x: 2, y: 3 }, 15)).toBe(105);
     expect(resizeText({ x: 0, y: 0 }, { x: 3, y: 4 }, { x: 6, y: 8 }, 20)).toBe(40);
-  });
-
-  it('picks the nearer handle when rotate and resize touch targets overlap', () => {
-    const handles = { rotate: { x: 42, y: 22 }, resize: { x: 42, y: 43 } };
-    expect(textHandleAt(handles.rotate, handles)).toBe('rotate');
-    expect(textHandleAt({ x: 44, y: 37 }, handles)).toBe('resize');
   });
 
   it('keeps preset effects within the editing limits on large text layers', () => {

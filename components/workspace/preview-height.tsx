@@ -8,40 +8,31 @@ function saveHeight(storageKey: string, height?: number) {
   } catch { /* Resizing still works for the current workspace when storage is unavailable. */ }
 }
 
-export function usePreviewHeight(storageKey: string, label: string, stageId: string) {
+export function usePreviewHeight(storageKey: string, minHeight: number, label: string, stageId: string) {
+  const maximumHeight = () => Math.max(minHeight, 480, Math.round(window.innerHeight * 1.05));
+  const clampHeight = (height: number) => Math.max(minHeight, Math.min(maximumHeight(), Math.round(height)));
   const [height, setHeight] = useState<number>();
-  const [measured, setMeasured] = useState({ height: 320, min: 320, max: 320 });
-  const clampHeight = (height: number) => Math.max(measured.min, Math.min(measured.max, Math.round(height)));
+  const [measured, setMeasured] = useState({ height: minHeight, max: Math.max(480, minHeight) });
   const handle = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; y: number; initial: number; value: number } | null>(null);
 
   useEffect(() => {
     try {
       const stored = Number(localStorage.getItem(storageKey));
-      if (Number.isFinite(stored) && stored > 0) setHeight(stored);
+      if (Number.isFinite(stored) && stored >= minHeight) setHeight(stored);
     } catch { /* Use the default height when storage is unavailable. */ }
     const card = handle.current?.parentElement;
     if (!card) return;
-    const layout = card.parentElement;
-    if (!layout) return;
-    const measure = () => {
-      const style = getComputedStyle(card);
-      const current = Math.round(card.getBoundingClientRect().height);
-      const min = Number.parseFloat(style.minHeight) || 0;
-      const max = Number.parseFloat(style.maxHeight) || current;
-      setMeasured(previous => previous.height === current && previous.min === min && previous.max === Math.round(max)
-        ? previous : { height: current, min, max: Math.round(max) });
-    };
+    const measure = () => setMeasured({ height: Math.round(card.getBoundingClientRect().height), max: maximumHeight() });
     const observer = new ResizeObserver(measure);
     observer.observe(card);
-    observer.observe(layout);
     measure();
     window.addEventListener('resize', measure);
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [storageKey]);
+  }, [storageKey, minHeight]);
 
   function commit(next?: number) {
     setHeight(next);
@@ -57,7 +48,7 @@ export function usePreviewHeight(storageKey: string, label: string, stageId: str
 
   return { height, handle: (
     <div ref={handle} className="canvas-size-handle" role="separator" aria-label={label}
-      aria-orientation="horizontal" aria-controls={stageId} aria-valuemin={measured.min} aria-valuemax={measured.max}
+      aria-orientation="horizontal" aria-controls={stageId} aria-valuemin={minHeight} aria-valuemax={measured.max}
       aria-valuenow={measured.height} aria-valuetext={`${measured.height} pixels`}
       aria-keyshortcuts="ArrowUp ArrowDown Home End Enter" tabIndex={0}
       title="Drag or use the arrow keys to resize. Double-click or press Enter to reset."
@@ -67,8 +58,7 @@ export function usePreviewHeight(storageKey: string, label: string, stageId: str
         event.preventDefault();
         event.currentTarget.focus({ preventScroll: true });
         event.currentTarget.setPointerCapture(event.pointerId);
-        const initial = Math.round(cardHeight(event.currentTarget));
-        drag.current = { id: event.pointerId, y: event.clientY, initial, value: initial };
+        drag.current = { id: event.pointerId, y: event.clientY, initial: measured.height, value: measured.height };
       }}
       onPointerMove={event => {
         const start = drag.current;
@@ -82,12 +72,12 @@ export function usePreviewHeight(storageKey: string, label: string, stageId: str
       onDoubleClick={() => commit()}
       onKeyDown={event => {
         const step = event.shiftKey ? 64 : 16;
-        const current = cardHeight(event.currentTarget);
+        const current = event.currentTarget.parentElement?.getBoundingClientRect().height ?? measured.height;
         switch (event.key) {
           case 'ArrowUp': commit(clampHeight(current - step)); break;
           case 'ArrowDown': commit(clampHeight(current + step)); break;
-          case 'Home': commit(measured.min); break;
-          case 'End': commit(measured.max); break;
+          case 'Home': commit(minHeight); break;
+          case 'End': commit(maximumHeight()); break;
           case 'Enter': commit(); break;
           default: return;
         }
@@ -96,8 +86,4 @@ export function usePreviewHeight(storageKey: string, label: string, stageId: str
       <span aria-hidden />
     </div>
   ) };
-}
-
-function cardHeight(handle: HTMLElement) {
-  return handle.parentElement!.getBoundingClientRect().height;
 }

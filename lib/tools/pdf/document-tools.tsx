@@ -4,7 +4,6 @@ import { Button } from '../../../components/ui/button';
 import { DisabledOptions } from '../../../components/ui/control-hint';
 import { Notice } from '../../../components/ui/notice';
 import { OptionField } from '../../../components/ui/option-tip';
-import { ToolPanelAction } from '../../../components/workspace/tool-panel-action';
 import { cachedCompressionEstimate, trialCompression, type CompressionEstimate } from './compression-estimates';
 import { formatBytes } from '../image/size-estimate';
 import { compressionPresets, defaultCompressionOptions, parseCompressionOptions, type CompressionOptions } from './compression';
@@ -160,8 +159,8 @@ function PasswordFields({ protect, onPassword }: { protect?: boolean; onPassword
       {hint ? `Password strength · ${hint}` : 'Use a long passphrase for stronger protection.'}
     </p>}
     {problem && <Notice variant="error">{problem}</Notice>}
-    <ToolPanelAction><Button type="button" className="apply" variant="outline" data-apply-action
-      disabledReason={!hasPassword ? 'Enter a password first.' : undefined} onClick={submit}>{protect ? 'Protect PDF' : 'Unlock PDF'}</Button></ToolPanelAction>
+    <Button type="button" className="apply" variant="outline" data-apply-action
+      disabledReason={!hasPassword ? 'Enter a password first.' : undefined} onClick={submit}>{protect ? 'Protect PDF' : 'Unlock PDF'}</Button>
   </>;
 }
 
@@ -206,7 +205,7 @@ export const unlockTool: PdfTool<UnlockOptions> = {
     return { password: password instanceof Uint8Array ? password : undefined };
   },
   OptionsPanel({ context, onApply }) {
-    if (context.requestUnlock) return <ToolPanelAction><Button type="button" onClick={context.requestUnlock}>Enter password</Button></ToolPanelAction>;
+    if (context.requestUnlock) return <Button type="button" onClick={context.requestUnlock}>Enter password</Button>;
     return <DisabledOptions reason={!context.encrypted ? 'This PDF already opens without a password.' : undefined}>
     <div className="option-fields">
       <p className="section-note">Enter the current password to save a copy that opens without one.</p>

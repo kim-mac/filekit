@@ -8,7 +8,6 @@ import { ChoiceGroup } from '../../../components/ui/choice-group';
 import { Notice } from '../../../components/ui/notice';
 import { OptionLabel } from '../../../components/ui/option-tip';
 import { useObjectUrl } from '../../../components/workspace/use-object-url';
-import { ToolPanelAction } from '../../../components/workspace/tool-panel-action';
 import { InlineWorkspaceProgress } from '../../../components/workspace/workspace-progress';
 import { isMobileDevice } from '../../core/device';
 import { originalBaseName } from '../../core/file-name';
@@ -210,9 +209,9 @@ export default function ImageOcrPanel({ context, value }: { context: ImageToolCo
         {highlights}
       </div>
     </div>, context.previewTarget))}
-    <ToolPanelAction>{progress && <InlineWorkspaceProgress job={{ update: progress, file: progress.file, label: 'Text recognition progress',
+    {progress && <InlineWorkspaceProgress job={{ update: progress, file: progress.file, label: 'Text recognition progress',
       cancelLabel: 'Cancel text recognition', cancel: () => { setPaused(true); setProgress(undefined); } }} />}
-    {paused && <Button type="button" onClick={() => setPaused(false)}>Resume text recognition</Button>}</ToolPanelAction>
+    {paused && <Button type="button" onClick={() => setPaused(false)}>Resume text recognition</Button>}
     {(error || current?.error) && <Notice variant="error" onRetry={() => setRetry(value => value + 1)}>
       {error || current?.error}
     </Notice>}

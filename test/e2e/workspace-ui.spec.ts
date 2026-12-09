@@ -95,7 +95,7 @@ test('compares an edited image with matching framing and captures each workspace
     if (!isMobile) await page.locator('h1').hover();
     await waitForFonts(page);
     await waitForEstimates(page);
-    await expect.soft(page).toHaveScreenshot(`workspace-${state}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: 0.04 });
+    await expect(page).toHaveScreenshot(`workspace-${state}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: 0.04 });
   };
 
   await openImageWorkspace(page);

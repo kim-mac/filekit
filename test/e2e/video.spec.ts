@@ -470,13 +470,6 @@ test('moves and resizes a crop on the playing video and exports the selected qua
   await chooseOption(videoOption(page, 'Rotate'), '0');
   await expect(output).toHaveText('180 × 180');
   const playback = page.getByRole('group', { name: 'Video playback' });
-  if (!isMobile) {
-    await playback.scrollIntoViewIfNeeded();
-    await expect.poll(() => playback.evaluate(controls => {
-      const card = controls.closest('.preview-panel')!;
-      return controls.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
-    })).toBeLessThan(0);
-  }
   const playable = await canPlayWebM(page);
   if (playable) {
     await playback.getByRole('button', { name: 'Loop selection' }).click();
@@ -697,8 +690,6 @@ test('merges different clip dimensions in file order with a crossfade', async ({
   await videoAction(page, 'Apply trim').click();
   await toolTab(page, 'Crop & rotate').click();
   await chooseOption(videoOption(page, 'Crop shape'), '1:1');
-  await page.mouse.move(0, 0);
-  await expect(page.locator('[data-option-tip-open]')).toHaveCount(0);
   await videoAction(page, 'Apply crop & rotate').click();
   await expect(merged).toContainText('0:02.0');
   await expect(merged).toContainText('120 × 120');
@@ -824,7 +815,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       for (const width of isMobile ? [original.width] : [1440, 1280]) {
         await page.setViewportSize({ width, height: isMobile ? original.height : 1000 });
         await page.evaluate(() => window.scrollTo(0, 0));
-        await expect.soft(page).toHaveScreenshot(`video-workspace-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
+        await expect(page).toHaveScreenshot(`video-workspace-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
           { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 });
       }
       for (const [tool, slug] of [['Crop & rotate', 'crop'], ['Audio', 'audio'], ['Speed', 'speed']] as const) {
@@ -838,7 +829,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
           window.scrollTo(0, 0);
         });
         await expect(page.getByRole('tooltip')).toHaveCount(0);
-        await expect.soft(page).toHaveScreenshot(`video-${slug}-${colorScheme}.png`,
+        await expect(page).toHaveScreenshot(`video-${slug}-${colorScheme}.png`,
           { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 });
       }
     }

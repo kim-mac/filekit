@@ -3,23 +3,33 @@
   min-height: 320px;
   padding-bottom: 22px;
 }
+.image-canvas-card.has-custom-height {
+  height: min(var(--image-canvas-height), max(480px, 105dvh));
+}
+.image-canvas-card.has-custom-height > .workspace-progress-host {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.image-canvas-card.has-custom-height .preview-stage {
+  height: 100%;
+  min-height: 0;
+}
 @media (width >= 840px) and (not (any-pointer: coarse)) {
+  .image-canvas-card {
+    height: min(var(--image-canvas-height, 67dvh), max(480px, 105dvh));
+  }
+  .image-canvas-card > .workspace-progress-host {
+    flex: 1 1 0;
+    min-height: 0;
+  }
   .image-canvas-card .preview-stage {
     height: 100%;
     min-height: 0;
   }
 }
-.desktop-preview-resize > .canvas-size-handle { display: none; }
-@media (width >= 840px) and (not (any-pointer: coarse)) {
-  .workspace-grid:not([data-theater="true"]) .desktop-preview-resize.workspace-card[data-slot="card"] {
-    position: relative;
-    padding-bottom: 22px;
-  }
-  .workspace-grid:not([data-theater="true"]) .desktop-preview-resize > .canvas-size-handle { display: grid; }
-}
 .canvas-size-handle {
   position: absolute;
-  inset: auto 12px 0;
+  inset: auto 12px -6px;
   display: grid;
   justify-content: center;
   align-items: center;

@@ -31,8 +31,7 @@
 - Use `FilesStrip` with a default grid or list view. The shared card provides the view switch and file ordering. Pass thumbnail content, metadata, and the category’s file action handlers.
 - Use `WorkspaceTools` with the category registry and selected file’s edit session. At 1,366 px and wider with a fine pointer, size the tool column to its labels within a width limit and wrap long labels. At narrower widths the buttons wrap into a grid above the options. On desktop, the shared sidebar button and `[` shortcut collapse the list to icons with tooltips. Remember the preference for each category.
 - Give focused editing controls priority over workspace shortcuts. While focus is in the Blur editor or its controls, the bracket keys adjust brush size.
-- On desktop, place Export beside Files below the preview row. Size the Canvas or Preview to the available viewport height by default. Match the Tools card to it and keep the tool heading and primary action visible while options scroll inside the shared ScrollArea. The resize handle adjusts both cards together and saves the chosen height locally. On mobile, keep the stacked cards.
-- On desktop, put the PDF and Video tool rail in the same row as the preview and right column. Keep Files underneath the preview row. Let long page lists scroll inside their cards, with space between scrollbar tracks and content.
+- On desktop, PDF and Video put the tool rail, preview, and tool options in one equal-height row. At 1024 px and wider, put Files below the tool rail and preview, and align Export with the right column. Below 1024 px, stack Files above Export. Let tall options and long page lists scroll inside their cards, with space between scrollbar tracks and content.
 
 ## Controls and feedback
 

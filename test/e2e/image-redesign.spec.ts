@@ -155,13 +155,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
       for (const width of [1440, 1280]) {
         await page.setViewportSize({ width, height: 1080 });
         await page.evaluate(() => scrollTo(0, 0));
-        await expect.soft(page).toHaveScreenshot(`images-workspace-${colorScheme}-${width}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018 });
+        await expect(page).toHaveScreenshot(`images-workspace-${colorScheme}-${width}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018 });
       }
       await page.setViewportSize({ width: 1440, height: 1080 });
       const tools = page.getByRole('region', { name: 'Tools', exact: true });
       await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
       await page.mouse.move(0, 0);
-      await expect.soft(tools).toHaveScreenshot(`images-tools-collapsed-${colorScheme}.png`, {
+      await expect(tools).toHaveScreenshot(`images-tools-collapsed-${colorScheme}.png`, {
         animations: 'disabled',
         // Windows text rasterization differs from the shared Linux baseline.
         maxDiffPixelRatio: process.platform === 'win32' ? .025 : .018,
@@ -175,7 +175,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await position('Tools')).toBeLessThan(await position('Files'));
       expect(await position('Files')).toBeLessThan(await position('Export'));
       await page.evaluate(() => scrollTo(0, 0));
-      await expect.soft(page).toHaveScreenshot(`images-workspace-${colorScheme}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018 });
+      await expect(page).toHaveScreenshot(`images-workspace-${colorScheme}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018 });
     }
     await selectFormat(page, 'JPG');
     await page.getByRole('slider', { name: 'Quality' }).focus();

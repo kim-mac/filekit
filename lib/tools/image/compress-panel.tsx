@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Shrink } from 'lucide-react';
 import { ExportDownload } from '../../../components/workspace/export-feedback';
-import { ToolPanelAction } from '../../../components/workspace/tool-panel-action';
 import { InlineWorkspaceProgress } from '../../../components/workspace/workspace-progress';
 import { Button } from '../../../components/ui/button';
 import { NumberInput } from '../../../components/ui/field-inputs';
@@ -210,7 +209,7 @@ export default function CompressPanel({ value, context }: { value: CompressionOp
     {options.format === 'jpeg' && <p className="section-note">JPG fills transparent areas with white.</p>}
     {mobile && <p className="section-note">Mobile compression uses one image at a time, up to 16 MP and 8,192 px per side.</p>}
     {validation && files.length > 0 && <p className="section-note" role="status">{validation}</p>}
-    <ToolPanelAction>{progress ? <InlineWorkspaceProgress job={{
+    {progress ? <InlineWorkspaceProgress job={{
       update: { message: progress.message, step: 1, totalSteps: 1, fraction: 0 },
       file: progress.total > 1 ? { index: progress.index, total: progress.total } : undefined,
       label: 'Compression progress', cancelLabel: 'Cancel', cancel: () => {
@@ -220,7 +219,7 @@ export default function CompressPanel({ value, context }: { value: CompressionOp
     }} /> : <Button type="button" disabled={context.disabled || !files.length}
       disabledReason={!files.length ? 'Add an image to compress it.' : disabledReason} onClick={() => void compress()}>
       <Shrink aria-hidden />{files.length > 1 ? 'Compress images' : 'Compress image'}
-    </Button>}</ToolPanelAction>
+    </Button>}
     {error && <Notice variant="error" onDismiss={() => setError('')}>{error}</Notice>}
     {results.length > 0 && <div className="compression-results">
       {results.length > 1 && outputs.length > 0 && <p role="status">

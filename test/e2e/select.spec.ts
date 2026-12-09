@@ -68,8 +68,8 @@ test('audio export dropdown remains clickable when the workspace reflows', async
   await trigger.click();
   const menu = page.getByRole('listbox');
   await expect(menu).toBeInViewport();
-  // Simulate the Files card growing when new content arrives.
-  await page.addStyleTag({ content: '.audio-page .file-panel { min-height: 260px; }' });
+  // Simulate the settings card growing when controls finish loading.
+  await page.addStyleTag({ content: '.workspace-sidebar .settings-panel { min-height: 1100px; }' });
   const mp3 = menu.getByRole('option', { name: 'MP3', exact: true });
   await expect(mp3).toBeInViewport();
   await mp3.click();

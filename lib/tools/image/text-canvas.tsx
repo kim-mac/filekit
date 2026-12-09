@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Size } from './geometry';
 import { framePoint } from './preview-view';
 import {
-  clamp, maxTextLength, resizeText, rotatePoint, snapText, textAngle, textBounds, textHandleAt,
+  clamp, maxTextLength, resizeText, rotatePoint, snapText, textAngle, textBounds,
   type Point, type TextLayer, type TextShape, type TextShapeStyle,
 } from './text-options';
 
@@ -12,7 +12,6 @@ const placeholder: TextShape = {
 };
 
 type Action = 'move' | 'resize' | 'rotate';
-type HandleCenters = { rotate: Point; resize: Point };
 type Guides = { guideX?: number; guideY?: number };
 
 function useShape(layer: TextLayer, shapeText: (style: TextShapeStyle) => Promise<TextShape>, onStatus: TextCanvasProps['onStatus']) {
@@ -66,7 +65,7 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
   shapeText: TextCanvasProps['shapeText']; onStatus: TextCanvasProps['onStatus'];
   onEdit: () => void; onSelect: () => void; onKeyboard: (layer: TextLayer) => void;
   onFocus: (node: SVGGElement | null) => void;
-  onDrag: (event: PointerEvent<SVGGElement>, layer: TextLayer, shape: TextShape, centers?: HandleCenters) => void;
+  onDrag: (event: PointerEvent<SVGGElement>, action: Action, layer: TextLayer, shape: TextShape) => void;
 }) {
   const drawn = useShape(layer, shapeText, onStatus);
   const shape = drawn ?? placeholder;
@@ -79,11 +78,10 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
   const handleY = bounds.y + bounds.height / 2 + halfHeight;
   const handlePoint = (x: number, y: number) => {
     const point = rotatePoint({ x, y }, layer.rotation);
-    const insetX = Math.min(hit, size.width / 2);
-    const insetY = Math.min(hit, size.height / 2);
+    const inset = 9 / scale;
     return {
-      x: clamp(layer.x + point.x, insetX, size.width - insetX),
-      y: clamp(layer.y + point.y, insetY, size.height - insetY),
+      x: clamp(layer.x + point.x, inset, Math.max(inset, size.width - inset)),
+      y: clamp(layer.y + point.y, inset, Math.max(inset, size.height - inset)),
     };
   };
   const rotate = handlePoint(0, bounds.y - hit - radius);
@@ -96,7 +94,7 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
     {!editing && !disabled && <>
       <g className="text-layer-target" role="button" tabIndex={0} aria-label={`Text layer ${label}`} ref={selected ? onFocus : undefined}
         aria-pressed={selected} onFocus={onSelect}
-        onPointerDown={event => onDrag(event, layer, shape)} onDoubleClick={onEdit}
+        onPointerDown={event => onDrag(event, 'move', layer, shape)} onDoubleClick={onEdit}
         onKeyDown={event => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
@@ -114,7 +112,7 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
           ['rotate', rotate, 'Rotate text layer'],
           ['resize', resize, 'Resize text layer'],
         ] as const).map(([action, { x, y }, name]) => <g className="text-layer-handle" key={action} data-action={action}
-          role="button" tabIndex={0} aria-label={name} onPointerDown={event => onDrag(event, layer, shape, { rotate, resize })}
+          role="button" tabIndex={0} aria-label={name} onPointerDown={event => onDrag(event, action, layer, shape)}
           onKeyDown={event => {
             if (!['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(event.key)) return;
             event.preventDefault();
@@ -124,8 +122,7 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
               ? { ...layer, rotation: ((layer.rotation + amount + 540) % 360) - 180 }
               : { ...layer, size: clamp(layer.size + amount, 1, 8192) });
           }}>
-          <circle className="text-handle-touch-target" cx={x} cy={y} r={hit} fill="transparent" />
-          <circle cx={x} cy={y} r={10 / scale} fill="transparent" />
+          <circle cx={x} cy={y} r={hit} fill="transparent" />
           <circle className="text-handle-dot" cx={x} cy={y} r={radius} />
         </g>)}
       </>, handles)}
@@ -209,18 +206,15 @@ export default function TextCanvas({ size, layers, selection, editing, disabled,
     const point = framePoint({ x: event.clientX, y: event.clientY }, frame);
     return { x: size.width * point.x, y: size.height * point.y };
   }
-  function startDrag(event: PointerEvent<SVGGElement>, layer: TextLayer, shape: TextShape, centers?: HandleCenters) {
+  function startDrag(event: PointerEvent<SVGGElement>, action: Action, layer: TextLayer, shape: TextShape) {
     if (disabled || event.button !== 0 || !svg.current || event.currentTarget.closest('.is-pan-tool')) return;
     event.stopPropagation();
     event.preventDefault();
     const frame = svg.current.getBoundingClientRect();
-    const start = pointer(event, frame);
-    const action = centers ? textHandleAt(start, centers) : 'move';
-    const target = centers ? handles?.querySelector<SVGGElement>(`[data-action="${action}"]`) : event.currentTarget;
-    target?.focus({ preventScroll: true });
-    if (event.isTrusted) target?.setPointerCapture(event.pointerId);
+    event.currentTarget.focus({ preventScroll: true });
+    if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
     onSelect(layer.id);
-    drag.current = { action, pointerId: event.pointerId, start, layer, shape, frame };
+    drag.current = { action, pointerId: event.pointerId, start: pointer(event, frame), layer, shape, frame };
   }
   function move(event: PointerEvent<SVGSVGElement>) {
     const state = drag.current;

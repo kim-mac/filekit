@@ -64,11 +64,6 @@
   .player video { position: absolute; inset: 0; }
 }
 
-@media (width >= 840px) and (not (any-pointer: coarse)) {
-  .preview { overflow-y: auto; }
-  .player:not(:fullscreen) { min-height: 72px; }
-}
-
 .timeline { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--stage); }
 .ruler { position: relative; height: 27px; border-bottom: 1px solid var(--line); }
 .ruler span {
@@ -91,9 +86,6 @@
   touch-action: none;
   user-select: none;
   border-radius: 0 0 9px 9px;
-}
-@media (width >= 840px) and (not (any-pointer: coarse)) {
-  .timelineTrack { grid-template-rows: clamp(40px, 5dvh, 72px) 32px; }
 }
 
 .filmstrip { position: relative; overflow: hidden; background: #222; }

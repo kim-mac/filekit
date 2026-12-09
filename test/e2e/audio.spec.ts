@@ -255,7 +255,7 @@ test('places Audio tools beside the panel at 1440 and above it at smaller widths
     const tools = page.getByRole('tablist', { name: 'Available tools' });
     const panel = page.getByRole('tabpanel', { name: 'Trim & cut' });
     await expect(tools).toHaveAttribute('aria-orientation', width >= 1366 ? 'vertical' : 'horizontal');
-    const list = (await tools.locator('..').boundingBox())!;
+    const list = (await tools.boundingBox())!;
     const content = (await panel.boundingBox())!;
     if (width >= 1366) expect(content.x).toBeGreaterThanOrEqual(list.x + list.width);
     else expect(content.y).toBeGreaterThanOrEqual(list.y + list.height);
@@ -361,7 +361,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     if (info.project.name === 'desktop-chromium') {
       for (const width of [1440, 1280]) {
         await page.setViewportSize({ width, height: 1080 });
-        await expect.soft(page).toHaveScreenshot(`audio-workspace-${colorScheme}-${width}.png`, {
+        await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}-${width}.png`, {
           fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
         });
       }
@@ -369,7 +369,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const tools = page.getByRole('region', { name: 'Tools', exact: true });
       await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
       await page.mouse.move(0, 0);
-      await expect.soft(tools).toHaveScreenshot(`audio-tools-collapsed-${colorScheme}.png`, {
+      await expect(tools).toHaveScreenshot(`audio-tools-collapsed-${colorScheme}.png`, {
         animations: 'disabled',
         // Windows text rasterization differs from the shared Linux baseline.
         maxDiffPixelRatio: process.platform === 'win32' ? .025 : .018,
@@ -378,7 +378,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const regions = ['Preview', 'Tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));
       const positions = await Promise.all(regions.map(async region => (await region.boundingBox())!.y));
       expect(positions).toEqual([...positions].sort((a, b) => a - b));
-      await expect.soft(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, {
+      await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, {
         fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
       });
     }
