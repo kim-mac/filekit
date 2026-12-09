@@ -6,7 +6,7 @@ import type { CategoryRegistry } from '../../lib/core/registry';
 
 type CardArea = 'preview' | 'file' | 'settings' | 'export';
 
-export function WorkspaceCard({ title, area, actions, children, className, style, onClick }: {
+export function WorkspaceCard({ title, area, actions, children, className, style, onClick, id: cardId }: {
   title: string;
   area: CardArea;
   actions?: ReactNode;
@@ -14,11 +14,12 @@ export function WorkspaceCard({ title, area, actions, children, className, style
   className?: string;
   style?: ComponentProps<typeof Card>['style'];
   onClick?: ComponentProps<typeof Card>['onClick'];
+  id?: string;
 }) {
   const id = useId();
-  return <Card className={`workspace-card ${area}-panel${className ? ` ${className}` : ''}`} style={style}
+  return <Card id={area === 'export' ? 'export' : cardId} className={`workspace-card ${area}-panel${className ? ` ${className}` : ''}`} style={style}
     role="region" aria-labelledby={id} onClick={onClick}
-    {...(area === 'export' ? { id: 'export', tabIndex: -1 } : {})}>
+    tabIndex={area === 'export' ? -1 : undefined}>
     <div className="panel-heading"><h2 id={id}>{title}</h2>{actions}</div>
     {children}
   </Card>;

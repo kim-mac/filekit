@@ -35,24 +35,27 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1280, he
     const panel = page.getByRole('tabpanel', { name: 'Text', exact: true });
     const heading = panel.getByRole('heading', { name: 'Text', exact: true });
     const apply = panel.getByRole('button', { name: 'Apply text', exact: true });
+    const options = panel.locator('[data-slot="scroll-area-viewport"]');
+    if (height === 720) {
+      await canvas.evaluate(element => element.scrollIntoView({ block: 'start' }));
+    }
+    const workspaceScroll = await page.evaluate(() => scrollY);
     await panel.getByRole('button', { name: 'Add text layer' }).click();
     for (const name of ['Outline', 'Shadow', 'Background box']) {
       await panel.getByRole('checkbox', { name, exact: true }).check();
     }
     await expect(panel.getByRole('spinbutton', { name: 'Box corner radius' })).toBeVisible();
-    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect(await page.evaluate(() => scrollY)).toBe(workspaceScroll);
     await expect(canvas).toBeInViewport({ ratio: 1 });
     await expect(heading).toBeInViewport({ ratio: 1 });
     await expect(apply).toBeInViewport({ ratio: 1 });
 
-    const options = panel.locator('[data-slot="scroll-area-viewport"]');
     await options.evaluate(element => { element.scrollTop = 0; });
     const [headingBefore, applyBefore] = await Promise.all([heading.boundingBox(), apply.boundingBox()]);
     await options.hover();
     await page.mouse.wheel(0, 2000);
-    await expect(panel.getByRole('spinbutton', { name: 'Rotation' })).toBeInViewport({ ratio: 1 });
-    expect(await options.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect.poll(() => options.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => scrollY)).toBe(workspaceScroll);
     expect(await heading.boundingBox()).toEqual(headingBefore);
     expect(await apply.boundingBox()).toEqual(applyBefore);
     await expect(canvas).toBeInViewport({ ratio: 1 });

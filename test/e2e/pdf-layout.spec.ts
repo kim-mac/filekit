@@ -135,19 +135,24 @@ test('PDF preview height is adjustable and Fit page follows the available space'
   })).toBe(true);
 });
 
-test('Compress and Organize fit in the PDF options column at 1366×768', async ({ page }, info) => {
+test('PDF Organize fits and Compress scrolls within the options column at 1366×768', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout');
   await page.setViewportSize({ width: 1366, height: 768 });
   await openPdf(page, 'convert-columns');
   const viewport = page.getByRole('tabpanel').locator('[data-slot="scroll-area-viewport"]');
-  const fits = () => expect.poll(() => viewport.evaluate(area => area.scrollHeight - area.clientHeight)).toBeLessThanOrEqual(1);
-  await fits();
+  await expect.poll(() => viewport.evaluate(area => area.scrollHeight - area.clientHeight)).toBeLessThanOrEqual(1);
   await toolTab(page, 'Compress').click();
   await expect(page.getByRole('status', { name: 'Compression estimates' })).toContainText('all presets give about the same result');
-  await fits();
   await chooseOption(page.getByRole('combobox', { name: 'Compression preset' }), 'custom');
   await expect(page.locator('[data-preset="custom"][data-bytes]')).toBeVisible();
-  await fits();
+  const apply = button(page, 'Compress PDF');
+  const applyBefore = await apply.boundingBox();
+  const pageScroll = await page.evaluate(() => scrollY);
+  await viewport.evaluate(area => { area.scrollTop = area.scrollHeight; });
+  await expect.poll(() => viewport.evaluate(area => area.scrollTop)).toBeGreaterThan(0);
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  expect(await apply.boundingBox()).toEqual(applyBefore);
+  expect(await page.evaluate(() => scrollY)).toBe(pageScroll);
 });
 
 test('mobile PDF tools scroll and the contextual options open in a bottom sheet', async ({ page, isMobile }, info) => {

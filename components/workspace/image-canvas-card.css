@@ -16,7 +16,11 @@
 }
 @media (width >= 840px) and (not (any-pointer: coarse)) {
   .image-canvas-card {
-    height: min(var(--image-canvas-height, min(67dvh, var(--workspace-available-height))), max(480px, 105dvh));
+    contain: size;
+  }
+  .images-page .image-canvas-card.workspace-card[data-slot="card"] {
+    height: auto;
+    min-height: max(320px, min(var(--image-canvas-height, min(67dvh, var(--workspace-available-height))), max(480px, 105dvh)));
   }
   .image-canvas-card > .workspace-progress-host {
     flex: 1 1 0;
@@ -26,6 +30,14 @@
     height: 100%;
     min-height: 0;
   }
+}
+.desktop-preview-resize > .canvas-size-handle { display: none; }
+@media (width >= 840px) and (not (any-pointer: coarse)) {
+  .workspace-grid:not([data-theater="true"]) .desktop-preview-resize.workspace-card[data-slot="card"] {
+    position: relative;
+    padding-bottom: 22px;
+  }
+  .workspace-grid:not([data-theater="true"]) .desktop-preview-resize > .canvas-size-handle { display: grid; }
 }
 .canvas-size-handle {
   position: absolute;

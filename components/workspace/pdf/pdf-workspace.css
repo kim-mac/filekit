@@ -44,7 +44,10 @@
 .pdf-workspace .pdf-preview[data-slot="card"] { position: relative; min-height: 560px; padding-bottom: 24px; }
 .pdf-workspace .export-buttons > button:only-child { grid-column: 1 / -1; }
 @media (width >= 840px) and (not (any-pointer: coarse)) {
-  .pdf-workspace .pdf-preview[data-slot="card"] { min-height: 0; }
+  .pdf-workspace .pdf-preview[data-slot="card"] {
+    contain: size;
+    min-height: var(--workspace-preview-min-height, min(var(--workspace-row-height), var(--workspace-available-height)));
+  }
 }
 @media (width < 840px) {
   .pdf-workspace .workspace-columns[data-custom-height] .pdf-preview {

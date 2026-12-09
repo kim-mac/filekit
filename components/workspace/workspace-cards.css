@@ -74,11 +74,32 @@
 @media (width >= 840px) and (not (any-pointer: coarse)) {
   .workspace-grid {
     --workspace-available-height: max(320px, calc(100dvh - var(--workspace-top, 126px) - 12px));
-    --tool-card-height: min(var(--workspace-available-height), var(--workspace-preview-height, 67dvh));
   }
-  .editor-page .settings-panel { max-height: var(--tool-card-height); }
+  .editor-page .workspace-grid:not(.workspace-columns) {
+    grid-template-areas: 'preview sidebar' 'files .';
+    grid-template-rows: auto auto;
+  }
+  .editor-page .workspace-grid:not(.workspace-columns) > .preview-panel { align-self: stretch; }
+  .editor-page .workspace-grid > .workspace-sidebar {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    min-width: 0;
+  }
+  .workspace-sidebar > :is(.settings-panel, .workspace-context) {
+    /* Export and the minimum Tools height can raise the row. Tool content scrolls within it. */
+    contain: size;
+    flex: 1;
+    min-height: 220px;
+  }
+  .workspace-sidebar > .settings-panel { min-height: 280px; }
+  .workspace-sidebar > .export-panel { flex: none; }
   .editor-page .settings-panel > .panel-heading { flex-shrink: 0; }
-  .editor-page .tool-panel[data-docked] { min-height: 0; grid-template-rows: fit-content(45%) minmax(0, 1fr); }
+  .editor-page .tool-panel[data-docked] {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: fit-content(clamp(36px, calc(50% - 64px), 45%)) minmax(0, 1fr);
+  }
   .editor-page .tool-panel[data-docked][data-orientation="vertical"]:has(> .tool-navigation) {
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
@@ -101,6 +122,7 @@
     min-height: 0;
   }
   .tool-panel[data-docked] .tool-description { flex: none; }
+  .tool-panel[data-docked] .tool-introduction { color: var(--muted); margin-bottom: var(--space-3); }
   .tool-panel[data-docked] .tool-options { flex: 1 1 auto; }
   .tool-panel[data-docked] .tool-options:has(> [data-slot="scroll-area-scrollbar"]) > [data-slot="scroll-area-viewport"] {
     overscroll-behavior-y: contain;
@@ -112,6 +134,9 @@
     margin-top: var(--space-3);
   }
   .tool-panel[data-docked] .tool-panel-footer:empty { display: none; }
+  .tool-panel[data-docked] .tool-panel-footer:has(> button + button:last-child):not(:has(> :not(button))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .tool-panel[data-docked] .tool-panel-footer > :is(.apply, .tool-feedback) { margin-top: 0; }
   .tool-panel[data-docked] .tool-panel-footer > button { min-height: 44px; white-space: normal; height: auto; }
 }

@@ -41,5 +41,8 @@ input.audio-input {
 .audio-page .select-field { display: block; }
 
 @media (width >= 840px) and (not (any-pointer: coarse)) {
-  .audio-page .preview-panel { min-height: 320px; }
+  .audio-page .preview-panel {
+    min-height: min(var(--audio-preview-height, 320px), max(480px, 105dvh));
+  }
+  .audio-page .preview-panel > .preview-stage { flex: 1; min-height: 0; }
 }

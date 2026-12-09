@@ -255,7 +255,7 @@ test('places Audio tools beside the panel at 1440 and above it at smaller widths
     const tools = page.getByRole('tablist', { name: 'Available tools' });
     const panel = page.getByRole('tabpanel', { name: 'Trim & cut' });
     await expect(tools).toHaveAttribute('aria-orientation', width >= 1366 ? 'vertical' : 'horizontal');
-    const list = (await tools.boundingBox())!;
+    const list = (await tools.locator('..').boundingBox())!;
     const content = (await panel.boundingBox())!;
     if (width >= 1366) expect(content.x).toBeGreaterThanOrEqual(list.x + list.width);
     else expect(content.y).toBeGreaterThanOrEqual(list.y + list.height);

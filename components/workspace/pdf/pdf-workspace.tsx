@@ -695,99 +695,99 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
         {handle}
       </Card>
 
-      <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}>
-          <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
-            optionsRef={settings}
-            actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
-            navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools', onActivate: openOptions }} verticalLayout="(width >= 840px)"
-            emptyContext={{ activeId: '', pages: [], selected: [], documents: [], mobile, canRender, metadata: null }}
-            addFileHint="Add a PDF or image" onToolChange={id => {
-            if (separateTool) {
-              setSeparateTool(undefined);
-              setDownload(undefined);
-              setNotice(undefined);
-            }
-            setActiveTool(id);
-            if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
-              focusPage(pageIndex);
-              setView('single');
-            }
-          }}
-            defaults={format ? { 'pdf-convert': { ...(pdfTools.get('pdf-convert').defaultOptions as object), format } } : undefined}
-            session={selected && context ? {
-              revision: selected.stack, context,
-              initialOptions: { compress: saved.compression, metadata: metadata === undefined ? undefined : { value: metadata },
-                'page-numbers': numbering?.options },
-              onApply: command => { void useTool(command); },
-            } : undefined} feedback={<>
-          {notice && separateTool === activeTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}
-            onRetry={notice.retry}>{notice.text}</Notice>}
-          {download?.tool === activeTool && <ExportDownload download={download} />}
-          {missingText && selected && activeTool === 'pdf-convert' && <div className="tool-feedback">
-            <Notice onDismiss={() => setMissingText(undefined)}>
-              <p>{missingText.pages.length === 1 ? 'Page' : 'Pages'} {missingText.pages.slice(0, 8).join(', ')}
-                {missingText.pages.length > 8 && ` and ${missingText.pages.length - 8} more`}
-                {missingText.pages.length === 1 ? ' has' : ' have'} no extractable text. Run OCR before converting to include their text.</p>
-              <Button type="button" variant="outline" onClick={() => {
-                setActiveTool('ocr');
-                requestAnimationFrame(() => toolList?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]')?.focus());
-              }}>Set up OCR</Button>{' '}
-              <Button type="button" variant="outline" onClick={() => void startExport(selected, 'tool', { text: {
-                kind: 'conversion', options: { ...missingText.options, allowMissing: true },
-              } })}>Export without OCR</Button>
-            </Notice>
-          </div>}
-          </>} />
-      </WorkspaceOptionsSidebar>
-      <div className="workspace-files-row">
-        <FilesStrip listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"
-          empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}
-          onMove={(id, index) => {
-            documents.move(id, index);
-            clearOutput();
-            if (index >= 0 && index < entries.length) setAnnouncement(`Moved file to position ${index + 1}.`);
-          }}
-          announcement={announcement} tiles={entries.map(entry => {
-            const file = openFiles.find(file => file.id === entry.id);
-            const count = file?.pages.length ?? 0;
-            const cover = file?.pages[0];
-            const thumbnail = entry.stack.cursor === 0 ? entry.thumbnail : undefined;
-            const index = entries.indexOf(entry);
-            const processing = exporting?.id === entry.id || work?.id === entry.id;
-            const details = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
-              : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
-                : entry.status === 'queued' ? 'Queued' : 'Could not open';
-            return {
-              id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf',
-              thumbnail,
-              fallbackIcon: file?.image ? undefined : FileText,
-              thumbnailContent: !thumbnail && cover && canRender
-                ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
-              accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, details,
-              estimatedBytes: fileEstimates.get(entry.id)?.bytes ?? undefined, originalBytes: entry.stack.original.size || undefined,
-              edited: hasUnexportedEdits(entry.stack, entry.exported?.stack),
-              processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
-              onRetry: entry.error ? () => documents.setEntry(entry.id, { status: 'queued', error: undefined }) : undefined,
-              onSelect: () => selectFile(entry), onRemove: () => {
-                const next = entries[index + 1] ?? entries[index - 1];
-                documents.remove(entry.id);
-                clearOutput();
-                setAnnouncement(`Removed ${documentName(entry)}.`);
-                requestAnimationFrame(() => {
-                  const target = next && fileStrip.current?.querySelector<HTMLButtonElement>(`[data-file-id="${next.id}"] .select-file`);
-                  (target || emptyPicker.current)?.focus();
-                });
-              },
-              onRename: name => {
-                documents.setEntry(entry.id, { baseName: name });
-                clearOutput();
-                setAnnouncement(`Renamed to ${name}.pdf.`);
-              },
-              exportProgress: exporting?.origin === 'file' && exporting.id === entry.id ? jobFeedback : undefined,
-              exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
-              onDownload: () => void startExport(entry, 'file'),
-            };
-          })} />
+      <FilesStrip listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"
+        empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}
+        onMove={(id, index) => {
+          documents.move(id, index);
+          clearOutput();
+          if (index >= 0 && index < entries.length) setAnnouncement(`Moved file to position ${index + 1}.`);
+        }}
+        announcement={announcement} tiles={entries.map(entry => {
+          const file = openFiles.find(file => file.id === entry.id);
+          const count = file?.pages.length ?? 0;
+          const cover = file?.pages[0];
+          const thumbnail = entry.stack.cursor === 0 ? entry.thumbnail : undefined;
+          const index = entries.indexOf(entry);
+          const processing = exporting?.id === entry.id || work?.id === entry.id;
+          const details = exporting?.id === entry.id ? exporting.ocr ? 'OCR in progress…' : 'Exporting…' : processing ? 'Opening…'
+            : entry.status === 'ready' ? pageCount(count) : entry.status === 'locked' ? 'Password required'
+              : entry.status === 'queued' ? 'Queued' : 'Could not open';
+          return {
+            id: entry.id, name: documentName(entry), baseName: documentBaseName(entry), extension: '.pdf',
+            thumbnail,
+            fallbackIcon: file?.image ? undefined : FileText,
+            thumbnailContent: !thumbnail && cover && canRender
+              ? <PdfFileThumbnail key={pageRenderKey(cover)} page={cover} render={documents.render} /> : undefined,
+            accent: 'green' as const, menuOnly: true, selected: entry.id === activeId, details,
+            estimatedBytes: fileEstimates.get(entry.id)?.bytes ?? undefined, originalBytes: entry.stack.original.size || undefined,
+            edited: hasUnexportedEdits(entry.stack, entry.exported?.stack),
+            processing, error: entry.error, disabled: locked, ready: entry.status === 'ready',
+            onRetry: entry.error ? () => documents.setEntry(entry.id, { status: 'queued', error: undefined }) : undefined,
+            onSelect: () => selectFile(entry), onRemove: () => {
+              const next = entries[index + 1] ?? entries[index - 1];
+              documents.remove(entry.id);
+              clearOutput();
+              setAnnouncement(`Removed ${documentName(entry)}.`);
+              requestAnimationFrame(() => {
+                const target = next && fileStrip.current?.querySelector<HTMLButtonElement>(`[data-file-id="${next.id}"] .select-file`);
+                (target || emptyPicker.current)?.focus();
+              });
+            },
+            onRename: name => {
+              documents.setEntry(entry.id, { baseName: name });
+              clearOutput();
+              setAnnouncement(`Renamed to ${name}.pdf.`);
+            },
+            exportProgress: exporting?.origin === 'file' && exporting.id === entry.id ? jobFeedback : undefined,
+            exportDownload: download?.file === entry.id ? <ExportDownload download={download} /> : undefined,
+            onDownload: () => void startExport(entry, 'file'),
+          };
+        })} />
+      <div className="workspace-sidebar">
+        <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}>
+            <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
+              optionsRef={settings}
+              actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
+              navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools', onActivate: openOptions }} verticalLayout="(width >= 840px)"
+              emptyContext={{ activeId: '', pages: [], selected: [], documents: [], mobile, canRender, metadata: null }}
+              addFileHint="Add a PDF or image" onToolChange={id => {
+              if (separateTool) {
+                setSeparateTool(undefined);
+                setDownload(undefined);
+                setNotice(undefined);
+              }
+              setActiveTool(id);
+              if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
+                focusPage(pageIndex);
+                setView('single');
+              }
+            }}
+              defaults={format ? { 'pdf-convert': { ...(pdfTools.get('pdf-convert').defaultOptions as object), format } } : undefined}
+              session={selected && context ? {
+                revision: selected.stack, context,
+                initialOptions: { compress: saved.compression, metadata: metadata === undefined ? undefined : { value: metadata },
+                  'page-numbers': numbering?.options },
+                onApply: command => { void useTool(command); },
+              } : undefined} feedback={<>
+            {notice && separateTool === activeTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}
+              onRetry={notice.retry}>{notice.text}</Notice>}
+            {download?.tool === activeTool && <ExportDownload download={download} />}
+            {missingText && selected && activeTool === 'pdf-convert' && <div className="tool-feedback">
+              <Notice onDismiss={() => setMissingText(undefined)}>
+                <p>{missingText.pages.length === 1 ? 'Page' : 'Pages'} {missingText.pages.slice(0, 8).join(', ')}
+                  {missingText.pages.length > 8 && ` and ${missingText.pages.length - 8} more`}
+                  {missingText.pages.length === 1 ? ' has' : ' have'} no extractable text. Run OCR before converting to include their text.</p>
+                <Button type="button" variant="outline" onClick={() => {
+                  setActiveTool('ocr');
+                  requestAnimationFrame(() => toolList?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]')?.focus());
+                }}>Set up OCR</Button>{' '}
+                <Button type="button" variant="outline" onClick={() => void startExport(selected, 'tool', { text: {
+                  kind: 'conversion', options: { ...missingText.options, allowMissing: true },
+                } })}>Export without OCR</Button>
+              </Notice>
+            </div>}
+            </>} />
+        </WorkspaceOptionsSidebar>
         <WorkspaceCard title="Export" area="export">
           <div className="export-content">
             <ExportSummary detail={ready ? `PDF · ${pageCount(pages.length)}` : undefined}

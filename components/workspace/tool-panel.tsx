@@ -160,13 +160,14 @@ export function ToolPanel<State, Context>({
         <div className="tool-navigation" data-collapsed={inlineToolList.collapsed}>{list}</div> : list}
       <TabsContent value={activeId}>
         {(docked || navigation || tool.description) && <div className="tool-description">
-          <h3>{navigation && <tool.icon aria-hidden />}{tool.name}</h3>{tool.description && <p>{tool.description}</p>}
+          <h3>{navigation && <tool.icon aria-hidden />}{tool.name}</h3>{!docked && tool.description && <p>{tool.description}</p>}
         </div>}
         <form key={activeId} className="tool-form" data-applying={busy} onSubmit={(event) => {
           event.preventDefault();
           if (tool.actionLabel !== false) void submit(options);
         }}>
           <ScrollArea className="tool-options" viewport={{ ref: optionsRef }}>
+            {docked && tool.description && <p className="tool-introduction">{tool.description}</p>}
             {!session && <p className="section-note tool-empty-hint">{emptyHint}</p>}
             <fieldset className="tool-controls">
               <DisabledOptions reason={controlsReason}>

@@ -19,19 +19,16 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
   const grid = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const layout = grid.current;
-    const preview = layout?.querySelector<HTMLElement>(':scope > .preview-panel');
-    if (!layout || !preview) return;
+    if (!layout) return;
 
     const measure = () => {
       const bounds = layout.getBoundingClientRect();
       // Use the grid's document position so scrolling the page does not resize the editor.
       layout.style.setProperty('--workspace-top', `${Math.ceil(bounds.top + window.scrollY)}px`);
-      layout.style.setProperty('--workspace-preview-height', `${preview.getBoundingClientRect().height}px`);
     };
 
     const observer = new ResizeObserver(measure);
     observer.observe(layout);
-    observer.observe(preview);
     measure();
     window.addEventListener('resize', measure);
     return () => {

@@ -4,6 +4,70 @@ import { fixturePath } from './helpers';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const preview = (page: Page) => page.getByRole('region', { name: 'Preview', exact: true });
 
+for (const { path, picker, file, view, handleName } of [
+  { path: '/images/', picker: 'Image files', file: 'oriented.png', view: 'Canvas', handleName: 'Resize canvas' },
+  { path: '/audio/', picker: 'Audio and video files', file: 'audio/tone.wav', view: 'Preview', handleName: 'Resize audio preview' },
+  { path: '/pdf/', picker: 'PDF and image files', file: 'pdf/mixed.pdf', view: 'Preview', handleName: 'Resize PDF preview' },
+  { path: '/video/', picker: 'Video files', file: 'video/bars.webm', view: 'Preview', handleName: 'Resize video preview' },
+]) {
+  for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
+    test(`${path} aligns Tools and Export and grows Tools during a drag at ${width}×${height}`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'desktop-chromium', 'Desktop column geometry and pointer resize');
+      await page.setViewportSize({ width, height });
+      await page.goto(path);
+      await page.getByLabel(picker, { exact: true }).setInputFiles(fixturePath(file));
+      const exportCard = page.getByRole('region', { name: 'Export', exact: true });
+      await expect(exportCard.getByRole('button', { name: /^Export (image|audio|PDF|video)$/ })).toBeEnabled();
+      const canvas = page.getByRole('region', { name: view, exact: true });
+      const tools = view === 'Canvas' || path === '/audio/'
+        ? page.getByRole('region', { name: 'Tools', exact: true })
+        : page.getByRole('complementary', { name: 'Tool options' });
+      if (view === 'Canvas') {
+        await tools.getByRole('tab', { name: 'Text', exact: true }).click();
+        await tools.getByRole('button', { name: 'Add text layer', exact: true }).click();
+      }
+      const options = tools.getByRole('tabpanel').locator('[data-slot="scroll-area-viewport"]');
+      const handle = canvas.getByRole('separator', { name: handleName });
+      const measure = async () => {
+        const [previewBox, toolsBox, exportBox, optionsBox] = (await Promise.all([
+          canvas.boundingBox(), tools.boundingBox(), exportCard.boundingBox(), options.boundingBox(),
+        ])).map(box => box!);
+        expect(toolsBox.x).toBeGreaterThanOrEqual(previewBox.x + previewBox.width);
+        expect(exportBox.x).toBeCloseTo(toolsBox.x, 0);
+        expect(exportBox.width).toBeCloseTo(toolsBox.width, 0);
+        expect(exportBox.y).toBeGreaterThan(toolsBox.y + toolsBox.height);
+        expect(Math.abs(toolsBox.y - previewBox.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(exportBox.y + exportBox.height - previewBox.y - previewBox.height)).toBeLessThanOrEqual(1);
+        return {
+          previewHeight: previewBox.height, toolsHeight: toolsBox.height,
+          exportHeight: exportBox.height, optionsHeight: optionsBox.height,
+        };
+      };
+      await expect(async () => { await measure(); }).toPass({ timeout: 5000 });
+      const before = await measure();
+      await handle.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      const target = (await handle.boundingBox())!;
+      const x = target.x + target.width / 2;
+      const y = target.y + target.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(x, y + 64, { steps: 4 });
+        await expect(async () => {
+          const after = await measure();
+          const growth = after.previewHeight - before.previewHeight;
+          expect(growth).toBeGreaterThan(32);
+          expect(Math.abs(after.toolsHeight - before.toolsHeight - growth)).toBeLessThanOrEqual(1);
+          expect(Math.abs(after.exportHeight - before.exportHeight)).toBeLessThanOrEqual(1);
+          expect(after.optionsHeight).toBeGreaterThan(before.optionsHeight);
+        }).toPass({ timeout: 5000 });
+      } finally {
+        await page.mouse.up();
+      }
+    });
+  }
+}
+
 for (const { path, picker, file, view, tool, action } of [
   { path: '/images/', picker: 'Image files', file: 'oriented.png', view: 'Canvas', tool: 'Compress image', action: 'Compress image' },
   { path: '/audio/', picker: 'Audio and video files', file: 'audio/tone.wav', view: 'Preview', tool: 'Trim & cut', action: 'Keep selection' },
@@ -28,11 +92,12 @@ for (const { path, picker, file, view, tool, action } of [
     if (tool === 'Metadata') await expect(submit).toBeEnabled();
     await expect(heading).toBeInViewport({ ratio: 1 });
     await expect(submit).toBeInViewport({ ratio: 1 });
-    await expect(previewCard).toBeInViewport({ ratio: 1 });
+    await expect(previewCard).toBeInViewport({ ratio: .7 });
     await expect(async () => {
       const [title, body, footer] = await Promise.all([heading.boundingBox(), options.boundingBox(), submit.boundingBox()]);
       if (!title || !body || !footer) throw new Error('The heading, options, and action must have layout boxes.');
       expect(title.y + title.height).toBeLessThanOrEqual(body.y);
+      expect(body.height).toBeGreaterThan(0);
       expect(body.y + body.height).toBeLessThanOrEqual(footer.y);
     }).toPass({ timeout: 5000 });
   });
@@ -49,7 +114,8 @@ for (const { category, picker, file, tool } of [
       await page.goto(`/${category.toLowerCase()}/`);
       const left = page.getByRole('region', { name: `${category} tools`, exact: true });
       const right = page.getByRole('complementary', { name: 'Tool options' });
-      const row = () => Promise.all([left.boundingBox(), preview(page).boundingBox(), right.boundingBox()]);
+      const output = page.getByRole('region', { name: 'Export', exact: true });
+      const row = () => Promise.all([left.boundingBox(), preview(page).boundingBox(), right.boundingBox(), output.boundingBox()]);
       await expect(preview(page)).toBeInViewport({ ratio: 1 });
       for (const loaded of [false, true]) {
         if (loaded) {
@@ -62,15 +128,18 @@ for (const { category, picker, file, tool } of [
           const rightToggle = right.getByRole('button', { name: /^(Expand|Collapse) tool options/ });
           if (await leftToggle.getAttribute('aria-expanded') === String(collapseLeft)) await leftToggle.click();
           if (await rightToggle.getAttribute('aria-expanded') === String(collapseRight)) await rightToggle.click();
-          const columns = (await row()).map(box => box!);
+          const [rail, canvas, tools, exportCard] = (await row()).map(box => box!);
+          const columns = [rail, canvas, tools];
           expect(Math.max(...columns.map(box => box.y)) - Math.min(...columns.map(box => box.y))).toBeLessThanOrEqual(1);
-          for (const box of columns) expect(Math.abs(box.height - baseHeight)).toBeLessThanOrEqual(1);
+          expect(Math.abs(rail.height - canvas.height)).toBeLessThanOrEqual(1);
+          expect(Math.abs(exportCard.y + exportCard.height - canvas.y - canvas.height)).toBeLessThanOrEqual(1);
+          expect(Math.abs(canvas.height - baseHeight)).toBeLessThanOrEqual(1);
         }
       }
     });
   }
 
-  test(`${category} keeps Export aligned with Files at desktop widths and stacks both below 1024px`, async ({ page }, info) => {
+  test(`${category} moves Export below Files in the stacked layout`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout sweep');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -82,7 +151,7 @@ for (const { category, picker, file, tool } of [
     const action = exportCard.getByRole('button', { name: category === 'PDF' ? 'Export PDF' : 'Export video', exact: true });
     await expect(action).toBeEnabled();
     await expect(options.getByRole('region', { name: 'Export', exact: true })).toHaveCount(0);
-    for (const width of [1024, 1280, 1366, 1440, 1023, 768]) {
+    for (const width of [1440, 1024, 840, 839, 768]) {
       await page.setViewportSize({ width, height: 768 });
       const [list, output, right, top, submit] = (await Promise.all([
         files.boundingBox(), exportCard.boundingBox(), options.boundingBox(), preview(page).boundingBox(), action.boundingBox(),
@@ -91,9 +160,9 @@ for (const { category, picker, file, tool } of [
       expect(submit.x).toBeGreaterThan(output.x);
       expect(submit.x + submit.width).toBeLessThan(output.x + output.width);
       expect(submit.y + submit.height).toBeLessThan(output.y + output.height);
-      if (width >= 1024) {
-        expect(list.y).toBeCloseTo(output.y, 0);
-        expect(list.x + list.width).toBeCloseTo(output.x - 16, 0);
+      if (width >= 840) {
+        expect(list.y).toBeGreaterThanOrEqual(output.y + output.height);
+        expect(Math.abs(output.y + output.height - top.y - top.height)).toBeLessThanOrEqual(1);
         expect(output.x).toBeCloseTo(right.x, 0);
         expect(output.width).toBeCloseTo(right.width, 0);
       } else {
@@ -127,7 +196,7 @@ for (const { category, picker, file, tool } of [
     const expandedWidth = (await preview(page).boundingBox())!.width;
     await button(page, 'Collapse tool options').press('Enter');
     await expect(panel).toBeHidden();
-    await expect.poll(async () => (await preview(page).boundingBox())!.width).toBeGreaterThan(expandedWidth + 100);
+    await expect.poll(async () => (await preview(page).boundingBox())!.width).toBeCloseTo(expandedWidth, 0);
     await expect(button(page, 'Expand tool options')).toBeFocused();
     await expect(button(page, category === 'PDF' ? 'Export PDF' : 'Export video')).toBeEnabled();
     await button(page, 'Expand tool options').click();
@@ -150,7 +219,7 @@ for (const { category, picker, file, tool } of [
     const filesCard = page.getByRole('region', { name: 'Files', exact: true });
     await expect.poll(async () => {
       const [files, right] = await Promise.all([filesCard.boundingBox(), options.boundingBox()]);
-      return Math.abs(files!.x + files!.width + 16 - right!.x);
+      return Math.abs(files!.x + files!.width - right!.x - right!.width);
     }).toBeLessThan(0.5);
     const [left, middle, right, files] = await Promise.all([
       tools.boundingBox(), preview(page).boundingBox(), options.boundingBox(), filesCard.boundingBox(),

@@ -3,6 +3,7 @@ import { fileRow, openImageWorkspace, pick, toolTab, waitForImage } from './help
 
 test('image canvas height supports drag, keyboard, persistence, and reset', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop canvas resize gestures');
+  await page.setViewportSize({ width: 1440, height: 1080 });
   await openImageWorkspace(page);
   await pick(page, 'transparent.png');
   await waitForImage(page, 'transparent.png');

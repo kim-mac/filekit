@@ -1,5 +1,6 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { useIntakeFiles } from '../../file-intake';
 import type { LaunchProps } from '../../../lib/launch/workspace-launch';
 
@@ -25,6 +26,7 @@ import { insertMergedFile, useMergeHistory, type MergeOrigin } from '../merge-hi
 import { WorkspaceCard, WorkspaceTools } from '../workspace-cards';
 import { useToolSelection } from '../use-tool-selection';
 import { WorkspaceShell } from '../workspace-shell';
+import { usePreviewHeight } from '../preview-height';
 import { InlineWorkspaceProgress, workerProgress, WorkspacePreviewProgress } from '../workspace-progress';
 import { AudioExportSettings } from './audio-export-settings';
 import { AudioPreview } from './audio-preview';
@@ -494,12 +496,16 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
     label: 'Tool progress', cancelLabel: 'Cancel edit', cancel: () => worker.stop(),
   };
   const selectedSummary = selected && fileSummary(selected);
+  const { height: previewHeight, handle: previewHandle } = usePreviewHeight(
+    'filekit-audio-preview-height', 320, 'Resize audio preview', 'audio-preview',
+  );
 
   return <WorkspaceShell embedded={embedded} title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Audio and video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
-    <WorkspaceCard title="Preview" area="preview">
+    <WorkspaceCard id="audio-preview" title="Preview" area="preview" className="desktop-preview-resize"
+      style={previewHeight === undefined ? undefined : { '--audio-preview-height': `${previewHeight}px` } as CSSProperties}>
       {!info && <WorkspacePreviewProgress />}
       {!selected && <div className="preview-stage">
         <button ref={emptyPicker} type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
@@ -536,6 +542,7 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
       {info && isMobileDevice() && duration > 60 && duration <= 900 && <p className="section-note">
         Compact mono playback. Export uses the original audio.
       </p>}
+      {previewHandle}
     </WorkspaceCard>
     <FilesStrip layout="list" tiles={entries.map(entry => {
       const extension = entryExtension(entry);
