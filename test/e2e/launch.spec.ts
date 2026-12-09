@@ -7,7 +7,7 @@ import { comparisons } from '../../lib/launch/comparisons';
 import { knownPages } from '../../lib/launch/discovery';
 import { absolute } from '../../lib/launch/metadata';
 import registry from '../../lib/launch/registry.generated.json';
-import { downloadResult, fixtureBytes, fixturePath, sendFiles, waitForFonts, waitForImage } from './helpers';
+import { downloadResult, fixtureBytes, fixturePath, sendFiles, waitForImage } from './helpers';
 
 test('opens global search, fuzzy-matches tools, and lists recent tools first', async ({ page, isMobile }) => {
   await page.goto('/');
@@ -237,17 +237,6 @@ test('new routes and handoff make only same-origin read requests', async ({ page
   await waitForImage(page, 'transparent.png');
   expect(violations).toEqual([]);
 });
-
-test('captures the Compress PDF tool page', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop-chromium', 'One reference viewport');
-  await page.setViewportSize({ width: 1440, height: 960 });
-  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await page.goto('/tools/compress-pdf/');
-  await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
-  await waitForFonts(page);
-  await expect(page).toHaveScreenshot('compress-pdf-tool.png', { animations: 'disabled', maxDiffPixelRatio: .04 });
-});
-
 
 test.describe('with the offline app installed', () => {
   test.use({ serviceWorkers: 'allow' });

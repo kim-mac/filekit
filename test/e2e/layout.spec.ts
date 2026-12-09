@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { openImageWorkspace, pick, waitForEstimates, waitForFonts, waitForImage, toolTab } from './helpers';
+import { openImageWorkspace, pick, waitForImage, toolTab } from './helpers';
 
 test.use({ colorScheme: 'light' });
 
-test('home and workspace adapt their layout with the same controls', async ({ page, isMobile }, testInfo) => {
+test('home and workspace adapt their layout with the same controls', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(page.locator('.category-link')).toHaveCount(4);
-  const usesSnapshots = ['desktop-chromium', 'android-chromium'].includes(testInfo.project.name);
 
   await openImageWorkspace(page);
   await pick(page, 'transparent.png');
@@ -48,45 +47,13 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => document.documentElement.clientWidth));
 
-  await waitForFonts(page);
-  await waitForEstimates(page);
-  if (usesSnapshots) {
-    // Mobile hosts can wrap text below the fold differently.
-    await expect(page).toHaveScreenshot(isMobile ? 'workspace-viewport.png' : 'workspace.png', {
-      fullPage: !isMobile,
-      maxDiffPixelRatio: 0.04,
-    });
-  }
-
   await toolTab(page, 'Crop').click();
   await page.getByRole('radio', { name: '4:5', exact: true }).check();
   const cropBox = page.getByRole('group', { name: 'Crop box' });
   await expect(cropBox).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resize crop from bottom right' })).toBeVisible();
-  await page.evaluate(() => scrollTo(0, 0));
-  await waitForFonts(page);
-  await waitForEstimates(page);
-  if (usesSnapshots) {
-    await expect(isMobile ? page.getByRole('region', { name: 'Canvas' }) : page).toHaveScreenshot('crop.png', {
-      fullPage: !isMobile, animations: 'disabled', maxDiffPixelRatio: 0.04,
-    });
-    if (isMobile) {
-      await expect(page.getByRole('region', { name: 'Tools' })).toHaveScreenshot('crop-controls.png', {
-        maxDiffPixelRatio: 0.04,
-      });
-    }
-  }
   await toolTab(page, 'Remove background').click();
   await expect(page.getByRole('radio', { name: 'Transparent', exact: true })).toBeChecked();
-  const removal = page.getByRole('region', { name: 'Tools' });
-  if (!isMobile) {
-    // Fit the full card in the viewport and keep hover out of the baseline.
-    await page.setViewportSize({ ...page.viewportSize()!, height: 900 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.mouse.move(0, 0);
-  }
-  await waitForFonts(page);
-  if (usesSnapshots) await expect(removal).toHaveScreenshot('background-controls.png', { maxDiffPixelRatio: 0.04 });
 
   const lightBackground = await page.locator('body').evaluate(body => getComputedStyle(body).backgroundColor);
   await page.emulateMedia({ colorScheme: 'dark' });

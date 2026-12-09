@@ -1,0 +1,58 @@
+name: Install a Playwright browser
+description: Restore the pinned browser and install any missing system dependencies.
+inputs:
+  browser:
+    description: Playwright browser to provision
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: playwright
+      run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - id: browser-cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/.cache/ms-playwright/
+        key: playwright-ubuntu-24.04-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-${{ inputs.browser }}
+    - name: Ensure Playwright system dependencies
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
+      run: |
+        if npx playwright install-deps --dry-run "$BROWSER"; then
+          exit 0
+        fi
+        sudo tee /etc/apt/apt.conf.d/99-filekit-ci >/dev/null <<'APT'
+        Acquire::http::Timeout "15";
+        Acquire::https::Timeout "15";
+        Acquire::Retries "2";
+        Acquire::Languages "none";
+        DPkg::Lock::Timeout "20";
+        APT
+        install_deps() {
+          sudo timeout --kill-after=10s 150s "$(command -v node)" node_modules/@playwright/test/cli.js install-deps "$BROWSER"
+        }
+        if ! install_deps; then
+          sudo timeout --kill-after=10s 60s dpkg --configure -a
+          if [[ -f /etc/apt/apt-mirrors.txt ]]; then
+            sudo sed -i 's|^http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|' /etc/apt/apt-mirrors.txt
+          fi
+          install_deps
+        fi
+    - if: steps.browser-cache.outputs.cache-hit != 'true'
+      run: npx playwright install "$BROWSER"
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
+    - name: Provide audio output
+      shell: bash
+      run: |
+        if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
+          sudo timeout --kill-after=10s 90s apt-get install -y pulseaudio pulseaudio-utils
+        fi
+        if ! pactl info >/dev/null 2>&1; then
+          pulseaudio --start --exit-idle-time=-1
+        fi
+        pactl load-module module-null-sink sink_name=filekit_ci
+        pactl set-default-sink filekit_ci

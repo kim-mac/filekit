@@ -11,18 +11,6 @@ import { waitForFonts } from './helpers';
 
 const registries = { image: imageTools, pdf: pdfTools, audio: audioTools, video: videoTools };
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`captures the ${colorScheme} landing page`, async ({ page }, info) => {
-    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium screenshot baselines');
-    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    await page.goto('/');
-    await waitForFonts(page);
-    await expect(page).toHaveScreenshot(colorScheme === 'light' ? 'home.png' : 'home-dark.png', {
-      fullPage: true, maxDiffPixelRatio: 0.04,
-    });
-  });
-}
-
 test('the shared navbar links to GitHub from every page', async ({ page }) => {
   for (const path of ['/', ...categories.map(({ href }) => href), '/about/licenses/']) {
     await page.goto(path);

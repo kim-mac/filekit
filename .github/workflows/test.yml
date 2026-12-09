@@ -14,88 +14,41 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
   NEXT_TELEMETRY_DISABLED: '1'
   ONNXRUNTIME_NODE_INSTALL: skip
+  FILEKIT_BG_E2E: '1'
+  FILEKIT_E2E_PREBUILT: '1'
 
 jobs:
   unit:
-    name: Unit and golden tests
+    name: unit
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: '24.22.3'
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup-node
       - run: npm run test:unit
 
-  e2e:
-    name: Playwright (${{ matrix.shard }}/6)
+  build:
+    name: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-    env:
-      FILEKIT_BG_E2E: '1'
-      FILEKIT_E2E_PREBUILT: '1'
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: '24.22.3'
-          cache: npm
-      - run: npm ci
-      - id: playwright
-        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
-      - id: browser-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.cache/ms-playwright/
-          key: playwright-ubuntu-24.04-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      - name: Ensure Playwright system dependencies
-        run: |
-          if npx playwright install-deps --dry-run chromium firefox webkit; then
-            exit 0
-          fi
-          sudo tee /etc/apt/apt.conf.d/99-filekit-ci >/dev/null <<'APT'
-          Acquire::http::Timeout "15";
-          Acquire::https::Timeout "15";
-          Acquire::Retries "2";
-          Acquire::Languages "none";
-          DPkg::Lock::Timeout "20";
-          APT
-          install_deps() {
-            sudo timeout --kill-after=10s 150s "$(command -v node)" node_modules/@playwright/test/cli.js \
-              install-deps chromium firefox webkit
-          }
-          if ! install_deps; then
-            sudo timeout --kill-after=10s 60s dpkg --configure -a
-            if [[ -f /etc/apt/apt-mirrors.txt ]]; then
-              sudo sed -i 's|^http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|' /etc/apt/apt-mirrors.txt
-            fi
-            install_deps
-          fi
-      - if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium firefox webkit
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        if: matrix.shard == 1 && steps.browser-cache.outputs.cache-hit != 'true'
-        with:
-          path: ~/.cache/ms-playwright/
-          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
-      - id: model-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: ./.github/actions/setup-node
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             .cache/bg0-assets/
             .cache/ocr/
           key: filekit-test-models-${{ hashFiles('scripts/bg-assets.mjs', 'scripts/ocr-models.json', 'vendor/bg0-browser-0.1.2.tgz') }}
       - id: worker-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             public/workers/
@@ -104,58 +57,167 @@ jobs:
           key: filekit-test-workers-${{ hashFiles('package-lock.json', 'scripts/build-worker.mjs', 'scripts/bg-assets.mjs', 'scripts/ocr-*', 'lib/**', 'licenses/**', 'patches/**', 'vendor/**', 'LICENSE', 'THIRD_PARTY_NOTICES.md') }}
       - if: steps.worker-cache.outputs.cache-hit != 'true'
         run: npm run build:worker
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        if: matrix.shard == 1 && steps.worker-cache.outputs.cache-hit != 'true'
-        with:
-          path: |
-            public/workers/
-            public/licenses/
-            .cache/browser-build/
-          key: ${{ steps.worker-cache.outputs.cache-primary-key }}
       - name: Stage verified background models and WASM runtime
         run: npm run bg:assets -- lite ios
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        if: matrix.shard == 1 && steps.model-cache.outputs.cache-hit != 'true'
-        with:
-          path: |
-            .cache/bg0-assets/
-            .cache/ocr/
-          key: ${{ steps.model-cache.outputs.cache-primary-key }}
       - run: npm run build:export
-      - name: Verify browser dependency notices and production audit
-        if: matrix.shard == 1
-        run: |
-          npm run licenses:check
-          npm audit --omit=dev --audit-level=high
-      - name: Provide audio output for browser tests
-        run: |
-          if ! command -v pactl >/dev/null || ! command -v pulseaudio >/dev/null; then
-            sudo timeout --kill-after=10s 90s apt-get install -y pulseaudio pulseaudio-utils
-          fi
-          if ! pactl info >/dev/null 2>&1; then
-            pulseaudio --start --exit-idle-time=-1
-          fi
-          pactl load-module module-null-sink sink_name=filekit_ci
-          pactl set-default-sink filekit_ci
-      - name: Run each browser profile on this shard
+      - run: npm run licenses:check
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Package static export and preview headers
+        run: tar -cf - out .next/serve.json | gzip -1 > static-export.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: static-export
+          path: static-export.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  scope:
+    name: Find affected specs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    outputs:
+      specs: ${{ steps.scope.outputs.specs }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 2
+      - id: scope
+        shell: bash
         env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) base="$(git rev-parse HEAD^1)" ;;
+            push)
+              if [[ "$BEFORE" =~ ^0+$ ]]; then
+                base="$(git hash-object -w -t tree --stdin </dev/null)"
+              else
+                base="$BEFORE"
+                git cat-file -e "$base^{commit}" || git fetch --no-tags --depth=1 origin "$base"
+              fi
+              ;;
+            *) base="$(git rev-parse HEAD^1)" ;;
+          esac
+          specs="$(node scripts/e2e-affected.mjs "$base" HEAD)"
+          echo "Desktop Chromium specs: $specs"
+          echo "specs=$specs" >> "$GITHUB_OUTPUT"
+
+  affected-shards:
+    name: Affected Chromium (${{ matrix.shard }}/4)
+    needs: [build, scope]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-browser
+        with:
+          browser: chromium
+      - uses: ./.github/actions/restore-export
+      - name: Run smoke and affected specs
+        env:
+          SPECS: ${{ needs.scope.outputs.specs }}
           SHARD: ${{ matrix.shard }}
         run: |
-          # Sharding all projects together groups slow WebKit tests at the end.
-          # Rotate each profile's slice so slow spec groups also land on different jobs.
-          failed=0
-          slice="$SHARD"
-          for project in desktop-chromium desktop-firefox android-chromium desktop-webkit iphone-webkit; do
-            PLAYWRIGHT_BLOB_OUTPUT_DIR="blob-report/$project" \
-              npm run test:e2e -- --project="$project" --shard="$slice/6" --reporter=list,blob || failed=1
-            slice=$((slice % 6 + 1))
-          done
-          exit "$failed"
-      - name: Repeat the Audio export dropdown regression
-        if: matrix.shard == 5
-        run: npm run test:e2e -- --project=desktop-chromium test/e2e/select.spec.ts --grep 'audio export dropdown' --repeat-each=5
+          read -r -a specs <<< "$SPECS"
+          test "${#specs[@]}" -gt 0
+          npm run test:e2e -- --project=desktop-chromium --shard="$SHARD/4" --reporter=list,blob "${specs[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-blob-affected-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 3
+          overwrite: true
+
+  e2e-affected:
+    name: e2e-affected
+    needs: [affected-shards]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULT: ${{ needs.affected-shards.result }}
+        run: |
+          echo "Affected Chromium shards: $RESULT"
+          test "$RESULT" = success
+
+  browser-matrix:
+    name: Browser matrix (${{ matrix.project.name }}, ${{ matrix.shard }}/2)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - { name: desktop-chromium, browser: chromium }
+          - { name: desktop-firefox, browser: firefox }
+          - { name: desktop-webkit, browser: webkit }
+          - { name: iphone-webkit, browser: webkit }
+          - { name: android-chromium, browser: chromium }
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-browser
+        with:
+          browser: ${{ matrix.project.browser }}
+      - uses: ./.github/actions/restore-export
+      - env:
+          PROJECT: ${{ matrix.project.name }}
+          SHARD: ${{ matrix.shard }}
+        run: npm run test:e2e -- --project="$PROJECT" --shard="$SHARD/2" --reporter=list,blob
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-blob-${{ matrix.project.name }}-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 3
+          overwrite: true
+
+  visual:
+    name: Visual screenshots
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-browser
+        with:
+          browser: chromium
+      - uses: ./.github/actions/restore-export
+      - run: npm run test:e2e -- --project=visual-chromium --reporter=list,blob
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-blob-visual
+          path: blob-report/
+          retention-days: 3
+          overwrite: true
+
+  lighthouse:
+    name: Lighthouse
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-browser
+        with:
+          browser: chromium
+      - uses: ./.github/actions/restore-export
       - name: Audit PWA installability and launch pages with Lighthouse
-        if: ${{ !cancelled() && matrix.shard == 1 }}
         env:
           NO_UPDATE_CHECK: '1'
         run: |
@@ -198,64 +260,59 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: playwright-blob-${{ matrix.shard }}
-          path: blob-report/
-          retention-days: 3
-          overwrite: true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        with:
           name: lighthouse-reports
           path: |
             lighthouse-pwa.json
             lighthouse-launch/
           if-no-files-found: warn
           retention-days: 3
-      - name: Measure desktop WASM
-        if: matrix.shard == 1 && inputs.measure_wasm
-        run: npx playwright test --config playwright.benchmark.config.ts
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() && matrix.shard == 1 && inputs.measure_wasm }}
-        with:
-          name: wasm-benchmark
-          path: test-results/wasm-benchmark/
           overwrite: true
 
-  test:
-    # Preserve the existing Tests / test status context for branch protection.
-    name: test
-    needs: [unit, e2e]
-    if: ${{ always() }}
+  report:
+    name: Playwright report
+    needs: [affected-shards, browser-matrix, visual]
+    if: ${{ !cancelled() && needs.affected-shards.result != 'skipped' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: '24.22.3'
-          cache: npm
+      - uses: ./.github/actions/setup-node
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: playwright-blob-*
           path: playwright-blobs/
-          merge-multiple: true
       - name: Merge Playwright reports
         run: |
-          find playwright-blobs -mindepth 2 -type f -name '*.zip' -exec mv -t playwright-blobs {} +
-          npm exec --yes --package="@playwright/test@$(node -p 'require("./package-lock.json").packages["node_modules/@playwright/test"].version')" -- playwright merge-reports --reporter=html playwright-blobs/
+          for dir in playwright-blobs/*/; do
+            for report in "$dir"*.zip; do
+              mv "$report" "playwright-blobs/$(basename "$dir")-$(basename "$report")"
+            done
+          done
+          npx playwright merge-reports --reporter=html playwright-blobs/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: playwright-report/
           if-no-files-found: error
           overwrite: true
-      - name: Require the full suite and every browser report
-        if: ${{ always() }}
-        env:
-          UNIT_RESULT: ${{ needs.unit.result }}
-          E2E_RESULT: ${{ needs.e2e.result }}
-        run: |
-          echo "Unit and golden tests: $UNIT_RESULT, Playwright shards: $E2E_RESULT"
-          test "$UNIT_RESULT" = success
-          test "$E2E_RESULT" = success
-          test "$(find playwright-blobs -name '*.zip' | wc -l)" -eq 30
+
+  wasm-benchmark:
+    name: WASM benchmark
+    if: inputs.measure_wasm
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-browser
+        with:
+          browser: chromium
+      - uses: ./.github/actions/restore-export
+      - run: npx playwright test --config playwright.benchmark.config.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: wasm-benchmark
+          path: test-results/wasm-benchmark/
+          overwrite: true

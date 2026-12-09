@@ -2,10 +2,10 @@ import { expect, test, type Locator } from '@playwright/test';
 import { chooseOption, fixturePath } from './helpers';
 
 const workspaces = [
-  ['images', 'Image files', 'reference.webp'],
-  ['audio', 'Audio and video files', 'audio/stereo.wav'],
-  ['pdf', 'PDF and image files', 'pdf/form.pdf'],
-  ['video', 'Video files', 'video/bars.webm'],
+  ['images', 'Image files', 'reference.webp', 'Available tools'],
+  ['audio', 'Audio and video files', 'audio/stereo.wav', 'Available tools'],
+  ['pdf', 'PDF and image files', 'pdf/form.pdf', 'PDF tools'],
+  ['video', 'Video files', 'video/bars.webm', 'Video tools'],
 ] as const;
 
 async function expectStyledControls(panel: Locator, name: string) {
@@ -20,22 +20,25 @@ async function expectStyledControls(panel: Locator, name: string) {
   ].join(',')), name).toHaveCount(0);
 }
 
-for (const [path, label, fixture] of workspaces) {
+for (const [path, label, fixture, toolListName] of workspaces) {
   test(`uses shared controls in every ${path} tool panel`, async ({ page }) => {
     await page.goto(`/${path}/`);
     await page.getByLabel(label, { exact: true }).setInputFiles(fixturePath(fixture));
-    const tabs = page.getByRole('tablist').first().getByRole('tab');
-    await expect(tabs.first()).toBeEnabled({ timeout: 45_000 });
-    for (const tab of await tabs.all()) {
-      if (await tab.isDisabled()) continue;
-      const name = await tab.getAttribute('aria-label') ?? await tab.innerText();
+    const tabList = page.getByRole('tablist', { name: toolListName, exact: true });
+    await expect(tabList.getByRole('tab').first()).toBeEnabled({ timeout: 15_000 });
+    const names = await tabList.getByRole('tab').evaluateAll(tabs =>
+      tabs.map(tab => tab.getAttribute('aria-label') ?? tab.textContent!.trim()));
+    for (const name of names) {
+      const tab = tabList.getByRole('tab', { name, exact: true });
+      if (await tab.isDisabled({ timeout: 5_000 })) continue;
       await tab.click();
       if (path === 'pdf' && name === 'Edit') {
         const editor = page.getByRole('region', { name: 'PDF editor' });
         await expect(editor.getByRole('group', { name: 'PDF editing tools' })).toBeVisible();
         await expectStyledControls(editor, name);
         await editor.getByRole('button', { name: 'Done editing', exact: true }).click();
-        await expect(page.getByRole('tab', { name: 'Organize', exact: true, selected: true })).toBeVisible();
+        await expect(editor).toBeHidden();
+        await expect(tabList.getByRole('tab', { name: 'Organize', exact: true, selected: true })).toBeVisible();
         continue;
       }
       const panel = page.locator('.tool-panel [role="tabpanel"]:visible');

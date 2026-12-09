@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { chooseOption, countDownloadNotices, downloadResult, fileRow, holdRequest, openImageWorkspace, pick, waitForEstimates, waitForFonts, waitForImage, toolTab } from './helpers';
+import { chooseOption, countDownloadNotices, downloadResult, fileRow, holdRequest, openImageWorkspace, pick, waitForImage, toolTab } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dimensions = (page: Page) => page.locator('.preview-dimensions');
@@ -68,13 +68,6 @@ test('upscales after a crop, replays history, and exports exact dimensions', asy
   expect(await sharp(bytes).metadata()).toMatchObject({ width: 80 * scale, height: 64 * scale, format: 'png' });
   expect(weightsRequests).toHaveLength(1);
   if (noticeCount) expect(await noticeCount()).toBe(1);
-
-  if (['desktop-chromium', 'android-chromium'].includes(testInfo.project.name)) {
-    const tools = page.getByRole('region', { name: 'Tools' });
-    await waitForFonts(page);
-    await waitForEstimates(page);
-    await expect(tools).toHaveScreenshot('upscale-controls.png', { maxDiffPixelRatio: 0.04 });
-  }
 });
 
 test('blocks over-limit output before requesting a model', async ({ page, context, isMobile }) => {
