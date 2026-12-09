@@ -63,13 +63,14 @@ function NumericField({ tip, value, onChange, min, max, step = 1, suffix, slider
   </div>;
 }
 
-function SeparateDownload({ context, job, label, reason }: {
-  context: VideoToolContext; job?: VideoJob; label: string; reason?: string;
+function SeparateDownload({ context, job, label, reason, dockAction = false }: {
+  context: VideoToolContext; job?: VideoJob; label: string; reason?: string; dockAction?: boolean;
 }) {
+  const action = job && !context.downloading && <Button type="button" disabledReason={reason} onClick={() => context.download?.(job)}>
+    <ArrowDownToLine aria-hidden /> {label}
+  </Button>;
   return <>
-    {job && !context.downloading && <Button type="button" disabledReason={reason} onClick={() => context.download?.(job)}>
-      <ArrowDownToLine aria-hidden /> {label}
-    </Button>}
+    {dockAction ? <ToolPanelAction>{action}</ToolPanelAction> : action}
     {context.downloadFeedback}
   </>;
 }
@@ -270,8 +271,8 @@ export function AnimationPanel({ value, context, onChange }: PanelProps<Animatio
     <NumericField suffix="px" tip={tips.animationWidth} value={value.width} min={16} max={1920} onChange={width => onChange({ ...value, width })} />
     <Check tip={tips.animationLoop} checked={value.loop} onChange={loop => onChange({ ...value, loop })} />
     {estimate !== undefined && <p className="section-note">Estimated size {formatAudioSize(estimate)}</p>}
-    <ToolPanelAction><SeparateDownload context={context} job={{ kind: 'animation', ...next }} label={value.format === 'gif' ? 'Export GIF' : 'Export WebP'}
-      reason={end <= start ? 'Select a range on the timeline first.' : undefined} /></ToolPanelAction>
+    <SeparateDownload context={context} job={{ kind: 'animation', ...next }} label={value.format === 'gif' ? 'Export GIF' : 'Export WebP'}
+      reason={end <= start ? 'Select a range on the timeline first.' : undefined} dockAction />
   </div>;
 }
 
@@ -287,8 +288,8 @@ export function FramesPanel({ value, context, onChange }: PanelProps<FrameOption
     {value.mode === 'interval' && <NumericField suffix="s" tip={tips.frameInterval} value={value.interval} min={0.1} max={3600} step={0.1}
       onChange={interval => onChange({ ...value, interval })} />}
     <ToolPanelAction><Button type="button" variant="outline" data-apply-action
-      onClick={() => setConfirmed({ value, revision: context.revision, time: context.time })}>Use frame settings</Button>
-    <SeparateDownload context={context} job={job} label="Export frames" /></ToolPanelAction>
+      onClick={() => setConfirmed({ value, revision: context.revision, time: context.time })}>Use frame settings</Button></ToolPanelAction>
+    <SeparateDownload context={context} job={job} label="Export frames" dockAction />
   </div>;
 }
 

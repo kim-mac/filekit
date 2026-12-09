@@ -93,12 +93,14 @@
     min-height: 220px;
   }
   .workspace-sidebar > .settings-panel { min-height: 280px; }
+  /* Leave space for a wrapped tool tab and a full-height option in the narrow desktop layout. */
+  .workspace-sidebar > .settings-panel:has(.tool-panel[data-docked][data-orientation="horizontal"]) { min-height: 308px; }
   .workspace-sidebar > .export-panel { flex: none; }
   .editor-page .settings-panel > .panel-heading { flex-shrink: 0; }
   .editor-page .tool-panel[data-docked] {
     flex: 1;
     min-height: 0;
-    grid-template-rows: fit-content(clamp(36px, calc(50% - 64px), 45%)) minmax(0, 1fr);
+    grid-template-rows: fit-content(clamp(56px, calc(50% - 64px), 45%)) minmax(0, 1fr);
   }
   .editor-page .tool-panel[data-docked][data-orientation="vertical"]:has(> .tool-navigation) {
     grid-template-rows: minmax(0, 1fr);
@@ -110,7 +112,7 @@
     min-height: 0;
   }
   .editor-page .tool-panel[data-docked][data-orientation="horizontal"] .tool-navigation:not([data-collapsed="true"]) .tool-bar {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr));
   }
   .editor-page .settings-panel .tool-panel[data-docked] .tool-bar [role="tab"] {
     min-height: 36px;
@@ -124,6 +126,10 @@
   .tool-panel[data-docked] .tool-description { flex: none; }
   .tool-panel[data-docked] .tool-introduction { color: var(--muted); margin-bottom: var(--space-3); }
   .tool-panel[data-docked] .tool-options { flex: 1 1 auto; }
+  .tool-panel[data-docked] .tool-options > [data-slot="scroll-area-viewport"] {
+    /* Keep positioned descendants, including native select inputs, inside the scroll viewport. */
+    position: relative;
+  }
   .tool-panel[data-docked] .tool-options:has(> [data-slot="scroll-area-scrollbar"]) > [data-slot="scroll-area-viewport"] {
     overscroll-behavior-y: contain;
   }

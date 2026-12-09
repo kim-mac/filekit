@@ -224,7 +224,13 @@ test('fills flat form spots, toggles marks, and exports on-page text even with e
     await expect(text).toHaveValue(value);
   }
   const overflow = 'Too much text\n'.repeat(25).trim();
-  await fillEntry(overflow);
+  await expect(text).toBeFocused();
+  // WebKit can drop a multiline fill. Enter each line break as a keystroke.
+  for (const [index, line] of overflow.split('\n').entries()) {
+    if (index > 0) await text.press('Enter');
+    await page.keyboard.insertText(line);
+  }
+  await expect(text).toHaveValue(overflow);
   await text.press('Escape');
   await expect(page.getByRole('region', { name: 'PDF editor' }).getByRole('alert')).toContainText('This entry is too long for this space.');
   await expect(text).toHaveValue(overflow);
