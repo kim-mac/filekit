@@ -648,8 +648,8 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
             },
           },
           initialOptions, revision: selected.stack, onApply: command => apply(selected, command),
-        } : undefined} />
-      {editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
+        } : undefined}
+        feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>} />
     </WorkspaceOptionsSidebar>
     <div className="workspace-files-row">
       <FilesStrip layout="grid" tiles={entries.map(entry => {

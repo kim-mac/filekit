@@ -696,8 +696,8 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
       </Card>
 
       <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}>
-        <div className="pdf-settings" ref={settings}>
           <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
+            optionsRef={settings}
             actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
             navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools', onActivate: openOptions }} verticalLayout="(width >= 840px)"
             emptyContext={{ activeId: '', pages: [], selected: [], documents: [], mobile, canRender, metadata: null }}
@@ -719,7 +719,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
               initialOptions: { compress: saved.compression, metadata: metadata === undefined ? undefined : { value: metadata },
                 'page-numbers': numbering?.options },
               onApply: command => { void useTool(command); },
-            } : undefined} />
+            } : undefined} feedback={<>
           {notice && separateTool === activeTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}
             onRetry={notice.retry}>{notice.text}</Notice>}
           {download?.tool === activeTool && <ExportDownload download={download} />}
@@ -728,16 +728,16 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
               <p>{missingText.pages.length === 1 ? 'Page' : 'Pages'} {missingText.pages.slice(0, 8).join(', ')}
                 {missingText.pages.length > 8 && ` and ${missingText.pages.length - 8} more`}
                 {missingText.pages.length === 1 ? ' has' : ' have'} no extractable text. Run OCR before converting to include their text.</p>
-              <Button variant="outline" onClick={() => {
+              <Button type="button" variant="outline" onClick={() => {
                 setActiveTool('ocr');
                 requestAnimationFrame(() => toolList?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]')?.focus());
               }}>Set up OCR</Button>{' '}
-              <Button variant="outline" onClick={() => void startExport(selected, 'tool', { text: {
+              <Button type="button" variant="outline" onClick={() => void startExport(selected, 'tool', { text: {
                 kind: 'conversion', options: { ...missingText.options, allowMissing: true },
               } })}>Export without OCR</Button>
             </Notice>
           </div>}
-        </div>
+          </>} />
       </WorkspaceOptionsSidebar>
       <div className="workspace-files-row">
         <FilesStrip listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"

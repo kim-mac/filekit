@@ -13,6 +13,7 @@ import { VideoCropOverlay } from './crop-overlay';
 import { Select, SelectOption } from '../../../components/ui/select';
 import { Notice } from '../../../components/ui/notice';
 import { OptionCheckbox, OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
+import { ToolPanelAction } from '../../../components/workspace/tool-panel-action';
 import { formatAudioSize, formatTime } from '../../audio/settings';
 import { cropRatios, hasAudio, videoCropOrientation, videoDuration, videoEstimate, videoQualities, videoResolutions, videoSettings, type AudioOptions, type CropOptions, type ResizeOptions, type SpeedOptions, type TrimOptions } from '../../video/model';
 import type { VideoImageJob, VideoJob } from '../../video/types';
@@ -105,8 +106,8 @@ export function TrimPanel({ value, context, onChange, onApply }: PanelProps<Trim
         onClick={() => onChange({ ...value, ranges: [...value.ranges, [start, end]] })}>Add selection</Button>
     </div>
     {value.mode === 'fast' && !context.state.fast && <Notice variant="warning" announce={false}>Other edits already require re-encoding.</Notice>}
-    <Button type="button" data-apply-action disabledReason={!canTrim ? 'Select a range on the timeline first.' : undefined}
-      onClick={() => onApply({ ...value, ranges: value.ranges.length ? value.ranges : [context.selection] })}>Apply trim</Button>
+    <ToolPanelAction><Button type="button" data-apply-action disabledReason={!canTrim ? 'Select a range on the timeline first.' : undefined}
+      onClick={() => onApply({ ...value, ranges: value.ranges.length ? value.ranges : [context.selection] })}>Apply trim</Button></ToolPanelAction>
   </div>;
 }
 
@@ -219,9 +220,9 @@ export function AudioPanel({ value, context, onChange, onApply }: PanelProps<Aud
         onChange={loopReplacement => onChange({ ...value, loopReplacement })} />}
       {context.state.segments.length > 0 && !hasAudio(context.state) && !file &&
         <Notice announce={false}>The current timeline has no audible track. You can add a replacement or turn off mute.</Notice>}
-      <Button type="button" variant="outline" data-apply-action
+      <ToolPanelAction><Button type="button" variant="outline" data-apply-action
         disabledReason={file && info?.duration === undefined ? 'Choose a readable audio file or remove the replacement.' : undefined}
-        onClick={() => onApply({ ...value, extract: undefined })}>Apply audio</Button>
+        onClick={() => onApply({ ...value, extract: undefined })}>Apply audio</Button></ToolPanelAction>
     </section>
     <section className="option-fields video-extract-section" aria-label="Extract audio">
       <h4>Extract audio</h4>
@@ -269,8 +270,8 @@ export function AnimationPanel({ value, context, onChange }: PanelProps<Animatio
     <NumericField suffix="px" tip={tips.animationWidth} value={value.width} min={16} max={1920} onChange={width => onChange({ ...value, width })} />
     <Check tip={tips.animationLoop} checked={value.loop} onChange={loop => onChange({ ...value, loop })} />
     {estimate !== undefined && <p className="section-note">Estimated size {formatAudioSize(estimate)}</p>}
-    <SeparateDownload context={context} job={{ kind: 'animation', ...next }} label={value.format === 'gif' ? 'Export GIF' : 'Export WebP'}
-      reason={end <= start ? 'Select a range on the timeline first.' : undefined} />
+    <ToolPanelAction><SeparateDownload context={context} job={{ kind: 'animation', ...next }} label={value.format === 'gif' ? 'Export GIF' : 'Export WebP'}
+      reason={end <= start ? 'Select a range on the timeline first.' : undefined} /></ToolPanelAction>
   </div>;
 }
 
@@ -285,9 +286,9 @@ export function FramesPanel({ value, context, onChange }: PanelProps<FrameOption
       options={[[ 'current', 'Current frame'], ['interval', 'Every N seconds (ZIP)']]} />
     {value.mode === 'interval' && <NumericField suffix="s" tip={tips.frameInterval} value={value.interval} min={0.1} max={3600} step={0.1}
       onChange={interval => onChange({ ...value, interval })} />}
-    <Button type="button" variant="outline" data-apply-action
+    <ToolPanelAction><Button type="button" variant="outline" data-apply-action
       onClick={() => setConfirmed({ value, revision: context.revision, time: context.time })}>Use frame settings</Button>
-    <SeparateDownload context={context} job={job} label="Export frames" />
+    <SeparateDownload context={context} job={job} label="Export frames" /></ToolPanelAction>
   </div>;
 }
 
@@ -298,7 +299,7 @@ export function MergePanel({ value, context, onChange, onApply }: PanelProps<Mer
     <p className="section-note">Creates a new file. Your originals stay unchanged.</p>
     <NumericField suffix="s" tip={tips.crossfade} value={value.crossfade} min={0} max={5} step={0.1}
       onChange={crossfade => onChange({ ...value, crossfade })} />
-    <Button type="button" data-apply-action disabledReason={context.sources.length < 2 ? 'Add two or more videos to merge.' : undefined}
-      onClick={() => onApply({ ...value, sources: context.sources })}>Merge videos</Button>
+    <ToolPanelAction><Button type="button" data-apply-action disabledReason={context.sources.length < 2 ? 'Add two or more videos to merge.' : undefined}
+      onClick={() => onApply({ ...value, sources: context.sources })}>Merge videos</Button></ToolPanelAction>
   </div>;
 }

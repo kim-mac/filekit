@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { TooltipProvider } from '../ui/tooltip';
 import { WorkspaceProgress } from './workspace-progress';
 
@@ -16,6 +16,29 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
   const [dragging, setDragging] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const grid = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const layout = grid.current;
+    const preview = layout?.querySelector<HTMLElement>(':scope > .preview-panel');
+    if (!layout || !preview) return;
+
+    const measure = () => {
+      const bounds = layout.getBoundingClientRect();
+      // Use the grid's document position so scrolling the page does not resize the editor.
+      layout.style.setProperty('--workspace-top', `${Math.ceil(bounds.top + window.scrollY)}px`);
+      layout.style.setProperty('--workspace-preview-height', `${preview.getBoundingClientRect().height}px`);
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(layout);
+    observer.observe(preview);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
   const depth = useRef(0);
   const Frame = embedded ? 'section' : 'main';
   return (
@@ -50,7 +73,7 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
         {picker}
       </div>}
       <TooltipProvider delayDuration={500}><WorkspaceProgress>
-        <div className={columns ? 'workspace-grid workspace-columns' : 'workspace-grid'}
+        <div ref={grid} className={columns ? 'workspace-grid workspace-columns' : 'workspace-grid'}
           style={columns?.height === undefined ? undefined : { '--workspace-custom-height': `${columns.height}px` } as CSSProperties}
           data-category={columns?.category} data-left-collapsed={columns?.leftCollapsed}
           data-custom-height={columns?.height !== undefined || undefined}

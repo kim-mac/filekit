@@ -19,8 +19,8 @@
   width: min(360px, calc(100% - 32px));
 }
 .file-tile > .workspace-progress-inline { padding: 8px; }
-.tool-controls [data-apply-action] { min-height: 44px; }
-.tool-controls[data-applying="true"] [data-apply-action] { display: none; }
+.tool-form [data-apply-action] { min-height: 44px; }
+.tool-form[data-applying="true"] [data-apply-action] { display: none; }
 @media (width < 840px), (any-pointer: coarse) {
   .workspace-progress-toast { inset: max(12px, env(safe-area-inset-top)) 12px auto; width: auto; }
 }

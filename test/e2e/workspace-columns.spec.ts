@@ -4,6 +4,37 @@ import { fixturePath } from './helpers';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const preview = (page: Page) => page.getByRole('region', { name: 'Preview', exact: true });
 
+for (const { path, picker, file, view, tool, action } of [
+  { path: '/images/', picker: 'Image files', file: 'oriented.png', view: 'Canvas', tool: 'Compress image', action: 'Compress image' },
+  { path: '/audio/', picker: 'Audio and video files', file: 'audio/tone.wav', view: 'Preview', tool: 'Trim & cut', action: 'Keep selection' },
+  { path: '/pdf/', picker: 'PDF and image files', file: 'pdf/mixed.pdf', view: 'Preview', tool: 'Metadata', action: 'Apply metadata' },
+  { path: '/video/', picker: 'Video files', file: 'video/bars.webm', view: 'Preview', tool: 'Trim & cut', action: 'Apply trim' },
+]) {
+  test(`${path} keeps ${tool} actions outside the desktop options scroll area`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Desktop panel geometry');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(path);
+    const tab = page.getByRole('tab', { name: tool, exact: true });
+    await expect(tab).toBeVisible();
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await page.getByLabel(picker, { exact: true }).setInputFiles(fixturePath(file));
+    await expect(page.getByRole('region', { name: 'Export', exact: true }).getByRole('button', { name: /^Export (image|audio|PDF|video)$/ })).toBeEnabled();
+
+    const panel = page.getByRole('tabpanel', { name: tool, exact: true });
+    const heading = panel.getByRole('heading', { name: tool, exact: true });
+    const submit = panel.getByRole('button', { name: action, exact: true });
+    const options = panel.locator('[data-slot="scroll-area-viewport"]');
+    const previewCard = page.getByRole('region', { name: view, exact: true });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await expect(previewCard).toBeInViewport({ ratio: 1 });
+    const [title, body, footer] = (await Promise.all([heading.boundingBox(), options.boundingBox(), submit.boundingBox()])).map(box => box!);
+    expect(title.y + title.height).toBeLessThanOrEqual(body.y);
+    expect(body.y + body.height).toBeLessThanOrEqual(footer.y);
+  });
+}
+
 for (const { category, picker, file, tool } of [
   { category: 'PDF', picker: 'PDF and image files', file: 'pdf/mixed.pdf', tool: 'Organize' },
   { category: 'Video', picker: 'Video files', file: 'video/bars.webm', tool: 'Trim & cut' },
@@ -16,6 +47,7 @@ for (const { category, picker, file, tool } of [
       const left = page.getByRole('region', { name: `${category} tools`, exact: true });
       const right = page.getByRole('complementary', { name: 'Tool options' });
       const row = () => Promise.all([left.boundingBox(), preview(page).boundingBox(), right.boundingBox()]);
+      await expect(preview(page)).toBeInViewport({ ratio: 1 });
       for (const loaded of [false, true]) {
         if (loaded) {
           await page.getByLabel(picker, { exact: true }).setInputFiles(fixturePath(file));
@@ -152,7 +184,8 @@ test('Video uses a tall desktop player, theater mode and player fullscreen', asy
   expect(await groups.locator(':scope > span').allTextContents()).toEqual(['Edit', 'Audio', 'Optimize', 'Export as']);
   const toolNames = await groups.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.getAttribute('aria-label')));
   expect(toolNames).toEqual(['Trim & cut', 'Crop & rotate', 'Speed', 'Merge', 'Audio', 'Resize & compress', 'Video to GIF/WebP', 'Extract frames']);
-  await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(528);
+  await expect(preview(page)).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(400);
   const width = (await player.boundingBox())!.width;
   const theater = button(page, 'Theater');
   await theater.click();
@@ -164,7 +197,8 @@ test('Video uses a tall desktop player, theater mode and player fullscreen', asy
   await theater.click();
   await expect(page.getByRole('region', { name: 'Video tools', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(495);
+  await expect(preview(page)).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(330);
   await expectTransportContained();
   await button(page, 'Fullscreen').click();
   await expect.poll(() => player.evaluate(video => document.fullscreenElement?.contains(video) ?? false)).toBe(true);

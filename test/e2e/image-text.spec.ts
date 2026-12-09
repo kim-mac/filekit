@@ -22,6 +22,45 @@ test('finds the Text tool from global search', async ({ page, isMobile }) => {
   await expect(page).toHaveURL('/tools/add-text-to-image/');
 });
 
+for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+  test(`keeps the canvas and Apply visible with all Text options at ${width}×${height}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Desktop panel geometry');
+    await page.setViewportSize({ width, height });
+    await page.goto('/tools/add-text-to-image/');
+    await expect(page.getByRole('region', { name: 'Images workspace' })).toHaveJSProperty('inert', false);
+    await pick(page, 'oriented.png');
+    await waitForImage(page, 'oriented.png');
+
+    const canvas = page.getByRole('region', { name: 'Canvas', exact: true });
+    const panel = page.getByRole('tabpanel', { name: 'Text', exact: true });
+    const heading = panel.getByRole('heading', { name: 'Text', exact: true });
+    const apply = panel.getByRole('button', { name: 'Apply text', exact: true });
+    await panel.getByRole('button', { name: 'Add text layer' }).click();
+    for (const name of ['Outline', 'Shadow', 'Background box']) {
+      await panel.getByRole('checkbox', { name, exact: true }).check();
+    }
+    await expect(panel.getByRole('spinbutton', { name: 'Box corner radius' })).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect(canvas).toBeInViewport({ ratio: 1 });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    await expect(apply).toBeInViewport({ ratio: 1 });
+
+    const options = panel.locator('[data-slot="scroll-area-viewport"]');
+    await options.evaluate(element => { element.scrollTop = 0; });
+    const [headingBefore, applyBefore] = await Promise.all([heading.boundingBox(), apply.boundingBox()]);
+    await options.hover();
+    await page.mouse.wheel(0, 2000);
+    await expect(panel.getByRole('spinbutton', { name: 'Rotation' })).toBeInViewport({ ratio: 1 });
+    expect(await options.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect(await heading.boundingBox()).toEqual(headingBefore);
+    expect(await apply.boundingBox()).toEqual(applyBefore);
+    await expect(canvas).toBeInViewport({ ratio: 1 });
+    await apply.click();
+    await expect(panel.getByRole('button', { name: 'Delete layer', exact: true })).toHaveCount(0);
+  });
+}
+
 test('edits layers, uses local fonts, and exports text through Beautify', async ({ page }, info) => {
   test.setTimeout(120_000);
   await page.goto('/tools/add-text-to-image/');

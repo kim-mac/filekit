@@ -107,9 +107,6 @@
   }
   .workspace-columns .workspace-progress-host > :is(.pdf-grid, .pdf-single) { height: 100%; }
   .workspace-context-content { min-height: 0; }
-  .workspace-context-content:has(> [data-slot="scroll-area-scrollbar"]) > [data-slot="scroll-area-viewport"] {
-    overscroll-behavior: contain;
-  }
   .workspace-context > .workspace-sidebar-toggle {
     position: static;
     align-self: end;
@@ -139,6 +136,26 @@
   .workspace-columns[data-left-collapsed="true"] .workspace-tool-sidebar h2 {
     position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
   }
+}
+
+@media (width >= 840px) and (not (any-pointer: coarse)) {
+  .editor-page .workspace-grid.workspace-columns:not([data-theater="true"], [data-custom-height]) {
+    grid-template-rows: min(var(--workspace-row-height), var(--workspace-available-height)) auto;
+  }
+  .workspace-columns > .workspace-context { max-height: var(--workspace-available-height); }
+  .workspace-context-content > [data-slot="scroll-area-viewport"] { overflow: visible !important; }
+  .workspace-context-content > [data-slot="scroll-area-viewport"] > div { height: 100%; }
+  .editor-page .workspace-context .tool-panel[data-docked] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+  }
+  .workspace-columns[data-right-collapsed="false"] .workspace-context > .workspace-sidebar-toggle {
+    position: absolute;
+    margin: 0;
+    z-index: 1;
+  }
+  .workspace-context .tool-panel[data-docked] .tool-description h3 { padding-inline-end: 36px; }
 }
 
 @media (width >= 1024px) {

@@ -3,6 +3,7 @@ import { Button } from '../../../components/ui/button';
 import { Notice } from '../../../components/ui/notice';
 import { OptionCheckbox, OptionField } from '../../../components/ui/option-tip';
 import { Select, SelectOption } from '../../../components/ui/select';
+import { ToolPanelAction } from '../../../components/workspace/tool-panel-action';
 import type { PdfTool } from '.';
 import { ocrLanguages, ocrQuality, type ConversionOptions, type OcrOptions } from './ocr-convert';
 import { pdfOptionTips } from './option-tips';
@@ -76,9 +77,9 @@ export const convertPdfTool: PdfTool<ConversionOptions> = {
               {context.mobile && ' Page images are limited to 16 MP and 8,192 pixels per side on mobile.'}</p>}
       </> : <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips['pdf-convert'].breaks} checked={value.pageBreaks}
         onChange={event => onChange({ ...value, pageBreaks: event.target.checked })} />}
-      <Button className="apply" type="button" variant="outline" data-apply-action onClick={() => onApply(value)}>
+      <ToolPanelAction><Button className="apply" type="button" variant="outline" data-apply-action onClick={() => onApply(value)}>
         Export {word ? 'Word' : value.format === 'md' ? 'Markdown' : 'text'}
-      </Button>
+      </Button></ToolPanelAction>
     </div>;
   },
   async apply(state, options) { return { ...state, result: { kind: 'conversion', options } }; },

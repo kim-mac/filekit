@@ -28,17 +28,15 @@ export function PreviewToolbar({ children }: { children: ReactNode }) {
   return <div className="workspace-preview-toolbar">{children}</div>;
 }
 
-export function WorkspaceTools<State, Context>({ feedback, ...props }: ComponentProps<typeof ToolPanel<State, Context>> & {
+export function WorkspaceTools<State, Context>(props: ComponentProps<typeof ToolPanel<State, Context>> & {
   registry: CategoryRegistry<State, Context>;
-  feedback?: ReactNode;
 }) {
   const desktop = useDesktopToolsLayout('(width >= 840px) and (not (any-pointer: coarse))');
   const listId = useId();
   const { collapsed, toggle } = useWorkspaceToolList(props.registry.category, desktop);
-  return <WorkspaceCard title="Tools" area="settings">
+  return <WorkspaceCard title="Tools" area="settings" actions={desktop && <WorkspaceToolListToggle title="tools"
+    collapsed={collapsed} controls={listId} onClick={toggle} />}>
     <ToolPanel {...props} verticalLayout="(width >= 1366px) and (not (any-pointer: coarse))"
-      inlineToolList={desktop ? { id: listId, collapsed, toggle: <WorkspaceToolListToggle title="tools"
-        collapsed={collapsed} controls={listId} onClick={toggle} /> } : undefined} />
-    {feedback}
+      inlineToolList={desktop ? { id: listId, collapsed } : undefined} />
   </WorkspaceCard>;
 }

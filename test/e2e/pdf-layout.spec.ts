@@ -139,7 +139,7 @@ test('Compress and Organize fit in the PDF options column at 1366×768', async (
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout');
   await page.setViewportSize({ width: 1366, height: 768 });
   await openPdf(page, 'convert-columns');
-  const viewport = page.locator('.workspace-context-content > [data-slot="scroll-area-viewport"]');
+  const viewport = page.getByRole('tabpanel').locator('[data-slot="scroll-area-viewport"]');
   const fits = () => expect.poll(() => viewport.evaluate(area => area.scrollHeight - area.clientHeight)).toBeLessThanOrEqual(1);
   await fits();
   await toolTab(page, 'Compress').click();
@@ -190,7 +190,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const toolRail = page.getByRole('region', { name: 'PDF tools' });
     const toolOptions = page.getByRole('complementary', { name: 'Tool options' });
     await expectScrollbarClear(toolRail, toolRail.getByRole('tab'));
-    await expectScrollbarClear(toolOptions, toolOptions.getByRole('tabpanel').locator('input, textarea, button'));
+    await expectScrollbarClear(toolOptions, toolOptions.locator('[data-slot="scroll-area-viewport"] input, [data-slot="scroll-area-viewport"] textarea'));
     await expect(workspace(page).locator(thumb)).toBeVisible();
     await expect(workspace(page).locator('.pdf-thumbnail img')).toHaveCount(8);
     await page.locator('.pdf-file-thumbnail').scrollIntoViewIfNeeded();

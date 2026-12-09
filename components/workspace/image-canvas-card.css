@@ -16,7 +16,7 @@
 }
 @media (width >= 840px) and (not (any-pointer: coarse)) {
   .image-canvas-card {
-    height: min(var(--image-canvas-height, 67dvh), max(480px, 105dvh));
+    height: min(var(--image-canvas-height, min(67dvh, var(--workspace-available-height))), max(480px, 105dvh));
   }
   .image-canvas-card > .workspace-progress-host {
     flex: 1 1 0;

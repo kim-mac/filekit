@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { isMobileDevice } from '../../lib/core/device';
 import { processingMessage } from '../../lib/core/processing-error';
@@ -8,7 +8,9 @@ import type { CategoryRegistry } from '../../lib/core/registry';
 import { Button } from '../ui/button';
 import { ControlHint, DisabledOptions } from '../ui/control-hint';
 import { Notice } from '../ui/notice';
+import { ScrollArea } from '../ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
+import { ToolPanelFooter } from './tool-panel-action';
 import { InlineWorkspaceProgress, type WorkspaceJob } from './workspace-progress';
 
 const desktopTools = '(min-width: 840px) and (not (any-pointer: coarse))';
@@ -24,7 +26,7 @@ export function useDesktopToolsLayout(query: string) {
 
 export function ToolPanel<State, Context>({
   registry, session, emptyContext, onBusyChange, onToolChange, onToolActivate, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
-  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress, defaults,
+  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress, defaults, feedback, optionsRef,
 }: {
   registry: CategoryRegistry<State, Context>;
   emptyContext: Context;
@@ -44,7 +46,9 @@ export function ToolPanel<State, Context>({
   addFileHint?: string;
   verticalLayout?: string;
   actionProgress?: WorkspaceJob;
-  inlineToolList?: { id: string; collapsed: boolean; toggle: ReactNode };
+  feedback?: ReactNode;
+  optionsRef?: Ref<HTMLDivElement>;
+  inlineToolList?: { id: string; collapsed: boolean };
   navigation?: {
     container: HTMLElement | null;
     groups: readonly { label: string; ids: readonly string[] }[];
@@ -54,6 +58,8 @@ export function ToolPanel<State, Context>({
 }) {
   const revision = session?.revision;
   const vertical = useDesktopToolsLayout(verticalLayout);
+  const docked = useDesktopToolsLayout(desktopTools);
+  const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const tools = registry.list();
   const [localTool, setActiveId] = useState(tools[0]?.id);
   const selectedId = selectedTool ?? localTool;
@@ -140,45 +146,52 @@ export function ToolPanel<State, Context>({
       <span aria-hidden>{label}</span>{ids.map(id => trigger(registry.get(id)))}
     </div>) : tools.map(trigger)}
   </TabsList>;
+  const apply = !currentProgress && tool.actionLabel !== false && (
+    <Button className="apply" variant={navigation ? 'outline' : 'default'} type="submit" disabledReason={applyReason}>{tool.actionLabel ?? `Apply ${tool.name.toLowerCase()}`}</Button>
+  );
+  const progressFeedback = currentProgress && <div className="tool-feedback"><InlineWorkspaceProgress job={currentProgress} /></div>;
+  const statusFeedback = status && <div className="tool-feedback"><Notice variant={status.error ? 'error' : 'info'}
+    onDismiss={() => setStatus(undefined)} onRetry={busy ? undefined : status.retry}>{status.message}</Notice></div>;
 
   return (
-    <Tabs className="tool-panel" value={activeId} activationMode="manual" orientation={vertical ? 'vertical' : 'horizontal'}
+    <Tabs className="tool-panel" data-docked={docked || undefined} value={activeId} activationMode="manual" orientation={vertical ? 'vertical' : 'horizontal'}
       onValueChange={id => { setActiveId(id); setStatus(undefined); onToolChange?.(id); }}>
       {navigation ? navigation.container && createPortal(list, navigation.container) : inlineToolList ?
-        <div className="tool-navigation" data-collapsed={inlineToolList.collapsed}>{inlineToolList.toggle}{list}</div> : list}
+        <div className="tool-navigation" data-collapsed={inlineToolList.collapsed}>{list}</div> : list}
       <TabsContent value={activeId}>
-        {(navigation || tool.description) && <div className="tool-description">
+        {(docked || navigation || tool.description) && <div className="tool-description">
           <h3>{navigation && <tool.icon aria-hidden />}{tool.name}</h3>{tool.description && <p>{tool.description}</p>}
         </div>}
-        {!session && <p className="section-note tool-empty-hint">{emptyHint}</p>}
-        <form onSubmit={(event) => {
+        <form key={activeId} className="tool-form" data-applying={busy} onSubmit={(event) => {
           event.preventDefault();
           if (tool.actionLabel !== false) void submit(options);
         }}>
-          <fieldset className="tool-controls" data-applying={busy}>
-            <DisabledOptions reason={controlsReason}>
-              <Suspense fallback={<p role="status">Opening tool…</p>}>
-                <tool.OptionsPanel
-                  key={session ? 'loaded' : 'empty'}
-                  value={options}
-                  context={session?.context ?? emptyContext}
-                  onChange={(value) => {
-                    if (session && !controlsReason) setDraft({ revision: session.revision, options: { ...drafts, [activeId]: value } });
-                  }}
-                  onApply={(value) => { void submit(value); }}
-                />
-              </Suspense>
-            </DisabledOptions>
-          </fieldset>
-          {longOperation && !busy && !applyReason && (
-            <div className="tool-feedback"><Notice announce={false}>This may take a minute on this device.</Notice></div>
-          )}
-          {!currentProgress && tool.actionLabel !== false && (
-            <Button className="apply" variant={navigation ? 'outline' : 'default'} type="submit" disabledReason={applyReason}>{tool.actionLabel ?? `Apply ${tool.name.toLowerCase()}`}</Button>
-          )}
-          {currentProgress && <div className="tool-feedback"><InlineWorkspaceProgress job={currentProgress} /></div>}
-          {status && <div className="tool-feedback"><Notice variant={status.error ? 'error' : 'info'}
-            onDismiss={() => setStatus(undefined)} onRetry={busy ? undefined : status.retry}>{status.message}</Notice></div>}
+          <ScrollArea className="tool-options" viewport={{ ref: optionsRef }}>
+            {!session && <p className="section-note tool-empty-hint">{emptyHint}</p>}
+            <fieldset className="tool-controls">
+              <DisabledOptions reason={controlsReason}>
+                <Suspense fallback={<p role="status">Opening tool…</p>}>
+                  <ToolPanelFooter.Provider value={docked ? footer : null}>
+                    <tool.OptionsPanel
+                      key={session ? 'loaded' : 'empty'}
+                      value={options}
+                      context={session?.context ?? emptyContext}
+                      onChange={(value) => {
+                        if (session && !controlsReason) setDraft({ revision: session.revision, options: { ...drafts, [activeId]: value } });
+                      }}
+                      onApply={(value) => { void submit(value); }}
+                    />
+                  </ToolPanelFooter.Provider>
+                </Suspense>
+              </DisabledOptions>
+            </fieldset>
+            {longOperation && !busy && !applyReason && (
+              <div className="tool-feedback"><Notice announce={false}>This may take a minute on this device.</Notice></div>
+            )}
+            {docked && <>{statusFeedback}{feedback}</>}
+          </ScrollArea>
+          <div className="tool-panel-footer" ref={setFooter}>{apply}{progressFeedback}</div>
+          {!docked && <>{statusFeedback}{feedback}</>}
         </form>
       </TabsContent>
     </Tabs>

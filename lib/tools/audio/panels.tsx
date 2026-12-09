@@ -3,6 +3,7 @@ import { SelectOption } from '../../../components/ui/select';
 import { Button } from '../../../components/ui/button';
 import { OptionInput } from '../../../components/ui/control-hint';
 import { OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
+import { ToolPanelAction } from '../../../components/workspace/tool-panel-action';
 import { formatTime, parseTime } from '../../audio/settings';
 import type { AudioFade, AudioTrim, AudioVolume } from '../../audio/types';
 import type { audioFadeTool, audioSpeedTool, audioVolumeTool } from './effects';
@@ -56,11 +57,11 @@ export function MergePanel({ value, context, onChange, onApply }: ComponentProps
     <p className="section-note">Creates a new file. Your originals stay unchanged.</p>
     <AudioNumber tip={audioOptionTips.merge.crossfade} min={0} max={10} step={.01} value={value.crossfade}
       onChange={crossfade => onChange({ ...value, crossfade })} />
-    <Button type="button" data-apply-action disabledReason={count < 2 ? 'Add another audio or video file to merge.' : undefined} onClick={event => {
+    <ToolPanelAction><Button type="button" data-apply-action disabledReason={count < 2 ? 'Add another audio or video file to merge.' : undefined} onClick={event => {
       if (event.currentTarget.form?.reportValidity()) {
         onApply({ ...value, sources: context.otherSources, position: context.position });
       }
-    }}>Merge files</Button>
+    }}>Merge files</Button></ToolPanelAction>
   </div>;
 }
 
@@ -123,10 +124,10 @@ export function TrimPanel({ value, context: { duration, selection, onSelection, 
       onChange={time => onSelection([Math.min(start, time), time])} />
     <AudioCheck tip={audioOptionTips.trim.snap} checked={value.snap} onChange={snap => onChange({ ...value, snap })} />
     <p className="section-note">Drag on the waveform to select a region. Arrow keys move a focused time by one sample.</p>
-    <Button type="button" data-apply-action disabledReason={selectionFrames < 1 ? 'Select part of the waveform first.' : undefined}
+    <ToolPanelAction><Button type="button" data-apply-action disabledReason={selectionFrames < 1 ? 'Select part of the waveform first.' : undefined}
       onClick={event => apply('keep', event.currentTarget)}>Keep selection</Button>
     <Button type="button" data-apply-action variant="outline" data-tone="danger" disabledReason={selectionFrames < 1 || selectionFrames >= Math.round(duration * timelineRate)
       ? 'Select a portion to remove and leave some audio outside the selection.' : undefined}
-      onClick={event => apply('remove', event.currentTarget)}>Remove selection</Button>
+      onClick={event => apply('remove', event.currentTarget)}>Remove selection</Button></ToolPanelAction>
   </div>;
 }
