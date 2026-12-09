@@ -10,6 +10,7 @@ import type { ImageRequest } from '../../workers/image/types';
 import type { InputFormat } from './formats';
 import type { BeautifyImage, BeautifyImagePreview, BeautifyOptions } from './beautify-options';
 import type { ImageOcrState } from './ocr-state';
+import type { TextFont, TextShape, TextShapeStyle } from './text-options';
 
 export interface CompressionFile extends ImageRequest {
   readonly stack: EditStack;
@@ -52,4 +53,8 @@ export interface ImageToolContext {
   readonly ocrSelection?: { readonly id: string; readonly name: string };
   readonly ocrState: ImageOcrState;
   readonly setOcrState: Dispatch<SetStateAction<ImageOcrState>>;
+  readonly shapeText?: (style: TextShapeStyle) => Promise<TextShape>;
+  readonly textFonts?: readonly TextFont[];
+  readonly addTextFont?: (font: TextFont) => void;
+  readonly textRevision?: EditStack;
 }

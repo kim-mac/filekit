@@ -33,6 +33,8 @@ const nonOptions: Record<string, readonly string[]> = {
   'audio-workspace.tsx': ['aria-label="Audio and video files"'],
   'image-workspace.tsx': ['aria-label="Image files"', 'aria-label="Compare"', 'aria-pressed={viewport.'],
   'ocr-panel.tsx': ['<textarea id={textId} ref={textBox}'],
+  'text-canvas.tsx': ['<textarea ref={editor}', 'aria-pressed={selected}'],
+  'text-panel.tsx': ['aria-pressed={item.id === layer?.id}'],
   'pdf-workspace.tsx': ['aria-label="PDF and image files"', 'aria-pressed={currentView', 'pressed={multi}'],
   'embed-editor-session.tsx': ['aria-label="Page zoom"', 'aria-label="Search document text"'],
   'video/panels.tsx': ['aria-label={`${tip[0]} slider`}'],

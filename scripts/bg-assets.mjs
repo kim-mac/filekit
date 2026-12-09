@@ -47,6 +47,7 @@ for (const filename of ['bg0-Apache-2.0.txt', 'BiRefNet-MIT.txt', 'Transformers-
 await copy('licenses/upscale/Real-ESRGAN-BSD-3-Clause.txt', join(publicRoot, 'licenses/Real-ESRGAN-BSD-3-Clause.txt'));
 await copy('public/face-models/YuNet-MIT.txt', join(publicRoot, 'licenses/YuNet-MIT.txt'));
 await copy('licenses/inter/Inter-OFL.txt', join(publicRoot, 'licenses/Inter-OFL.txt'));
+await cp('licenses/image-fonts', join(publicRoot, 'licenses/image-fonts'), { recursive: true });
 await copy('licenses/shadcn/MIT.txt', join(publicRoot, 'licenses/shadcn-MIT.txt'));
 await cp('licenses/browser', join(publicRoot, 'licenses/browser'), { recursive: true });
 await copy('licenses/magick-wasm/LICENSE', join(publicRoot, 'licenses/Magick-WASM-Apache-2.0.txt'));

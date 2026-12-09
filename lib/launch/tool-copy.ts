@@ -1,6 +1,10 @@
 type Copy = [slug: string, task: string, input: string, action: string, download: string, question: string, answer: string];
 
 export const toolCopy: Record<string, Copy> = {
+  'image/text': ['add-text-to-image', 'Add text to an image', 'an image',
+    'Add a text layer, choose a font or style preset, and drag the text into position.',
+    'Select Apply text, then save the image from Export.',
+    'Can I use my own font?', 'Yes. Choose a TTF, OTF, WOFF, or WOFF2 font. The font and image stay on your device.'],
   'image/beautify': ['beautify-screenshot', 'Beautify a screenshot', 'a screenshot or image',
     'Choose a social canvas, add padding and rounded corners, and pick a gradient, abstract, or solid background.',
     'Copy the PNG to your clipboard or save it from Export. Use Apply beautify to keep the styling in your edit history.',

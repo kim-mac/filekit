@@ -69,6 +69,27 @@ FileKit serves the codec bundles from its own origin. The waveform uses FileKit'
 
 Video demuxing and muxing use the same Mediabunny 1.66.5 release under [MPL-2.0](licenses/audio/Mediabunny-MPL-2.0.txt). Video encoding and decoding come from the device’s WebCodecs implementation. FileKit ships no x264, x265, or other GPL video encoder. The video worker reuses the audio-only codecs listed above and the PNG, JPEG, GIF, and WebP image codecs listed in this document. The [video fixture recipe](test/fixtures/video/SOURCES.md) uses FFmpeg on the developer machine. The fixture encoder is outside the application build.
 
+## Image Text fonts
+
+The Text tool serves the original font files from the FileKit origin and renders the font-picker samples from their outlines. It uses Fontkit and ImageMagick WASM under the licenses listed below.
+
+| Font | Terms | Distributed license |
+| --- | --- | --- |
+| [Inter](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/inter) | OFL-1.1 | [License](/licenses/image-fonts/inter-OFL.txt) |
+| [Roboto](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/roboto) | OFL-1.1 | [License](/licenses/image-fonts/roboto-OFL.txt) |
+| [Montserrat](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/montserrat) | OFL-1.1 | [License](/licenses/image-fonts/montserrat-OFL.txt) |
+| [Poppins](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins) | OFL-1.1 | [License](/licenses/image-fonts/poppins-OFL.txt) |
+| [Playfair Display](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/playfairdisplay) | OFL-1.1 | [License](/licenses/image-fonts/playfairdisplay-OFL.txt) |
+| [Lora](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/lora) | OFL-1.1 | [License](/licenses/image-fonts/lora-OFL.txt) |
+| [Oswald](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/oswald) | OFL-1.1 | [License](/licenses/image-fonts/oswald-OFL.txt) |
+| [Anton](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/anton) | OFL-1.1 | [License](/licenses/image-fonts/anton-OFL.txt) |
+| [Bebas Neue](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/bebasneue) | OFL-1.1 | [License](/licenses/image-fonts/bebasneue-OFL.txt) |
+| [Caveat](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/caveat) | OFL-1.1 | [License](/licenses/image-fonts/caveat-OFL.txt) |
+| [JetBrains Mono](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/jetbrainsmono) | OFL-1.1 | [License](/licenses/image-fonts/jetbrainsmono-OFL.txt) |
+| Lato (shared with PDF) | OFL-1.1 | [License](/licenses/pdf-fonts/lato-OFL.txt) |
+| Pacifico (shared with PDF) | OFL-1.1 | [License](/licenses/pdf-fonts/pacifico-OFL.txt) |
+| IBM Plex Mono (shared with PDF) | OFL-1.1 | [License](/licenses/pdf-fonts/ibmplexmono-OFL.txt) |
+
 ## Interface font
 
 [Inter 4.1](https://github.com/rsms/inter/tree/e3a3d4c57d5ecc01453a575621882a384c1995a3) is copyright The Inter Project Authors and distributed under the SIL Open Font License 1.1. FileKit serves the authors’ variable WOFF2 from its own origin. [License](licenses/inter/Inter-OFL.txt)

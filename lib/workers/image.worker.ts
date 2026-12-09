@@ -23,6 +23,10 @@ const api: ImageWorkerApi = {
     return frame && transfer(frame, [frame.data.buffer]);
   },
   renderBeautifyDraft,
+  async shapeText(style) {
+    const { shapeText } = await import('./image/text-shape');
+    return shapeText(style);
+  },
   async prepareBeautifyImage(image) {
     const { prepareBeautifyImage } = await import('./image/beautify-image-source');
     return prepareBeautifyImage(image);

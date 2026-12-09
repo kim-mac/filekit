@@ -38,7 +38,7 @@ export function CategoryGrid() {
         tools.push({ id: 'convert', name: 'Convert format', icon, href: `${href}#export` });
       }
       if (id === 'audio') tools.push({ id: 'extract', name: 'Extract', icon: Music, href: `${href}?tool=extract` });
-      // Keep the Images conversion chip visible alongside Beautify.
+      // Show the Text chip within the existing Images chip limit.
       const visibleToolCount = id === 'image' ? initialToolCount + 1 : initialToolCount;
       const remaining = tools.slice(visibleToolCount);
       return <Card key={id} className="category-card">

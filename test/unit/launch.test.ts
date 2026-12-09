@@ -39,6 +39,11 @@ describe('launch catalog', () => {
       expect(taskPages.find(page => page.slug === slug)?.workspace).toMatchObject({ category: 'image', tool: 'image-to-text' });
     }
   });
+
+  it.each(['add-text-to-image', 'meme-generator', 'caption-image'])('opens Text and indexes %s for search', slug => {
+    expect(taskPages.find(page => page.slug === slug)?.workspace).toEqual({ category: 'image', tool: 'text' });
+    expect(searchEntries.some(entry => entry.href === toolHref(slug))).toBe(true);
+  });
 });
 
 describe('home intake', () => {

@@ -4,6 +4,7 @@ import type { BlurEdit } from './blur-options';
 import type { BeautifyOptions } from './beautify-options';
 import type { ImageGeometry, Size } from './geometry';
 import type { UpscaleOptions } from './upscale-options';
+import type { TextOptions } from './text-options';
 
 export const outputFormats = {
   jpeg: { label: 'JPG (JPEG)', mime: 'image/jpeg', extension: 'jpg', lossy: true, alpha: false },
@@ -42,6 +43,7 @@ export interface ImageState {
   readonly upscaleEdit?: UpscaleOptions;
   readonly resizeEdit?: Size;
   readonly beautifyEdit?: BeautifyOptions;
+  readonly textEdit?: TextOptions;
   readonly output: ConvertOptions;
 }
 

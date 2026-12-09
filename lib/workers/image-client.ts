@@ -1,29 +1,43 @@
 import { engineFailure, workerRecovery } from '../core/processing-error';
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
 import type { BeautifyImage } from '../tools/image/beautify-options';
+import type { TextShapeStyle } from '../tools/image/text-options';
 import type { BeautifyDraftRequest, ComparisonRequest, ImageProgress, ImageRequest, ImageWorkerApi } from './image/types';
 import { startEngineWorker } from './start-engine-worker';
 
 export class ImageWorkerClient {
   private worker?: Worker;
   private remote?: Remote<ImageWorkerApi>;
+  private connecting?: { controller: AbortController; result: Promise<Remote<ImageWorkerApi>> };
   private rejectJob?: (error: Error) => void;
   private rejectDraft?: (error: Error) => void;
   private rejectComparison?: (error: Error) => void;
   private rejectBeautifyImage?: (error: Error) => void;
+  private pendingText = new Set<(error: Error) => void>();
 
-  private async connect(signal: AbortSignal) {
+  private async connect() {
     if (this.remote) return this.remote;
-    const worker = await startEngineWorker('/workers/image.worker.js', 'image', signal);
-    worker.addEventListener('error', () => {
-      if (this.worker === worker) this.stop(new Error(workerRecovery));
+    if (this.connecting) return this.connecting.result;
+    const controller = new AbortController();
+    const result = startEngineWorker('/workers/image.worker.js', 'image', controller.signal).then(worker => {
+      if (controller.signal.aborted) {
+        worker.terminate();
+        throw controller.signal.reason;
+      }
+      worker.addEventListener('error', () => {
+        if (this.worker === worker) this.stop(new Error(workerRecovery));
+      });
+      worker.addEventListener('messageerror', () => {
+        if (this.worker === worker) this.stop(new Error('The image worker could not read the request. Try again.'));
+      });
+      this.worker = worker;
+      this.remote = wrap<ImageWorkerApi>(worker);
+      return this.remote;
+    }).finally(() => {
+      if (this.connecting?.controller === controller) this.connecting = undefined;
     });
-    worker.addEventListener('messageerror', () => {
-      if (this.worker === worker) this.stop(new Error('The image worker could not read the request. Try again.'));
-    });
-    this.worker = worker;
-    this.remote = wrap<ImageWorkerApi>(worker);
-    return this.remote;
+    this.connecting = { controller, result };
+    return result;
   }
 
   async run<Result, Update = ImageProgress>(
@@ -31,14 +45,13 @@ export class ImageWorkerClient {
     onProgress: (update: Update) => void,
   ): Promise<Result> {
     if (this.rejectJob) throw new Error('An image job is already running.');
-    const controller = new AbortController();
     let rejectJob!: (error: Error) => void;
     const interrupted = new Promise<never>((_, reject) => {
-      rejectJob = error => { controller.abort(error); reject(error); };
+      rejectJob = reject;
     });
     this.rejectJob = rejectJob;
     try {
-      return await Promise.race([this.connect(controller.signal).then(worker => invoke(worker, proxy(onProgress))), interrupted]);
+      return await Promise.race([this.connect().then(worker => invoke(worker, proxy(onProgress))), interrupted]);
     } catch (error) {
       const failure = engineFailure(error, 'image');
       if (failure && this.rejectJob === rejectJob) this.stop(failure);
@@ -54,6 +67,17 @@ export class ImageWorkerClient {
 
   renderBeautifyDraft(request: BeautifyDraftRequest) {
     return this.runDraft(worker => worker.renderBeautifyDraft(request));
+  }
+
+  async shapeText(style: TextShapeStyle) {
+    let rejectText!: (error: Error) => void;
+    const interrupted = new Promise<never>((_, reject) => { rejectText = reject; });
+    this.pendingText.add(rejectText);
+    try {
+      return await Promise.race([this.connect().then(worker => worker.shapeText(style)), interrupted]);
+    } finally {
+      this.pendingText.delete(rejectText);
+    }
   }
 
   async prepareBeautifyImage(image: BeautifyImage) {
@@ -111,6 +135,10 @@ export class ImageWorkerClient {
     this.rejectComparison = undefined;
     this.rejectBeautifyImage?.(reason);
     this.rejectBeautifyImage = undefined;
+    for (const reject of this.pendingText) reject(reason);
+    this.pendingText.clear();
+    this.connecting?.controller.abort(reason);
+    this.connecting = undefined;
     this.remote?.[releaseProxy]();
     this.worker?.terminate();
     this.worker = undefined;

@@ -10,7 +10,11 @@ test('hides icon sizes and aligns empty Resize settings before intake', async ({
     await expect(field).toHaveAttribute('placeholder', '—');
   }
   await waitForFonts(page);
-  const tips = await Promise.all(['Preset', 'Units'].map(name => page.getByRole('button', { name: `About ${name}` }).boundingBox()));
+  const tips = await Promise.all(['Preset', 'Units'].map(async name => {
+    const tip = page.getByRole('button', { name: `About ${name}` });
+    await expect(tip).toBeVisible();
+    return tip.boundingBox();
+  }));
   expect(tips[0]!.y).toBeCloseTo(tips[1]!.y, 0);
   const iconSizes = page.getByRole('group', { name: 'Icon sizes' }).getByRole('button');
   await expect(iconSizes).toHaveCount(0);

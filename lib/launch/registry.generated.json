@@ -49,6 +49,12 @@
   },
   {
     "category": "image",
+    "id": "text",
+    "name": "Text",
+    "inExport": false
+  },
+  {
+    "category": "image",
     "id": "convert",
     "name": "Convert",
     "inExport": true

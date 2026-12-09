@@ -53,7 +53,7 @@ describe('Category registry', () => {
 
 describe('Convert plugin', () => {
   it('changes only the export settings', async () => {
-    expect(imageTools.list().map(({ id }) => id)).toEqual(['resize', 'crop', 'blur', 'remove-background', 'upscale', 'compress', 'image-to-text', 'beautify']);
+    expect(imageTools.list().map(({ id }) => id)).toEqual(['resize', 'crop', 'blur', 'remove-background', 'upscale', 'compress', 'image-to-text', 'beautify', 'text']);
     const geometry = fullGeometry({ width: 2, height: 3 });
     const input = { geometry, output: keepOriginalOptions };
     const options = { format: 'jpeg', quality: 52, background: '#000000' };
