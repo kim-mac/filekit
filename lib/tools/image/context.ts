@@ -11,6 +11,7 @@ import type { InputFormat } from './formats';
 import type { BeautifyImage, BeautifyImagePreview, BeautifyOptions } from './beautify-options';
 import type { ImageOcrState } from './ocr-state';
 import type { TextFont, TextShape, TextShapeStyle } from './text-options';
+import type { MarkupKind } from './markup-options';
 
 export interface CompressionFile extends ImageRequest {
   readonly stack: EditStack;
@@ -57,4 +58,5 @@ export interface ImageToolContext {
   readonly textFonts?: readonly TextFont[];
   readonly addTextFont?: (font: TextFont) => void;
   readonly textRevision?: EditStack;
+  readonly markupKind?: MarkupKind;
 }

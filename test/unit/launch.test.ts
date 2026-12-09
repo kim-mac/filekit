@@ -44,6 +44,15 @@ describe('launch catalog', () => {
     expect(taskPages.find(page => page.slug === slug)?.workspace).toEqual({ category: 'image', tool: 'text' });
     expect(searchEntries.some(entry => entry.href === toolHref(slug))).toBe(true);
   });
+
+  it('opens the right Markup picker from the catalog and indexes Markup by name', () => {
+    for (const [slug, markupKind] of [['annotate-image', undefined], ['highlight-image', 'highlight'], ['screenshot-arrow', 'arrow']]) {
+      const workspace = taskPages.find(page => page.slug === slug)?.workspace;
+      expect(workspace).toMatchObject({ category: 'image', tool: 'markup' });
+      expect(workspace?.category === 'image' ? workspace.markupKind : null).toBe(markupKind);
+    }
+    expect(searchEntries.find(entry => entry.href === '/tools/annotate-image/')).toMatchObject({ title: 'Markup' });
+  });
 });
 
 describe('home intake', () => {

@@ -7,6 +7,7 @@ import { compositeBackground } from './background';
 import { imageTools } from '../../tools/image';
 import { canReuseEncoding, defaultConvertOptions, keepOriginalOptions, outputFormats, outputName, resolveOutput, type ImageState, type ResolvedOutput } from '../../tools/image/formats';
 import { fitWithinEdge, fullGeometry, geometrySize, sameGeometry, scaleGeometry, type ImageGeometry, type Size } from '../../tools/image/geometry';
+import { parseMarkup } from '../../tools/image/markup-options';
 import { parseUpscale, type UpscaleQuality } from '../../tools/image/upscale-options';
 import { upscaleCacheBudget } from '../upscale/cache-budget';
 import models from '../upscale/models.json';
@@ -156,22 +157,42 @@ export async function renderComparison(request: ComparisonRequest) {
   return encodePreview(frame, source.hasAlpha, format);
 }
 
-export async function renderDraft({ id, commands }: Pick<ImageRequest, 'id' | 'commands'>) {
+async function draftRaster({ id, commands }: Pick<ImageRequest, 'id' | 'commands'>) {
   const program = rasterProgram(commands);
   if (program) {
     const cached = activeCheckpoint;
     if (activeFile !== id || cached?.key !== program.key) return;
-    const { frame } = await finishCheckpoint(cached.raster, program, true);
+    const { frame, dimensions } = await finishCheckpoint(cached.raster, program, true);
     if (activeCheckpoint !== cached) return;
-    return frame === cached.raster.frame ? new ImageData(frame.data.slice(), frame.width, frame.height) : frame;
+    return {
+      frame: frame === cached.raster.frame ? new ImageData(frame.data.slice(), frame.width, frame.height) : frame,
+      size: dimensions,
+    };
   }
   const source = activePreview;
   if (source?.id !== id) return;
   // Drafts are bounded by the cached preview and never overwrite it.
   source.fullFrame = undefined;
-  const { frame } = await previewRaster(source, await previewState(source, commands));
+  const state = await previewState(source, commands);
+  const { frame } = await previewRaster(source, state);
   if (activePreview !== source) return;
-  return frame === source.base ? new ImageData(frame.data.slice(), frame.width, frame.height) : frame;
+  const cap = state.backgroundEdit?.mask?.outputMaxEdge;
+  return {
+    frame: frame === source.base ? new ImageData(frame.data.slice(), frame.width, frame.height) : frame,
+    size: geometrySize(cap ? scaleGeometry(state.geometry, source, fitWithinEdge(source, cap)) : state.geometry),
+  };
+}
+
+export async function renderDraft({ id, commands }: Pick<ImageRequest, 'id' | 'commands'>) {
+  const last = commands.at(-1);
+  if (last?.toolId !== 'markup') return (await draftRaster({ id, commands }))?.frame;
+  const cached = activeCheckpoint;
+  if (cached && rasterProgram(commands)?.key === cached.key) return (await draftRaster({ id, commands }))?.frame;
+  const draft = await draftRaster({ id, commands: commands.slice(0, -1) });
+  if (!draft) return;
+  const { composeMarkup } = await import('./compose-markup');
+  await composeMarkup(draft.frame, draft.size, parseMarkup(last.options).items);
+  return draft.frame;
 }
 
 export async function renderBeautifyDraft({ id, commands, size, options }: BeautifyDraftRequest) {
@@ -230,7 +251,7 @@ async function applyRasterEdits(frame: ImageData, original: Size, state: ImageSt
 // Raster stages consume the edited raster at their position in history.
 // Later geometry and regions are expressed in the new pixel coordinate space.
 const isBeautify = ({ toolId }: EditCommand) => toolId === 'beautify';
-const startsComposition = ({ toolId }: EditCommand) => toolId === 'beautify' || toolId === 'text';
+const startsComposition = ({ toolId }: EditCommand) => toolId === 'beautify' || toolId === 'text' || toolId === 'markup';
 const createsRaster = (command: EditCommand) =>
   command.toolId === 'upscale' || command.toolId === 'resize' || startsComposition(command);
 
@@ -326,7 +347,7 @@ async function renderCheckpoint(
   for (let index = reused ? program.lastUpscale + 1 : 0; index < program.prefix.length; index++) {
     const command = program.prefix[index];
     state = await imageTools.get(command.toolId).apply(state, command.options);
-    if (!state.upscaleEdit && !state.resizeEdit && !state.beautifyEdit && !state.textEdit) continue;
+    if (!state.upscaleEdit && !state.resizeEdit && !state.beautifyEdit && !state.textEdit && !state.markupEdit) continue;
     if (first && program.maxEdge) frame = resizePreview(frame, program.maxEdge);
     first = false;
     const cap = program.stageCaps.get(command);
@@ -348,13 +369,19 @@ async function renderCheckpoint(
       originalMapping = undefined;
       mapping = sourceMapping;
       quality = undefined;
-    } else if (state.textEdit) {
-      report('Applying edits', 'Drawing text layers');
-      const { composeText } = await import('./compose-text');
+    } else if (state.textEdit || state.markupEdit) {
       const inputSize = geometrySize(state.geometry);
       if (frame.data.buffer === retained?.data.buffer) frame = new ImageData(frame.data.slice(), frame.width, frame.height);
       size = cap ? geometrySize(scaleGeometry(state.geometry, size, fitWithinEdge(size, cap))) : inputSize;
-      await composeText(frame, size, state.textEdit.layers);
+      if (state.markupEdit) {
+        report('Applying edits', 'Drawing markup');
+        const { composeMarkup } = await import('./compose-markup');
+        await composeMarkup(frame, size, state.markupEdit.items);
+      } else if (state.textEdit) {
+        report('Applying edits', 'Drawing text layers');
+        const { composeText } = await import('./compose-text');
+        await composeText(frame, size, state.textEdit.layers);
+      }
       originalMapping = nextOriginalMapping;
       mapping = sourceMapping;
     } else if (state.resizeEdit) {

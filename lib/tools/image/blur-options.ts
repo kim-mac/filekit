@@ -19,7 +19,7 @@ export interface BlurStroke {
 export type BlurRegion = BlurShape | BlurStroke;
 
 export interface BlurOptions {
-  readonly effect: 'gaussian' | 'pixelate';
+  readonly effect: 'gaussian' | 'pixelate' | 'dim';
   readonly strength: number;
   readonly blockSize: number;
   readonly inverted: boolean;
@@ -49,7 +49,7 @@ function slider(value: number, min: number) {
 
 export function parseBlur(value: unknown): BlurOptions {
   const options = value as BlurOptions | undefined;
-  if (!options || (options.effect !== 'gaussian' && options.effect !== 'pixelate') ||
+  if (!options || (options.effect !== 'gaussian' && options.effect !== 'pixelate' && options.effect !== 'dim') ||
     !slider(options.strength, 1) || !slider(options.blockSize, 2) ||
     typeof options.inverted !== 'boolean' || !Array.isArray(options.regions)) {
     throw new Error('Invalid blur options.');

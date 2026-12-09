@@ -45,6 +45,17 @@ describe('Region blur', () => {
     expect(reds(frame)).toEqual(Array(2).fill([5, 5, 20, 30, 40, 50, 65, 65]).flat());
   });
 
+  it.each([false, true])('dims only the effect area and preserves alpha with inverted=%s', inverted => {
+    const frame = pixels(4, 1, () => 200);
+    for (let index = 0; index < frame.data.length; index += 4) frame.data.set([200, 120, 40, 128], index);
+    const options = parseBlur({ ...defaultBlur, effect: 'dim', strength: 25, regions: [rectangle], inverted });
+    applyRegionBlur(frame, options);
+    const unchanged = [200, 120, 40, 128];
+    const darkened = [150, 90, 30, 128];
+    const [outside, inside] = inverted ? [darkened, unchanged] : [unchanged, darkened];
+    expect([...frame.data]).toEqual([...outside, ...inside, ...inside, ...outside]);
+  });
+
   it('fills the span between brush points and subtracts an eraser stroke', () => {
     const frame = pixels(8, 4, (x, y) => (x + y) % 2 ? 200 : 0);
     const before = reds(frame);

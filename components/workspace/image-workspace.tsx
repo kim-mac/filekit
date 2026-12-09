@@ -129,7 +129,7 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
   return { message, step, totalSteps: zip ? 4 : 3, tiles: update?.tiles, download: update?.download };
 }
 
-export function ImageWorkspace({ embedded, tool, format, compressionFormat }: LaunchProps<'image'> = {}) {
+export function ImageWorkspace({ embedded, tool, format, compressionFormat, markupKind }: LaunchProps<'image'> = {}) {
   const [activeTool, setActiveTool] = useToolSelection(imageTools, tool ?? 'resize');
   const [client] = useState(() => new ImageWorkerClient());
   const [estimator] = useState(() => new SizeEstimator());
@@ -224,7 +224,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     before?.key === comparisonKey ? before?.blob : undefined);
   const previewSize = shownPreview?.result.info;
   const canvasSize = (styleUrl && styleSize) || (previewSize && !comparisonUrl ? draftSize ?? previewSize : previewSize);
-  const drawingTool = activeTool === 'blur' || activeTool === 'crop';
+  const drawingTool = activeTool === 'blur' || activeTool === 'crop' || activeTool === 'markup';
   const viewport = usePreviewView(stage, canvasSize, selected?.id, {
     onSwipe: entries.length > 1 ? selectAdjacent : undefined,
     drawing: drawingTool && !comparisonUrl && previewIsCurrent,
@@ -254,7 +254,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     ? transparencyWarning(exportOutput) : '';
   const warnings = [...new Set([selectionWarning, ...exportWarnings])].filter(warning => warning && !dismissedWarnings.has(warning));
   const lastBeautify = activeEdits.findLastIndex(command => command.toolId === 'beautify');
-  const lastComposition = activeEdits.findLastIndex(command => command.toolId === 'beautify' || command.toolId === 'text');
+  const lastComposition = activeEdits.findLastIndex(command =>
+    command.toolId === 'beautify' || command.toolId === 'text' || command.toolId === 'markup');
   const backgroundRevision = activeEdits[lastComposition];
   const aiResults = useMemo<ImageAIResults>(() => ({}), [activeId, backgroundRevision]);
   const editKey = useMemo(() => JSON.stringify(activeEdits), [activeEdits]);
@@ -377,7 +378,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     const commands = activeCommands(estimateStack);
     // Expensive edits reuse the bounded preview for estimates.
     const measurePng = output.format === 'png' && !commands.some(command =>
-      command.toolId === 'upscale' || command.toolId === 'remove-background' || command.toolId === 'beautify' || command.toolId === 'text');
+      command.toolId === 'upscale' || command.toolId === 'remove-background' || command.toolId === 'beautify' ||
+      command.toolId === 'text' || command.toolId === 'markup');
     const measurement = measurePng ? new ImageWorkerClient() : undefined;
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -587,7 +589,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       const images = clipboardFiles(event.clipboardData).filter(file => fileCategory(file) === 'image');
       if (!images.length) return;
       event.preventDefault();
-      if (activeTool !== 'beautify' && activeTool !== 'text') setActiveTool(imageOcrId);
+      if (activeTool !== 'beautify' && activeTool !== 'text' && activeTool !== 'markup') setActiveTool(imageOcrId);
       setSelectedId(addFiles(images));
       setComparing(false);
       viewport.setPanTool(false);
@@ -852,14 +854,14 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
             <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
               defaults={compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : undefined}
               onToolActivate={id => {
-                if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text') resumeDrawing();
-                if (id === imageOcrId || id === 'text') setComparing(false);
+                if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text' || id === 'markup') resumeDrawing();
+                if (id === imageOcrId || id === 'text' || id === 'markup') setComparing(false);
               }}
               disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
               emptyContext={{
                 editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
                 estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,
-                renderDraft, preparePreview, disabled: true, ocrFiles, ocrPending, ocrState, setOcrState,
+                renderDraft, preparePreview, disabled: true, ocrFiles, ocrPending, ocrState, setOcrState, markupKind,
               }}
               session={selected && selectedInfo && selectedOutput ? {
                 revision: selected.stack,
@@ -873,7 +875,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                   compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
                   ocrFiles, ocrPending, ocrState, setOcrState,
                   ocrSelection: { id: selected.id, name: fileName(selected) },
-                  shapeText, textFonts, addTextFont, textRevision: selected.stack,
+                  shapeText, textFonts, addTextFont, textRevision: selected.stack, markupKind,
                 },
                 initialOptions: {
                   ...Object.fromEntries(activeEdits

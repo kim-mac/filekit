@@ -8,7 +8,7 @@ import type { ImageState } from './formats';
 export const blurTool: ToolDefinition<ImageState, BlurOptions, ImageState, ImageToolContext> = {
   id: 'blur',
   name: 'Blur',
-  description: 'Soften or pixelate selected areas.',
+  description: 'Soften, pixelate, or darken selected areas.',
   category: 'image',
   icon: ScanLine,
   OptionsPanel: lazyEngine('image', () => import('./blur-panel')),
