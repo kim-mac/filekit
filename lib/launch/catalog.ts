@@ -109,6 +109,19 @@ const compressionVariants: TaskPage[] = (['jpeg', 'png'] as const).map(format =>
   };
 });
 const imageOcr = toolPages.find(page => page.slug === 'image-to-text')!;
+const imageText = toolPages.find(page => page.slug === 'add-text-to-image')!;
+const textVariants: TaskPage[] = [
+  {
+    ...imageText, slug: 'meme-generator', task: 'Make a meme', keywords: 'add text to image meme generator',
+    answer: 'To make a meme privately, add an image below and use the Meme preset for bold white text with a black outline.',
+    steps: [imageText.steps[0], 'Add your text and choose the Meme preset. Add another layer for a second line.', imageText.steps[2]],
+  },
+  {
+    ...imageText, slug: 'caption-image', task: 'Caption an image', keywords: 'add text to image photo caption label',
+    answer: 'To caption an image privately, open it below and place a text layer where you want the caption.',
+    steps: [imageText.steps[0], 'Add your caption and choose Caption bar to give the text a colored backing.', imageText.steps[2]],
+  },
+];
 const ocrVariants: TaskPage[] = ([
   ['screenshot', 'Extract text from a screenshot', 'Paste a screenshot, or drop or select a saved screenshot.'],
   ['jpg', 'Extract text from a JPG', 'Paste, drop, or select a JPG image.'],
@@ -134,7 +147,7 @@ const otherConversions: TaskPage[] = [
   }),
 ];
 
-export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...ocrVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
+export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...ocrVariants, ...textVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
 if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw new Error('Duplicate tool page slug');
 
 export function toolHref(slug: string) {

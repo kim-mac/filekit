@@ -20,6 +20,7 @@ import { imageOcrId } from '../../lib/tools/image/ocr';
 import { createImageOcrState } from '../../lib/tools/image/ocr-state';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
+import type { TextFont, TextShapeStyle } from '../../lib/tools/image/text-options';
 import { canReuseEncoding, defaultConvertOptions, iconSizes, keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
 import { bmpBytes, formatBytes, formatDimensions, formatIconDimensions } from '../../lib/tools/image/size-estimate';
 import { ImageWorkerClient } from '../../lib/workers/image-client';
@@ -134,6 +135,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
   const [estimator] = useState(() => new SizeEstimator());
   const [entries, setEntries] = useState<readonly Entry[]>([]);
   const [ocrState, setOcrState] = useState(createImageOcrState);
+  const [textFonts, setTextFonts] = useState<readonly TextFont[]>([]);
+  const addTextFont = useCallback((font: TextFont) => setTextFonts(fonts => [...fonts, font]), []);
   const [ocrFiles, setOcrFiles] = useState<readonly OcrFile[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [preview, setPreview] = useState<Preview>();
@@ -251,25 +254,27 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     ? transparencyWarning(exportOutput) : '';
   const warnings = [...new Set([selectionWarning, ...exportWarnings])].filter(warning => warning && !dismissedWarnings.has(warning));
   const lastBeautify = activeEdits.findLastIndex(command => command.toolId === 'beautify');
-  const backgroundRevision = activeEdits[lastBeautify];
+  const lastComposition = activeEdits.findLastIndex(command => command.toolId === 'beautify' || command.toolId === 'text');
+  const backgroundRevision = activeEdits[lastComposition];
   const aiResults = useMemo<ImageAIResults>(() => ({}), [activeId, backgroundRevision]);
   const editKey = useMemo(() => JSON.stringify(activeEdits), [activeEdits]);
   const backgroundSource = useCallback(async (signal: AbortSignal, report: (update: ToolProgress) => void) => {
-    if (!activeId || !activeStack || lastBeautify < 0) throw new Error('Select an image to remove its background.');
+    if (!activeId || !activeStack || lastComposition < 0) throw new Error('Select an image to remove its background.');
     signal.throwIfAborted();
     const abort = () => client.stop();
     signal.addEventListener('abort', abort, { once: true });
     try {
       report({ message: 'Preparing the edited image', step: 1, totalSteps: 3 });
       const { blob } = await client.run((worker, progress) => worker.exportImage({
-        id: activeId, original: activeStack.original, commands: activeEdits.slice(0, lastBeautify + 1), format: 'png',
+        id: activeId, original: activeStack.original, commands: activeEdits.slice(0, lastComposition + 1), format: 'png',
       }, progress), () => {});
       signal.throwIfAborted();
       return blob;
     } finally {
       signal.removeEventListener('abort', abort);
     }
-  }, [activeId, activeStack, activeEdits, lastBeautify, client]);
+  }, [activeId, activeStack, activeEdits, lastComposition, client]);
+  const shapeText = useCallback((style: TextShapeStyle) => client.shapeText(style), [client]);
   const renderDraft = useCallback(async (command: EditCommand) => {
     if (activeId && activeStack) {
       return client.renderDraft({ id: activeId, commands: [...activeCommands(activeStack), command] });
@@ -372,7 +377,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     const commands = activeCommands(estimateStack);
     // Expensive edits reuse the bounded preview for estimates.
     const measurePng = output.format === 'png' && !commands.some(command =>
-      command.toolId === 'upscale' || command.toolId === 'remove-background' || command.toolId === 'beautify');
+      command.toolId === 'upscale' || command.toolId === 'remove-background' || command.toolId === 'beautify' || command.toolId === 'text');
     const measurement = measurePng ? new ImageWorkerClient() : undefined;
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -582,7 +587,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
       const images = clipboardFiles(event.clipboardData).filter(file => fileCategory(file) === 'image');
       if (!images.length) return;
       event.preventDefault();
-      if (activeTool !== 'beautify') setActiveTool(imageOcrId);
+      if (activeTool !== 'beautify' && activeTool !== 'text') setActiveTool(imageOcrId);
       setSelectedId(addFiles(images));
       setComparing(false);
       viewport.setPanTool(false);
@@ -847,8 +852,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
             <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
               defaults={compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : undefined}
               onToolActivate={id => {
-                if (id === 'blur' || id === 'crop' || id === imageOcrId) resumeDrawing();
-                if (id === imageOcrId) setComparing(false);
+                if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text') resumeDrawing();
+                if (id === imageOcrId || id === 'text') setComparing(false);
               }}
               disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
               emptyContext={{
@@ -868,11 +873,12 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                   compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
                   ocrFiles, ocrPending, ocrState, setOcrState,
                   ocrSelection: { id: selected.id, name: fileName(selected) },
+                  shapeText, textFonts, addTextFont, textRevision: selected.stack,
                 },
                 initialOptions: {
                   ...Object.fromEntries(activeEdits
                     .filter((command, index) => imageTools.get(command.toolId).rememberOptions &&
-                      (command.toolId !== 'remove-background' || index > lastBeautify))
+                      (command.toolId !== 'remove-background' || index > lastComposition))
                     .map(command => [command.toolId, command.options])),
                   resize: { width: selectedInfo.width, height: selectedInfo.height },
                 },

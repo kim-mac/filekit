@@ -41,6 +41,7 @@ interface RasterCheckpoint {
   readonly size: Size;
   readonly frame: ImageData;
   readonly mapping: SourceMapping;
+  readonly originalMapping?: SourceMapping;
   readonly comparison?: SourceMapping;
   readonly quality?: UpscaleQuality;
   readonly format: DecodedImage['format'];
@@ -226,10 +227,12 @@ async function applyRasterEdits(frame: ImageData, original: Size, state: ImageSt
   return frame;
 }
 
-// Resize, Upscale, and Beautify consume the edited raster at their position in history.
+// Raster stages consume the edited raster at their position in history.
 // Later geometry and regions are expressed in the new pixel coordinate space.
 const isBeautify = ({ toolId }: EditCommand) => toolId === 'beautify';
-const createsRaster = ({ toolId }: EditCommand) => toolId === 'upscale' || toolId === 'resize' || toolId === 'beautify';
+const startsComposition = ({ toolId }: EditCommand) => toolId === 'beautify' || toolId === 'text';
+const createsRaster = (command: EditCommand) =>
+  command.toolId === 'upscale' || command.toolId === 'resize' || startsComposition(command);
 
 function rasterCaps(commands: readonly EditCommand[]) {
   const stageCaps = new Map<EditCommand, number>();
@@ -239,11 +242,11 @@ function rasterCaps(commands: readonly EditCommand[]) {
   for (const command of commands) {
     if (command.toolId === 'remove-background' && !upscaled) cap = (command.options as BackgroundOptions).mask?.outputMaxEdge;
     if (command.toolId === 'resize') resizes.push(command);
-    if (command.toolId === 'beautify' && cap) {
+    if (startsComposition(command) && cap) {
       stageCaps.set(command, cap);
       for (const resize of resizes) stageCaps.set(resize, cap);
     }
-    if (command.toolId === 'beautify' || command.toolId === 'upscale') {
+    if (startsComposition(command) || command.toolId === 'upscale') {
       resizes = [];
       cap = undefined;
       upscaled = command.toolId === 'upscale';
@@ -263,7 +266,7 @@ function rasterProgram(commands: readonly EditCommand[]) {
   const kept = new Set<EditCommand>();
   let hasMatte = false;
   for (const command of commands.toReversed()) {
-    if (isBeautify(command)) hasMatte = false;
+    if (startsComposition(command)) hasMatte = false;
     if (command.toolId === 'convert' || (command.toolId === 'remove-background' && hasMatte)) continue;
     kept.add(command);
     if (command.toolId === 'remove-background') hasMatte = true;
@@ -315,6 +318,7 @@ async function renderCheckpoint(
   let frame = 'base' in original ? original.base : original.frame;
   let size = reused?.size ?? ('base' in original ? original : frame);
   let mapping = reused?.mapping ?? sourceMapping;
+  let originalMapping = reused?.originalMapping;
   let comparison = reused?.comparison;
   let quality = reused?.quality;
   let state: ImageState = { geometry: fullGeometry(size), output: keepOriginalOptions };
@@ -322,13 +326,16 @@ async function renderCheckpoint(
   for (let index = reused ? program.lastUpscale + 1 : 0; index < program.prefix.length; index++) {
     const command = program.prefix[index];
     state = await imageTools.get(command.toolId).apply(state, command.options);
-    if (!state.upscaleEdit && !state.resizeEdit && !state.beautifyEdit) continue;
+    if (!state.upscaleEdit && !state.resizeEdit && !state.beautifyEdit && !state.textEdit) continue;
     if (first && program.maxEdge) frame = resizePreview(frame, program.maxEdge);
     first = false;
     const cap = program.stageCaps.get(command);
-    if (state.beautifyEdit && cap) frame = resizePreview(frame, cap);
+    if (startsComposition(command) && cap) frame = resizePreview(frame, cap);
     const nextMapping = mapSource(mapping, size, state.geometry);
-    frame = await rasterStage(frame, size, state, mapping, bounded || frame === reused?.frame ? 'preserve' : 'orient');
+    const nextOriginalMapping = originalMapping ? mapSource(originalMapping, size, state.geometry) : nextMapping;
+    const retainedAI = activeFile === request.id ? activeAI?.raster.frame : undefined;
+    const retained = 'base' in original ? original.base : retainedAI;
+    frame = await rasterStage(frame, size, state, mapping, bounded || frame.data.buffer === retainedAI?.data.buffer ? 'preserve' : 'orient');
     if (state.beautifyEdit) {
       report('Applying edits');
       const { composeBeautify } = await import('./beautify');
@@ -337,9 +344,19 @@ async function renderCheckpoint(
       frame = await composeBeautify(frame, inputSize, state.beautifyEdit,
         bounded || index > program.lastUpscale ? previewEdge : undefined);
       size = beautifyLayout(inputSize, state.beautifyEdit).size;
-      comparison ??= nextMapping;
+      comparison ??= nextOriginalMapping;
+      originalMapping = undefined;
       mapping = sourceMapping;
       quality = undefined;
+    } else if (state.textEdit) {
+      report('Applying edits', 'Drawing text layers');
+      const { composeText } = await import('./compose-text');
+      const inputSize = geometrySize(state.geometry);
+      if (frame.data.buffer === retained?.data.buffer) frame = new ImageData(frame.data.slice(), frame.width, frame.height);
+      size = cap ? geometrySize(scaleGeometry(state.geometry, size, fitWithinEdge(size, cap))) : inputSize;
+      await composeText(frame, size, state.textEdit.layers);
+      originalMapping = nextOriginalMapping;
+      mapping = sourceMapping;
     } else if (state.resizeEdit) {
       report('Applying edits');
       size = state.resizeEdit;
@@ -352,16 +369,19 @@ async function renderCheckpoint(
       quality = result.quality;
       size = { width: frame.width, height: frame.height };
     }
-    if (!state.beautifyEdit) mapping = nextMapping;
+    if (!startsComposition(command)) {
+      mapping = nextMapping;
+      if (originalMapping) originalMapping = nextOriginalMapping;
+    }
     state = { geometry: fullGeometry(size), output: state.output };
     if (program.aiKey && retainAI && index === program.lastUpscale && activeFile === request.id) {
       const memory = (globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined)?.deviceMemory;
       if (frame.data.byteLength <= upscaleCacheBudget(program.mobile, memory)) {
-        activeAI = { key: program.aiKey, raster: { frame, size, format, details, mapping, comparison, quality } };
+        activeAI = { key: program.aiKey, raster: { frame, size, format, details, mapping, originalMapping, comparison, quality } };
       }
     }
   }
-  return { frame, size, format, details, mapping, comparison, quality };
+  return { frame, size, format, details, mapping, originalMapping, comparison, quality };
 }
 
 function exportOutput(format: DecodedImage['format'], fallback: ImageState['output'], request?: ImageExportRequest) {
@@ -412,7 +432,7 @@ async function renderCheckpointPreview(request: PreviewRequest, program: RasterP
   const blob = await encodePreview(frame, hasAlpha, raster.format);
   return {
     blob, thumbnail: request.thumbnail ? await makeThumbnail(frame) : undefined,
-    mapping: raster.comparison ?? mapSource(raster.mapping, raster.size, geometry),
+    mapping: raster.comparison ?? mapSource(raster.originalMapping ?? raster.mapping, raster.size, geometry),
     info: { ...dimensions, exportMaxEdge: program.exportMaxEdge, hasAlpha, format: raster.format,
       details: raster.details, output, conversion, upscale: raster.quality },
   };

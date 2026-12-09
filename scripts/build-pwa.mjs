@@ -30,7 +30,9 @@ for (const file of files) {
   const coreWorker = (!optionalCodec && /^workers\/[^/]+\.(?:js|mjs)$/.test(file)) ||
     /^workers\/(?:mozjpeg|squoosh|webp)_[\w-]+\.wasm$/.test(file) ||
     /^workers\/pdf\/(?:cmaps\/|iccs\/|standard_fonts\/|wasm\/|[^/]+\.(?:mjs|js)$|embedpdf-3\.4\.0\.wasm$)/.test(file);
-  const shellFile = /^(_next\/static\/(?!flight\/)|_next\/static\/flight\/shell-|brand\/|fonts\/)/.test(file) && !file.endsWith('.wasm');
+  const optionalFont = file.startsWith('fonts/image/');
+  const shellFile = /^(_next\/static\/(?!flight\/)|_next\/static\/flight\/shell-|brand\/|fonts\/)/.test(file) &&
+    !file.endsWith('.wasm') && !optionalFont;
   if (shellPage || file === 'manifest.webmanifest' || shellFile || coreWorker) {
     precache.push(path);
   }

@@ -67,6 +67,9 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
   await expect(less).toBeVisible();
   await expect(more).toBeHidden();
   await expect(pdf.locator('.tool-chip:visible')).toHaveCount(14);
+  const images = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Images', exact: true }) });
+  await expect(images.getByRole('link', { name: 'Text', exact: true })).toBeVisible();
+  await images.getByText('+1 more', { exact: true }).click();
 
   for (const { id, name, href } of categories) {
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
@@ -95,6 +98,7 @@ for (const { category, label, tabLabel, path, id, fallback } of [
   { category: 'Images', label: 'Crop', path: '/images/', id: 'crop', fallback: 'Resize' },
   { category: 'Images', label: 'Compress', tabLabel: 'Compress image', path: '/images/', id: 'compress', fallback: 'Resize' },
   { category: 'Images', label: 'Beautify', path: '/images/', id: 'beautify', fallback: 'Resize' },
+  { category: 'Images', label: 'Text', path: '/images/', id: 'text', fallback: 'Resize' },
   { category: 'PDF', label: 'Compress', path: '/pdf/', id: 'compress', fallback: 'Organize' },
   { category: 'Audio', label: 'Fade', path: '/audio/', id: 'fade', fallback: 'Trim & cut' },
   { category: 'Video', label: 'Extract frames', path: '/video/', id: 'frames', fallback: 'Trim & cut' },
@@ -162,6 +166,7 @@ test('format conversion chips lead to the Export panel', async ({ page }) => {
   for (const [category, path] of [['Images', '/images/'], ['Audio', '/audio/']]) {
     await page.goto('/');
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: category, exact: true }) });
+    if (category === 'Images') await card.getByText('+1 more', { exact: true }).click();
     await card.getByRole('link', { name: 'Convert format' }).click();
     await expect(page).toHaveURL(`${path}#export`);
     await expect(page.getByRole('region', { name: 'Export' })).toBeInViewport();
@@ -179,7 +184,7 @@ test('the landing cards have equal desktop heights before and after expansion', 
     for (const state of ['closed', 'open']) {
       const heights = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
       expect(new Set(heights).size, `${width}px, ${state}`).toBe(1);
-      await more.click();
+      for (const toggle of await more.all()) await toggle.click();
     }
   }
 });
@@ -190,6 +195,12 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await waitForFonts(page);
+    if (width === 1280) {
+      const imagesCard = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Images', exact: true }) });
+      const text = (await imagesCard.getByRole('link', { name: 'Text', exact: true }).boundingBox())!;
+      const more = (await imagesCard.locator('summary').boundingBox())!;
+      expect(more.y, 'Images overflow shares the final chip row').toBeCloseTo(text.y, 0);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
     await expect(page.getByRole('heading', { name: 'FileKit.' })).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });

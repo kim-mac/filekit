@@ -6,7 +6,7 @@ import { ScrollArea as ScrollAreaPrimitive, Select as SelectPrimitive } from 'ra
 import { ControlHint, useDisabledReason } from './control-hint';
 import { ScrollArea } from './scroll-area';
 
-type OptionProps = { value: string | number; children: ReactNode; disabled?: boolean };
+type OptionProps = { value: string | number; children: ReactNode; disabled?: boolean; label?: string };
 const encode = (value: string | number) => ':' + value;
 
 function labelText(children: ReactNode) {
@@ -30,13 +30,30 @@ function isolateMenu(node: HTMLDivElement | null) {
   };
 }
 
-export function SelectOption({ value, children, disabled }: OptionProps) {
-  const label = labelText(children);
+export function SelectOption({ value, children, disabled, label = labelText(children) }: OptionProps) {
   return <SelectPrimitive.Item className="select-option" value={encode(value)} disabled={disabled}
     data-select-value={String(value)} textValue={label} title={label}>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
     <SelectPrimitive.ItemIndicator className="select-check"><Check size={16} aria-hidden /></SelectPrimitive.ItemIndicator>
   </SelectPrimitive.Item>;
+}
+
+export function SelectGroup({ label, children }: { label: string; children: ReactNode }) {
+  return <SelectPrimitive.Group>
+    <SelectPrimitive.Label className="select-group-label">{label}</SelectPrimitive.Label>
+    {children}
+  </SelectPrimitive.Group>;
+}
+
+function selectedOption(children: ReactNode, value: string | number): OptionProps | undefined {
+  for (const child of Children.toArray(children)) {
+    if (!isValidElement<OptionProps>(child)) continue;
+    if (child.type === SelectOption && String(child.props.value) === String(value)) return child.props;
+    if (child.type === SelectGroup) {
+      const option = selectedOption(child.props.children, value);
+      if (option) return option;
+    }
+  }
 }
 
 type SelectProps = Omit<ComponentProps<typeof SelectPrimitive.Trigger>, 'value' | 'children'> & {
@@ -65,9 +82,8 @@ export function Select({ id, value, onValueChange, children, disabled, ...props 
     observer.observe(anchor);
     return () => observer.disconnect();
   }, [open]);
-  const selected = Children.toArray(children).find(child =>
-    isValidElement<OptionProps>(child) && String(child.props.value) === String(value));
-  const label = isValidElement<OptionProps>(selected) ? labelText(selected.props.children) : undefined;
+  const selected = selectedOption(children, value);
+  const label = selected?.label ?? (selected && labelText(selected.children));
   const trigger = <SelectPrimitive.Trigger {...props} ref={triggerRef} id={triggerId} type="button" data-slot="select-trigger"
     data-select-value={String(value)} disabled={!reason && disabled} aria-disabled={reason ? true : undefined}
     title={label} onPointerDown={reason ? event => {
@@ -76,7 +92,7 @@ export function Select({ id, value, onValueChange, children, disabled, ...props 
     } : props.onPointerDown} onKeyDown={reason ? event => {
       if (event.key !== 'Tab' && event.key !== 'Escape') event.preventDefault();
     } : props.onKeyDown}>
-    <SelectPrimitive.Value />
+    <SelectPrimitive.Value>{selected?.label}</SelectPrimitive.Value>
     <SelectPrimitive.Icon asChild><ChevronDown size={16} aria-hidden /></SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>;
   return <span className="select-field" data-slot="select">

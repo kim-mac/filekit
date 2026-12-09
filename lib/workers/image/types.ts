@@ -7,6 +7,7 @@ import type { CompressionOptions } from '../../tools/image/compress-options';
 import type { Bounds, Size } from '../../tools/image/geometry';
 import type { ImageOcrResult, OcrLanguage } from '../../tools/image/ocr-options';
 import type { BeautifyImage, BeautifyImagePreview, BeautifyOptions } from '../../tools/image/beautify-options';
+import type { TextShape, TextShapeStyle } from '../../tools/image/text-options';
 
 export interface ImageRequest {
   readonly id: string;
@@ -127,6 +128,7 @@ export interface ImageWorkerApi {
   renderDraft(request: Pick<ImageRequest, 'id' | 'commands'>): Promise<ImageData | undefined>;
   renderBeautifyDraft(request: BeautifyDraftRequest): Promise<BeautifyDraftResult | undefined>;
   prepareBeautifyImage(image: BeautifyImage): Promise<BeautifyImagePreview>;
+  shapeText(style: TextShapeStyle): Promise<TextShape>;
   renderPreview(request: PreviewRequest, onProgress: ProgressCallback): Promise<PreviewResult>;
   renderComparison(request: ComparisonRequest): Promise<Blob>;
   exportImage(request: ImageExportRequest, onProgress: ProgressCallback): Promise<ImageExport>;

@@ -20,6 +20,10 @@ const groups: { title: string; note?: string; rows: LicenseRow[] }[] = [
     ['ONNX Runtime Web', 'MIT', 'ONNX-Runtime-MIT.txt'],
   ] },
   { title: 'Interface font', rows: [['Inter', ofl, 'Inter-OFL.txt']] },
+  { title: 'Image Text fonts', rows: [
+    ...[["Inter","inter"],["Roboto","roboto"],["Montserrat","montserrat"],["Poppins","poppins"],["Playfair Display","playfairdisplay"],["Lora","lora"],["Oswald","oswald"],["Anton","anton"],["Bebas Neue","bebasneue"],["Caveat","caveat"],["JetBrains Mono","jetbrainsmono"]].map(([font, file]): LicenseRow => [font, ofl, `image-fonts/${file}-OFL.txt`]),
+    ...[["Lato","lato"],["Pacifico","pacifico"],["IBM Plex Mono","ibmplexmono"]].map(([font, file]): LicenseRow => [font, ofl, `pdf-fonts/${file}-OFL.txt`]),
+  ] },
   { title: 'Interface components and image codecs', rows: [
     ['shadcn/ui', 'MIT', 'shadcn-MIT.txt'],
     ['ImageMagick WASM', 'Apache-2.0', 'Magick-WASM-Apache-2.0.txt', 'Magick-WASM-NOTICE.txt', 'Bundled library notices'],
