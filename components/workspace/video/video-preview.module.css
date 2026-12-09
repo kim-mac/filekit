@@ -64,6 +64,10 @@
   .player video { position: absolute; inset: 0; }
 }
 
+@media (width >= 840px) and (not (any-pointer: coarse)) {
+  .player:not(:fullscreen) { min-height: clamp(112px, 20svh, 180px); }
+}
+
 .timeline { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--stage); }
 .ruler { position: relative; height: 27px; border-bottom: 1px solid var(--line); }
 .ruler span {

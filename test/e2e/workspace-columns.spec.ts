@@ -14,24 +14,27 @@ for (const { path, picker, file, view, tool, action } of [
     test.skip(info.project.name !== 'desktop-chromium', 'Desktop panel geometry');
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(path);
-    const tab = page.getByRole('tab', { name: tool, exact: true });
-    await expect(tab).toBeVisible();
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
     await page.getByLabel(picker, { exact: true }).setInputFiles(fixturePath(file));
     await expect(page.getByRole('region', { name: 'Export', exact: true }).getByRole('button', { name: /^Export (image|audio|PDF|video)$/ })).toBeEnabled();
+    const tab = page.getByRole('tab', { name: tool, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
 
     const panel = page.getByRole('tabpanel', { name: tool, exact: true });
     const heading = panel.getByRole('heading', { name: tool, exact: true });
     const submit = panel.getByRole('button', { name: action, exact: true });
     const options = panel.locator('[data-slot="scroll-area-viewport"]');
     const previewCard = page.getByRole('region', { name: view, exact: true });
+    if (tool === 'Metadata') await expect(submit).toBeEnabled();
     await expect(heading).toBeInViewport({ ratio: 1 });
     await expect(submit).toBeInViewport({ ratio: 1 });
     await expect(previewCard).toBeInViewport({ ratio: 1 });
-    const [title, body, footer] = (await Promise.all([heading.boundingBox(), options.boundingBox(), submit.boundingBox()])).map(box => box!);
-    expect(title.y + title.height).toBeLessThanOrEqual(body.y);
-    expect(body.y + body.height).toBeLessThanOrEqual(footer.y);
+    await expect(async () => {
+      const [title, body, footer] = await Promise.all([heading.boundingBox(), options.boundingBox(), submit.boundingBox()]);
+      if (!title || !body || !footer) throw new Error('The heading, options, and action must have layout boxes.');
+      expect(title.y + title.height).toBeLessThanOrEqual(body.y);
+      expect(body.y + body.height).toBeLessThanOrEqual(footer.y);
+    }).toPass({ timeout: 5000 });
   });
 }
 

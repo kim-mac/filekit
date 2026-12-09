@@ -470,6 +470,12 @@ test('moves and resizes a crop on the playing video and exports the selected qua
   await chooseOption(videoOption(page, 'Rotate'), '0');
   await expect(output).toHaveText('180 × 180');
   const playback = page.getByRole('group', { name: 'Video playback' });
+  if (!isMobile) {
+    await expect.poll(() => playback.evaluate(controls => {
+      const card = controls.closest('.preview-panel')!;
+      return controls.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
+    })).toBeLessThan(0);
+  }
   const playable = await canPlayWebM(page);
   if (playable) {
     await playback.getByRole('button', { name: 'Loop selection' }).click();

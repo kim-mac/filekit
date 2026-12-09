@@ -142,6 +142,11 @@
   .editor-page .workspace-grid.workspace-columns:not([data-theater="true"], [data-custom-height]) {
     grid-template-rows: min(var(--workspace-row-height), var(--workspace-available-height)) auto;
   }
+  .editor-page .workspace-grid.workspace-columns[data-category="video"]:not([data-theater="true"]) {
+    /* Zoom and wrapping can add controls below the player. Reserve room before the Files row. */
+    grid-template-rows: minmax(min(var(--workspace-row-height), var(--workspace-available-height)), max-content) auto;
+  }
+  .workspace-columns[data-category="video"] > .workspace-tool-sidebar { contain: size; }
   .workspace-columns > .workspace-context { max-height: var(--workspace-available-height); }
   .workspace-context-content > [data-slot="scroll-area-viewport"] { overflow: visible !important; }
   .workspace-context-content > [data-slot="scroll-area-viewport"] > div { height: 100%; }
