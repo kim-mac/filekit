@@ -25,7 +25,13 @@ test('finds the Text tool from global search', async ({ page, isMobile }) => {
 test('edits layers, uses local fonts, and exports text through Beautify', async ({ page }, info) => {
   test.setTimeout(120_000);
   await page.goto('/tools/add-text-to-image/');
-  await expect(page.getByRole('region', { name: 'Images workspace' })).toBeVisible();
+  await expect(page.locator('section[aria-label="Images workspace"]')).toHaveJSProperty('inert', false);
+  const readinessTip = page.getByRole('button', { name: 'About Layer text', exact: true });
+  await expect(async () => {
+    await readinessTip.click();
+    await expect(page.getByRole('tooltip')).toContainText('Changes the words', { timeout: 600 });
+  }).toPass({ timeout: 10_000 });
+  await page.keyboard.press('Escape');
   await pick(page, 'oriented.png');
   await waitForImage(page, 'oriented.png');
   await page.getByRole('button', { name: 'Add text layer' }).click();
@@ -47,6 +53,8 @@ test('edits layers, uses local fonts, and exports text through Beautify', async 
   } else {
     const draw = (name: string) => page.getByRole('button', { name, exact: true });
     const drag = async (button: ReturnType<typeof draw>, dx: number, dy: number) => {
+      await button.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      await expect(button).toBeInViewport({ ratio: .9 });
       const box = await button.boundingBox();
       if (!box) throw new Error('Text handle is unavailable');
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
