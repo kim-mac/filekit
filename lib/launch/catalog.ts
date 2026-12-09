@@ -115,13 +115,13 @@ const markupVariants: TaskPage[] = [
   {
     ...markup, slug: 'highlight-image', task: 'Highlight part of an image', keywords: 'highlight image screenshot marker markup',
     workspace: { category: 'image', tool: 'markup', markupKind: 'highlight' },
-    answer: 'Open an image and draw over its details with a translucent marker that keeps dark text readable.',
+    answer: 'To highlight part of an image, open it below and draw over the area with the translucent marker. Dark text stays readable.',
     steps: [markup.steps[0], 'Draw over the part you want to highlight. Adjust the color and opacity as needed.', markup.steps[2]],
   },
   {
     ...markup, slug: 'screenshot-arrow', task: 'Add an arrow to a screenshot', keywords: 'draw arrow screenshot image markup',
     workspace: { category: 'image', tool: 'markup', markupKind: 'arrow' },
-    answer: 'Open a screenshot and drag from the tail of the arrow toward the detail you want to point out.',
+    answer: 'To add an arrow to a screenshot, open it below and drag from where the arrow should start to the detail you want to point out.',
     steps: [markup.steps[0], 'Draw an arrow, then adjust its color, thickness, or arrowhead size.', markup.steps[2]],
   },
 ];
