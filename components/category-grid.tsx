@@ -31,10 +31,12 @@ export function CategoryGrid() {
     {categories.map(({ id, name, href }) => {
       const Icon = icons[id];
       const registry = registries[id];
-      const tools: ToolChip[] = registry.list().map(({ id: toolId, name, icon }) => ({
-        id: toolId, name: id === 'image' && toolId === 'compress' ? 'Compress' : name, icon,
-        href: `${href}?tool=${encodeURIComponent(toolId)}`,
-      }));
+      const tools: ToolChip[] = registry.list()
+        .filter(({ id: toolId }) => id !== 'image' || toolId !== 'markup')
+        .map(({ id: toolId, name, icon }) => ({
+          id: toolId, name: id === 'image' && toolId === 'compress' ? 'Compress' : name, icon,
+          href: `${href}?tool=${encodeURIComponent(toolId)}`,
+        }));
       if (id === 'image' || id === 'audio') {
         const { icon } = registry.get('convert');
         tools.push({ id: 'convert', name: 'Convert format', icon, href: `${href}#export` });

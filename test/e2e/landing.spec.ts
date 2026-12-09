@@ -57,11 +57,12 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
   await expect(pdf.locator('.tool-chip:visible')).toHaveCount(14);
   const images = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Images', exact: true }) });
   await expect(images.getByRole('link', { name: 'Text', exact: true })).toBeVisible();
+  await expect(images.locator('a[href="/images/?tool=markup"]')).toHaveCount(0);
   await images.getByText('+1 more', { exact: true }).click();
 
   for (const { id, name, href } of categories) {
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
-    const tools = registries[id].list();
+    const tools = registries[id].list().filter(({ id: toolId }) => id !== 'image' || toolId !== 'markup');
     for (const tool of tools) {
       const name = id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
       const chip = card.getByRole('link', { name, exact: true });
