@@ -33,6 +33,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { FilesStrip } from './files-strip';
 import { ExportDownload, ExportSummary } from './export-feedback';
 import { ImageCanvasCard } from './image-canvas-card';
+import { usePreviewHeight } from './preview-height';
 import { ImageComparison } from './image-comparison';
 import { ImageDetails } from './image-details';
 import { ImageExportSettings } from './image-export-settings';
@@ -701,12 +702,14 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
     },
   };
 
+  const { height, handle } = usePreviewHeight('filekit-image-canvas-height', 'Resize canvas', stageId);
+
   return (
     <WorkspaceShell embedded={embedded} title="Images" description="Edit, convert, and enhance images" icon={Image}
-      locked={workspaceLocked} onFiles={addFiles}
+      locked={workspaceLocked} previewHeight={height} onFiles={addFiles}
       picker={<input ref={picker} aria-label="Image files" type="file" multiple accept={inputFormats} hidden
         onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
-        <ImageCanvasCard stageId={stageId}
+        <ImageCanvasCard handle={handle}
           onClick={selected ? undefined : event => {
             if (!(event.target as HTMLElement).closest('button')) picker.current?.click();
           }}>
@@ -848,114 +851,112 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat }: La
                 };
               })} />
 
-        <aside className="workspace-sidebar" aria-label="Editing and export">
-            <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
-              defaults={compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : undefined}
-              onToolActivate={id => {
-                if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text') resumeDrawing();
-                if (id === imageOcrId || id === 'text') setComparing(false);
-              }}
-              disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
-              emptyContext={{
-                editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
-                estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,
-                renderDraft, preparePreview, disabled: true, ocrFiles, ocrPending, ocrState, setOcrState,
-              }}
-              session={selected && selectedInfo && selectedOutput ? {
-                revision: selected.stack,
-                context: {
-                  original: selected.stack.original, editKey, aiResults, releaseImageMemory: () => client.releaseFullPreview(),
-                  output: selectedOutput, estimator,
-                  size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
-                  previewTarget, setDraftSize, renderDraft, preparePreview, resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
-                  mobile, setBeautifyDraft: changeBeautifyDraft, beautifyHistory, prepareBeautifyImage,
-                  backgroundSource: backgroundRevision ? backgroundSource : undefined,
-                  compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
-                  ocrFiles, ocrPending, ocrState, setOcrState,
-                  ocrSelection: { id: selected.id, name: fileName(selected) },
-                  shapeText, textFonts, addTextFont, textRevision: selected.stack,
-                },
-                initialOptions: {
-                  ...Object.fromEntries(activeEdits
-                    .filter((command, index) => imageTools.get(command.toolId).rememberOptions &&
-                      (command.toolId !== 'remove-background' || index > lastComposition))
-                    .map(command => [command.toolId, command.options])),
-                  resize: { width: selectedInfo.width, height: selectedInfo.height },
-                },
-                onApply: (command: EditCommand) => {
-                  const next = recordEdit(selected.stack, command);
-                  setApplying({ base: selected.stack, next });
-                  edit(selected, next);
-                },
-              } : undefined} />
+          <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
+            defaults={compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : undefined}
+            onToolActivate={id => {
+              if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text') resumeDrawing();
+              if (id === imageOcrId || id === 'text') setComparing(false);
+            }}
+            disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
+            emptyContext={{
+              editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
+              estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,
+              renderDraft, preparePreview, disabled: true, ocrFiles, ocrPending, ocrState, setOcrState,
+            }}
+            session={selected && selectedInfo && selectedOutput ? {
+              revision: selected.stack,
+              context: {
+                original: selected.stack.original, editKey, aiResults, releaseImageMemory: () => client.releaseFullPreview(),
+                output: selectedOutput, estimator,
+                size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
+                previewTarget, setDraftSize, renderDraft, preparePreview, resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
+                mobile, setBeautifyDraft: changeBeautifyDraft, beautifyHistory, prepareBeautifyImage,
+                backgroundSource: backgroundRevision ? backgroundSource : undefined,
+                compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
+                ocrFiles, ocrPending, ocrState, setOcrState,
+                ocrSelection: { id: selected.id, name: fileName(selected) },
+                shapeText, textFonts, addTextFont, textRevision: selected.stack,
+              },
+              initialOptions: {
+                ...Object.fromEntries(activeEdits
+                  .filter((command, index) => imageTools.get(command.toolId).rememberOptions &&
+                    (command.toolId !== 'remove-background' || index > lastComposition))
+                  .map(command => [command.toolId, command.options])),
+                resize: { width: selectedInfo.width, height: selectedInfo.height },
+              },
+              onApply: (command: EditCommand) => {
+                const next = recordEdit(selected.stack, command);
+                setApplying({ base: selected.stack, next });
+                edit(selected, next);
+              },
+            } : undefined} />
 
-          <WorkspaceCard title="Export" area="export">
-            <div className="export-content">
-              <ImageExportSettings info={exportInfo}
-                stack={exportEntry?.stack}
-                value={exportEntry?.output ?? exportInfo?.conversion ?? (format ? { ...keepOriginalOptions, format } : keepOriginalOptions)}
-                disabled={toolsDisabled} onChange={output => {
-                  if (!selected) return;
-                  updateEntry(selected.id, { output, exportError: undefined });
-                  setDownload(undefined);
-                  setNotice('');
-                  setExportError('');
-                  setExportWarnings([]);
-                }} />
-              {exportEntry && exportInfo && exportOutput && <ExportSummary
-                detail={`${outputFormats[exportOutput.format].label} · ${exportOutput.format === 'ico'
-                  ? formatIconDimensions(exportOutput.iconSizes ?? iconSizes) : formatDimensions(exportInfo)}`}
-                bytes={fileEstimate(exportEntry)?.bytes ?? undefined} exact={fileEstimate(exportEntry)?.exact}
-                unavailable={Boolean(styleRequest) || fileEstimate(exportEntry)?.bytes === null}
-                files={completed.map(entry => fileEstimate(entry)?.bytes)} />}
-              {warnings.length > 0 && (
-                <Notice variant="warning" announce={false}
-                  onDismiss={() => setDismissedWarnings(previous => new Set([...previous, ...warnings]))}>
-                  {warnings.map(warning => <p key={warning}>{warning}</p>)}
+        <WorkspaceCard title="Export" area="export">
+          <div className="export-content">
+            <ImageExportSettings info={exportInfo}
+              stack={exportEntry?.stack}
+              value={exportEntry?.output ?? exportInfo?.conversion ?? (format ? { ...keepOriginalOptions, format } : keepOriginalOptions)}
+              disabled={toolsDisabled} onChange={output => {
+                if (!selected) return;
+                updateEntry(selected.id, { output, exportError: undefined });
+                setDownload(undefined);
+                setNotice('');
+                setExportError('');
+                setExportWarnings([]);
+              }} />
+            {exportEntry && exportInfo && exportOutput && <ExportSummary
+              detail={`${outputFormats[exportOutput.format].label} · ${exportOutput.format === 'ico'
+                ? formatIconDimensions(exportOutput.iconSizes ?? iconSizes) : formatDimensions(exportInfo)}`}
+              bytes={fileEstimate(exportEntry)?.bytes ?? undefined} exact={fileEstimate(exportEntry)?.exact}
+              unavailable={Boolean(styleRequest) || fileEstimate(exportEntry)?.bytes === null}
+              files={completed.map(entry => fileEstimate(entry)?.bytes)} />}
+            {warnings.length > 0 && (
+              <Notice variant="warning" announce={false}
+                onDismiss={() => setDismissedWarnings(previous => new Set([...previous, ...warnings]))}>
+                {warnings.map(warning => <p key={warning}>{warning}</p>)}
+              </Notice>
+            )}
+            {exportFeedback && !exportJob?.direct ? <InlineWorkspaceProgress job={exportFeedback} /> :
+            <div className="export-buttons">
+              <Button disabled={selected?.status !== 'ready' || !previewIsCurrent || jobsLocked}
+                disabledReason={!selectedInfo ? 'Add a file to export' : undefined}
+                onClick={() => exportEntry && startExport('image', [exportEntry])}>
+                <ArrowDownToLine aria-hidden /> Export image
+              </Button>
+              <Button variant="outline" title="Copy as PNG" disabled={!canCopySelected && !copying} aria-disabled={copying || undefined}
+                disabledReason={!selectedInfo ? 'Add an image to copy it.' : undefined}
+                aria-keyshortcuts="Control+C Meta+C" onClick={() => exportEntry && void copyImage(exportEntry)}>
+                <Copy aria-hidden /> Copy image
+              </Button>
+              <Button className="export-zip" variant="outline"
+                disabledReason={!completed.length ? 'Add a file to export' : completed.length < 2 ? 'Add another image to export a ZIP.' : undefined}
+                disabled={jobsLocked || Boolean(work) || entries.some(({ status }) => status === 'paused')}
+                onClick={() => startExport('zip', completed)}>
+                <Archive size={17} aria-hidden /> Export ZIP
+              </Button>
+            </div>}
+            <p className="copy-status section-note" role="status">
+              {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : ''}
+            </p>
+            {copyEntry && (copyStatus === 'large' || copyFeedback?.status === 'error') && (
+              <div ref={copyNotice}>
+                <Notice variant={copyFeedback?.status === 'error' ? 'error' : 'warning'} onDismiss={() => setCopyFeedback(undefined)}>
+                  <p>{copyFeedback?.status === 'error' ? copyFeedback.message
+                    : 'This image is over 40 megapixels. Some apps may reject it when you paste.'}</p>
                 </Notice>
-              )}
-              {exportFeedback && !exportJob?.direct ? <InlineWorkspaceProgress job={exportFeedback} /> :
-              <div className="export-buttons">
-                <Button disabled={selected?.status !== 'ready' || !previewIsCurrent || jobsLocked}
-                  disabledReason={!selectedInfo ? 'Add a file to export' : undefined}
-                  onClick={() => exportEntry && startExport('image', [exportEntry])}>
-                  <ArrowDownToLine aria-hidden /> Export image
-                </Button>
-                <Button variant="outline" title="Copy as PNG" disabled={!canCopySelected && !copying} aria-disabled={copying || undefined}
-                  disabledReason={!selectedInfo ? 'Add an image to copy it.' : undefined}
-                  aria-keyshortcuts="Control+C Meta+C" onClick={() => exportEntry && void copyImage(exportEntry)}>
-                  <Copy aria-hidden /> Copy image
-                </Button>
-                <Button className="export-zip" variant="outline"
-                  disabledReason={!completed.length ? 'Add a file to export' : completed.length < 2 ? 'Add another image to export a ZIP.' : undefined}
-                  disabled={jobsLocked || Boolean(work) || entries.some(({ status }) => status === 'paused')}
-                  onClick={() => startExport('zip', completed)}>
-                  <Archive size={17} aria-hidden /> Export ZIP
-                </Button>
-              </div>}
-              <p className="copy-status section-note" role="status">
-                {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : ''}
-              </p>
-              {copyEntry && (copyStatus === 'large' || copyFeedback?.status === 'error') && (
-                <div ref={copyNotice}>
-                  <Notice variant={copyFeedback?.status === 'error' ? 'error' : 'warning'} onDismiss={() => setCopyFeedback(undefined)}>
-                    <p>{copyFeedback?.status === 'error' ? copyFeedback.message
-                      : 'This image is over 40 megapixels. Some apps may reject it when you paste.'}</p>
-                  </Notice>
-                  <div className="copy-options">
-                    <Button variant="outline" disabled={jobsLocked}
-                      onClick={() => startExport('image', [exportEntry?.id === copyEntry.id ? exportEntry : copyEntry])}>Export instead</Button>
-                    {copyStatus === 'large' && <Button variant="ghost" disabled={!canCopy}
-                      onClick={() => void copyImage(exportEntry?.id === copyEntry.id ? exportEntry : copyEntry, true)}>Copy anyway</Button>}
-                  </div>
+                <div className="copy-options">
+                  <Button variant="outline" disabled={jobsLocked}
+                    onClick={() => startExport('image', [exportEntry?.id === copyEntry.id ? exportEntry : copyEntry])}>Export instead</Button>
+                  {copyStatus === 'large' && <Button variant="ghost" disabled={!canCopy}
+                    onClick={() => void copyImage(exportEntry?.id === copyEntry.id ? exportEntry : copyEntry, true)}>Copy anyway</Button>}
                 </div>
-              )}
-              {!exportJob && !work && <p className="job-status" role="status">{notice}</p>}
-              {exportError && <Notice variant="error" onDismiss={() => setExportError('')}>{exportError}</Notice>}
-              {!download?.file && <ExportDownload download={download} />}
-            </div>
-          </WorkspaceCard>
-        </aside>
+              </div>
+            )}
+            {!exportJob && !work && <p className="job-status" role="status">{notice}</p>}
+            {exportError && <Notice variant="error" onDismiss={() => setExportError('')}>{exportError}</Notice>}
+            {!download?.file && <ExportDownload download={download} />}
+          </div>
+        </WorkspaceCard>
     </WorkspaceShell>
   );
 }

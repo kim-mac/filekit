@@ -72,30 +72,45 @@
   overflow: visible !important;
 }
 @media (width >= 840px) and (not (any-pointer: coarse)) {
-  .workspace-grid {
-    --workspace-available-height: max(320px, calc(100dvh - var(--workspace-top, 126px) - 12px));
+  .editor-page .workspace {
+    padding-bottom: 16px;
   }
-  .editor-page .workspace-grid:not(.workspace-columns) {
-    grid-template-areas: 'preview sidebar' 'files .';
+  .editor-page .workspace-grid {
+    --workspace-preview-min-height: 320px;
+    --workspace-available-height: max(var(--workspace-preview-min-height), calc(100dvh - var(--workspace-top, 126px) - var(--workspace-footer, 260px)));
+    --workspace-footer-max-height: max(160px, min(36dvh, calc(100dvh - var(--workspace-top, 126px) - var(--workspace-preview-min-height) - 32px)));
+    gap: 16px;
     grid-template-rows: auto auto;
+    reading-flow: grid-rows;
   }
-  .editor-page .workspace-grid:not(.workspace-columns) > .preview-panel { align-self: stretch; }
-  .editor-page .workspace-grid > .workspace-sidebar {
-    display: flex;
-    flex-direction: column;
+  .editor-page .workspace-grid > .desktop-preview-resize {
+    height: var(--workspace-custom-height, var(--workspace-available-height));
+    max-height: var(--workspace-available-height);
+    min-height: var(--workspace-preview-min-height);
+  }
+  .desktop-preview-resize > :is(.preview-stage, .workspace-progress-host) {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+  .workspace-grid > :is(.settings-panel, .workspace-context, .workspace-tool-sidebar) {
     align-self: stretch;
-    min-width: 0;
-  }
-  .workspace-sidebar > :is(.settings-panel, .workspace-context) {
-    /* Export and the minimum Tools height can raise the row. Tool content scrolls within it. */
     contain: size;
-    flex: 1;
-    min-height: 220px;
+    min-height: 0;
   }
-  .workspace-sidebar > .settings-panel { min-height: 280px; }
-  /* Leave space for a wrapped tool tab and a full-height option in the narrow desktop layout. */
-  .workspace-sidebar > .settings-panel:has(.tool-panel[data-docked][data-orientation="horizontal"]) { min-height: 308px; }
-  .workspace-sidebar > .export-panel { flex: none; }
+  .workspace-grid > :is(.file-panel, .export-panel) {
+    align-self: start;
+    max-height: var(--workspace-footer-max-height);
+  }
+  .workspace-grid > .export-panel {
+    overflow-y: auto;
+  }
+  .workspace-grid > .file-panel > .file-scroll-area {
+    min-height: 0;
+  }
+  .workspace-grid > .file-panel .file-scroll-area [data-slot="scroll-area-viewport"] {
+    max-height: 100%;
+  }
   .editor-page .settings-panel > .panel-heading { flex-shrink: 0; }
   .editor-page .tool-panel[data-docked] {
     flex: 1;
@@ -222,9 +237,12 @@
   .editor-page .workspace-title h1 { font-size: 30px; }
   .editor-page .workspace-icon { width: 48px; height: 48px; border-radius: 12px; }
   .editor-page .workspace-icon svg { width: 24px; height: 24px; }
-  .editor-page .workspace-grid { grid-template-columns: minmax(0, 1.65fr) minmax(334px, 1fr); gap: 20px 22px; }
+  .editor-page .workspace-grid:not(.workspace-columns) {
+    grid-template-columns: minmax(0, 1.65fr) minmax(334px, 1fr);
+    grid-template-areas: 'preview tools' 'files export';
+    grid-template-rows: auto auto;
+  }
   .editor-page .workspace-card[data-slot="card"] { padding: 20px; gap: 16px; }
-  .editor-page .workspace-sidebar { gap: 20px; }
 }
 
 .images-page .workspace [data-slot="checkbox"], .resize-lock input { accent-color: var(--accent); }

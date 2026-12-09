@@ -236,15 +236,15 @@ test('captures the dark navbar at desktop and mobile sizes', async ({ page, isMo
   await expect(page.getByRole('button', { name: 'Export ZIP' })).toBeEnabled();
   await waitForFonts(page);
   await waitForEstimates(page);
-  await expect(page).toHaveScreenshot('workspace-navbar-dark.png', { maxDiffPixelRatio: 0.04 });
+  await expect.soft(page).toHaveScreenshot('workspace-navbar-dark.png', { maxDiffPixelRatio: 0.04 });
   if (isMobile) {
     await page.getByRole('button', { name: /Switch category/ }).click();
     await expect(page.getByRole('menu', { name: /Switch category/ })).toBeVisible();
-    await expect(page).toHaveScreenshot('navbar-dropdown-dark.png', { maxDiffPixelRatio: 0.04 });
+    await expect.soft(page).toHaveScreenshot('navbar-dropdown-dark.png', { maxDiffPixelRatio: 0.04 });
   } else {
     await page.setViewportSize({ width: 1280, height: 540 });
     await page.evaluate(() => window.scrollTo(0, 180));
     await expect(page.getByRole('banner')).not.toBeInViewport();
-    await expect(page).toHaveScreenshot('workspace-scrolled-dark.png', { maxDiffPixelRatio: 0.04 });
+    await expect.soft(page).toHaveScreenshot('workspace-scrolled-dark.png', { maxDiffPixelRatio: 0.04 });
   }
 });

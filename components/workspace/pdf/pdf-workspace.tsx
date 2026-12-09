@@ -84,7 +84,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
   const [device, setDevice] = useState<'desktop' | 'mobile'>();
   useEffect(() => setDevice(isMobileDevice() ? 'mobile' : 'desktop'), []);
   const mobile = device === 'mobile';
-  const { height, handle } = usePreviewHeight('filekit-pdf-preview-height', 560, 'Resize PDF preview', 'pdf-preview');
+  const { height, handle } = usePreviewHeight('filekit-pdf-preview-height', 'Resize PDF preview', 'pdf-preview');
   const documents = usePdfDocuments(mobile);
   const { entries, selected, work, sources } = documents;
   const [exporter] = useState(() => new PdfWorkerClient());
@@ -595,14 +595,14 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
     <div className="pdf-workspace editor-page" data-accent="green">
     {!embedded && <SiteHeader current="pdf" />}
     <WorkspaceShell embedded={embedded} title="PDF" description="Organize, edit, convert, and secure PDFs" icon={FileText}
-      columns={{ category: 'pdf', ...sidebars.layout, height }}
+      columns={{ category: 'pdf', ...sidebars.layout }} previewHeight={height}
       locked={locked || !device} onFiles={documents.addFiles} picker={<input ref={picker} aria-label="PDF and image files" type="file"
         multiple accept={accepted} disabled={locked || !device} hidden onChange={event => {
           documents.addFiles(Array.from(event.currentTarget.files ?? []));
           event.currentTarget.value = '';
         }} />}>
       <WorkspaceToolSidebar title="PDF tools" sidebars={sidebars} />
-      <Card ref={preview} id="pdf-preview" className="workspace-card preview-panel pdf-preview" role="region" aria-label="Preview">
+      <Card ref={preview} id="pdf-preview" className="workspace-card preview-panel pdf-preview desktop-preview-resize" role="region" aria-label="Preview">
         {!ready && <WorkspacePreviewProgress />}
         <div className="panel-heading pdf-document-heading">
           <div className="pdf-document-title">
@@ -743,97 +743,95 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
             onDownload: () => void startExport(entry, 'file'),
           };
         })} />
-      <div className="workspace-sidebar">
-        <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}>
-            <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
-              optionsRef={settings}
-              actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
-              navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools', onActivate: openOptions }} verticalLayout="(width >= 840px)"
-              emptyContext={{ activeId: '', pages: [], selected: [], documents: [], mobile, canRender, metadata: null }}
-              addFileHint="Add a PDF or image" onToolChange={id => {
-              if (separateTool) {
-                setSeparateTool(undefined);
-                setDownload(undefined);
-                setNotice(undefined);
-              }
-              setActiveTool(id);
-              if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
-                focusPage(pageIndex);
-                setView('single');
-              }
-            }}
-              defaults={format ? { 'pdf-convert': { ...(pdfTools.get('pdf-convert').defaultOptions as object), format } } : undefined}
-              session={selected && context ? {
-                revision: selected.stack, context,
-                initialOptions: { compress: saved.compression, metadata: metadata === undefined ? undefined : { value: metadata },
-                  'page-numbers': numbering?.options },
-                onApply: command => { void useTool(command); },
-              } : undefined} feedback={<>
-            {notice && separateTool === activeTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}
-              onRetry={notice.retry}>{notice.text}</Notice>}
-            {download?.tool === activeTool && <ExportDownload download={download} />}
-            {missingText && selected && activeTool === 'pdf-convert' && <div className="tool-feedback">
-              <Notice onDismiss={() => setMissingText(undefined)}>
-                <p>{missingText.pages.length === 1 ? 'Page' : 'Pages'} {missingText.pages.slice(0, 8).join(', ')}
-                  {missingText.pages.length > 8 && ` and ${missingText.pages.length - 8} more`}
-                  {missingText.pages.length === 1 ? ' has' : ' have'} no extractable text. Run OCR before converting to include their text.</p>
-                <Button type="button" variant="outline" onClick={() => {
-                  setActiveTool('ocr');
-                  requestAnimationFrame(() => toolList?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]')?.focus());
-                }}>Set up OCR</Button>{' '}
-                <Button type="button" variant="outline" onClick={() => void startExport(selected, 'tool', { text: {
-                  kind: 'conversion', options: { ...missingText.options, allowMissing: true },
-                } })}>Export without OCR</Button>
-              </Notice>
+      <WorkspaceOptionsSidebar sidebars={sidebars} icon={pdfTools.get(encrypted && activeTool !== 'unlock' ? 'unlock' : activeTool).icon}>
+          <ToolPanel registry={pdfTools} disabled={locked} allowedTools={encrypted ? encryptedTools : undefined} selectedTool={activeTool}
+            optionsRef={settings}
+            actionProgress={exporting?.origin === 'tool' ? jobFeedback : undefined}
+            navigation={{ container: toolList, groups: toolGroups, label: 'PDF tools', onActivate: openOptions }} verticalLayout="(width >= 840px)"
+            emptyContext={{ activeId: '', pages: [], selected: [], documents: [], mobile, canRender, metadata: null }}
+            addFileHint="Add a PDF or image" onToolChange={id => {
+            if (separateTool) {
+              setSeparateTool(undefined);
+              setDownload(undefined);
+              setNotice(undefined);
+            }
+            setActiveTool(id);
+            if ((id === 'watermark' || id === 'page-numbers') && ready && canRender) {
+              focusPage(pageIndex);
+              setView('single');
+            }
+          }}
+            defaults={format ? { 'pdf-convert': { ...(pdfTools.get('pdf-convert').defaultOptions as object), format } } : undefined}
+            session={selected && context ? {
+              revision: selected.stack, context,
+              initialOptions: { compress: saved.compression, metadata: metadata === undefined ? undefined : { value: metadata },
+                'page-numbers': numbering?.options },
+              onApply: command => { void useTool(command); },
+            } : undefined} feedback={<>
+          {notice && separateTool === activeTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)}
+            onRetry={notice.retry}>{notice.text}</Notice>}
+          {download?.tool === activeTool && <ExportDownload download={download} />}
+          {missingText && selected && activeTool === 'pdf-convert' && <div className="tool-feedback">
+            <Notice onDismiss={() => setMissingText(undefined)}>
+              <p>{missingText.pages.length === 1 ? 'Page' : 'Pages'} {missingText.pages.slice(0, 8).join(', ')}
+                {missingText.pages.length > 8 && ` and ${missingText.pages.length - 8} more`}
+                {missingText.pages.length === 1 ? ' has' : ' have'} no extractable text. Run OCR before converting to include their text.</p>
+              <Button type="button" variant="outline" onClick={() => {
+                setActiveTool('ocr');
+                requestAnimationFrame(() => toolList?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]')?.focus());
+              }}>Set up OCR</Button>{' '}
+              <Button type="button" variant="outline" onClick={() => void startExport(selected, 'tool', { text: {
+                kind: 'conversion', options: { ...missingText.options, allowMissing: true },
+              } })}>Export without OCR</Button>
+            </Notice>
+          </div>}
+          </>} />
+      </WorkspaceOptionsSidebar>
+      <WorkspaceCard title="Export" area="export">
+        <div className="export-content">
+          <ExportSummary detail={ready ? `PDF · ${pageCount(pages.length)}` : undefined}
+            bytes={summary?.bytes ?? undefined} exact={summary?.exact} unavailable={summary?.bytes === null}
+            files={exportable.map(entry => fileEstimates.get(entry.id)?.bytes)} />
+          <DisabledOptions reason={!ready ? 'Add a file to export' : encrypted ? 'Unlock this PDF to change export settings.' : locked ? 'Wait for the current operation to finish.' : undefined}>
+            <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata} checked={strip} onChange={event => {
+                setStrip(event.target.checked);
+                clearOutput();
+              }} />
+            {(!ready || containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
+              <Select value={editableHighlights ? 'editable' : 'flatten'} onValueChange={selection => {
+                setEditableHighlights(selection === 'editable');
+                clearOutput();
+              }}><SelectOption value="flatten">Flatten everything</SelectOption><SelectOption value="editable">Keep annotations editable</SelectOption></Select>
+            </OptionField>}
+            {(!ready || containsForms && !appliedRedactions) && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
+              checked={flattenFields} onChange={event => {
+                setFlattenFields(event.target.checked);
+                clearOutput();
+              }} />}
+          </DisabledOptions>
+          {ready && selected && <>
+            {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
+            {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
+            {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
+            {appliedRedactions && !editing && <Notice variant="warning" announce={false}>{redactionWarning}</Notice>}
+            {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
+          </>}
+          {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
+            <div className="export-buttons">
+              <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
+                onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>
+              {exportable.length > 1 && <Button variant="outline" disabled={locked} onClick={() => void startZip()}>
+                <Archive aria-hidden /> Export ZIP
+              </Button>}
             </div>}
-            </>} />
-        </WorkspaceOptionsSidebar>
-        <WorkspaceCard title="Export" area="export">
-          <div className="export-content">
-            <ExportSummary detail={ready ? `PDF · ${pageCount(pages.length)}` : undefined}
-              bytes={summary?.bytes ?? undefined} exact={summary?.exact} unavailable={summary?.bytes === null}
-              files={exportable.map(entry => fileEstimates.get(entry.id)?.bytes)} />
-            <DisabledOptions reason={!ready ? 'Add a file to export' : encrypted ? 'Unlock this PDF to change export settings.' : locked ? 'Wait for the current operation to finish.' : undefined}>
-              <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.metadata} checked={strip} onChange={event => {
-                  setStrip(event.target.checked);
-                  clearOutput();
-                }} />
-              {(!ready || containsHighlights || containsEditorPages) && <OptionField className="field pdf-field" tip={pdfOptionTips.export.annotations}>
-                <Select value={editableHighlights ? 'editable' : 'flatten'} onValueChange={selection => {
-                  setEditableHighlights(selection === 'editable');
-                  clearOutput();
-                }}><SelectOption value="flatten">Flatten everything</SelectOption><SelectOption value="editable">Keep annotations editable</SelectOption></Select>
-              </OptionField>}
-              {(!ready || containsForms && !appliedRedactions) && <OptionCheckbox className="pdf-checkbox" tip={pdfOptionTips.export.flatten}
-                checked={flattenFields} onChange={event => {
-                  setFlattenFields(event.target.checked);
-                  clearOutput();
-                }} />}
-            </DisabledOptions>
-            {ready && selected && <>
-              {containsForms && appliedRedactions && <p className="section-note">Secure redaction keeps filled values visible and makes form fields non-editable.</p>}
-              {protectedPdf && <Notice variant="warning" announce={false}>Unlock this PDF to make further edits or change export settings.</Notice>}
-              {containsEncrypted && !protectedPdf && <Notice variant="warning" announce={false}>The exported PDF will open without a password.</Notice>}
-              {appliedRedactions && !editing && <Notice variant="warning" announce={false}>{redactionWarning}</Notice>}
-              {appliedRedactions && mobile && <p className="section-note">Redacted pages are limited to 16 MP and 8,192 pixels per side on mobile.</p>}
-            </>}
-            {exporting?.origin === 'card' && jobFeedback ? <InlineWorkspaceProgress job={jobFeedback} /> :
-              <div className="export-buttons">
-                <Button disabled={locked} disabledReason={!ready ? 'Add a file to export' : undefined}
-                  onClick={() => { if (selected && ready) void startExport(selected, 'card'); }}><ArrowDownToLine aria-hidden /> Export PDF</Button>
-                {exportable.length > 1 && <Button variant="outline" disabled={locked} onClick={() => void startZip()}>
-                  <Archive aria-hidden /> Export ZIP
-                </Button>}
-              </div>}
-            {notice && !separateTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
-            {download?.pdf && !download.file && !download.tool && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
-              {download.compression ? compressionSummary(download.compression.before, download.compression.after)
-                : `${formatBytes(download.originalBytes ?? download.blob.size)} → ${formatBytes(download.blob.size)}`}
-            </p>}
-            {!download?.file && !download?.tool && <ExportDownload download={download} />}
-          </div>
-        </WorkspaceCard>
-      </div>
+          {notice && !separateTool && <Notice variant={notice.type} onDismiss={() => setNotice(undefined)} onRetry={notice.retry}>{notice.text}</Notice>}
+          {download?.pdf && !download.file && !download.tool && <p className="section-note pdf-size-result" role="status" aria-label="PDF size result">
+            {download.compression ? compressionSummary(download.compression.before, download.compression.after)
+              : `${formatBytes(download.originalBytes ?? download.blob.size)} → ${formatBytes(download.blob.size)}`}
+          </p>}
+          {!download?.file && !download?.tool && <ExportDownload download={download} />}
+        </div>
+      </WorkspaceCard>
 
       <PasswordDialog name={documents.lockedFile && documentName(documents.lockedFile)} error={documents.passwordError}
         unlocking={documents.unlocking} progress={work?.id === documents.lockedFile?.id ? work?.progress : undefined}

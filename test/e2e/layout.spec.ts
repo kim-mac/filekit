@@ -44,7 +44,8 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
     expect(files.x).toBeCloseTo(preview.x);
     expect(files.y - preview.y - preview.height).toBeLessThan(24);
     expect(output.x).toBeCloseTo(tools.x);
-    expect(output.y).toBeGreaterThan(tools.y + tools.height);
+    expect(output.y).toBeCloseTo(files.y);
+    expect(tools.height).toBeCloseTo(preview.height);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => document.documentElement.clientWidth));
 
@@ -52,7 +53,7 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   await waitForEstimates(page);
   if (usesSnapshots) {
     // Mobile hosts can wrap text below the fold differently.
-    await expect(page).toHaveScreenshot(isMobile ? 'workspace-viewport.png' : 'workspace.png', {
+    await expect.soft(page).toHaveScreenshot(isMobile ? 'workspace-viewport.png' : 'workspace.png', {
       fullPage: !isMobile,
       maxDiffPixelRatio: 0.04,
     });
@@ -67,11 +68,11 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
   await waitForFonts(page);
   await waitForEstimates(page);
   if (usesSnapshots) {
-    await expect(isMobile ? page.getByRole('region', { name: 'Canvas' }) : page).toHaveScreenshot('crop.png', {
+    await expect.soft(isMobile ? page.getByRole('region', { name: 'Canvas' }) : page).toHaveScreenshot('crop.png', {
       fullPage: !isMobile, animations: 'disabled', maxDiffPixelRatio: 0.04,
     });
     if (isMobile) {
-      await expect(page.getByRole('region', { name: 'Tools' })).toHaveScreenshot('crop-controls.png', {
+      await expect.soft(page.getByRole('region', { name: 'Tools' })).toHaveScreenshot('crop-controls.png', {
         maxDiffPixelRatio: 0.04,
       });
     }
@@ -86,7 +87,7 @@ test('home and workspace adapt their layout with the same controls', async ({ pa
     await page.mouse.move(0, 0);
   }
   await waitForFonts(page);
-  if (usesSnapshots) await expect(removal).toHaveScreenshot('background-controls.png', { maxDiffPixelRatio: 0.04 });
+  if (usesSnapshots) await expect.soft(removal).toHaveScreenshot('background-controls.png', { maxDiffPixelRatio: 0.04 });
 
   const lightBackground = await page.locator('body').evaluate(body => getComputedStyle(body).backgroundColor);
   await page.emulateMedia({ colorScheme: 'dark' });

@@ -361,7 +361,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     if (info.project.name === 'desktop-chromium') {
       for (const width of [1440, 1280]) {
         await page.setViewportSize({ width, height: 1080 });
-        await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}-${width}.png`, {
+        await expect.soft(page).toHaveScreenshot(`audio-workspace-${colorScheme}-${width}.png`, {
           fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
         });
       }
@@ -369,7 +369,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const tools = page.getByRole('region', { name: 'Tools', exact: true });
       await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
       await page.mouse.move(0, 0);
-      await expect(tools).toHaveScreenshot(`audio-tools-collapsed-${colorScheme}.png`, {
+      await expect.soft(tools).toHaveScreenshot(`audio-tools-collapsed-${colorScheme}.png`, {
         animations: 'disabled',
         // Windows text rasterization differs from the shared Linux baseline.
         maxDiffPixelRatio: process.platform === 'win32' ? .025 : .018,
@@ -378,7 +378,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const regions = ['Preview', 'Tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));
       const positions = await Promise.all(regions.map(async region => (await region.boundingBox())!.y));
       expect(positions).toEqual([...positions].sort((a, b) => a - b));
-      await expect(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, {
+      await expect.soft(page).toHaveScreenshot(`audio-workspace-${colorScheme}.png`, {
         fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018,
       });
     }

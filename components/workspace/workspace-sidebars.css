@@ -7,8 +7,6 @@
   grid-template-areas: 'tools' 'preview' 'sheet-trigger' 'context' 'files' 'export';
 }
 .workspace-columns > .preview-panel { grid-area: preview; align-self: start; }
-.editor-page .workspace-columns > .workspace-sidebar { display: contents; }
-.editor-page .workspace-columns .workspace-sidebar > .export-panel { grid-area: export; }
 .workspace-columns .workspace-card[data-slot="card"] { padding: 16px; }
 .editor-page .workspace:has(.workspace-columns) .workspace-title { padding-inline: 0; }
 .workspace-tool-sidebar { grid-area: tools; align-self: start; min-width: 0; }
@@ -77,16 +75,13 @@
     --options-width: var(--export-width);
     --workspace-row-height: clamp(560px, calc(100svh - 126px), 900px);
     grid-template-columns: var(--tools-width) minmax(0, 1fr) var(--options-width);
-    grid-template-areas: 'tools preview context' 'files files files' 'export export export';
+    grid-template-areas: 'tools preview context' 'files files export';
     grid-template-rows: var(--workspace-row-height) auto;
     align-items: stretch;
     transition: grid-template-columns 180ms ease, column-gap 180ms ease;
   }
   .editor-page .workspace-columns[data-category="video"] {
     --workspace-row-height: max(640px, calc(60svh + 322px));
-  }
-  .editor-page .workspace-grid.workspace-columns[data-category="pdf"] {
-    --workspace-row-height: min(var(--workspace-custom-height, clamp(560px, calc(100svh - 126px), 900px)), max(560px, 105dvh));
   }
   .editor-page .workspace-columns[data-theater="true"] {
     --workspace-row-height: max(640px, calc(72svh + 320px));
@@ -135,10 +130,7 @@
   }
 }
 
-@media (width >= 1024px) {
-  .editor-page .workspace-grid.workspace-columns {
-    grid-template-areas: 'tools preview context' 'files files export';
-  }
+@media (width >= 840px) {
   .editor-page .workspace-columns[data-theater="true"] {
     grid-template-columns: minmax(0, 1fr) var(--export-width);
     grid-template-areas: 'preview preview' 'files export';
@@ -146,26 +138,18 @@
 }
 
 @media (width >= 840px) and (not (any-pointer: coarse)) {
-  .editor-page .workspace-grid.workspace-columns:not([data-theater="true"]) {
+  .editor-page .workspace-grid.workspace-columns {
     --options-width: var(--export-width);
-    grid-template-areas: 'tools preview sidebar' 'files files files';
+    --workspace-preview-min-height: 360px;
     grid-template-rows: auto auto;
   }
-  .editor-page .workspace-columns:not([data-theater="true"]) > .workspace-sidebar {
-    display: flex;
-    gap: 16px;
+  .editor-page .workspace-grid.workspace-columns[data-category="video"] {
+    --workspace-preview-min-height: 384px;
   }
-  .workspace-columns:not([data-theater="true"]) > .preview-panel {
-    min-height: var(--workspace-preview-min-height, min(var(--workspace-row-height), var(--workspace-available-height)));
+  .workspace-columns > .preview-panel > .workspace-progress-host {
+    min-height: 0;
   }
-  .workspace-columns[data-category="pdf"][data-custom-height] {
-    --workspace-preview-min-height: var(--workspace-row-height);
-  }
-  .workspace-columns[data-category="video"][data-custom-height] {
-    --workspace-preview-min-height: min(var(--workspace-custom-height), max(480px, 105dvh));
-  }
-  .workspace-columns > .workspace-tool-sidebar { contain: size; }
-  .workspace-columns[data-right-collapsed="true"] .workspace-context { align-self: stretch; min-height: 62px; }
+  .workspace-tool-list { min-height: 0; }
   .workspace-context-content > [data-slot="scroll-area-viewport"] { overflow: visible !important; }
   .workspace-context-content > [data-slot="scroll-area-viewport"] > div { height: 100%; }
   .editor-page .workspace-context .tool-panel[data-docked] {

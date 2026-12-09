@@ -11,8 +11,7 @@ test('image canvas height supports drag, keyboard, persistence, and reset', asyn
   const handle = canvas.getByRole('separator', { name: 'Resize canvas' });
   const height = async () => (await canvas.boundingBox())!.height;
   const original = await height();
-  expect(original / page.viewportSize()!.height).toBeGreaterThan(.63);
-  expect(original / page.viewportSize()!.height).toBeLessThan(.71);
+  await expect(handle).toHaveAttribute('aria-valuemax', String(Math.round(original)));
   await expect(canvas.getByRole('button', { name: /^(Details|Original image information)$/ })).toHaveCount(1);
   await expect(canvas.locator('.preview-facts').getByRole('button', { name: 'Original image information' })).toBeVisible();
   await handle.scrollIntoViewIfNeeded();

@@ -3,29 +3,7 @@
   min-height: 320px;
   padding-bottom: 22px;
 }
-.image-canvas-card.has-custom-height {
-  height: min(var(--image-canvas-height), max(480px, 105dvh));
-}
-.image-canvas-card.has-custom-height > .workspace-progress-host {
-  flex: 1 1 0;
-  min-height: 0;
-}
-.image-canvas-card.has-custom-height .preview-stage {
-  height: 100%;
-  min-height: 0;
-}
 @media (width >= 840px) and (not (any-pointer: coarse)) {
-  .image-canvas-card {
-    contain: size;
-  }
-  .images-page .image-canvas-card.workspace-card[data-slot="card"] {
-    height: auto;
-    min-height: max(320px, min(var(--image-canvas-height, min(67dvh, var(--workspace-available-height))), max(480px, 105dvh)));
-  }
-  .image-canvas-card > .workspace-progress-host {
-    flex: 1 1 0;
-    min-height: 0;
-  }
   .image-canvas-card .preview-stage {
     height: 100%;
     min-height: 0;
@@ -41,7 +19,7 @@
 }
 .canvas-size-handle {
   position: absolute;
-  inset: auto 12px -6px;
+  inset: auto 12px 0;
   display: grid;
   justify-content: center;
   align-items: center;

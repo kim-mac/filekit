@@ -11,12 +11,13 @@ for (const { path, picker, file, view, handleName } of [
   { path: '/video/', picker: 'Video files', file: 'video/bars.webm', view: 'Preview', handleName: 'Resize video preview' },
 ]) {
   for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
-    test(`${path} aligns Tools and Export and grows Tools during a drag at ${width}×${height}`, async ({ page }, info) => {
+    test(`${path} aligns Tools with the canvas during resize at ${width}×${height}`, async ({ page }, info) => {
       test.skip(info.project.name !== 'desktop-chromium', 'Desktop column geometry and pointer resize');
       await page.setViewportSize({ width, height });
       await page.goto(path);
       await page.getByLabel(picker, { exact: true }).setInputFiles(fixturePath(file));
       const exportCard = page.getByRole('region', { name: 'Export', exact: true });
+      const files = page.getByRole('region', { name: 'Files', exact: true });
       await expect(exportCard.getByRole('button', { name: /^Export (image|audio|PDF|video)$/ })).toBeEnabled();
       const canvas = page.getByRole('region', { name: view, exact: true });
       const tools = view === 'Canvas' || path === '/audio/'
@@ -26,44 +27,47 @@ for (const { path, picker, file, view, handleName } of [
         await tools.getByRole('tab', { name: 'Text', exact: true }).click();
         await tools.getByRole('button', { name: 'Add text layer', exact: true }).click();
       }
-      const options = tools.getByRole('tabpanel').locator('[data-slot="scroll-area-viewport"]');
       const handle = canvas.getByRole('separator', { name: handleName });
       const measure = async () => {
-        const [previewBox, toolsBox, exportBox, optionsBox] = (await Promise.all([
-          canvas.boundingBox(), tools.boundingBox(), exportCard.boundingBox(), options.boundingBox(),
+        const [previewBox, toolsBox, filesBox, exportBox] = (await Promise.all([
+          canvas.boundingBox(), tools.boundingBox(), files.boundingBox(), exportCard.boundingBox(),
         ])).map(box => box!);
         expect(toolsBox.x).toBeGreaterThanOrEqual(previewBox.x + previewBox.width);
-        expect(exportBox.x).toBeCloseTo(toolsBox.x, 0);
-        expect(exportBox.width).toBeCloseTo(toolsBox.width, 0);
-        expect(exportBox.y).toBeGreaterThan(toolsBox.y + toolsBox.height);
         expect(Math.abs(toolsBox.y - previewBox.y)).toBeLessThanOrEqual(1);
-        expect(Math.abs(exportBox.y + exportBox.height - previewBox.y - previewBox.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(toolsBox.height - previewBox.height)).toBeLessThanOrEqual(1);
+        expect(exportBox.x).toBeGreaterThanOrEqual(filesBox.x + filesBox.width);
+        expect(Math.abs(exportBox.y - filesBox.y)).toBeLessThanOrEqual(1);
+        expect(filesBox.y).toBeGreaterThan(previewBox.y + previewBox.height);
         return {
-          previewHeight: previewBox.height, toolsHeight: toolsBox.height,
-          exportHeight: exportBox.height, optionsHeight: optionsBox.height,
+          previewHeight: previewBox.height,
+          bottom: Math.max(filesBox.y + filesBox.height, exportBox.y + exportBox.height),
         };
       };
-      await expect(async () => { await measure(); }).toPass({ timeout: 5000 });
+      await expect(async () => {
+        const { bottom } = await measure();
+        expect(bottom).toBeGreaterThanOrEqual(height - 17);
+        expect(bottom).toBeLessThanOrEqual(height - 15);
+        expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
+      }).toPass({ timeout: 5000 });
       const before = await measure();
-      await handle.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      const minimum = Number(await handle.getAttribute('aria-valuemin'));
+      const shortened = Math.max(minimum, Math.round(before.previewHeight) - 64);
+      expect(shortened).toBeLessThan(before.previewHeight);
       const target = (await handle.boundingBox())!;
       const x = target.x + target.width / 2;
       const y = target.y + target.height / 2;
       await page.mouse.move(x, y);
       await page.mouse.down();
       try {
-        await page.mouse.move(x, y + 64, { steps: 4 });
+        await page.mouse.move(x, y - 64, { steps: 4 });
         await expect(async () => {
-          const after = await measure();
-          const growth = after.previewHeight - before.previewHeight;
-          expect(growth).toBeGreaterThan(32);
-          expect(Math.abs(after.toolsHeight - before.toolsHeight - growth)).toBeLessThanOrEqual(1);
-          expect(Math.abs(after.exportHeight - before.exportHeight)).toBeLessThanOrEqual(1);
-          expect(after.optionsHeight).toBeGreaterThan(before.optionsHeight);
+          expect((await measure()).previewHeight).toBeCloseTo(shortened, 0);
         }).toPass({ timeout: 5000 });
       } finally {
         await page.mouse.up();
       }
+      await page.reload();
+      await expect.poll(async () => (await canvas.boundingBox())!.height).toBeCloseTo(shortened, 0);
     });
   }
 }
@@ -132,7 +136,8 @@ for (const { category, picker, file, tool } of [
           const columns = [rail, canvas, tools];
           expect(Math.max(...columns.map(box => box.y)) - Math.min(...columns.map(box => box.y))).toBeLessThanOrEqual(1);
           expect(Math.abs(rail.height - canvas.height)).toBeLessThanOrEqual(1);
-          expect(Math.abs(exportCard.y + exportCard.height - canvas.y - canvas.height)).toBeLessThanOrEqual(1);
+          expect(Math.abs(tools.height - canvas.height)).toBeLessThanOrEqual(1);
+          expect(exportCard.y).toBeGreaterThan(canvas.y + canvas.height);
           expect(Math.abs(canvas.height - baseHeight)).toBeLessThanOrEqual(1);
         }
       }
@@ -153,6 +158,7 @@ for (const { category, picker, file, tool } of [
     await expect(options.getByRole('region', { name: 'Export', exact: true })).toHaveCount(0);
     for (const width of [1440, 1024, 840, 839, 768]) {
       await page.setViewportSize({ width, height: 768 });
+      await action.scrollIntoViewIfNeeded();
       const [list, output, right, top, submit] = (await Promise.all([
         files.boundingBox(), exportCard.boundingBox(), options.boundingBox(), preview(page).boundingBox(), action.boundingBox(),
       ])).map(box => box!);
@@ -161,8 +167,8 @@ for (const { category, picker, file, tool } of [
       expect(submit.x + submit.width).toBeLessThan(output.x + output.width);
       expect(submit.y + submit.height).toBeLessThan(output.y + output.height);
       if (width >= 840) {
-        expect(list.y).toBeGreaterThanOrEqual(output.y + output.height);
-        expect(Math.abs(output.y + output.height - top.y - top.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(list.y - output.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(right.y + right.height - top.y - top.height)).toBeLessThanOrEqual(1);
         expect(output.x).toBeCloseTo(right.x, 0);
         expect(output.width).toBeCloseTo(right.width, 0);
       } else {
@@ -217,10 +223,11 @@ for (const { category, picker, file, tool } of [
     await page.keyboard.press('BracketRight');
     await expect(button(page, 'Collapse tool options')).toBeVisible();
     const filesCard = page.getByRole('region', { name: 'Files', exact: true });
+    const exportCard = page.getByRole('region', { name: 'Export', exact: true });
     await expect.poll(async () => {
-      const [files, right] = await Promise.all([filesCard.boundingBox(), options.boundingBox()]);
-      return Math.abs(files!.x + files!.width - right!.x - right!.width);
-    }).toBeLessThan(0.5);
+      const [files, output] = await Promise.all([filesCard.boundingBox(), exportCard.boundingBox()]);
+      return output!.x - files!.x - files!.width;
+    }).toBeGreaterThan(0);
     const [left, middle, right, files] = await Promise.all([
       tools.boundingBox(), preview(page).boundingBox(), options.boundingBox(), filesCard.boundingBox(),
     ]);
@@ -235,7 +242,7 @@ for (const { category, picker, file, tool } of [
   });
 }
 
-test('Video uses a tall desktop player, theater mode and player fullscreen', async ({ page }, info) => {
+test('Video fits its desktop player and supports theater and fullscreen', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop player dimensions and desktop fullscreen API');
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/video/');
@@ -257,7 +264,7 @@ test('Video uses a tall desktop player, theater mode and player fullscreen', asy
   const toolNames = await groups.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.getAttribute('aria-label')));
   expect(toolNames).toEqual(['Trim & cut', 'Crop & rotate', 'Speed', 'Merge', 'Audio', 'Resize & compress', 'Video to GIF/WebP', 'Extract frames']);
   await expect(preview(page)).toBeInViewport({ ratio: 1 });
-  await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(400);
+  await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(72);
   const width = (await player.boundingBox())!.width;
   const theater = button(page, 'Theater');
   await theater.click();
@@ -270,7 +277,7 @@ test('Video uses a tall desktop player, theater mode and player fullscreen', asy
   await expect(page.getByRole('region', { name: 'Video tools', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(preview(page)).toBeInViewport({ ratio: 1 });
-  await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(330);
+  await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(72);
   await expectTransportContained();
   await button(page, 'Fullscreen').click();
   await expect.poll(() => player.evaluate(video => document.fullscreenElement?.contains(video) ?? false)).toBe(true);

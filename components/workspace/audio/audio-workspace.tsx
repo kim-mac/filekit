@@ -1,6 +1,5 @@
 'use client';
 
-import type { CSSProperties } from 'react';
 import { useIntakeFiles } from '../../file-intake';
 import type { LaunchProps } from '../../../lib/launch/workspace-launch';
 
@@ -497,15 +496,14 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
   };
   const selectedSummary = selected && fileSummary(selected);
   const { height: previewHeight, handle: previewHandle } = usePreviewHeight(
-    'filekit-audio-preview-height', 320, 'Resize audio preview', 'audio-preview',
+    'filekit-audio-preview-height', 'Resize audio preview', 'audio-preview',
   );
 
-  return <WorkspaceShell embedded={embedded} title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked}
+  return <WorkspaceShell embedded={embedded} title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked} previewHeight={previewHeight}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Audio and video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
-    <WorkspaceCard id="audio-preview" title="Preview" area="preview" className="desktop-preview-resize"
-      style={previewHeight === undefined ? undefined : { '--audio-preview-height': `${previewHeight}px` } as CSSProperties}>
+    <WorkspaceCard id="audio-preview" title="Preview" area="preview" className="desktop-preview-resize">
       {!info && <WorkspacePreviewProgress />}
       {!selected && <div className="preview-stage">
         <button ref={emptyPicker} type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
@@ -570,41 +568,39 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
       };
     })} locked={filesLocked} onAdd={() => picker.current?.click()} addLabel="Add more audio or video files" addText="Add file"
       empty="Added audio and video files will appear here." onMove={move} announcement={announcement} listRef={filesList} />
-    <aside className="workspace-sidebar">
-        <WorkspaceTools registry={audioTools} selectedTool={activeTool} onToolChange={setActiveTool}
-          disabled={toolsDisabled} actionProgress={applyJob} addFileHint="Add an audio or video file"
-          emptyContext={{ duration: 0, timelineRate: 48000, timelineChannels: 2, selection: [0, 0],
-            onSelection: setSelection, otherSources: [], position: 0 }}
-          feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
-          session={selected && info ? {
-            context: { info, duration, timelineRate, timelineChannels, selection: range, onSelection: setSelection,
-              otherSources: ready.filter(entry => entry.id !== selectedId).map(sourceOf),
-              position: ready.findIndex(entry => entry.id === selectedId) },
-            initialOptions: {}, revision: selected.stack, onApply: apply,
-          } : undefined} />
-      <WorkspaceCard title="Export" area="export">
-        <div className="option-fields">
-          <AudioExportSettings value={conversion} onChange={changeOutput} info={info}
-            timelineRate={timelineRate} timelineChannels={timelineChannels} disabled={filesLocked} />
-          <ExportSummary detail={selectedSummary && `${audioFormats[selectedSummary.format]} · ${selectedSummary.rate.toLocaleString('en-US')} Hz`}
-            bytes={selectedSummary?.bytes} files={ready.map(entry => fileSummary(entry)?.bytes)} />
-          {exportJob && !exporting?.file ? <InlineWorkspaceProgress job={exportJob} /> : <div className="export-buttons">
-            <Button disabled={locked || previewPending || !selected?.info}
-              disabledReason={!info ? 'Add a file to export' : undefined} onClick={() => selected && void startExport([selected])}>
-              <ArrowDownToLine aria-hidden /> Export audio
-            </Button>
-            <Button variant="outline" disabled={locked || previewPending}
-              disabledReason={!ready.length ? 'Add a file to export' : ready.length < 2 ? 'Add another file to export a ZIP.' : undefined}
-              onClick={() => void startExport(ready, true)}>
-              <Archive aria-hidden /> Export ZIP
-            </Button>
-          </div>}
-          {status && <p className="section-note" role="status">{status}</p>}
-          {exportError && <Notice variant="error" onDismiss={() => setExportError('')} onRetry={retryExport}>{exportError}</Notice>}
-          {!download?.file && <ExportDownload download={download} />}
-        </div>
-      </WorkspaceCard>
-    </aside>
+      <WorkspaceTools registry={audioTools} selectedTool={activeTool} onToolChange={setActiveTool}
+        disabled={toolsDisabled} actionProgress={applyJob} addFileHint="Add an audio or video file"
+        emptyContext={{ duration: 0, timelineRate: 48000, timelineChannels: 2, selection: [0, 0],
+          onSelection: setSelection, otherSources: [], position: 0 }}
+        feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
+        session={selected && info ? {
+          context: { info, duration, timelineRate, timelineChannels, selection: range, onSelection: setSelection,
+            otherSources: ready.filter(entry => entry.id !== selectedId).map(sourceOf),
+            position: ready.findIndex(entry => entry.id === selectedId) },
+          initialOptions: {}, revision: selected.stack, onApply: apply,
+        } : undefined} />
+    <WorkspaceCard title="Export" area="export">
+      <div className="option-fields">
+        <AudioExportSettings value={conversion} onChange={changeOutput} info={info}
+          timelineRate={timelineRate} timelineChannels={timelineChannels} disabled={filesLocked} />
+        <ExportSummary detail={selectedSummary && `${audioFormats[selectedSummary.format]} · ${selectedSummary.rate.toLocaleString('en-US')} Hz`}
+          bytes={selectedSummary?.bytes} files={ready.map(entry => fileSummary(entry)?.bytes)} />
+        {exportJob && !exporting?.file ? <InlineWorkspaceProgress job={exportJob} /> : <div className="export-buttons">
+          <Button disabled={locked || previewPending || !selected?.info}
+            disabledReason={!info ? 'Add a file to export' : undefined} onClick={() => selected && void startExport([selected])}>
+            <ArrowDownToLine aria-hidden /> Export audio
+          </Button>
+          <Button variant="outline" disabled={locked || previewPending}
+            disabledReason={!ready.length ? 'Add a file to export' : ready.length < 2 ? 'Add another file to export a ZIP.' : undefined}
+            onClick={() => void startExport(ready, true)}>
+            <Archive aria-hidden /> Export ZIP
+          </Button>
+        </div>}
+        {status && <p className="section-note" role="status">{status}</p>}
+        {exportError && <Notice variant="error" onDismiss={() => setExportError('')} onRetry={retryExport}>{exportError}</Notice>}
+        {!download?.file && <ExportDownload download={download} />}
+      </div>
+    </WorkspaceCard>
     {mergeHistory.toast(filesLocked)}
   </WorkspaceShell>;
 }

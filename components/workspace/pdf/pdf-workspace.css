@@ -43,19 +43,6 @@
 .pdf-workspace .workspace-context .pdf-organize-actions button:last-child { grid-column: 1 / -1; }
 .pdf-workspace .pdf-preview[data-slot="card"] { position: relative; min-height: 560px; padding-bottom: 24px; }
 .pdf-workspace .export-buttons > button:only-child { grid-column: 1 / -1; }
-@media (width >= 840px) and (not (any-pointer: coarse)) {
-  .pdf-workspace .pdf-preview[data-slot="card"] {
-    contain: size;
-    min-height: var(--workspace-preview-min-height, min(var(--workspace-row-height), var(--workspace-available-height)));
-  }
-}
-@media (width < 840px) {
-  .pdf-workspace .workspace-columns[data-custom-height] .pdf-preview {
-    height: min(var(--workspace-custom-height), max(560px, 105dvh));
-  }
-  .pdf-workspace .workspace-columns[data-custom-height] .pdf-preview > :is(.workspace-progress-host, .preview-stage) { flex: 1; min-height: 0; }
-  .pdf-workspace .workspace-columns[data-custom-height] .pdf-preview :is(.pdf-grid, .pdf-single) { height: 100%; }
-}
 @media (any-pointer: coarse) {
   .pdf-workspace .pdf-preview[data-slot="card"] { padding-bottom: 32px; }
 }

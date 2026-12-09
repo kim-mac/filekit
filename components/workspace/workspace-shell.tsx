@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type 
 import { TooltipProvider } from '../ui/tooltip';
 import { WorkspaceProgress } from './workspace-progress';
 
-export function WorkspaceShell({ title, description, icon: Icon, picker, children, locked, onFiles, columns, embedded }: {
+export function WorkspaceShell({ title, description, icon: Icon, picker, children, locked, onFiles, columns, previewHeight, embedded }: {
   embedded?: boolean;
   title: string;
   description: string;
@@ -11,7 +11,8 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
   children: ReactNode;
   locked: boolean;
   onFiles: (files: File[]) => void;
-  columns?: { category: string; leftCollapsed: boolean; rightCollapsed: boolean; theater: boolean; height?: number };
+  columns?: { category: string; leftCollapsed: boolean; rightCollapsed: boolean; theater: boolean };
+  previewHeight?: number;
 }) {
   const [dragging, setDragging] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -21,14 +22,21 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
     const layout = grid.current;
     if (!layout) return;
 
+    const frame = layout.closest('.workspace')!;
+    const footerCards = Array.from(layout.querySelectorAll(':scope > :is(.file-panel, .export-panel)'));
     const measure = () => {
-      const bounds = layout.getBoundingClientRect();
-      // Use the grid's document position so scrolling the page does not resize the editor.
-      layout.style.setProperty('--workspace-top', `${Math.ceil(bounds.top + window.scrollY)}px`);
+      // Use document coordinates so scrolling a short window does not resize the editor.
+      const top = layout.getBoundingClientRect().top + window.scrollY;
+      const footer = Math.max(0, ...footerCards.map(card => card.getBoundingClientRect().height));
+      const gap = Number.parseFloat(getComputedStyle(layout).rowGap);
+      const padding = Number.parseFloat(getComputedStyle(frame).paddingBottom);
+      layout.style.setProperty('--workspace-top', `${top}px`);
+      layout.style.setProperty('--workspace-footer', `${footer + gap + padding}px`);
     };
 
     const observer = new ResizeObserver(measure);
     observer.observe(layout);
+    footerCards.forEach(card => observer.observe(card));
     measure();
     window.addEventListener('resize', measure);
     return () => {
@@ -71,9 +79,8 @@ export function WorkspaceShell({ title, description, icon: Icon, picker, childre
       </div>}
       <TooltipProvider delayDuration={500}><WorkspaceProgress>
         <div ref={grid} className={columns ? 'workspace-grid workspace-columns' : 'workspace-grid'}
-          style={columns?.height === undefined ? undefined : { '--workspace-custom-height': `${columns.height}px` } as CSSProperties}
+          style={previewHeight === undefined ? undefined : { '--workspace-custom-height': `${previewHeight}px` } as CSSProperties}
           data-category={columns?.category} data-left-collapsed={columns?.leftCollapsed}
-          data-custom-height={columns?.height !== undefined || undefined}
           data-right-collapsed={columns?.rightCollapsed} data-theater={columns?.theater}>{children}</div>
       </WorkspaceProgress></TooltipProvider>
     </Frame>

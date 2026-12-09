@@ -8,9 +8,9 @@ function saveHeight(storageKey: string, height?: number) {
   } catch { /* Resizing still works for the current workspace when storage is unavailable. */ }
 }
 
-export function usePreviewHeight(storageKey: string, minHeight: number, label: string, stageId: string) {
+export function usePreviewHeight(storageKey: string, label: string, stageId: string) {
   const [height, setHeight] = useState<number>();
-  const [measured, setMeasured] = useState({ height: minHeight, min: minHeight, max: Math.max(480, minHeight) });
+  const [measured, setMeasured] = useState({ height: 320, min: 320, max: 320 });
   const clampHeight = (height: number) => Math.max(measured.min, Math.min(measured.max, Math.round(height)));
   const handle = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; y: number; initial: number; value: number } | null>(null);
@@ -18,35 +18,30 @@ export function usePreviewHeight(storageKey: string, minHeight: number, label: s
   useEffect(() => {
     try {
       const stored = Number(localStorage.getItem(storageKey));
-      if (Number.isFinite(stored) && stored >= minHeight) setHeight(stored);
+      if (Number.isFinite(stored) && stored > 0) setHeight(stored);
     } catch { /* Use the default height when storage is unavailable. */ }
     const card = handle.current?.parentElement;
     if (!card) return;
-    const sidebar = card.parentElement?.querySelector<HTMLElement>(':scope > .workspace-sidebar');
-    const tools = sidebar?.querySelector<HTMLElement>(':scope > :is(.settings-panel, .workspace-context)');
-    const output = sidebar?.querySelector<HTMLElement>(':scope > .export-panel');
+    const layout = card.parentElement;
+    if (!layout) return;
     const measure = () => {
-      let min = minHeight;
-      if (sidebar && tools && output) {
-        const style = getComputedStyle(sidebar);
-        if (style.display === 'flex') {
-          const toolsMin = Number.parseFloat(getComputedStyle(tools).minHeight) || 0;
-          const gap = Number.parseFloat(style.rowGap) || 0;
-          min = Math.max(min, Math.ceil(toolsMin + gap + output.getBoundingClientRect().height));
-        }
-      }
-      setMeasured({ height: Math.round(card.getBoundingClientRect().height), min, max: Math.max(min, 480, Math.round(window.innerHeight * 1.05)) });
+      const style = getComputedStyle(card);
+      const current = Math.round(card.getBoundingClientRect().height);
+      const min = Number.parseFloat(style.minHeight) || 0;
+      const max = Number.parseFloat(style.maxHeight) || current;
+      setMeasured(previous => previous.height === current && previous.min === min && previous.max === Math.round(max)
+        ? previous : { height: current, min, max: Math.round(max) });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(card);
-    if (output) observer.observe(output);
+    observer.observe(layout);
     measure();
     window.addEventListener('resize', measure);
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [storageKey, minHeight]);
+  }, [storageKey]);
 
   function commit(next?: number) {
     setHeight(next);
@@ -72,7 +67,8 @@ export function usePreviewHeight(storageKey: string, minHeight: number, label: s
         event.preventDefault();
         event.currentTarget.focus({ preventScroll: true });
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { id: event.pointerId, y: event.clientY, initial: measured.height, value: measured.height };
+        const initial = Math.round(cardHeight(event.currentTarget));
+        drag.current = { id: event.pointerId, y: event.clientY, initial, value: initial };
       }}
       onPointerMove={event => {
         const start = drag.current;
@@ -86,7 +82,7 @@ export function usePreviewHeight(storageKey: string, minHeight: number, label: s
       onDoubleClick={() => commit()}
       onKeyDown={event => {
         const step = event.shiftKey ? 64 : 16;
-        const current = event.currentTarget.parentElement?.getBoundingClientRect().height ?? measured.height;
+        const current = cardHeight(event.currentTarget);
         switch (event.key) {
           case 'ArrowUp': commit(clampHeight(current - step)); break;
           case 'ArrowDown': commit(clampHeight(current + step)); break;
@@ -100,4 +96,8 @@ export function usePreviewHeight(storageKey: string, minHeight: number, label: s
       <span aria-hidden />
     </div>
   ) };
+}
+
+function cardHeight(handle: HTMLElement) {
+  return handle.parentElement!.getBoundingClientRect().height;
 }

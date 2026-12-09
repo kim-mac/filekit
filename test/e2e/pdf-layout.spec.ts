@@ -106,16 +106,19 @@ test('PDF preview height is adjustable and Fit page follows the available space'
   const handle = page.getByRole('separator', { name: 'Resize PDF preview' });
   await handle.scrollIntoViewIfNeeded();
   const initial = Number(await handle.getAttribute('aria-valuenow'));
+  const shortened = Math.max(Number(await handle.getAttribute('aria-valuemin')), initial - 96);
+  expect(shortened).toBeLessThan(initial);
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 96, { steps: 5 });
   await page.mouse.up();
-  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 96));
+  await expect(handle).toHaveAttribute('aria-valuenow', String(shortened));
   await handle.press('ArrowDown');
-  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 80));
+  const adjusted = Math.min(initial, shortened + 16);
+  await expect(handle).toHaveAttribute('aria-valuenow', String(adjusted));
   await openPdf(page);
-  await expect(handle).toHaveAttribute('aria-valuenow', String(initial - 80));
+  await expect(handle).toHaveAttribute('aria-valuenow', String(adjusted));
   await handle.press('Home');
   await expect(handle).toHaveAttribute('aria-valuenow', await handle.getAttribute('aria-valuemin') ?? '');
   await handle.dblclick();
@@ -135,12 +138,12 @@ test('PDF preview height is adjustable and Fit page follows the available space'
   })).toBe(true);
 });
 
-test('PDF Organize fits and Compress scrolls within the options column at 1366×768', async ({ page }, info) => {
+test('PDF keeps its tool header and Compress action visible while options scroll at 1366×768', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout');
   await page.setViewportSize({ width: 1366, height: 768 });
   await openPdf(page, 'convert-columns');
   const viewport = page.getByRole('tabpanel').locator('[data-slot="scroll-area-viewport"]');
-  await expect.poll(() => viewport.evaluate(area => area.scrollHeight - area.clientHeight)).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('heading', { name: 'Organize', exact: true })).toBeInViewport({ ratio: 1 });
   await toolTab(page, 'Compress').click();
   await expect(page.getByRole('status', { name: 'Compression estimates' })).toContainText('all presets give about the same result');
   await chooseOption(page.getByRole('combobox', { name: 'Compression preset' }), 'custom');

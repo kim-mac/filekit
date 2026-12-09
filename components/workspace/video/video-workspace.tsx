@@ -574,10 +574,10 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
   </>;
   const summary = selected && isReady(selected) ? fileSummary(selected) : undefined;
   const fastTrim = source?.commands.some(command => command.toolId === 'trim') && state && settings && canCopyVideo(state, settings);
-  const { height, handle } = usePreviewHeight('filekit-video-preview-height', 360, 'Resize video preview', 'video-preview');
+  const { height, handle } = usePreviewHeight('filekit-video-preview-height', 'Resize video preview', 'video-preview');
 
   return <WorkspaceShell embedded={embedded} title="Video" description="Trim, compress, and convert videos" icon={Video} locked={filesLocked}
-    columns={{ category: 'video', ...sidebars.layout, height: theater ? undefined : height }}
+    columns={{ category: 'video', ...sidebars.layout }} previewHeight={theater ? undefined : height}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
@@ -653,62 +653,60 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
       };
     })} locked={filesLocked} onAdd={() => picker.current?.click()} addLabel="Add more videos" addText="Add file"
       empty="Added videos will appear here." onMove={move} announcement={announcement} listRef={filesList} />
-    <div className="workspace-sidebar">
-      <WorkspaceOptionsSidebar sidebars={sidebars} icon={videoTools.get(activeTool).icon}>
-        <ToolPanel registry={videoTools} disabled={!canEdit} onBusyChange={setPreparingEdit} addFileHint="Add a video"
-          emptyContext={{ state: { segments: [], fast: true }, selection: [0, 0], time: 0, sources: [] }}
-          actionProgress={applyJob}
-          navigation={{ container: sidebars.toolList, groups: toolGroups, label: 'Video tools', onActivate: sidebars.openOptions }}
-          verticalLayout="(width >= 840px)" selectedTool={activeTool} onToolChange={id => {
-            if (downloadTool) clearOutput();
-            setActiveTool(id);
-          }}
-          defaults={animation ? { animation: { ...(videoTools.get('animation').defaultOptions as object), format: animation } } : undefined}
-          session={selected && isReady(selected) && source ? {
-            context: {
-              state: selected.state, selection: range, time: Math.min(time, duration), sources, audioDuration,
-              cropTarget, cropPreviewReady, setCropOrientation, revision: selected.stack,
-              download: job => void startExport([selected], false, false, job),
-              downloading: downloadTool === activeTool && exporting,
-              downloadFeedback: downloadTool === activeTool && <EnabledOptions>
-                {exportJob ? <InlineWorkspaceProgress job={exportJob} /> : feedback}
-              </EnabledOptions>,
-              async snapTrim(options, signal, onProgress) {
-                if (signal.aborted) throw signal.reason;
-                const abort = () => trimWorker.stop();
-                signal.addEventListener('abort', abort, { once: true });
-                try { return await trimWorker.run((remote, report) => remote.snapTrim(source, options, report), onProgress); }
-                finally { signal.removeEventListener('abort', abort); }
-              },
+    <WorkspaceOptionsSidebar sidebars={sidebars} icon={videoTools.get(activeTool).icon}>
+      <ToolPanel registry={videoTools} disabled={!canEdit} onBusyChange={setPreparingEdit} addFileHint="Add a video"
+        emptyContext={{ state: { segments: [], fast: true }, selection: [0, 0], time: 0, sources: [] }}
+        actionProgress={applyJob}
+        navigation={{ container: sidebars.toolList, groups: toolGroups, label: 'Video tools', onActivate: sidebars.openOptions }}
+        verticalLayout="(width >= 840px)" selectedTool={activeTool} onToolChange={id => {
+          if (downloadTool) clearOutput();
+          setActiveTool(id);
+        }}
+        defaults={animation ? { animation: { ...(videoTools.get('animation').defaultOptions as object), format: animation } } : undefined}
+        session={selected && isReady(selected) && source ? {
+          context: {
+            state: selected.state, selection: range, time: Math.min(time, duration), sources, audioDuration,
+            cropTarget, cropPreviewReady, setCropOrientation, revision: selected.stack,
+            download: job => void startExport([selected], false, false, job),
+            downloading: downloadTool === activeTool && exporting,
+            downloadFeedback: downloadTool === activeTool && <EnabledOptions>
+              {exportJob ? <InlineWorkspaceProgress job={exportJob} /> : feedback}
+            </EnabledOptions>,
+            async snapTrim(options, signal, onProgress) {
+              if (signal.aborted) throw signal.reason;
+              const abort = () => trimWorker.stop();
+              signal.addEventListener('abort', abort, { once: true });
+              try { return await trimWorker.run((remote, report) => remote.snapTrim(source, options, report), onProgress); }
+              finally { signal.removeEventListener('abort', abort); }
             },
-            initialOptions, revision: selected.stack, onApply: command => apply(selected, command),
-          } : undefined}
-          feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>} />
-      </WorkspaceOptionsSidebar>
-      <WorkspaceCard title="Export" area="export">
-        <div className="option-fields">
-          <VideoExportSettingsFields info={info} state={state} settings={settings ?? (format ? { ...defaultVideoSettings, format } : defaultVideoSettings)} disabled={locked}
-            onChange={changeSettings} />
-          <ExportSummary detail={summary && `${summary.format} · ${summary.width} × ${summary.height} px`}
-            bytes={summary?.bytes} files={ready.map(entry => fileSummary(entry).bytes)} />
-          {fastTrim && <Notice announce={false}>Fast trim may move cuts to nearby keyframes.</Notice>}
-          {exportJob && !fileExport && !downloadTool ? <InlineWorkspaceProgress job={exportJob} /> :
-          <div className="export-buttons">
-            <Button disabled={!canEdit} disabledReason={!info ? 'Add a file to export' : undefined}
-              onClick={() => { if (selected && isReady(selected)) void startExport([selected]); }}>
-              <ArrowDownToLine aria-hidden /> Export video
-            </Button>
-            <Button variant="outline" disabled={actionsLocked}
-              disabledReason={!ready.length ? 'Add a file to export' : ready.length < 2 ? 'Add another video to export a ZIP.' : undefined}
-              onClick={() => void startExport(ready, true)}>
-              <Archive aria-hidden /> Export ZIP
-            </Button>
-          </div>
-          }
-          {!downloadTool && feedback}
+          },
+          initialOptions, revision: selected.stack, onApply: command => apply(selected, command),
+        } : undefined}
+        feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>} />
+    </WorkspaceOptionsSidebar>
+    <WorkspaceCard title="Export" area="export">
+      <div className="option-fields">
+        <VideoExportSettingsFields info={info} state={state} settings={settings ?? (format ? { ...defaultVideoSettings, format } : defaultVideoSettings)} disabled={locked}
+          onChange={changeSettings} />
+        <ExportSummary detail={summary && `${summary.format} · ${summary.width} × ${summary.height} px`}
+          bytes={summary?.bytes} files={ready.map(entry => fileSummary(entry).bytes)} />
+        {fastTrim && <Notice announce={false}>Fast trim may move cuts to nearby keyframes.</Notice>}
+        {exportJob && !fileExport && !downloadTool ? <InlineWorkspaceProgress job={exportJob} /> :
+        <div className="export-buttons">
+          <Button disabled={!canEdit} disabledReason={!info ? 'Add a file to export' : undefined}
+            onClick={() => { if (selected && isReady(selected)) void startExport([selected]); }}>
+            <ArrowDownToLine aria-hidden /> Export video
+          </Button>
+          <Button variant="outline" disabled={actionsLocked}
+            disabledReason={!ready.length ? 'Add a file to export' : ready.length < 2 ? 'Add another video to export a ZIP.' : undefined}
+            onClick={() => void startExport(ready, true)}>
+            <Archive aria-hidden /> Export ZIP
+          </Button>
         </div>
-      </WorkspaceCard>
-    </div>
+        }
+        {!downloadTool && feedback}
+      </div>
+    </WorkspaceCard>
     {mergeHistory.toast(actionsLocked)}
   </WorkspaceShell>;
 }
