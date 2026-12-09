@@ -48,7 +48,7 @@ test('Lite removal cancels, retries, caches weights, and replays background, cro
   });
   const origin = new URL(baseURL!).origin;
   const violations: string[] = [];
-  const modelPath = 'public/bg-model-source/studioludens/birefnet-lite-512/resolve/4a3c40c36c94093cc1e724d9ea428b8fa4b57dc7/onnx/model_fp16.onnx.json';
+  const modelPath = 'out/bg-model-source/studioludens/birefnet-lite-512/resolve/4a3c40c36c94093cc1e724d9ea428b8fa4b57dc7/onnx/model_fp16.onnx.json';
   const { sha256 } = JSON.parse(await readFile(modelPath, 'utf8'));
   let chunks = 0;
   let cancelDownload = true;
