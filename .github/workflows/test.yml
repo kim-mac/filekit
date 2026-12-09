@@ -76,7 +76,7 @@ jobs:
           if ! install_deps; then
             sudo timeout --kill-after=10s 60s dpkg --configure -a
             if [[ -f /etc/apt/apt-mirrors.txt ]]; then
-              sudo sed -i 's|^http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|' /etc/apt/apt-mirrors.txt
+              sudo sed -i -E 's@^https?://(azure|[^/]+\.ec2)\.archive\.ubuntu\.com/ubuntu@https://archive.ubuntu.com/ubuntu@' /etc/apt/apt-mirrors.txt
             fi
             install_deps
           fi
@@ -121,7 +121,8 @@ jobs:
             .cache/bg0-assets/
             .cache/ocr/
           key: ${{ steps.model-cache.outputs.cache-primary-key }}
-      - run: npm run build:export
+      - id: static-export
+        run: npm run build:export
       - name: Verify browser dependency notices and production audit
         if: matrix.shard == 1
         run: |
@@ -155,14 +156,15 @@ jobs:
         if: matrix.shard == 5
         run: npm run test:e2e -- --project=desktop-chromium test/e2e/select.spec.ts --grep 'audio export dropdown' --repeat-each=5
       - name: Audit PWA installability and launch pages with Lighthouse
-        if: ${{ !cancelled() && matrix.shard == 1 }}
+        if: ${{ !cancelled() && matrix.shard == 1 && steps.static-export.outcome == 'success' }}
         env:
           NO_UPDATE_CHECK: '1'
         run: |
           node node_modules/serve/build/main.js --listen tcp://127.0.0.1:4173 --no-port-switching --no-etag --config ../.next/serve.json out &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
-          curl --fail --silent --retry 15 --retry-connrefused --max-time 15 http://127.0.0.1:4173/ > /dev/null
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 \
+            --retry-max-time 20 --max-time 5 http://127.0.0.1:4173/ > /dev/null
           export CHROME_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
           # Lighthouse 12 removed the installability audits. The browser matrix checks offline processing separately.
           npx --yes lighthouse@11.7.1 http://127.0.0.1:4173/ --only-audits=installable-manifest,maskable-icon \

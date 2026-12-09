@@ -106,10 +106,15 @@
     overflow-y: auto;
   }
   .workspace-grid > .file-panel > .file-scroll-area {
+    display: flex;
+    flex-direction: column;
     min-height: 0;
   }
-  .workspace-grid > .file-panel .file-scroll-area [data-slot="scroll-area-viewport"] {
-    max-height: 100%;
+  .workspace-grid > .file-panel > .file-scroll-area > [data-slot="scroll-area-viewport"] {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
   }
   .editor-page .settings-panel > .panel-heading { flex-shrink: 0; }
   .editor-page .tool-panel[data-docked] {

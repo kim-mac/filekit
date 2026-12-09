@@ -76,7 +76,7 @@ test('compresses the whole batch, reports total savings, and downloads a ZIP', a
   const pending = page.waitForEvent('download');
   void pending.catch(() => {});
   await panel(page).getByRole('button', { name: 'Download all' }).click();
-  if (needsManualSave()) await panel(page).getByRole('link', { name: 'Save to device' }).click();
+  if (needsManualSave()) await panel(page).getByRole('link', { name: 'Save to device' }).tap();
   const zip = await pending;
   expect(Object.keys(unzipSync(await readFile((await zip.path())!)))).toEqual(['teapot-clutter.jpg', 'transparent.png']);
 });

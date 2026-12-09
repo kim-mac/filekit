@@ -78,10 +78,11 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
   const handleY = bounds.y + bounds.height / 2 + halfHeight;
   const handlePoint = (x: number, y: number) => {
     const point = rotatePoint({ x, y }, layer.rotation);
-    const inset = 9 / scale;
+    const insetX = Math.min(hit, size.width / 2);
+    const insetY = Math.min(hit, size.height / 2);
     return {
-      x: clamp(layer.x + point.x, inset, Math.max(inset, size.width - inset)),
-      y: clamp(layer.y + point.y, inset, Math.max(inset, size.height - inset)),
+      x: clamp(layer.x + point.x, insetX, size.width - insetX),
+      y: clamp(layer.y + point.y, insetY, size.height - insetY),
     };
   };
   const rotate = handlePoint(0, bounds.y - hit - radius);

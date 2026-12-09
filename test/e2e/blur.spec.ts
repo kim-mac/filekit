@@ -102,7 +102,7 @@ test('draws, erases, moves, resizes, deletes, and replays blur regions', async (
   const rectangle = page.getByRole('group', { name: 'Blur rectangle 3' });
   await expect(rectangle).toBeVisible();
   const rectBefore = (await rectangle.boundingBox())!;
-  await draw([0.38, 0.54], [0.45, 0.6]);
+  await draw([0.38, 0.54], [0.52, 0.64]);
   const rectMoved = (await rectangle.boundingBox())!;
   expect(rectMoved.x).toBeGreaterThan(rectBefore.x + 5);
   await expect(button('Delete shape')).toBeVisible();

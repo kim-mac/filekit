@@ -149,6 +149,7 @@
   .workspace-columns > .preview-panel > .workspace-progress-host {
     min-height: 0;
   }
+  .workspace-columns .workspace-progress-host > .pdf-single { min-height: 0; }
   .workspace-tool-list { min-height: 0; }
   .workspace-context-content > [data-slot="scroll-area-viewport"] { overflow: visible !important; }
   .workspace-context-content > [data-slot="scroll-area-viewport"] > div { height: 100%; }

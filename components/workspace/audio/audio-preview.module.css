@@ -96,10 +96,11 @@
     flex: 1;
     flex-direction: column;
   }
+  .preview { overflow-y: auto; }
   .timeline, .waiting {
     flex: 1;
     height: auto;
-    min-height: clamp(194px, 33svh, 338px);
+    min-height: 96px;
   }
 }
 
