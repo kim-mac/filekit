@@ -225,10 +225,10 @@ test('fills flat form spots, toggles marks, and exports on-page text even with e
   }
   const overflow = 'Too much text\n'.repeat(25).trim();
   await expect(text).toBeFocused();
-  // WebKit can drop a multiline fill. Enter each line break as a keystroke.
+  // WebKit can drop a multiline fill. Type each line and line break as keystrokes.
   for (const [index, line] of overflow.split('\n').entries()) {
     if (index > 0) await text.press('Enter');
-    await page.keyboard.insertText(line);
+    await text.pressSequentially(line);
   }
   await expect(text).toHaveValue(overflow);
   await text.press('Escape');

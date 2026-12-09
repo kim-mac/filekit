@@ -43,6 +43,14 @@
 .pdf-workspace .workspace-context .pdf-organize-actions button:last-child { grid-column: 1 / -1; }
 .pdf-workspace .pdf-preview[data-slot="card"] { position: relative; padding-bottom: 24px; }
 .pdf-workspace .export-buttons > button:only-child { grid-column: 1 / -1; }
+@media (width >= 840px) and (not (any-pointer: coarse)) {
+  .pdf-workspace .workspace-grid { position: relative; }
+  .pdf-workspace .workspace-grid > .merge-toast {
+    position: absolute;
+    grid-area: preview;
+    inset: auto 16px 28px auto;
+  }
+}
 @media (width < 840px), (any-pointer: coarse) {
   .pdf-workspace .pdf-preview[data-slot="card"] { min-height: 560px; }
 }

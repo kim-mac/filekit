@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Size } from './geometry';
 import { framePoint } from './preview-view';
 import {
-  clamp, maxTextLength, resizeText, rotatePoint, snapText, textAngle, textBounds,
+  clamp, maxTextLength, resizeText, rotatePoint, snapText, textAngle, textBounds, textHandleAt,
   type Point, type TextLayer, type TextShape, type TextShapeStyle,
 } from './text-options';
 
@@ -12,6 +12,7 @@ const placeholder: TextShape = {
 };
 
 type Action = 'move' | 'resize' | 'rotate';
+type HandleCenters = { rotate: Point; resize: Point };
 type Guides = { guideX?: number; guideY?: number };
 
 function useShape(layer: TextLayer, shapeText: (style: TextShapeStyle) => Promise<TextShape>, onStatus: TextCanvasProps['onStatus']) {
@@ -65,7 +66,7 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
   shapeText: TextCanvasProps['shapeText']; onStatus: TextCanvasProps['onStatus'];
   onEdit: () => void; onSelect: () => void; onKeyboard: (layer: TextLayer) => void;
   onFocus: (node: SVGGElement | null) => void;
-  onDrag: (event: PointerEvent<SVGGElement>, action: Action, layer: TextLayer, shape: TextShape) => void;
+  onDrag: (event: PointerEvent<SVGGElement>, layer: TextLayer, shape: TextShape, centers?: HandleCenters) => void;
 }) {
   const drawn = useShape(layer, shapeText, onStatus);
   const shape = drawn ?? placeholder;
@@ -95,7 +96,7 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
     {!editing && !disabled && <>
       <g className="text-layer-target" role="button" tabIndex={0} aria-label={`Text layer ${label}`} ref={selected ? onFocus : undefined}
         aria-pressed={selected} onFocus={onSelect}
-        onPointerDown={event => onDrag(event, 'move', layer, shape)} onDoubleClick={onEdit}
+        onPointerDown={event => onDrag(event, layer, shape)} onDoubleClick={onEdit}
         onKeyDown={event => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
@@ -113,7 +114,7 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
           ['rotate', rotate, 'Rotate text layer'],
           ['resize', resize, 'Resize text layer'],
         ] as const).map(([action, { x, y }, name]) => <g className="text-layer-handle" key={action} data-action={action}
-          role="button" tabIndex={0} aria-label={name} onPointerDown={event => onDrag(event, action, layer, shape)}
+          role="button" tabIndex={0} aria-label={name} onPointerDown={event => onDrag(event, layer, shape, { rotate, resize })}
           onKeyDown={event => {
             if (!['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(event.key)) return;
             event.preventDefault();
@@ -207,15 +208,18 @@ export default function TextCanvas({ size, layers, selection, editing, disabled,
     const point = framePoint({ x: event.clientX, y: event.clientY }, frame);
     return { x: size.width * point.x, y: size.height * point.y };
   }
-  function startDrag(event: PointerEvent<SVGGElement>, action: Action, layer: TextLayer, shape: TextShape) {
+  function startDrag(event: PointerEvent<SVGGElement>, layer: TextLayer, shape: TextShape, centers?: HandleCenters) {
     if (disabled || event.button !== 0 || !svg.current || event.currentTarget.closest('.is-pan-tool')) return;
     event.stopPropagation();
     event.preventDefault();
     const frame = svg.current.getBoundingClientRect();
-    event.currentTarget.focus({ preventScroll: true });
-    if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
+    const start = pointer(event, frame);
+    const action = centers ? textHandleAt(start, centers) : 'move';
+    const target = centers ? handles?.querySelector<SVGGElement>(`[data-action="${action}"]`) : event.currentTarget;
+    target?.focus({ preventScroll: true });
+    if (event.isTrusted) target?.setPointerCapture(event.pointerId);
     onSelect(layer.id);
-    drag.current = { action, pointerId: event.pointerId, start: pointer(event, frame), layer, shape, frame };
+    drag.current = { action, pointerId: event.pointerId, start, layer, shape, frame };
   }
   function move(event: PointerEvent<SVGSVGElement>) {
     const state = drag.current;

@@ -49,7 +49,8 @@ for (const category of ['Images', 'Audio'] as const) {
             const card = item.closest('.workspace-card')!;
             let bounds = item.getBoundingClientRect();
             if (!bounds.width || !bounds.height) return false;
-            const scrollArea = item.closest('.tool-navigation, .tool-options [data-slot="scroll-area-viewport"]');
+            const scrollArea = item.closest('.tool-navigation, .tool-options [data-slot="scroll-area-viewport"], ' +
+              '.file-scroll-area [data-slot="scroll-area-viewport"], .export-panel');
             if (scrollArea && !inside(scrollArea.getBoundingClientRect(), bounds)) {
               item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
               bounds = item.getBoundingClientRect();

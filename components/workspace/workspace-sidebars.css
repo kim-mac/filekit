@@ -143,9 +143,6 @@
     --workspace-preview-min-height: 360px;
     grid-template-rows: auto auto;
   }
-  .editor-page .workspace-grid.workspace-columns[data-category="video"] {
-    --workspace-preview-min-height: 384px;
-  }
   .workspace-columns > .preview-panel > .workspace-progress-host {
     min-height: 0;
   }

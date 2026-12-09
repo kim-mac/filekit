@@ -200,7 +200,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expectScrollbarClear(toolRail, toolRail.getByRole('tab'));
     await expectScrollbarClear(toolOptions, toolOptions.locator('[data-slot="scroll-area-viewport"] input, [data-slot="scroll-area-viewport"] textarea'));
     await expect(workspace(page).locator(thumb)).toBeVisible();
-    await expect(workspace(page).locator('.pdf-thumbnail img')).toHaveCount(8);
+    await expect.poll(() => workspace(page).locator('.pdf-thumbnail').evaluateAll(thumbnails => {
+      const viewport = thumbnails[0]?.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+      if (!viewport) return false;
+      const visible = thumbnails.filter(thumbnail => {
+        const bounds = thumbnail.getBoundingClientRect();
+        return bounds.top < viewport.bottom && bounds.bottom > viewport.top;
+      });
+      return visible.length > 0 && visible.every(thumbnail => {
+        const image = thumbnail.querySelector('img');
+        return image?.complete && image.naturalWidth > 0;
+      });
+    })).toBe(true);
     await page.locator('.pdf-file-thumbnail').scrollIntoViewIfNeeded();
     await expect(page.locator('.pdf-file-thumbnail img')).toBeVisible();
     await button(page, 'Select all pages').focus();

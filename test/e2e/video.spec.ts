@@ -697,6 +697,8 @@ test('merges different clip dimensions in file order with a crossfade', async ({
   await videoAction(page, 'Apply trim').click();
   await toolTab(page, 'Crop & rotate').click();
   await chooseOption(videoOption(page, 'Crop shape'), '1:1');
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-option-tip-open]')).toHaveCount(0);
   await videoAction(page, 'Apply crop & rotate').click();
   await expect(merged).toContainText('0:02.0');
   await expect(merged).toContainText('120 × 120');

@@ -183,6 +183,11 @@ export function textAngle(center: Point, start: Point, next: Point, rotation: nu
   return Math.round((rotation + (angle(next) - angle(start)) * 180 / Math.PI + 540) % 360 - 180);
 }
 
+export function textHandleAt(point: Point, handles: { rotate: Point; resize: Point }) {
+  const distance = (center: Point) => Math.hypot(point.x - center.x, point.y - center.y);
+  return distance(handles.rotate) <= distance(handles.resize) ? 'rotate' : 'resize';
+}
+
 export function resizeText(center: Point, start: Point, next: Point, size: number) {
   const distance = (point: Point) => Math.hypot(point.x - center.x, point.y - center.y);
   return clamp(Math.round(size * distance(next) / Math.max(1, distance(start))), 1, 8192);
