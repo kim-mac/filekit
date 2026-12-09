@@ -181,7 +181,7 @@ test('mobile PDF tools scroll and the contextual options open in a bottom sheet'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`PDF scroll areas show their themed tracks in ${colorScheme}`, async ({ page }, info) => {
-    test.skip(info.project.name !== 'desktop-chromium', 'Desktop scrollbar snapshots');
+    test.skip(info.project.name !== 'desktop-chromium', 'Desktop scrollbar geometry');
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await openPdf(page, 'large');
@@ -193,14 +193,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expectScrollbarClear(toolOptions, toolOptions.getByRole('tabpanel').locator('input, textarea, button'));
     await expect(workspace(page).locator(thumb)).toBeVisible();
     await expect(workspace(page).locator('.pdf-thumbnail img')).toHaveCount(8);
-    await page.locator('.pdf-file-thumbnail').scrollIntoViewIfNeeded();
-    await expect(page.locator('.pdf-file-thumbnail img')).toBeVisible();
-    await button(page, 'Select all pages').focus();
-    await page.evaluate(() => scrollTo(0, 0));
-    await page.mouse.move(0, 0);
-    await expect(page).toHaveScreenshot(`pdf-scroll-areas-${colorScheme}.png`, {
-      fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025,
-    });
   });
 
   test(`file, dropdown, and PDF editor scrollbars clear their content in ${colorScheme}`, async ({ page }, info) => {
@@ -236,7 +228,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 
   test(`PDF grid, single page and focused Forms in ${colorScheme} at supported widths`, async ({ page, isMobile }, info) => {
-    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium snapshots and axe');
+    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium accessibility sweep');
     test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     const widths = isMobile ? [page.viewportSize()!.width] : [1440, 1280];
@@ -247,10 +239,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
         const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
         expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
       };
-      const capture = (name: string) => expect.soft(page).toHaveScreenshot(
-        `pdf-${name}-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
-        { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 },
-      );
       await expect(workspace(page).locator('.pdf-thumbnail img')).toHaveCount(4);
       await page.locator('.pdf-file-thumbnail').scrollIntoViewIfNeeded();
       await expect(page.locator('.pdf-file-thumbnail img')).toBeVisible();
@@ -266,11 +254,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         } satisfies Record<string, [string, string, number]>;
       });
       expectContrast(colors);
-      await capture('grid');
       await button(page, 'Single page').click();
       await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
       await page.mouse.move(0, 0);
-      await capture('single');
       await toolTab(page, 'Edit').click();
       const editor = page.getByRole('region', { name: 'PDF editor' });
       await expect(editor.getByRole('heading', { name: 'PDF Editor', exact: true })).toBeVisible();
@@ -278,7 +264,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await button(page, 'Forms').click();
       await expect(editor.getByText('This PDF has no fillable fields. You can still type on it.')).toBeVisible();
       await audit();
-      await capture('editor');
       for (const [action, mark] of [['Add checkmark', 'Checkmark'], ['Add dot', 'Dot'], ['Add X', 'X'], ['Date', 'Date'], ['Add text', 'Text']]) {
         await button(page, action).click();
         if (isMobile) await button(page, 'Expand properties').click();

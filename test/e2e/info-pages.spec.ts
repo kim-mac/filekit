@@ -50,15 +50,4 @@ for (const [path, title] of pages) {
       })).toBe(true);
     }
   });
-
-  test(`captures the ${path} reference page`, async ({ page }, { project }) => {
-    test.skip(project.name !== 'desktop-chromium' || process.platform !== 'linux', 'Linux desktop screenshot baseline');
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-    await page.goto(path);
-    await waitForFonts(page);
-    await expect(page).toHaveScreenshot(path.slice(1, -1).replace('/', '-') + '.png', {
-      animations: 'disabled', maxDiffPixelRatio: .04,
-    });
-  });
 }

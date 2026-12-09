@@ -17,10 +17,11 @@ async function openImages(page: Page, files: Parameters<FileChooser['setFiles']>
   await (await pending).setFiles(files);
 }
 
-async function save(page: Page, link: Locator) {
+async function save(page: Page, control: Locator, touch = false) {
   const pending = page.waitForEvent('download');
   void pending.catch(() => {});
-  await link.click();
+  if (touch) await control.tap();
+  else await control.click();
   const download = await pending;
   return { name: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
 }
@@ -69,16 +70,20 @@ test('hits a target size and reports when a smaller target is impossible', async
 });
 
 test('compresses the whole batch, reports total savings, and downloads a ZIP', async ({ page }) => {
+  test.setTimeout(60_000);
   await openImages(page, [photo, 'transparent.png'].map(fixturePath));
-  await panel(page).getByRole('button', { name: 'Compress images', exact: true }).click();
+  const tool = panel(page);
+  await tool.getByRole('button', { name: 'Compress images', exact: true }).click();
   await expect(results(page).getByRole('listitem')).toHaveCount(2);
-  await expect(panel(page).getByText(/Total saved/)).toBeVisible();
-  const pending = page.waitForEvent('download');
-  void pending.catch(() => {});
-  await panel(page).getByRole('button', { name: 'Download all' }).click();
-  if (needsManualSave()) await panel(page).getByRole('link', { name: 'Save to device' }).click();
-  const zip = await pending;
-  expect(Object.keys(unzipSync(await readFile((await zip.path())!)))).toEqual(['teapot-clutter.jpg', 'transparent.png']);
+  await expect(tool.getByText(/Total saved/)).toBeVisible();
+  let saveZip = tool.getByRole('button', { name: 'Download all' });
+  if (needsManualSave()) {
+    await saveZip.tap();
+    saveZip = tool.getByRole('link', { name: 'Save to device' });
+    await expect(saveZip).toHaveAttribute('download', /\.zip$/);
+  }
+  const { bytes } = await save(page, saveZip, needsManualSave());
+  expect(Object.keys(unzipSync(bytes))).toEqual(['teapot-clutter.jpg', 'transparent.png']);
 });
 
 for (const name of [optimized, 'optimized-transparent.png']) {

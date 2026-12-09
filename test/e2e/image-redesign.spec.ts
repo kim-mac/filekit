@@ -123,8 +123,8 @@ test('switches file views and preserves thumbnails, selection, order, and full n
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`captures the Images crop workspace in ${colorScheme}`, async ({ page, isMobile }, info) => {
-    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium screenshots');
+  test(`checks Images crop controls and contrast in ${colorScheme}`, async ({ page, isMobile }, info) => {
+    test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Desktop and touch Chromium UI');
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await openImageWorkspace(page);
     const fixture = await sharp('docs/design/images-workspace-reference.webp')
@@ -152,20 +152,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape');
     await page.locator('h1').click();
     if (info.project.name === 'desktop-chromium') {
-      for (const width of [1440, 1280]) {
-        await page.setViewportSize({ width, height: 1080 });
-        await page.evaluate(() => scrollTo(0, 0));
-        await expect(page).toHaveScreenshot(`images-workspace-${colorScheme}-${width}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018 });
-      }
-      await page.setViewportSize({ width: 1440, height: 1080 });
       const tools = page.getByRole('region', { name: 'Tools', exact: true });
       await tools.getByRole('button', { name: 'Collapse tools', exact: true }).click();
-      await page.mouse.move(0, 0);
-      await expect(tools).toHaveScreenshot(`images-tools-collapsed-${colorScheme}.png`, {
-        animations: 'disabled',
-        // Windows text rasterization differs from the shared Linux baseline.
-        maxDiffPixelRatio: process.platform === 'win32' ? .025 : .018,
-      });
+      await expect(tools.getByRole('button', { name: 'Expand tools', exact: true })).toBeVisible();
       await tools.getByRole('button', { name: 'Expand tools', exact: true }).click();
     } else {
       const cards = page.getByRole('region', { name: /^(Canvas|Tools|Files|Export)$/ });
@@ -174,8 +163,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await position('Canvas')).toBeLessThan(await position('Tools'));
       expect(await position('Tools')).toBeLessThan(await position('Files'));
       expect(await position('Files')).toBeLessThan(await position('Export'));
-      await page.evaluate(() => scrollTo(0, 0));
-      await expect(page).toHaveScreenshot(`images-workspace-${colorScheme}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .018 });
     }
     await selectFormat(page, 'JPG');
     await page.getByRole('slider', { name: 'Quality' }).focus();

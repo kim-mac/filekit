@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { formatBytes } from '../../lib/tools/image/size-estimate';
 import {
   downloadResult, fixtureBytes, fixturePath, openImageWorkspace, pick, selectFormat, setSlider, sha256, toolTab,
-  waitForEstimates, waitForFonts, waitForImage,
+  waitForImage,
 } from './helpers';
 
 test('updates estimates as lossy quality and output format change', async ({ page }, testInfo) => {
@@ -35,7 +35,7 @@ test('updates estimates as lossy quality and output format change', async ({ pag
   await expect(output.getByText(/256 × 256 px/)).toBeVisible();
 });
 
-test('reads original metadata locally, strips GPS on export and captures dark mode', async ({ page }, testInfo) => {
+test('reads original metadata locally and strips GPS on export in dark mode', async ({ page }, testInfo) => {
   test.skip(!['desktop-chromium', 'android-chromium'].includes(testInfo.project.name), 'Dark snapshots for desktop and mobile Chromium');
   await page.emulateMedia({ colorScheme: 'dark' });
   await openImageWorkspace(page);
@@ -49,9 +49,6 @@ test('reads original metadata locally, strips GPS on export and captures dark mo
     'sRGB', 'Contains location data. Exports remove it by default.']) {
     await expect(details.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
   }
-  await waitForFonts(page);
-  await waitForEstimates(page);
-  await expect(page).toHaveScreenshot('workspace-details-dark.png', { fullPage: true, animations: 'disabled', maxDiffPixelRatio: 0.04 });
   await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
   const keep = page.getByRole('checkbox', { name: 'Keep metadata' });

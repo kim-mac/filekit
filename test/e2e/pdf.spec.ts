@@ -382,12 +382,18 @@ test('requests only static same-origin assets when loading, unlocking and raster
   expect([...urls].filter(url => /\/workers\/.*(?:qpdf\.wasm|\/ocr\/)/.test(url))).toEqual([]);
   const picker = page.getByLabel('PDF and image files');
   await expect(picker).toBeEnabled();
-  await picker.setInputFiles([fixturePath('pdf/encrypted.pdf'), fixturePath('pdf/mixed.pdf')]);
+  await picker.setInputFiles(fixturePath('pdf/encrypted.pdf'));
   const dialog = page.getByRole('dialog', { name: 'Unlock PDF' });
   await dialog.getByLabel('Password', { exact: true }).fill('filekit-test');
   await dialog.getByRole('button', { name: 'Unlock' }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
-  await files(page).getByRole('button', { name: /^mixed\.pdf/ }).click();
+  await expect(pageButton(page, 1)).toBeVisible({ timeout: 15_000 });
+  await picker.setInputFiles(fixturePath('pdf/mixed.pdf'));
+  const mixed = files(page).getByRole('button', { name: /^mixed\.pdf/ });
+  // Wait for intake before switching documents while the PDF previews render.
+  await expect(mixed).toContainText('4 pages', { timeout: 15_000 });
+  await mixed.press('Enter');
+  await expect(mixed).toHaveAttribute('aria-current', 'true');
   await expect(pageButton(page, 1)).toBeVisible();
   await selectTool(page, 'PDF to images');
   await chooseOption(page.getByLabel('Resolution (DPI)', { exact: true }), '72');
@@ -438,15 +444,5 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }))).toBe(true);
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
-    const cover = files(page).getByRole('button', { name: /^mixed\.pdf/ });
-    await cover.scrollIntoViewIfNeeded();
-    await expect(cover.locator('img')).toBeVisible();
-    await expect.poll(() => cover.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const screenshot = `pdf-workspace-${colorScheme}.png`;
-    const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
-      await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .01, timeout: 15_000 });
-    }
   });
 }

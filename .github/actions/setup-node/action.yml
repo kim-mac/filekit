@@ -1,0 +1,11 @@
+name: Install Node and npm dependencies
+description: Set up the pinned CI version of Node and restore npm's download cache.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: '24.22.3'
+        cache: npm
+    - run: npm ci
+      shell: bash

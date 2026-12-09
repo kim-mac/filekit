@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { categories } from '../../lib/core/categories';
-import { openImageWorkspace, pick, waitForEstimates, waitForFonts, waitForImage } from './helpers';
+import { openImageWorkspace, pick, waitForFonts, waitForImage } from './helpers';
 
 async function edges(element: Locator) {
   return element.evaluate(node => {
@@ -224,27 +224,4 @@ test('the mobile dropdown fits the logo and privacy badge and supports keyboard 
   await page.keyboard.press('Enter');
   await expect(menu).toHaveCount(0);
   await expect(page).toHaveURL('/images/');
-});
-
-test('captures the dark navbar at desktop and mobile sizes', async ({ page, isMobile }, info) => {
-  test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium screenshot baselines');
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-
-  await openImageWorkspace(page);
-  await pick(page, 'bg/portrait-wind.jpg', 'bg/vase-white.jpg');
-  await waitForImage(page, 'portrait-wind.jpg');
-  await expect(page.getByRole('button', { name: 'Export ZIP' })).toBeEnabled();
-  await waitForFonts(page);
-  await waitForEstimates(page);
-  await expect(page).toHaveScreenshot('workspace-navbar-dark.png', { maxDiffPixelRatio: 0.04 });
-  if (isMobile) {
-    await page.getByRole('button', { name: /Switch category/ }).click();
-    await expect(page.getByRole('menu', { name: /Switch category/ })).toBeVisible();
-    await expect(page).toHaveScreenshot('navbar-dropdown-dark.png', { maxDiffPixelRatio: 0.04 });
-  } else {
-    await page.setViewportSize({ width: 1280, height: 540 });
-    await page.evaluate(() => window.scrollTo(0, 180));
-    await expect(page.getByRole('banner')).not.toBeInViewport();
-    await expect(page).toHaveScreenshot('workspace-scrolled-dark.png', { maxDiffPixelRatio: 0.04 });
-  }
 });

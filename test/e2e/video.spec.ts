@@ -811,26 +811,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await audit();
     if (chromium) {
-      await expect.poll(() => player(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
-      for (const width of isMobile ? [original.width] : [1440, 1280]) {
-        await page.setViewportSize({ width, height: isMobile ? original.height : 1000 });
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await expect(page).toHaveScreenshot(`video-workspace-${isMobile ? 'mobile' : width}-${colorScheme}.png`,
-          { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 });
-      }
-      for (const [tool, slug] of [['Crop & rotate', 'crop'], ['Audio', 'audio'], ['Speed', 'speed']] as const) {
+      for (const tool of ['Crop & rotate', 'Audio', 'Speed']) {
         await toolTab(page, tool).click();
-        if (slug === 'crop') await chooseOption(videoOption(page, 'Crop shape'), '1:1');
+        if (tool === 'Crop & rotate') await chooseOption(videoOption(page, 'Crop shape'), '1:1');
         await audit();
-        if (slug === 'speed') continue;
-        await page.mouse.move(0, 0);
-        await page.evaluate(() => {
-          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-          window.scrollTo(0, 0);
-        });
-        await expect(page.getByRole('tooltip')).toHaveCount(0);
-        await expect(page).toHaveScreenshot(`video-${slug}-${colorScheme}.png`,
-          { fullPage: true, animations: 'disabled', maxDiffPixelRatio: .025 });
       }
     }
   });

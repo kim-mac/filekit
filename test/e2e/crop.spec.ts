@@ -83,11 +83,11 @@ test('crops, rotates, flips, and replays edits using each device’s controls', 
   await expect(page.getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', '70');
   await expect(button('Undo')).toBeEnabled();
   if (isMobile) await action(button('Undo'));
-  else await page.keyboard.press('ControlOrMeta+z');
+  else await button('Undo').press('ControlOrMeta+z');
   await expect(actualSize).toHaveText('64 × 96 px');
   await expect(button('Redo')).toBeEnabled();
   if (isMobile) await action(button('Redo'));
-  else await page.keyboard.press('ControlOrMeta+Shift+z');
+  else await button('Redo').press('ControlOrMeta+Shift+z');
   await expect(actualSize).toHaveText('80 × 64 px');
 
   await action(toolTab(page, 'Resize'));

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import {
   setImageOutput, downloadAfter, downloadResult, fileRow, fixturePath, imageFileAction, openImageWorkspace, outputFormat, pick, selectFormat, setSlider,
-  toolTab, waitForEstimates, waitForFonts, waitForImage,
+  toolTab, waitForImage,
 } from './helpers';
 
 test.use({ colorScheme: 'light' });
@@ -87,25 +87,13 @@ async function imageReady(page: Page, name: string) {
   await page.getByRole('img', { name, exact: true }).evaluate((element: HTMLImageElement) => element.decode());
 }
 
-test('compares an edited image with matching framing and captures each workspace state', async ({ page, isMobile }, testInfo) => {
-  const screenshots = ['desktop-chromium', 'android-chromium'].includes(testInfo.project.name);
-  const capture = async (state: string) => {
-    if (!screenshots) return;
-    await page.evaluate(() => scrollTo(0, 0));
-    if (!isMobile) await page.locator('h1').hover();
-    await waitForFonts(page);
-    await waitForEstimates(page);
-    await expect(page).toHaveScreenshot(`workspace-${state}.png`, { fullPage: true, animations: 'disabled', maxDiffPixelRatio: 0.04 });
-  };
-
+test('compares an edited image with matching framing', async ({ page, isMobile }) => {
   await openImageWorkspace(page);
-  await capture('empty');
   await pick(page, 'bg/portrait-wind.jpg', 'transparent.png', 'reference.webp');
   await waitForImage(page, 'portrait-wind.jpg');
   await expect(fileRow(page, 'reference.webp').locator('.file-thumbnail img')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => document.documentElement.clientWidth));
   await imageReady(page, 'Preview of portrait-wind.jpg');
-  await capture('loaded');
 
   await toolTab(page, 'Crop').click();
   await page.getByRole('radio', { name: '1:1', exact: true }).check();
@@ -136,7 +124,6 @@ test('compares an edited image with matching framing and captures each workspace
     expect(Number(await split.getAttribute('aria-valuenow'))).toBeGreaterThan(60);
   }
   await setSlider(split, 50);
-  await capture('before-after');
   await toggle.click();
   await expect(split).toHaveCount(0);
 
@@ -146,9 +133,7 @@ test('compares an edited image with matching framing and captures each workspace
   await imageReady(page, 'Preview of transparent.png');
   await selectFormat(page, 'JPG');
   await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#ffffff');
-  await capture('convert');
   await toolTab(page, 'Remove background').click();
   await expect(page.getByRole('radio', { name: 'Blur background (portrait effect)' })).toHaveAccessibleDescription('Keep the subject sharp. Blur the rest.');
   await expect(page.getByText('JPG fill color')).toHaveCount(0);
-  await capture('remove-background');
 });

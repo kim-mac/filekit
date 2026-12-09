@@ -33,11 +33,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const { violations } = await new AxeBuilder({ page }).setLegacyMode()
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
       expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
-      await page.evaluate(() => document.fonts.ready);
-      const name = `option-tip-${colorScheme}.png`;
-      if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
-        await expect(page).toHaveScreenshot(name, { animations: 'disabled', maxDiffPixelRatio: .015 });
-      }
     }
 
     if (touch) {

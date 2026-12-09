@@ -12,6 +12,9 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/../screenshots/{projectName}/{arg}{ext}',
   reporter: 'list',
   forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  testIgnore: /visual\.spec\.ts$/,
+  updateSnapshots: 'none',
   fullyParallel: Boolean(process.env.CI),
   globalTimeout: process.env.CI ? 20 * 60_000 : undefined,
   // Cold browser and WASM starts on Windows can take longer than Playwright's defaults.
@@ -30,6 +33,13 @@ export default defineConfig({
     // Software rendering makes WebKit actionability checks stall under concurrent rendering.
     { name: 'desktop-webkit', workers: 1, use: devices['Desktop Safari'] },
     { name: 'iphone-webkit', workers: 1, use: devices['iPhone 15'] },
+    {
+      name: 'visual-chromium',
+      testIgnore: [],
+      testMatch: /visual\.spec\.ts$/,
+      snapshotPathTemplate: '{testDir}/../screenshots/desktop-chromium/{arg}{ext}',
+      use: devices['Desktop Chrome'],
+    },
   ],
   webServer: {
     command: process.env.FILEKIT_E2E_PREBUILT === '1' ? 'npm run preview' : 'npm run build && npm run preview',

@@ -19,6 +19,7 @@ for (const { path, file, picker, label, next } of categories) {
     if (isMobile) await trigger.tap();
     else await trigger.click();
     const list = page.getByRole('listbox');
+    await expect(list).toBeVisible();
     const option = list.getByRole('option', { name: next, exact: true });
     if (isMobile) await option.tap();
     else await option.click();

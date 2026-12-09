@@ -91,10 +91,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const chip = page.getByRole('link', { name: 'Crop', exact: true });
     await highlight(chip);
     await chip.hover();
-    if (colorScheme === 'light') {
-      await waitForFonts(page);
-      await expect(page).toHaveScreenshot('home-hover.png', { fullPage: true, maxDiffPixelRatio: 0.04 });
-    }
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
 

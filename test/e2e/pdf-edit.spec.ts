@@ -220,7 +220,8 @@ test('fills flat form spots, toggles marks, and exports on-page text even with e
   const text = page.getByRole('textbox', { name: 'PDF text entry' });
   async function fillEntry(value: string) {
     await expect(text).toBeFocused();
-    await text.fill(value);
+    await text.selectText();
+    await page.keyboard.insertText(value);
     await expect(text).toHaveValue(value);
   }
   const overflow = 'Too much text\n'.repeat(25).trim();
@@ -634,13 +635,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await waitForFonts(page);
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
-    await page.mouse.move(0, 0);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const screenshot = `pdf-type-on-form-${colorScheme}.png`;
-    const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
-      await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
-    }
   });
 
   test(`PDF editor is accessible in ${colorScheme} mode`, async ({ page }, info) => {
@@ -676,12 +670,5 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze();
     expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
     await expect(paper).toBeVisible();
-    await page.mouse.move(0, 0);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const screenshot = `pdf-edit-${colorScheme}.png`;
-    const capture = { fullPage: true, animations: 'disabled', scale: 'device' } as const;
-    if (process.platform === 'linux' || info.config.updateSnapshots === 'all') {
-      await expect(page).toHaveScreenshot(screenshot, { ...capture, maxDiffPixelRatio: .015 });
-    }
   });
 }

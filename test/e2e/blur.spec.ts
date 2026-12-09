@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { performance as timer } from 'node:perf_hooks';
 import sharp from 'sharp';
-import { countDownloadNotices, holdRequest, downloadResult, observeModelCalls, openImageWorkspace, pick, savedLink, waitForFonts, waitForImage, toolTab, setSlider } from './helpers';
+import { countDownloadNotices, holdRequest, downloadResult, observeModelCalls, openImageWorkspace, pick, savedLink, waitForImage, toolTab, setSlider } from './helpers';
 
 type Point = { x: number; y: number };
 type Input = { page: Page; editor: Locator; isMobile: boolean; browserName: string };
@@ -182,13 +182,7 @@ test('adds adjustable regions with the local face detector', async ({ page, isMo
   await expect(face).toBeVisible();
   await expect(button('Resize shape from bottom right')).toBeVisible();
   const preview = page.getByRole('region', { name: 'Canvas' });
-  const controls = page.getByRole('region', { name: 'Tools' });
   await expect(preview.locator('canvas')).toBeVisible();
-  if (['desktop-chromium', 'android-chromium'].includes(testInfo.project.name)) {
-    await waitForFonts(page);
-    await expect(preview).toHaveScreenshot('blur.png', { animations: 'disabled', maxDiffPixelRatio: 0.04 });
-    await expect(controls).toHaveScreenshot('blur-controls.png', { animations: 'disabled', maxDiffPixelRatio: 0.04 });
-  }
   await action(button('Delete shape'));
   await expect(face).toHaveCount(0);
   await action(button('Detect faces'));
