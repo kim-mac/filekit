@@ -124,7 +124,8 @@ function Layer({ layer, selected, editing, scale, size, handles, disabled, shape
               ? { ...layer, rotation: ((layer.rotation + amount + 540) % 360) - 180 }
               : { ...layer, size: clamp(layer.size + amount, 1, 8192) });
           }}>
-          <circle cx={x} cy={y} r={hit} fill="transparent" />
+          <circle className="text-handle-touch-target" cx={x} cy={y} r={hit} fill="transparent" />
+          <circle cx={x} cy={y} r={10 / scale} fill="transparent" />
           <circle className="text-handle-dot" cx={x} cy={y} r={radius} />
         </g>)}
       </>, handles)}

@@ -41,6 +41,8 @@ line.text-layer-border, .text-snap-guide { stroke: var(--accent); }
 .text-layer-target:focus-visible .text-layer-border { stroke-dasharray: 4 2; }
 .text-layer-handle { cursor: crosshair; outline: none; }
 .text-layer-handle[data-action="resize"] { cursor: nwse-resize; }
+.text-handle-touch-target { display: none; }
+@media (any-pointer: coarse) { .text-handle-touch-target { display: inline; } }
 .text-handle-dot { fill: var(--accent-foreground); stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .text-layer-handle:focus-visible .text-handle-dot { fill: var(--accent); stroke: var(--accent-foreground); }
 .text-snap-guide { stroke-width: 1px; vector-effect: non-scaling-stroke; }

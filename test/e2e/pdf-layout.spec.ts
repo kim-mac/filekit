@@ -200,6 +200,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expectScrollbarClear(toolRail, toolRail.getByRole('tab'));
     await expectScrollbarClear(toolOptions, toolOptions.locator('[data-slot="scroll-area-viewport"] input, [data-slot="scroll-area-viewport"] textarea'));
     await expect(workspace(page).locator(thumb)).toBeVisible();
+    // The short viewport can show just the selection controls at the top of the first row.
+    const pages = workspace(page).getByRole('region', { name: 'Pages in document' });
+    await pages.locator('.pdf-thumbnail').first().evaluate(thumbnail => {
+      const viewport = thumbnail.closest('[data-slot="scroll-area-viewport"]')!;
+      viewport.scrollTop += thumbnail.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    });
     await expect.poll(() => workspace(page).locator('.pdf-thumbnail').evaluateAll(thumbnails => {
       const viewport = thumbnails[0]?.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
       if (!viewport) return false;

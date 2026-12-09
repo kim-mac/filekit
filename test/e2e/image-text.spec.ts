@@ -112,7 +112,12 @@ test('edits layers, uses local fonts, and exports text through Beautify', async 
     const previousSize = await size.inputValue();
     await draw('Resize text layer').press('ArrowRight');
     await expect(size).toHaveValue(String(Number(previousSize) + 1));
-    await layer.dblclick();
+    const layerBox = (await layer.boundingBox())!;
+    const textBox = (await layer.locator('.text-layer-border').boundingBox())!;
+    await layer.dblclick({ position: {
+      x: textBox.x + textBox.width / 2 - layerBox.x,
+      y: textBox.y + textBox.height / 2 - layerBox.y,
+    } });
     await editor.fill('Offline');
     await editor.press('Control+Enter');
   }
