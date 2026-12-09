@@ -195,6 +195,12 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await waitForFonts(page);
+    if (width === 1280) {
+      const imagesCard = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Images', exact: true }) });
+      const text = (await imagesCard.getByRole('link', { name: 'Text', exact: true }).boundingBox())!;
+      const more = (await imagesCard.locator('summary').boundingBox())!;
+      expect(more.y, 'Images overflow shares the final chip row').toBeCloseTo(text.y, 0);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
     await expect(page.getByRole('heading', { name: 'FileKit.' })).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });

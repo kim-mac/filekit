@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, AudioLines, FileText, Image, Music, Video } from 'lucide-react';
 import { categories } from '../lib/core/categories';
@@ -16,11 +17,12 @@ const initialToolCount = 8;
 
 type ToolChip = Pick<ToolDefinition<unknown, unknown, unknown>, 'id' | 'name' | 'icon'> & { href: string };
 
-function ToolChips({ tools }: { tools: readonly ToolChip[] }) {
+function ToolChips({ tools, children }: { tools: readonly ToolChip[]; children?: ReactNode }) {
   return <ul className="category-tools" role="list">
     {tools.map(({ id, name, icon: Icon, href }) => <li key={id}>
       <a className="tool-chip" href={href}><Icon size={14} aria-hidden />{name}</a>
     </li>)}
+    {children}
   </ul>;
 }
 
@@ -41,6 +43,10 @@ export function CategoryGrid() {
       // Show the Text chip within the existing Images chip limit.
       const visibleToolCount = id === 'image' ? initialToolCount + 1 : initialToolCount;
       const remaining = tools.slice(visibleToolCount);
+      const overflow = remaining.length > 0 && <details className="category-more">
+        <summary><span className="category-more-label">+{remaining.length} more</span><span className="category-less-label">Show less</span></summary>
+        <ToolChips tools={remaining} />
+      </details>;
       return <Card key={id} className="category-card">
         <Link className="category-link" data-stretched-link href={href} prefetch={false}>
           <div className="category-top" aria-hidden="true">
@@ -48,11 +54,10 @@ export function CategoryGrid() {
           </div>
           <h2>{name}</h2>
         </Link>
-        <ToolChips tools={tools.slice(0, visibleToolCount)} />
-        {remaining.length > 0 && <details className="category-more">
-          <summary><span className="category-more-label">+{remaining.length} more</span><span className="category-less-label">Show less</span></summary>
-          <ToolChips tools={remaining} />
-        </details>}
+        <ToolChips tools={tools.slice(0, visibleToolCount)}>
+          {id === 'image' && overflow && <li className="category-overflow">{overflow}</li>}
+        </ToolChips>
+        {id !== 'image' && overflow}
       </Card>;
     })}
   </section>;
