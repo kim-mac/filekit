@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ToolContent } from '../../components/tool-content';
+import { StructuredData } from '../../components/structured-data';
 import registry from '../../lib/launch/registry.generated.json';
 import { registryIndex } from '../../lib/launch/registry-index';
-import { searchEntries, taskPages, toolHref } from '../../lib/launch/catalog';
+import { searchEntries, taskPages, toolHref, type TaskPage } from '../../lib/launch/catalog';
 import { knownPages, llmsText } from '../../lib/launch/discovery';
-import { fileCategory, groupFiles } from '../../lib/launch/formats';
+import { audioInputs, fileCategory, formats, groupFiles, videoInputs } from '../../lib/launch/formats';
 import { absolute } from '../../lib/launch/metadata';
+import { formatFacts } from '../../lib/launch/format-facts';
+import { featuredToolLinks, isConversion, relatedTools } from '../../lib/launch/tool-links';
+import { handwrittenConversions } from '../../lib/launch/conversion-copy';
+import { toolSchema } from '../../lib/launch/tool-schema';
+import sitemap from '../../app/sitemap';
 
 describe('launch catalog', () => {
   it('stays in sync with the registered tools', () => {
@@ -18,14 +27,128 @@ describe('launch catalog', () => {
   it('publishes each task in both LLM references and the sitemap', () => {
     const concise = llmsText();
     const full = llmsText(true);
+    const listed = new Set(sitemap().map(({ url }) => url));
     expect(new Set(knownPages).size).toBe(knownPages.length);
     for (const { slug, steps, faq } of taskPages) {
       const path = toolHref(slug);
       expect(knownPages).toContain(path);
+      expect(listed.has(absolute(path)), path).toBe(true);
       expect(concise).toContain(absolute(path));
       expect(full).toContain(absolute(path));
       expect(steps).toHaveLength(3);
-      expect(faq).toHaveLength(3);
+      expect(faq.length).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('publishes unique metadata, reviewed facts, and relevant links for all pages', () => {
+    for (const { slug, title, heading, description } of taskPages) {
+      expect(title.length, slug).toBeLessThanOrEqual(60);
+      expect(title, slug).toMatch(/ – Free, No Signup \| FileKit$/);
+      expect(heading, slug).toMatch(/ — free, no signup$/);
+      expect(description.length, slug).toBeLessThanOrEqual(155);
+      expect(description, slug).toMatch(/free.*no signup or uploads/);
+    }
+    for (const field of ['title', 'description'] as const) {
+      expect(new Set(taskPages.map(page => page[field])).size).toBe(taskPages.length);
+    }
+    const indexed = new Set(knownPages);
+    for (const category of ['image', 'audio', 'video', 'pdf'] as const) {
+      for (const { href } of featuredToolLinks(category)) expect(indexed.has(href), href).toBe(true);
+    }
+    for (const { input, output } of Object.values(formats)) {
+      for (const format of new Set([...input, ...output])) {
+        expect(formatFacts, format).toHaveProperty(format === 'webp (animated)' ? 'webp' : format);
+      }
+    }
+    for (const page of taskPages) {
+      const links = relatedTools(page);
+      const conversions = links.filter(isConversion).length;
+      expect(new Set(links.map(link => link.slug)).size, page.slug).toBe(links.length);
+      expect(conversions, page.slug).toBeGreaterThanOrEqual(4);
+      expect(conversions, page.slug).toBeLessThanOrEqual(6);
+      expect(links.length - conversions, page.slug).toBeGreaterThanOrEqual(1);
+      expect(links.length - conversions, page.slug).toBeLessThanOrEqual(2);
+      for (const link of links) {
+        expect(link.slug).not.toBe(page.slug);
+        expect(indexed.has(toolHref(link.slug)), link.slug).toBe(true);
+      }
+    }
+  });
+
+  it('has hand-written copy for all priority conversions and OPUS routes for all media inputs', () => {
+    for (const slug of [
+      'opus-to-mp3', 'mov-to-mp3', 'mp3-to-ogg', 'aac-to-wav', 'mp3-to-flac', 'mkv-to-mp3', 'heic-to-avif',
+      'mp3-to-m4a', 'm4a-to-ogg', 'ogg-to-m4a', 'jpg-to-tiff', 'gif-to-avif', 'heic-to-jpg', 'png-to-jpg',
+      'jpg-to-png', 'webp-to-jpg', 'webp-to-png', 'avif-to-jpg', 'mp4-to-mp3', 'mov-to-mp4', 'webm-to-mp4',
+      'mkv-to-mp4', 'wav-to-mp3', 'm4a-to-mp3', 'flac-to-mp3', 'ogg-to-mp3', 'opus-to-wav',
+    ]) {
+      expect(handwrittenConversions, slug).toHaveProperty(slug);
+      expect(taskPages.find(page => page.slug === slug)?.steps).toEqual(handwrittenConversions[slug].steps);
+    }
+    for (const input of [...audioInputs, ...videoInputs]) {
+      expect(taskPages.find(page => page.slug === `${input}-to-opus`)?.workspace).toMatchObject({ category: 'audio', format: 'opus' });
+    }
+    expect(taskPages.find(page => page.slug === 'opus-to-ogg')?.workspace)
+      .toMatchObject({ category: 'audio', format: 'ogg', preserveMetadata: true });
+  });
+
+  it('keeps body-text similarity below 40% for every pair of conversion pages', () => {
+    function phrases(page: TaskPage, editorialOnly = false) {
+      const body = [page.heading, page.answer, page.why, ...page.reasons, page.comparisonHeading,
+        ...page.comparison.rows.flat(), page.howTo, ...page.steps,
+        ...(editorialOnly ? page.faq.slice(3) : page.faq).flatMap(item => [item.question, item.answer])];
+      const words = body.join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+      return new Set(words.slice(4).map((_, index) => words.slice(index, index + 5).join(' ')));
+    }
+    const pages = taskPages.filter(isConversion).map(page => ({ slug: page.slug, all: phrases(page), editorial: phrases(page, true) }));
+    const duplicates: string[] = [];
+    for (const [index, page] of pages.entries()) {
+      for (const other of pages.slice(index + 1)) {
+        // Jaccard similarity on verbatim five-word sequences from each full body.
+        const similarity = page.all.intersection(other.all).size / page.all.union(other.all).size;
+        // Also cap overlap with the shorter article after removing the required site-wide FAQ items.
+        const overlap = page.editorial.intersection(other.editorial).size / Math.min(page.editorial.size, other.editorial.size);
+        if (similarity > .4 || overlap > .4) duplicates.push(`${page.slug} vs ${other.slug}: ${similarity.toFixed(3)} similarity, ${overlap.toFixed(3)} overlap`);
+      }
+    }
+    expect(duplicates).toEqual([]);
+  });
+
+  it('renders the required sections in order and publishes matching JSON-LD', () => {
+    for (const page of taskPages) {
+      const path = absolute(toolHref(page.slug));
+      const html = renderToStaticMarkup(createElement(ToolContent, { page }));
+      const sections = ['FileKit benefits', 'id="why-convert"', 'id="compare-formats"', 'id="how-it-works"', 'id="questions"', 'id="related"'];
+      let cursor = -1;
+      for (const section of sections) {
+        const position = html.indexOf(section);
+        expect(position, `${page.slug}: ${section}`).toBeGreaterThan(cursor);
+        cursor = position;
+      }
+      expect(page.reasons.length).toBeGreaterThanOrEqual(2);
+      expect(page.reasons.length).toBeLessThanOrEqual(3);
+      expect(html).toContain('<table>');
+      for (const badge of ['Free', 'No signup', 'No upload', 'Works offline']) expect(html).toContain(`<li>${badge}</li>`);
+      const schema = renderToStaticMarkup(createElement(StructuredData, { nodes: toolSchema(page, page.workspace.category) }));
+      const data = JSON.parse(schema.match(/<script type="application\/ld\+json">(.+)<\/script>/)![1]);
+      expect(data['@context']).toBe('https://schema.org');
+      const [app, faq, how, crumbs] = data['@graph'];
+      expect(app).toMatchObject({ '@type': 'SoftwareApplication', url: path, name: page.heading, description: page.answer,
+        offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' } });
+      expect(faq).toEqual({ '@type': 'FAQPage', mainEntity: page.faq.map(({ question, answer }) => ({
+        '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer },
+      })) });
+      for (const { question, answer } of page.faq) {
+        expect(html).toContain(renderToStaticMarkup(createElement('h3', null, question)));
+        expect(html).toContain(renderToStaticMarkup(createElement('p', null, answer)));
+      }
+      expect(how).toMatchObject({ '@type': 'HowTo', name: page.howTo, step: page.steps.map((step, i) =>
+        ({ '@type': 'HowToStep', position: i + 1, text: step, url: `${path}#step-${i + 1}` })) });
+      for (const [index, step] of page.steps.entries()) {
+        expect(html).toContain(renderToStaticMarkup(createElement('li', { id: `step-${index + 1}` }, step)));
+      }
+      expect(crumbs).toMatchObject({ '@type': 'BreadcrumbList', itemListElement: ['/', '/tools/', toolHref(page.slug)].map((href, i) =>
+        ({ '@type': 'ListItem', position: i + 1, item: absolute(href) })) });
     }
   });
 
@@ -49,8 +172,11 @@ describe('launch catalog', () => {
   });
 
   it.each(['add-text-to-image', 'meme-generator', 'caption-image'])('opens Text and indexes %s for search', slug => {
-    expect(taskPages.find(page => page.slug === slug)?.workspace).toEqual({ category: 'image', tool: 'text' });
+    const page = taskPages.find(page => page.slug === slug)!;
+    expect(page.workspace).toEqual({ category: 'image', tool: 'text' });
     expect(searchEntries.some(entry => entry.href === toolHref(slug))).toBe(true);
+    expect(relatedTools(page).filter(link => !isConversion(link)).map(link => link.slug).sort())
+      .toEqual(['add-text-to-image', 'caption-image', 'meme-generator'].filter(other => other !== slug));
   });
 
   it('opens the right Markup picker from the catalog and indexes Markup by name', () => {
@@ -70,6 +196,7 @@ describe('home intake', () => {
     expect(fileCategory({ name: 'image.BMP', type: '' })).toBe('image');
     expect(fileCategory({ name: 'untitled', type: 'application/pdf' })).toBe('pdf');
     expect(fileCategory({ name: 'recording.webm', type: 'audio/webm' })).toBe('audio');
+    expect(fileCategory({ name: 'recording', type: 'audio/ogg; codecs=opus' })).toBe('audio');
     expect(fileCategory({ name: 'recording.webm', type: '' })).toBe('video');
     expect(fileCategory({ name: 'graphic.svg', type: 'image/svg+xml' })).toBeUndefined();
   });

@@ -1,4 +1,4 @@
-import { audioFormats, formatBitrate, formatChannels,
+import { audioFormats, defaultAudioConvert, formatBitrate, formatChannels,
   formatRate, outputFormat, sampleRates, supportsVariableBitrate } from '../../../lib/audio/settings';
 import { SelectOption } from '../../ui/select';
 import type { AudioConvert, AudioInfo } from '../../../lib/audio/types';
@@ -7,13 +7,15 @@ import { audioOptionTips } from '../../../lib/tools/audio/option-tips';
 import { DisabledOptions } from '../../ui/control-hint';
 import { Notice } from '../../ui/notice';
 
-export function AudioExportSettings({ value, onChange, info, timelineRate, timelineChannels, disabled }: {
+export function AudioExportSettings({ value, onChange, info, timelineRate, timelineChannels, disabled, copyOriginal, copyAvailable }: {
   value: AudioConvert;
   onChange: (value: AudioConvert) => void;
   info?: AudioInfo;
   timelineRate: number;
   timelineChannels: number;
   disabled: boolean;
+  copyOriginal?: boolean;
+  copyAvailable?: boolean;
 }) {
   const format = outputFormat(value.format, info?.originalFormat);
   const rate = formatRate(format, value.sampleRate || timelineRate);
@@ -31,8 +33,12 @@ export function AudioExportSettings({ value, onChange, info, timelineRate, timel
         </SelectOption>}
         {Object.entries(audioFormats).map(([id, label]) => <SelectOption key={id} value={id}>{label}</SelectOption>)}
       </AudioSelect>
-      {!lossless && <AudioSelect tip={audioOptionTips.export.bitrate} value={bitrate}
-        onChange={bitrate => onChange({ ...value, bitrate: Number(bitrate) })}>
+      {!lossless && <AudioSelect tip={copyAvailable ? audioOptionTips.export.oggBitrate : audioOptionTips.export.bitrate}
+        value={copyOriginal ? 'source' : bitrate}
+        onChange={bitrate => onChange(bitrate === 'source'
+          ? { ...value, bitrate: defaultAudioConvert.bitrate, reencode: false }
+          : { ...value, bitrate: Number(bitrate), ...(copyAvailable ? { reencode: true } : {}) })}>
+        {copyAvailable && <SelectOption value="source">Keep source bitrate</SelectOption>}
         {presets.map(preset => <SelectOption key={preset} value={preset}>{preset} kbps</SelectOption>)}
       </AudioSelect>}
       {variable && <AudioCheck tip={audioOptionTips.export.variable} checked={value.bitrateMode === 'variable'}
@@ -49,7 +55,8 @@ export function AudioExportSettings({ value, onChange, info, timelineRate, timel
       </AudioSelect>
       <AudioCheck tip={audioOptionTips.export.metadata} checked={value.keepMetadata}
         onChange={keepMetadata => onChange({ ...value, keepMetadata })} />
-      {(rate !== (value.sampleRate || timelineRate) || channels !== (value.channels || timelineChannels)) &&
+      {copyOriginal && <Notice variant="info" announce={false}>This export copies the original Opus audio without re-encoding.</Notice>}
+      {!copyOriginal && (rate !== (value.sampleRate || timelineRate) || channels !== (value.channels || timelineChannels)) &&
         <Notice variant="warning" announce={false}>This format exports at {rate.toLocaleString('en-US')} Hz with {channels} {channels === 1 ? 'channel' : 'channels'}.</Notice>}
     </div>
   </DisabledOptions>;

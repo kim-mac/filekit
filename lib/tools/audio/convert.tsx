@@ -15,6 +15,7 @@ export function parseAudioConvert(value: unknown): AudioConvert {
     sampleRate: numberOption(input.sampleRate, 0, 192000),
     channels: numberOption(input.channels, 0, 2) as AudioConvert['channels'],
     keepMetadata: input.keepMetadata === true,
+    ...(input.reencode === true ? { reencode: true } : {}),
   };
 }
 

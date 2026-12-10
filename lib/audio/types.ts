@@ -1,6 +1,6 @@
 import type { EditCommand } from '../core/contracts';
 
-export type AudioFormat = 'mp3' | 'wav' | 'm4a' | 'ogg' | 'webm' | 'flac';
+export type AudioFormat = 'mp3' | 'wav' | 'm4a' | 'ogg' | 'opus' | 'webm' | 'flac';
 
 export interface AudioInfo {
   format: string;
@@ -11,6 +11,7 @@ export interface AudioInfo {
   channels: number;
   bitrate: number;
   size: number;
+  hasMetadata?: boolean;
   tags?: { title?: string; artist?: string; album?: string; cover?: Blob };
   video: boolean;
 }
@@ -31,6 +32,7 @@ export interface AudioConvert {
   sampleRate: number;
   channels: 0 | 1 | 2;
   keepMetadata: boolean;
+  reencode?: boolean;
 }
 
 export interface AudioTrim {

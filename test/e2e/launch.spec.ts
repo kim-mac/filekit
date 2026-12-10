@@ -142,7 +142,7 @@ test('renders public reference pages without JavaScript', async ({ browser, base
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
     }
-    await expect(page.getByText(/To compress a PDF without uploading/)).toBeVisible();
+    await expect(page.getByText(/Make a scan, report, or attachment smaller/)).toBeVisible();
     for (const [slug, comparison] of Object.entries(comparisons)) {
       await page.goto('/compare/' + slug + '/');
       await expect(page.getByRole('table')).toBeVisible();
@@ -176,7 +176,9 @@ test('exports all tool pages, matching metadata and structured steps, and discov
       expect(html).toContain('property="og:image" content="' + absolute('/share/' + task.slug + '.png') + '"');
       expect(html).toContain('name="twitter:card" content="summary_large_image"');
       expect(html).toContain('class="empty-state empty-picker"');
-      expect(html).toMatch(/<h1>[^<]+<\/h1><p>To /);
+      expect(html).toMatch(/<h1>[^<]+ — free, no signup<\/h1><p>/);
+      expect(html).toContain('name="description" content="');
+      expect(html).toContain('id="related">Related</h2>');
       const nodes = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)]
         .flatMap(match => JSON.parse(match[1])['@graph']);
       const schema = Object.fromEntries(nodes.map(node => [node['@type'], node]));
@@ -201,6 +203,20 @@ test('exports all tool pages, matching metadata and structured steps, and discov
     ['www.filekit.xyz/', 'https://filekit.xyz/', '301', 'TRUE', 'FALSE', 'TRUE', 'TRUE'],
     ['filekit-2aj.pages.dev/', 'https://filekit.xyz/', '301', 'TRUE', 'FALSE', 'TRUE', 'TRUE'],
   ]);
+});
+
+test('links to canonical tool pages from the home, category, and directory pages', async ({ request }) => {
+  const paths = ['/', ...categories.map(({ href }) => href), '/tools/', '/formats/'];
+  const html = await Promise.all(paths.map(async path => (await request.get(path)).text()));
+  for (const [index, path] of paths.slice(0, 5).entries()) {
+    expect(html[index], path).toContain('href="/tools/"');
+  }
+  expect(html[0]).toContain('href="/tools/compress-pdf/"');
+  expect(html[paths.indexOf('/pdf/')]).toContain('href="/tools/compress-pdf/"');
+  for (const task of taskPages) {
+    expect(html[paths.indexOf('/tools/')]).toContain(`href="${toolHref(task.slug)}"`);
+    if (task.pair) expect(html[paths.indexOf('/formats/')]).toContain(`href="${toolHref(task.slug)}"`);
+  }
 });
 
 test('selects the registered tool in each tool page workspace', async ({ page }, info) => {

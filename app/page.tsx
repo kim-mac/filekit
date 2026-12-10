@@ -3,12 +3,17 @@ import { HomeIntake } from '../components/home-intake';
 import { CategoryGrid } from '../components/category-grid';
 import { SiteFooter } from '../components/site-footer';
 import { SiteHeader } from '../components/site-header';
+import { categories } from '../lib/core/categories';
+import { featuredToolLinks } from '../lib/launch/tool-links';
+import styles from './home.module.css';
+
+const topTools = categories.map(({ id }) => featuredToolLinks(id)[0]);
 
 export default function HomePage() {
   return (
     <div className="home-page">
       <SiteHeader />
-      <div className="home page-container">
+      <div className={`home page-container ${styles.landing}`}>
         <main>
           <div className="home-hero">
             <div className="home-intro">
@@ -24,7 +29,7 @@ export default function HomePage() {
           </div>
           <CategoryGrid />
         </main>
-        <SiteFooter />
+        <SiteFooter toolLinks={topTools} />
       </div>
     </div>
   );

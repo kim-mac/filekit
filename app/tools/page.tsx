@@ -3,25 +3,32 @@ import { LaunchArticle } from '../../components/launch-article';
 import { categories } from '../../lib/core/categories';
 import { taskPages, toolHref } from '../../lib/launch/catalog';
 import { pageMetadata } from '../../lib/launch/metadata';
+import { isConversion } from '../../lib/launch/tool-links';
 
-export const metadata = pageMetadata('/tools/', 'FileKit tool directory', 'Browse all on-device FileKit editing tools and file format conversions.');
+export const metadata = pageMetadata('/tools/', 'File Tools – Free, No Signup | FileKit',
+  'Browse free file tools with no signup or uploads. Edit images and PDFs, extract video soundtracks, or convert audio on your device.');
 
 const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video };
+const groups = [{ conversion: false, label: 'Editing tools' }, { conversion: true, label: 'Format conversions' }];
 
 export default function Tools() {
-  return <LaunchArticle title="FileKit tools" intro="Open a tool to edit or convert a file directly in your browser.">
+  return <LaunchArticle title="FileKit tools — free, no signup" intro="Find a tool to edit or convert images, PDFs, audio, and video. Every tool runs in your browser for free with no file uploads or account.">
     {categories.map(({ id, name }) => {
       const Icon = icons[id];
+      const pages = taskPages.filter(page => page.workspace.category === id);
       return <section key={id} className="reference-directory">
         <h2><span className="category-icon"><Icon size={22} aria-hidden /></span>{name}</h2>
-        <ul className="reference-tool-grid" role="list">{taskPages.filter(page => page.workspace.category === id)
-          .map(({ slug, task, steps }) => <li key={slug}>
-            <a className="reference-tool" href={toolHref(slug)}>
-              <Icon size={18} aria-hidden />
-              <span><strong>{task}</strong><small>{steps[1]}</small></span>
-              <ArrowUpRight size={16} aria-hidden />
-            </a>
-          </li>)}</ul>
+        {groups.map(({ conversion, label }) => <div key={label}>
+          <h3>{label}</h3>
+          <ul className="reference-tool-grid" role="list">{pages.filter(page => isConversion(page) === conversion)
+            .map(({ slug, task }) => <li key={slug}>
+              <a className="reference-tool" href={toolHref(slug)}>
+                <Icon size={18} aria-hidden />
+                <strong>{task}</strong>
+                <ArrowUpRight size={16} aria-hidden />
+              </a>
+            </li>)}</ul>
+        </div>)}
       </section>;
     })}
   </LaunchArticle>;

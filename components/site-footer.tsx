@@ -6,7 +6,10 @@ export function SupportContact({ email = CONTACT_EMAIL }: { email?: string }) {
   </p>;
 }
 
-export function SiteFooter({ contactEmail = CONTACT_EMAIL }: { contactEmail?: string }) {
+export function SiteFooter({ contactEmail = CONTACT_EMAIL, toolLinks = [] }: {
+  contactEmail?: string;
+  toolLinks?: readonly { label: string; href: string }[];
+}) {
   return <footer className="home-footer">
     <nav aria-label="FileKit information">
       <a href="/tools/">Tools</a>
@@ -15,6 +18,7 @@ export function SiteFooter({ contactEmail = CONTACT_EMAIL }: { contactEmail?: st
       <a href="/privacy/">Privacy</a>
       <a href="/compare/">Compare</a>
       <a href="/about/licenses/">Licenses</a>
+      {toolLinks.map(({ label, href }) => <a key={href} href={href}>{label}</a>)}
     </nav>
     <SupportContact email={contactEmail} />
   </footer>;

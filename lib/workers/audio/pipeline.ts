@@ -1,5 +1,5 @@
 import { audioError } from '../../audio/errors';
-import { defaultAudioConvert, formatBitrate, formatChannels, formatRate, outputFormat, supportsVariableBitrate } from '../../audio/settings';
+import { canCopyOggOpus, defaultAudioConvert, formatBitrate, formatChannels, formatRate, oggOpusMime, outputFormat, supportsVariableBitrate } from '../../audio/settings';
 import type { AudioChunk, AudioFormat, AudioSource, AudioStream } from '../../audio/types';
 import { originalBaseName, sanitizeBaseName } from '../../core/file-name';
 import { audioTools } from '../../tools/audio';
@@ -149,6 +149,14 @@ export function exportAudio(request: AudioExportRequest, report: AudioProgress):
   const started = performance.now();
   return withAudio(request, report, async (stream, format, options, input) => {
     const encoding = performance.now();
+    const base = sanitizeBaseName(request.baseName) || originalBaseName(request.file.name, 'audio');
+    const name = `${base}.${format}`;
+    if (canCopyOggOpus(options, input.info, Boolean(request.commands.length))) {
+      // Both extensions wrap the same Opus stream in Ogg. Retain packet timing and tags byte for byte.
+      const mime = format === 'opus' ? oggOpusMime : 'audio/ogg';
+      report({ message: 'Copying the original Opus stream', step: 2, totalSteps: 2, fraction: 1 });
+      return { name, blob: request.file.slice(0, request.file.size, mime), format };
+    }
     let decodeAndRenderMs = 0;
     const measured: AudioStream = { ...stream, async *chunks() {
       const iterator = stream.chunks()[Symbol.asyncIterator]();
@@ -166,8 +174,7 @@ export function exportAudio(request: AudioExportRequest, report: AudioProgress):
     } };
     const blob = await encodeAudio(measured, format, options, options.keepMetadata ? input.info.tags : undefined,
       fraction => report({ message: `Encoding ${format.toUpperCase()}`, step: 2, totalSteps: 2, fraction }));
-    const base = sanitizeBaseName(request.baseName) || originalBaseName(request.file.name, 'audio');
-    return { name: `${base}.${format}`, blob, format, timings: {
+    return { name, blob, format, timings: {
       openAndReplayMs: encoding - started,
       decodeAndRenderMs,
       encodeAndMuxMs: Math.max(0, performance.now() - encoding - decodeAndRenderMs),
