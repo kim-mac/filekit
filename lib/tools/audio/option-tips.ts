@@ -8,7 +8,7 @@ export const audioOptionTips = {
     variable: ['Variable bitrate', 'Uses more data for complex sounds and less for simple ones, which can improve quality at the same file size. Turn it on unless your player or workflow requires a fixed bitrate.'],
     sampleRate: ['Sample rate', 'Sets how often the sound is measured each second. Keep Source for most edits, choose 44,100 Hz for CD-quality music, or 48,000 Hz for video.'],
     channels: ['Channels', 'Mono combines sound into one channel and stereo keeps separate left and right channels. Keep Source for general use or choose Mono for a single voice.'],
-    metadata: ['Preserve metadata', 'Keeps titles, artists, albums, and cover art in formats that support them. Leave it off when sharing a file without its original labels or artwork.'],
+    metadata: ['Keep metadata', 'Keeps titles, artists, albums, and cover art in formats that support them. Leave it off when sharing a file without its original labels or artwork.'],
   },
   trim: {
     start: ['Start time', 'Sets the beginning of the part you’ll keep or remove. Type a time for a precise cut, or drag on the waveform to place it by eye.'],

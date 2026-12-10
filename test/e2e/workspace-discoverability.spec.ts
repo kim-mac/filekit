@@ -15,7 +15,7 @@ const workspaces = [
     Markup: ['Markup type', 'Color', 'Custom color', 'Thickness', 'Opacity', 'Corner radius'],
   } },
   { category: 'audio', exportName: 'Export audio',
-    exportOptions: ['Output format', 'Sample rate', 'Channels', 'Preserve metadata'], tools: {
+    exportOptions: ['Output format', 'Sample rate', 'Channels', 'Keep metadata'], tools: {
     'Trim & cut': ['Start time', 'End time', 'Snap to zero crossings'], Fade: ['Fade in (seconds)', 'Fade out (seconds)', 'Fade curve'],
     Volume: ['Volume adjustment', 'Gain (dB)'],
     'Speed & pitch': ['Speed (×)', 'Keep pitch'], Merge: ['Crossfade (seconds)'],

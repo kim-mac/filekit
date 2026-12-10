@@ -16,7 +16,7 @@ export const audioPairNotes: Record<string, PairNotes> = {
     'Can I use the result as a video file in an editor?', 'This WebM contains Opus audio only. An editor that assumes WebM always includes video may need WAV or another audio format instead.',
     'Pick Opus (WebM). Set Channels to Source for a stereo mix or Mono for a one-speaker recording, and choose a bitrate for distribution.'],
   'wav-to-flac': ['Reduce storage for a set of uncompressed WAV recordings without choosing a new perceptual codec. FLAC is useful for a music library or archival listening copies.',
-    'Will a WAV’s broadcast metadata carry over?', 'Keep the original WAV if your workflow relies on Broadcast Wave metadata or time references. Preserve metadata handles supported music tags.'],
+    'Will a WAV’s broadcast metadata carry over?', 'Keep the original WAV if your workflow relies on Broadcast Wave metadata or time references. Turn on Keep metadata for supported music tags.'],
   'aac-to-mp3': ['Make a standalone recorder file playable on an older MP3 device that will not open its raw AAC frames. Keep the original for future edits.',
     'Why can the MP3 be larger than the AAC?', 'Both formats use lossy coding. If the selected MP3 bitrate exceeds the source AAC bitrate, the output can grow even though no detail is recovered.'],
   'aac-to-m4a': ['Use an .m4a file for music apps that recognize MPEG-4 audio but will not import raw ADTS AAC from your recorder or stream capture.',

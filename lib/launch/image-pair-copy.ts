@@ -59,7 +59,7 @@ export const imagePairCopy: Record<string, FormatCopy> = {
       'Confirm JPG (JPEG) in Export and adjust Quality for the destination.',
       'Select Export image and attach or print the saved .jpg.'],
     quality: 'JPEG compresses the decoded HEIC again. Use higher quality for a full-size print or a photo with fine texture.',
-    question: { question: 'Will my iPhone location data appear in the JPG?', answer: 'FileKit strips supported image metadata by default. Leave Preserve metadata off when sharing a copy.' },
+    question: { question: 'Will my iPhone location data appear in the JPG?', answer: 'FileKit strips supported image metadata by default. Leave Keep metadata off when sharing a copy.' },
   },
   'png-to-jpg': {
     intro: 'Convert an opaque PNG photo or screenshot to JPEG for a form, email, or service that asks for .jpg.',

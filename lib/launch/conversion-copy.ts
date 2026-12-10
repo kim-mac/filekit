@@ -93,7 +93,7 @@ function audioCopy(from: FormatId, to: FormatId, extractsAudio: boolean) {
   if (from === 'ogg' && to === 'opus') return {
     reasons: ['Give an Ogg Opus recording the .opus extension required by a receiving app.',
       'Encode a decodable Vorbis recording as Opus when the destination expects that codec.'],
-    steps: [soundSources.ogg!, 'Choose Opus (.opus). To copy an Opus source, keep the default encoder settings, preserve metadata, and leave the clip unedited.',
+    steps: [soundSources.ogg!, 'Choose Opus (.opus). To copy an Opus source, turn on Keep metadata, use the default encoder settings, and leave the clip unedited.',
       'Select Export audio and test the .opus in your destination player.'] as Steps,
     quality: 'FileKit can copy an unchanged Ogg Opus stream when settings and tags stay intact. Vorbis sources and audio edits require a lossy Opus encode.',
     question: { question: 'Does every .ogg file already contain Opus?', answer: 'Ogg can also contain Vorbis and other codecs. The output always contains Opus, with the .opus extension.' },

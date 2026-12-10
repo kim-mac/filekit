@@ -412,7 +412,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     for (let i = 0; i < 9; i++) await waveform.press('Shift+ArrowRight');
     await expect(page.getByRole('slider', { name: 'End of selection' })).toBeVisible();
     for (let i = 0; i < 4; i++) await waveform.press('ArrowLeft');
-    await page.getByRole('checkbox', { name: 'Preserve metadata' }).check();
+    await page.getByRole('checkbox', { name: 'Keep metadata' }).check();
     await page.getByRole('button', { name: 'Loop selection' }).click();
     if (info.project.name === 'android-chromium') {
       const regions = ['Preview', 'Tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));
