@@ -110,6 +110,21 @@ const compressionVariants: TaskPage[] = (['jpeg', 'png'] as const).map(format =>
 });
 const imageOcr = toolPages.find(page => page.slug === 'image-to-text')!;
 const imageText = toolPages.find(page => page.slug === 'add-text-to-image')!;
+const markup = toolPages.find(page => page.slug === 'annotate-image')!;
+const markupVariants: TaskPage[] = [
+  {
+    ...markup, slug: 'highlight-image', task: 'Highlight part of an image', keywords: 'highlight image screenshot marker markup',
+    workspace: { category: 'image', tool: 'markup', markupKind: 'highlight' },
+    answer: 'To highlight part of an image, open it below and draw over the area with the translucent marker. Dark text stays readable.',
+    steps: [markup.steps[0], 'Draw over the part you want to highlight. Adjust the color and opacity as needed.', markup.steps[2]],
+  },
+  {
+    ...markup, slug: 'screenshot-arrow', task: 'Add an arrow to a screenshot', keywords: 'draw arrow screenshot image markup',
+    workspace: { category: 'image', tool: 'markup', markupKind: 'arrow' },
+    answer: 'To add an arrow to a screenshot, open it below and drag from where the arrow should start to the detail you want to point out.',
+    steps: [markup.steps[0], 'Draw an arrow, then adjust its color, thickness, or arrowhead size.', markup.steps[2]],
+  },
+];
 const textVariants: TaskPage[] = [
   {
     ...imageText, slug: 'meme-generator', task: 'Make a meme', keywords: 'add text to image meme generator',
@@ -147,7 +162,8 @@ const otherConversions: TaskPage[] = [
   }),
 ];
 
-export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...ocrVariants, ...textVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
+export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...ocrVariants, ...textVariants,
+  ...markupVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
 if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw new Error('Duplicate tool page slug');
 
 export function toolHref(slug: string) {
@@ -156,5 +172,7 @@ export function toolHref(slug: string) {
 
 export const searchEntries: SearchEntry[] = [
   ...categories.map(({ name, href, id }) => ({ title: name, href, keywords: categoryLabel[id] + ' workspace' })),
-  ...taskPages.map(({ task, slug, keywords }) => ({ title: task, href: toolHref(slug), keywords })),
+  ...taskPages.map(({ task, slug, keywords }) => slug === 'annotate-image'
+    ? { title: 'Markup', href: toolHref(slug), keywords: task + ' ' + keywords }
+    : { title: task, href: toolHref(slug), keywords }),
 ];

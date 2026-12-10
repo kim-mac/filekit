@@ -16,7 +16,7 @@ for (const category of ['Images', 'Audio'] as const) {
       await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
     }
     const tabs = page.getByRole('tablist', { name: 'Available tools' });
-    await expect(tabs.getByRole('tab')).toHaveCount(category === 'Images' ? 9 : 5);
+    await expect(tabs.getByRole('tab')).toHaveCount(category === 'Images' ? 10 : 5);
     await expect(page.locator('.file-tile')).toHaveCount(4);
     await expect(page.locator('button:not(.option-tip-button) .lucide-info')).toHaveCount(0);
     await waitForFonts(page);

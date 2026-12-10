@@ -1,0 +1,60 @@
+.markup-picker, .markup-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.markup-panel .number-field:has(input[aria-disabled="true"]) .number-suffix { color: var(--ink); }
+.markup-picker button, .markup-swatches button, .markup-actions button, .markup-item-select { min-height: 44px; }
+.markup-picker button { justify-content: start; white-space: normal; text-align: start; }
+.markup-actions, .markup-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.markup-actions .markup-add { flex: 1; }
+.markup-actions .markup-action, .markup-swatches button { width: 44px; flex-shrink: 0; }
+.markup-swatches { margin-block: 4px 8px; }
+.markup-swatches span {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.markup-swatches button[aria-pressed="true"] span { outline: 2px solid var(--accent-foreground); outline-offset: 2px; }
+.markup-items { display: grid; gap: 4px; }
+.markup-items ol { display: grid; gap: 4px; max-height: 220px; overflow: auto; padding: 2px; }
+.markup-items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px;
+}
+.markup-items li[data-selected="true"] { background: var(--accent-subtle); border-color: var(--accent); }
+.markup-items .markup-item-select { justify-content: flex-start; flex: 1; }
+.markup-canvas, .markup-raster, .markup-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.markup-canvas { touch-action: none; cursor: crosshair; }
+.markup-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.markup-raster, .markup-overlay { pointer-events: none; }
+.preview-stage:not(.is-comparing) .preview-media:has(.markup-raster) > .preview-image { opacity: 0; }
+.markup-target, .markup-handle { pointer-events: auto; touch-action: none; cursor: move; outline: none; }
+.markup-handle[data-markup-action="resize"] { cursor: nwse-resize; }
+.markup-hover-outline, .markup-selection, .markup-guide, .markup-crosshair, .markup-handle-dot {
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+.markup-hover-outline, .markup-selection, .markup-guide, .markup-crosshair { fill: none; }
+.markup-target:is(:hover, :focus-visible) .markup-hover-outline, .markup-selection {
+  stroke: var(--accent);
+  stroke-width: 2px;
+  filter: drop-shadow(0 0 1px var(--accent-foreground));
+}
+.markup-selection { stroke-dasharray: 4 3; }
+.markup-guide { stroke: var(--accent); stroke-dasharray: 4 3; stroke-width: 1px; }
+.markup-handle-dot { fill: var(--accent-foreground); stroke: var(--accent); stroke-width: 2px; }
+.markup-crosshair { stroke: var(--accent); stroke-width: 1px; }
+.markup-handle:focus-visible .markup-handle-dot { fill: var(--accent); stroke: var(--accent-foreground); }
+.markup-handle:focus-visible .markup-crosshair { stroke: var(--accent-foreground); }
+.markup-preview-notice { position: absolute; inset: auto 0 0; pointer-events: none; }
+.is-comparing .markup-canvas { visibility: hidden; }
+.is-pan-tool .markup-canvas, .is-pan-tool .markup-canvas :is(.markup-target, .markup-handle),
+.markup-canvas[data-enabled="false"] { pointer-events: none; }

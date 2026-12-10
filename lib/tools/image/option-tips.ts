@@ -3,6 +3,25 @@ import type { OptionTipText } from '../../../components/ui/option-tip';
 const transparencyFill = ['Fill transparent areas with', 'Replaces see-through parts with a solid color in JPG or BMP. Use white for a plain background, or match the color where you’ll place the image.'] as const;
 
 export const imageOptionTips = {
+  markup: {
+    kind: ['Markup type', 'Choose a shape, arrow, marker, numbered badge, magnifier, or freehand pen. Drag on the image or select Add item to place it.'],
+    items: ['Items', 'Select a mark to edit it, or use its buttons to hide or delete it. Hidden badges keep their numbers, and deleting a badge renumbers the rest.'],
+    color: ['Color', 'Changes the color of the mark. Choose a swatch that stands out or pick a custom color.'],
+    customColor: ['Custom color', 'Sets a color beyond the presets. Use it to match a specific color in the image.'],
+    thickness: ['Thickness', 'Sets the stroke or rim width in image pixels. Increase it when a mark is hard to see.'],
+    digitThickness: ['Thickness', 'Sets how bold the digit is inside the badge. Use a thicker stroke when the number is hard to read.'],
+    opacity: ['Opacity', 'Fades the mark into the image. Use a lower value for a subtler highlight.'],
+    radius: ['Corner radius', 'Rounds the corners of a box. Set it to zero for square corners.'],
+    head: ['Arrowhead size', 'Sets the length of the two sides of the arrow tip. Increase it for thicker arrows.'],
+    zoom: ['Magnification', 'Sets how much the loupe enlarges its source. Start at 2× and increase it to show smaller details.'],
+    x: ['Horizontal position', 'Moves the item from the left edge in image pixels. Use this to align items precisely.'],
+    y: ['Vertical position', 'Moves the item from the top edge in image pixels. Use this to align items precisely.'],
+    width: ['Width', 'Sets how wide the item is in image pixels. Increase it to cover more of the image.'],
+    height: ['Height', 'Sets how tall the item is in image pixels. Increase it to cover more of the image.'],
+    size: ['Size', 'Sets the diameter in image pixels. Increase it for a larger badge or magnified area.'],
+    sourceX: ['Source horizontal position', 'Moves the point the loupe samples from the left edge. Set it to the horizontal position of the detail to enlarge.'],
+    sourceY: ['Source vertical position', 'Moves the point the loupe samples from the top edge. Set it to the vertical position of the detail to enlarge.'],
+  },
   text: {
     content: ['Layer text', 'Changes the words on this layer. Use a new line to stack lines of text.'],
     preset: ['Style preset', 'Applies a set of font and effect settings. Choose Meme for outlined text or Caption bar for a solid backing.'],
@@ -97,12 +116,13 @@ export const imageOptionTips = {
     ratio: ['Crop ratio', 'Locks the shape of the crop box without setting its final size. Use Free for any shape, 1:1 for a square, 4:5 for a portrait post, 16:9 for a wide screen, or 9:16 for a phone story.'],
   },
   blur: {
-    region: ['Region tool', 'Chooses how you mark the area to hide. Paint with the brush, fix the selection with the eraser, or use a rectangle or ellipse for a clean outline.'],
+    region: ['Region tool', 'Chooses how you mark the area for the effect. Paint with the brush, fix the selection with the eraser, or use a rectangle or ellipse for a clean outline.'],
     brushSize: ['Brush size', 'Sets the width of the brush and eraser as a percentage of the image’s shorter side. Use a small brush near edges and a large one to cover broad areas faster.'],
-    effect: ['Effect', 'Gaussian blur softens detail and Pixelate replaces it with square blocks. Use blur for a soft look or pixelation when you want the covered area to stand out.'],
+    effect: ['Effect', 'Gaussian blur softens detail, Pixelate replaces it with blocks, and Dim darkens it. Use Dim to tone down parts of an image or blur and pixelation to obscure detail.'],
     strength: ['Strength', 'Controls how much fine detail the blur softens. Increase it until the detail you want to hide is unreadable in the preview.'],
+    dimAmount: ['Dim amount', 'Sets how dark the effect area becomes. Start around 50% for a spotlight and raise it to turn the area black.'],
     blockSize: ['Block size', 'Controls the size of the squares in the pixelated area. Increase it until you can no longer read or recognize the detail you want to hide.'],
-    invert: ['Invert selected regions', 'Applies the effect outside the regions you drew and keeps the inside clear. Turn it on to blur the surroundings while keeping a subject sharp.'],
+    invert: ['Invert selected regions', 'Applies the effect outside the regions you drew and keeps the inside clear. Turn it on with Dim to spotlight your subject.'],
   },
   'remove-background': {
     model: ['Model', 'Controls how the app finds the edges of the subject. Start with Auto, try Best quality for hair or fine edges, or choose Fast when speed matters.'],

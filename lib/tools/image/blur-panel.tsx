@@ -176,6 +176,8 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
   }
 
   const selectedShape = selected !== undefined && value.regions[selected] && !isBlurStroke(value.regions[selected]);
+  const dimming = value.effect === 'dim';
+  const amountTip = dimming ? imageOptionTips.blur.dimAmount : imageOptionTips.blur.strength;
   function deleteShape() {
     if (!selectedShape || disabled) return;
     onChange({ ...value, regions: value.regions.filter((_, index) => index !== selected) });
@@ -231,15 +233,15 @@ export default function BlurOptionsPanel({ context, value, onChange }: Props) {
       <fieldset>
         <legend><OptionLabel tip={imageOptionTips.blur.effect} /></legend>
         <ChoiceGroup label="Effect" className="blur-effects"
-          items={[{ value: 'gaussian', label: 'Gaussian blur' }, { value: 'pixelate', label: 'Pixelate' }]}
+          items={[{ value: 'gaussian', label: 'Gaussian blur' }, { value: 'pixelate', label: 'Pixelate' }, { value: 'dim', label: 'Dim' }]}
           value={value.effect} disabled={disabled} onChange={effect => onChange({ ...value, effect })} />
       </fieldset>
-      {value.effect === 'gaussian' ? <div className="quality-field">
+      {value.effect !== 'pixelate' ? <div className="quality-field">
         <div className="option-value-label">
-          <OptionLabel tip={imageOptionTips.blur.strength} />
-          <output>{value.strength}</output>
+          <OptionLabel tip={amountTip} />
+          <output>{value.strength}{dimming && '%'}</output>
         </div>
-        <Slider className="h-9" aria-label="Strength" min={1} max={100} value={[value.strength]} disabled={disabled}
+        <Slider className="h-9" aria-label={amountTip[0]} min={1} max={100} value={[value.strength]} disabled={disabled}
           onValueChange={([strength]) => onChange({ ...value, strength })} />
       </div> : <div className="quality-field">
         <div className="option-value-label"><OptionLabel tip={imageOptionTips.blur.blockSize} /><output>{value.blockSize}</output></div>

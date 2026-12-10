@@ -20,6 +20,20 @@ function selected({ bits, inverted }: BlurMask, index: number) {
   return Boolean(bits[index >>> 3] & (1 << (index & 7))) !== inverted;
 }
 
+function dim(view: RasterView, mask: BlurMask, strength: number) {
+  const { data, width, offset, stepX, stepY } = view;
+  const factor = (100 - strength) / 100;
+  for (let y = mask.top; y < mask.bottom; y++) {
+    let pixel = offset + y * stepY + mask.left * stepX;
+    for (let x = mask.left; x < mask.right; x++, pixel += stepX) {
+      if (!selected(mask, y * width + x)) continue;
+      data[pixel] *= factor;
+      data[pixel + 1] *= factor;
+      data[pixel + 2] *= factor;
+    }
+  }
+}
+
 function pixelate(view: RasterView, mask: BlurMask, size: Size, block: number) {
   const { data, width, height, offset, stepX, stepY } = view;
   const fullBlock = Math.max(2, Math.round(Math.max(size.width, size.height) * block / 1000));
@@ -172,5 +186,6 @@ export function applyRegionBlur(
   const mask = rasterizeBlurMask(view, options);
   if (mask.left >= mask.right || mask.top >= mask.bottom) return;
   if (options.effect === 'pixelate') pixelate(view, mask, fullSize, options.blockSize);
+  else if (options.effect === 'dim') dim(view, mask, options.strength);
   else gaussian(view, mask, fullSize, options.strength, hasTransparency(frame));
 }

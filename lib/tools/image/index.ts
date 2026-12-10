@@ -10,6 +10,7 @@ import { imageOcrTool } from './ocr';
 import { removeBackgroundTool } from './remove-background';
 import { resizeTool } from './resize';
 import { textTool } from './text';
+import { markupTool } from './markup';
 import type { ImageState } from './formats';
 
 export const imageTools = new CategoryRegistry<ImageState, ImageToolContext>('image');
@@ -23,4 +24,5 @@ imageTools.register(compressTool);
 imageTools.register(imageOcrTool);
 imageTools.register(beautifyTool);
 imageTools.register(textTool);
+imageTools.register(markupTool);
 imageTools.register(convertTool, { visible: false });

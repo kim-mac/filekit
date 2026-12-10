@@ -44,6 +44,21 @@ it.each([
   }
 });
 
+it('replays exact Dim spotlight pixels after crop and rotation in draft, preview, and PNG export', async () => {
+  const commands = [crop, {
+    toolId: 'blur', options: { ...defaultBlur, effect: 'dim', strength: 50, regions: [region], inverted: true },
+  }];
+  const request = { id: 'dim-spotlight', original: await colorRamp(), commands };
+  const red = [24, 44, 20, 34, 64, 30, 44, 42, 40, 54, 52, 50];
+  await renderPreview({ ...request, commands: [] }, silent);
+  const draft = await renderDraft(request);
+  const results = [await renderPreview(request, silent), await exportImage(request, silent)];
+  for (const frame of [draft!, ...await Promise.all(results.map(async ({ blob }) => (await decodeImage(blob)).frame))]) {
+    expect([frame.width, frame.height]).toEqual([3, 4]);
+    expect([...frame.data]).toEqual(red.flatMap(value => [value, 0, 0, 255]));
+  }
+});
+
 it('maps the same normalized blur to an EXIF-oriented source and its upright copy', async () => {
   const original = new File([new Uint8Array(await load('../fixtures/oriented.png'))], 'exif.png');
   const { frame } = await decodeImage(original);

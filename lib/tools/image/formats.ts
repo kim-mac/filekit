@@ -5,6 +5,7 @@ import type { BeautifyOptions } from './beautify-options';
 import type { ImageGeometry, Size } from './geometry';
 import type { UpscaleOptions } from './upscale-options';
 import type { TextOptions } from './text-options';
+import type { MarkupOptions } from './markup-options';
 
 export const outputFormats = {
   jpeg: { label: 'JPG (JPEG)', mime: 'image/jpeg', extension: 'jpg', lossy: true, alpha: false },
@@ -44,6 +45,7 @@ export interface ImageState {
   readonly resizeEdit?: Size;
   readonly beautifyEdit?: BeautifyOptions;
   readonly textEdit?: TextOptions;
+  readonly markupEdit?: MarkupOptions;
   readonly output: ConvertOptions;
 }
 

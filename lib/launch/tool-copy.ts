@@ -1,6 +1,10 @@
 type Copy = [slug: string, task: string, input: string, action: string, download: string, question: string, answer: string];
 
 export const toolCopy: Record<string, Copy> = {
+  'image/markup': ['annotate-image', 'Annotate an image', 'an image',
+    'Choose a Markup tool, draw on the image, and adjust the item in the panel.',
+    'Select Apply markup, then save the image from Export.',
+    'Can I edit my annotations?', 'Yes. Move, resize, recolor, hide, or delete any item before you select Apply markup.'],
   'image/text': ['add-text-to-image', 'Add text to an image', 'an image',
     'Add a text layer, choose a font or style preset, and drag the text into position.',
     'Select Apply text, then save the image from Export.',
@@ -11,7 +15,7 @@ export const toolCopy: Record<string, Copy> = {
     'Can I paste a screenshot directly?', 'Yes. Press Ctrl+V or ⌘+V in the workspace to paste a screenshot from your clipboard. The original and finished image stay on your device.'],
   'image/resize': ['resize-image', 'Resize an image', 'an image', 'Set a width and height or scale by percentage.', 'Apply Resize and download the image from Export.', 'Can I keep the aspect ratio?', 'Yes. Lock the aspect ratio to change both dimensions together.'],
   'image/crop': ['crop-image', 'Crop an image', 'an image', 'Drag the crop box or select an aspect ratio preset.', 'Apply the crop and download the image from Export.', 'Can I also rotate the image?', 'Yes. The Crop tool rotates and flips the image before export.'],
-  'image/blur': ['blur-image', 'Blur part of an image', 'an image', 'Paint or draw a region and adjust its blur or pixelation.', 'Apply the effect and download the image from Export.', 'Can FileKit find faces?', 'Use Detect faces to suggest regions, then check and adjust them before exporting.'],
+  'image/blur': ['blur-image', 'Blur part of an image', 'an image', 'Paint or draw a region and choose how much to blur, pixelate, or dim it.', 'Apply the effect and download the image from Export.', 'Can FileKit find faces?', 'Use Detect faces to suggest regions, then check and adjust them before exporting.'],
   'image/remove-background': ['remove-background', 'Remove an image background', 'an image', 'Run Remove background and choose a transparent, solid, or blurred background.', 'Apply the result and download it from Export. Choose PNG for transparency.', 'Why does the first run need internet?', 'FileKit downloads the background model as a static asset and uses it on your device. The image stays in your browser.'],
   'image/upscale': ['upscale-image', 'Upscale an image', 'an image', 'Choose 2× or 4× and select the Photo or Graphics model.', 'Apply Upscale and download the result from Export.', 'What output size can I use?', 'Upscale supports up to 64 MP on desktop and 16 MP on mobile, subject to per-side limits and available memory.'],
   'image/compress': ['compress-image', 'Compress an image', 'one or more images', 'Choose a quality preset or enter a target file size.', 'Select Compress image, compare the result, and download the image or ZIP.', 'Will the result ever be larger?', 'Edits, a new format, or a maximum size can produce a file larger than the upload. FileKit measures savings against the image encoded in the chosen format after applying your edits and size limits.'],

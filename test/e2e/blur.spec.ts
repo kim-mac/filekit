@@ -155,6 +155,40 @@ test('draws, erases, moves, resizes, deletes, and replays blur regions', async (
   }
 });
 
+test('dims the selected region and exports an inverted spotlight', async ({ page, isMobile, browserName }) => {
+  const action = (control: Locator) => isMobile ? control.tap() : control.click();
+  await openImageWorkspace(page);
+  const buffer = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#c87828' } }).png().toBuffer();
+  await page.getByLabel('Image files').setInputFiles({ name: 'spotlight.png', mimeType: 'image/png', buffer });
+  await waitForImage(page, 'spotlight.png');
+  await action(toolTab(page, 'Blur'));
+  await action(page.getByRole('radio', { name: 'Dim' }));
+  await setSlider(page.getByRole('slider', { name: 'Dim amount' }), 50);
+  await action(page.getByRole('button', { name: 'Rectangle' }));
+  const editor = page.getByRole('group', { name: 'Blur editor' });
+  await editor.scrollIntoViewIfNeeded();
+  const box = (await editor.locator('.blur-frame').boundingBox())!;
+  await pointerDrag({ page, editor, isMobile, browserName }, [midpoint(box, .3, .3)], [midpoint(box, .7, .7)]);
+  await expect(editor.getByRole('group', { name: 'Blur rectangle 1' })).toBeVisible();
+  const canvas = editor.locator('canvas');
+  const original = [200, 120, 40, 255];
+  const dimmed = [100, 60, 20, 255];
+  const draftPixels = () => canvas.evaluate((node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!;
+    return [8, 32].map(x => [...ctx.getImageData(x, 32, 1, 1).data]);
+  });
+  await expect(canvas).toBeVisible();
+  await expect.poll(draftPixels).toEqual([original, dimmed]);
+  await action(page.getByRole('checkbox', { name: 'Invert selected regions' }));
+  await expect.poll(draftPixels).toEqual([dimmed, original]);
+  await action(page.getByRole('button', { name: 'Apply blur' }));
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+  const { bytes } = await downloadResult(page, 'Export image');
+  const pixels = await sharp(bytes).ensureAlpha().raw().toBuffer();
+  const pixel = (x: number) => [...pixels.subarray((32 * 64 + x) * 4, (32 * 64 + x + 1) * 4)];
+  expect([pixel(8), pixel(32)]).toEqual([dimmed, original]);
+});
+
 test('adds adjustable regions with the local face detector', async ({ page, isMobile }, testInfo) => {
   test.setTimeout(150_000);
   const detectionTimeout = 60_000;
