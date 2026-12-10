@@ -56,7 +56,7 @@ test('selects the HEIC fallback and exports new formats through the same-origin 
   test.skip(testInfo.project.name !== 'desktop-chromium' && testInfo.project.name !== 'iphone-webkit', 'Covers desktop and iOS worker paths');
   let codecRequests = 0;
   context.on('request', request => {
-    if (new URL(request.url()).pathname === '/workers/magick.wasm') codecRequests++;
+    if (new URL(request.url()).pathname.endsWith('/workers/magick.wasm')) codecRequests++;
   });
   await openImageWorkspace(page);
   await pick(page, 'reference.heic', 'transparent.png');

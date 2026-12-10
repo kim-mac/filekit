@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import { localEngine, type Engine, type AnnotationRef, type PageRef } from '@embedpdf/engine';
 import { loadStaticAsset } from '../../core/engine-loader.mjs';
 import { startEngineWorker } from '../../workers/start-engine-worker';
@@ -6,7 +7,7 @@ import { fontFaces, textFonts } from './overlay';
 
 const staticPdf = '/workers/pdf/';
 export async function createPdfEditorEngine(signal?: AbortSignal) {
-  const url = (name: string) => new URL(staticPdf + name, window.location.origin).href;
+  const url = (name: string) => new URL(versionedAssetPath(staticPdf + name), window.location.origin).href;
   const read = (asset: string) => loadStaticAsset('PDF', new URL(asset, location.origin), { signal },
     { read: response => response.arrayBuffer() });
   const fontSpecs = textFonts.flatMap(key => {

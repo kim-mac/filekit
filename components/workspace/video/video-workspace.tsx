@@ -1,6 +1,7 @@
 'use client';
 
 import { useIntakeFiles } from '../../file-intake';
+import { useOpenFiles } from '../../../lib/pwa/open-files';
 import type { LaunchProps } from '../../../lib/launch/workspace-launch';
 
 import { Archive, ArrowDownToLine, FileUp, RectangleHorizontal, Redo2, Undo2, Video } from 'lucide-react';
@@ -110,6 +111,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
   const [frameWorker] = useState(() => new VideoWorkerClient());
   const [thumbnailWorker] = useState(() => new VideoWorkerClient());
   const [entries, setEntries] = useState<Entry[]>([]);
+  useOpenFiles(entries.length > 0);
   const [preparingEdit, setPreparingEdit] = useState(false);
   const [applyingEdit, setApplyingEdit] = useState(false);
   const [toolEdit, setToolEdit] = useState<{ entry: ReadyEntry; next: EditStack; selection?: VideoRange; time: number; merge?: boolean }>();

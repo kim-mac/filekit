@@ -6,7 +6,7 @@ import { getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument } from 'pdf-lib';
 import expected from '../fixtures/pdf/ocr-expected.json';
-import { chooseOption, downloadAfter, fixtureBytes, fixturePath, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
+import { chooseOption, downloadAfter, fixtureBytes, fixturePath, isStaticWorkerAsset, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
 
 test.describe.configure({ timeout: 110_000 });
 const ocrCompletionTimeout = 90_000;
@@ -97,7 +97,7 @@ test('offers OCR for missing pages and adds text the editor can find', async ({ 
     const url = new URL(request.url());
     if (url.protocol === 'blob:') return route.continue();
     const valid = url.origin === new URL(baseURL!).origin && request.method() === 'GET' &&
-      request.postDataBuffer() === null && (/^\/(?:_next|workers|fonts|brand)\//.test(url.pathname) ||
+      request.postDataBuffer() === null && (/^\/(?:_next|fonts|brand)\//.test(url.pathname) || isStaticWorkerAsset(url.pathname) ||
         ['/pdf/', '/manifest.webmanifest'].includes(url.pathname)) &&
       !decodeURI(url.href).includes('ocr-mixed.pdf');
     if (!valid) {

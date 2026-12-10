@@ -495,7 +495,8 @@ test('edits and exports text, signatures, marks, shapes and image stamps', async
   expect(organized[0].annotations.some(annotation => annotation.subtype === 'FreeText')).toBe(false);
   expect(organized[0].annotations.filter(annotation => annotation.subtype === 'Link')).toHaveLength(2);
   expect((await PDFDocument.load(organizedBytes)).catalog.has(PDFName.of('Outlines'))).toBe(true);
-  expect([...wasm]).toEqual([`${origin}/workers/pdf/embedpdf-3.4.0.wasm`]);
+  const version = await page.locator('meta[name="filekit-build"]').getAttribute('content');
+  expect([...wasm]).toEqual([`${origin}/_filekit/${version}/workers/pdf/embedpdf-3.4.0.wasm`]);
   expect([...violations]).toEqual([]);
 });
 

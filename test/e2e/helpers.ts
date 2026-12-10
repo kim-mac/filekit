@@ -12,6 +12,8 @@ export const status = (page: Page) => page.locator('.job-status');
 export const needsManualSave = () => test.info().project.name === 'iphone-webkit';
 export const savedLink = (page: Page) => page.getByRole('link', { name: needsManualSave() ? 'Save to device' : 'Save again', exact: true });
 export const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+export const isStaticWorkerAsset = (pathname: string) => /^\/_filekit\/[a-f0-9]{20}\/workers\//.test(pathname) ||
+  /^\/workers\/pdf\/ocr\/[a-f0-9]{40}\/[\w-]+\.traineddata$/.test(pathname);
 
 function luminance(color: string) {
   const value = color.trim();

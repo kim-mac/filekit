@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as bundle } from 'esbuild';
+import { versionedAssetPath } from '../lib/pwa/asset-version.mjs';
 
 const output = resolve(process.argv[2] ?? 'out');
 const assets = Object.create(null);
 const precache = [];
+const versionedFiles = [];
+const fingerprint = createHash('sha256');
 const files = (await readdir(output, { recursive: true, withFileTypes: true }))
   .filter(file => file.isFile())
   .map(file => relative(output, join(file.parentPath, file.name)).split(sep).join('/'))
@@ -24,8 +27,12 @@ for (const file of files) {
   if (!page && !discovery && file !== 'manifest.webmanifest' && (!staticFile || file.endsWith('.map'))) continue;
   const path = `/${page ? file.replace(/index\.html$/, '') : file}`;
   const verified = /^(bg-models\/chunks\/|upscale-models\/chunks\/|face-models\/yunet\.onnx$)/.test(file) || file.endsWith('.traineddata');
-  const hash = verified ? undefined : await digest(file);
+  const revision = verified ? undefined : await digest(file);
+  fingerprint.update(JSON.stringify([file, revision]));
+  const hash = /\.(?:[cm]?js|wasm)$/.test(file) || /^(?:bg-model-source|bg-runtime|upscale-models)\/.*\.json$/.test(file)
+    ? revision : undefined;
   assets[path] = { hash, page, verified };
+  if (versionedAssetPath(path, 'build') !== path) versionedFiles.push(file);
   const optionalCodec = /^workers\/(?:(?:libheif|lame|ffmpeg-decoder)\.mjs|ffmpeg-aac\.worker\.js)$/.test(file);
   const coreWorker = (!optionalCodec && /^workers\/[^/]+\.(?:js|mjs)$/.test(file)) ||
     /^workers\/(?:mozjpeg|squoosh|webp)_[\w-]+\.wasm$/.test(file) ||
@@ -106,6 +113,22 @@ await mkdir('.cache/browser-build', { recursive: true });
 await writeFile('.cache/browser-build/service-worker.json', JSON.stringify(worker.metafile));
 const source = worker.outputFiles[0].text;
 const manifest = JSON.stringify({ assets, precache, models });
-const version = createHash('sha256').update(source).update(manifest).digest('hex').slice(0, 20);
+const version = fingerprint.update(source).update(manifest).digest('hex').slice(0, 20);
+for (const file of versionedFiles) {
+  const target = join(output, versionedAssetPath(`/${file}`, version).slice(1));
+  await mkdir(dirname(target), { recursive: true });
+  await rename(join(output, file), target);
+}
+await Promise.all(files.filter(file => file.endsWith('.html')).map(async file => {
+  const target = join(output, file);
+  const html = await readFile(target, 'utf8');
+  await writeFile(target, html.replace('<head>', `<head><meta name="filekit-build" content="${version}">`));
+}));
+if (!process.argv[2]) {
+  for (const target of [join(output, '_headers'), '.next/serve.json']) {
+    const headers = await readFile(target, 'utf8');
+    await writeFile(target, headers.replaceAll('FILEKIT_BUILD_VERSION', version));
+  }
+}
 await writeFile(join(output, 'sw.js'), `const build = ${JSON.stringify({ version, assets, precache, models })};\n${source}`);
 console.log(`Offline build ${version}: ${precache.length} shell and core assets`);

@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import type { ModelDownload, ToolProgress } from '../../core/contracts';
 import { verifiedAsset } from '../bg0/asset-stream.mjs';
 import { wasmThreads } from '../wasm-threads.mjs';
@@ -17,7 +18,7 @@ function loadDetector(mobile: boolean, report?: (download: ModelDownload) => voi
     const weights = await verifiedAsset(modelUrl, { bytes: yuNetBytes, sha256: yuNetSha256 },
       report && (loaded => report({ id: yuNetSha256, loaded, total: yuNetBytes })));
 
-    const runtime = new URL('/bg-runtime/onnx/', location.origin).href;
+    const runtime = new URL(versionedAssetPath('/bg-runtime/onnx/'), location.origin).href;
     env.wasm.wasmPaths = { mjs: `${runtime}${runtimeName}.mjs`, wasm: `${runtime}${runtimeName}.wasm` };
     env.wasm.numThreads = wasmThreads(mobile);
     env.wasm.proxy = false;

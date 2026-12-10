@@ -34,7 +34,9 @@ for (const file of (await readdir(output, { recursive: true })).sort()) {
 }
 
 const source = await readFile('public/_headers', 'utf8');
-const headers = source.replace('# SCRIPT_HASHES', [...hashes].sort().join(' ')).replace(/ +$/gm, '');
+const headers = source.replace('# SCRIPT_HASHES', [...hashes].sort().join(' ')).replace(/ +$/gm, '')
+  .replace(/^\/(?:workers|bg-runtime)\//gm, '/_filekit/FILEKIT_BUILD_VERSION$&')
+  .replace(/^\/\*\r?\n/, '/*\n  X-FileKit-Build: FILEKIT_BUILD_VERSION\n');
 if (!hashes.size || headers.split(/\r?\n/).some(line => line.length > 2000)) {
   throw new Error('Static CSP hashes are missing or exceed the Cloudflare Pages header limit.');
 }

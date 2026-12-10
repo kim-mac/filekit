@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../pwa/asset-version.mjs';
 import type { Category } from '../core/contracts';
 
 const requested = new Set<Category>();
@@ -7,7 +8,7 @@ export function preloadCategoryEngine(category: Category) {
   if (requested.has(category) || !navigator.onLine) return;
   requested.add(category);
   const start = () => {
-    index ??= fetch('/workers/core-engines.json', { mode: 'same-origin', redirect: 'error' })
+    index ??= fetch(versionedAssetPath('/workers/core-engines.json'), { mode: 'same-origin', redirect: 'error' })
       .then(response => {
         if (!response.ok) throw new Error('Engine manifest unavailable.');
         return response.json();
@@ -18,7 +19,7 @@ export function preloadCategoryEngine(category: Category) {
         if (!/^\/workers\/[\w./-]+\.(?:js|mjs)$/.test(path) || path.includes('..')) continue;
         const link = document.createElement('link');
         link.rel = 'prefetch';
-        link.href = path;
+        link.href = versionedAssetPath(path);
         link.setAttribute('fetchpriority', 'low');
         document.head.append(link);
       }

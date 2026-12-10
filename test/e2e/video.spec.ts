@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Locator, type Page, type Request, type
 import { unzipSync } from 'fflate';
 import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny';
 import sharp from 'sharp';
-import { chooseOption, expectDownloadName, expectZipEstimate, fixtureBytes, fixturePath, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
+import { chooseOption, expectDownloadName, expectZipEstimate, fixtureBytes, fixturePath, isStaticWorkerAsset, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
 
 const processTimeout = 45_000;
 const videoPath = (name: string) => fixturePath(`video/${name}`);
@@ -720,7 +720,7 @@ test('keeps intake, details and export on-device and strips camera location by d
     const url = new URL(request.url());
     urls.add(url.href);
     const staticAsset = ['/video/', '/manifest.webmanifest'].includes(url.pathname) ||
-      /^\/(?:_next|fonts|brand|workers)\//.test(url.pathname);
+      /^\/(?:_next|fonts|brand)\//.test(url.pathname) || isStaticWorkerAsset(url.pathname);
     const invalid = url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
       !staticAsset || privateValues.some(value => decodeURIComponent(url.href).includes(value));
     if (invalid) violations.add(url.href);

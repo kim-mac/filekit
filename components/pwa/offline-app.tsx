@@ -2,13 +2,16 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Category } from '../../lib/core/contracts';
+import { pageBuild } from '../../lib/pwa/asset-version.mjs';
 import { serviceWorkerHost } from '../../lib/pwa/hosts';
+import { hasOpenFiles, observeOpenFiles } from '../../lib/pwa/open-files';
 import { reloadFileKit } from '../../lib/pwa/reload';
 import { Button } from '../ui/button';
 import { Notice } from '../ui/notice';
 import './offline-app.css';
 
 interface OfflineStatus {
+  version?: string;
   ready: boolean;
   magickReady: boolean;
   qpdfReady: boolean;
@@ -39,6 +42,8 @@ export function OfflineApp({ children }: { children: ReactNode }) {
   const [reloading, setReloading] = useState(false);
   const registration = useRef<ServiceWorkerRegistration>(null);
   const statusRequest = useRef<MessagePort>(null);
+  const checkedController = useRef<ServiceWorker>(null);
+  const reloadStarted = useRef(false);
 
   function refreshStatus() {
     const controller = navigator.serviceWorker?.controller;
@@ -49,6 +54,12 @@ export function OfflineApp({ children }: { children: ReactNode }) {
     channel.port1.onmessage = (event: MessageEvent<OfflineStatus>) => {
       setStatus(event.data);
       channel.port1.close();
+      const version = pageBuild();
+      if (version && version !== event.data.version && checkedController.current !== controller &&
+          controller === navigator.serviceWorker.controller && registration.current) {
+        checkedController.current = controller;
+        void registration.current.update().catch(() => {});
+      }
     };
     controller.postMessage('filekit-offline-status', [channel.port2]);
   }
@@ -87,13 +98,29 @@ export function OfflineApp({ children }: { children: ReactNode }) {
     if (process.env.NODE_ENV !== 'production' || host !== 'register') return;
     let previous = workers.controller;
     let active = true;
+    let controllerChanged = false;
     function changeController() {
-      if (previous && workers.controller !== previous) setUpdateAvailable(true);
+      controllerChanged ||= Boolean(previous && workers.controller && workers.controller !== previous);
       previous = workers.controller;
       refreshStatus();
+      checkWaiting();
     }
     function checkWaiting() {
-      if (active && workers.controller && registration.current?.waiting) setUpdateAvailable(true);
+      const waiting = registration.current?.waiting;
+      if (!active || !workers.controller || reloadStarted.current || (!waiting && !controllerChanged)) return;
+      if (hasOpenFiles()) {
+        setUpdateAvailable(true);
+      } else if (waiting) {
+        reloadStarted.current = true;
+        void reloadFileKit({ onlyAfterActivation: true, canReload: () => !hasOpenFiles() }).then(reloaded => {
+          if (reloaded || !active) return;
+          reloadStarted.current = false;
+          setUpdateAvailable(true);
+        });
+      } else {
+        reloadStarted.current = true;
+        location.reload();
+      }
     }
     function trackInstall() {
       const pending = registration.current?.installing;
@@ -109,6 +136,7 @@ export function OfflineApp({ children }: { children: ReactNode }) {
       }
     }
     workers.addEventListener('controllerchange', changeController);
+    const stopObservingFiles = observeOpenFiles(checkWaiting);
     document.addEventListener('visibilitychange', checkForUpdate);
     window.addEventListener('online', checkForUpdate);
     void workers.register('/sw.js', { updateViaCache: 'none' }).then(current => {
@@ -124,6 +152,7 @@ export function OfflineApp({ children }: { children: ReactNode }) {
     });
     return () => {
       active = false;
+      stopObservingFiles();
       statusRequest.current?.close();
       registration.current?.removeEventListener('updatefound', trackInstall);
       workers.removeEventListener('controllerchange', changeController);
@@ -133,6 +162,8 @@ export function OfflineApp({ children }: { children: ReactNode }) {
   }, []);
 
   function reload() {
+    if (reloadStarted.current) return;
+    reloadStarted.current = true;
     setReloading(true);
     void reloadFileKit();
   }

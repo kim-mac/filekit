@@ -1,6 +1,7 @@
 'use client';
 
 import { useIntakeFiles } from '../file-intake';
+import { useOpenFiles } from '../../lib/pwa/open-files';
 import type { LaunchProps } from '../../lib/launch/workspace-launch';
 import { fileCategory } from '../../lib/launch/formats';
 
@@ -134,6 +135,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const [client] = useState(() => new ImageWorkerClient());
   const [estimator] = useState(() => new SizeEstimator());
   const [entries, setEntries] = useState<readonly Entry[]>([]);
+  useOpenFiles(entries.length > 0);
   const [ocrState, setOcrState] = useState(createImageOcrState);
   const [textFonts, setTextFonts] = useState<readonly TextFont[]>([]);
   const addTextFont = useCallback((font: TextFont) => setTextFonts(fonts => [...fonts, font]), []);

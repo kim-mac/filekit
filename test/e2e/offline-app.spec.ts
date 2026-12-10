@@ -127,39 +127,140 @@ test('an uncached model explains the download and a used model runs offline', as
   await expect(page.getByText('1 face detected.', { exact: true })).toBeVisible({ timeout: 25_000 });
 });
 
-test('prompts to reload after a new service worker build', async ({ page, baseURL, browserName, isMobile }) => {
-  test.skip(browserName !== 'chromium' || isMobile, 'Run the deployment update once in desktop Chromium.');
+const oldVersion = 'aaaaaaaaaaaaaaaaaaaa';
+const legacyWorker = `
+  self.addEventListener('install', event => event.waitUntil(caches.open('filekit-shell-legacy').then(cache =>
+    cache.put('/workers/image.worker.js', new Response('throw new Error("Unknown image tool");', {
+      headers: { 'Content-Type': 'text/javascript' }
+    })))));
+  self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+  self.addEventListener('message', event => {
+    if (event.data === 'filekit-offline-status') event.ports[0].postMessage({ ready: true, models: [] });
+  });
+  self.addEventListener('fetch', event => {
+    const { pathname } = new URL(event.request.url);
+    if (pathname === '/workers/image.worker.js') {
+      event.respondWith(caches.match(pathname));
+    }
+  });
+`;
+
+async function deployments(baseURL: string, legacy = false) {
+  const version = (await fetch(new URL('/', baseURL))).headers.get('X-FileKit-Build')!;
   let redeployed = false;
   const server = createServer(async (request, response) => {
     try {
-      const upstream = await fetch(new URL(request.url!, baseURL));
-      for (const header of ['content-type', 'cross-origin-opener-policy', 'cross-origin-embedder-policy', 'cross-origin-resource-policy']) {
+      if (!redeployed && legacy && request.url === '/legacy-install/') {
+        response.writeHead(200, { 'Content-Type': 'text/html' }).end(
+          '<script>navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })</script>');
+        return;
+      }
+      if (!redeployed && legacy && request.url === '/sw.js') {
+        response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(legacyWorker);
+        return;
+      }
+      const upstream = await fetch(new URL(request.url!.replace(`/_filekit/${oldVersion}/`, `/_filekit/${version}/`), baseURL));
+      for (const header of ['content-type', 'cross-origin-opener-policy', 'cross-origin-embedder-policy', 'cross-origin-resource-policy', 'x-filekit-build']) {
         const value = upstream.headers.get(header);
-        if (value) response.setHeader(header, value);
+        if (value) response.setHeader(header, !redeployed && header === 'x-filekit-build' ? oldVersion : value);
       }
       response.statusCode = upstream.status;
-      if (request.url === '/sw.js' && redeployed) {
-        response.end((await upstream.text()).replace(/"version":"[a-f0-9]+"/, '"version":"test-redeployment"'));
-      } else response.end(Buffer.from(await upstream.arrayBuffer()));
+      if (request.url === '/sw.js' && !redeployed) {
+        response.end((await upstream.text()).replace(`"version":"${version}"`, `"version":"${oldVersion}"`));
+      } else if (upstream.headers.get('content-type')?.includes('text/html')) {
+        let html = await upstream.text();
+        if (!redeployed) html = html.replace(`content="${version}"`, `content="${oldVersion}"`);
+        if (request.url === '/about/licenses/' && redeployed) html = html.replace('</head>', '<!-- edge-modified --></head>');
+        response.end(html);
+      } else {
+        response.end(Buffer.from(await upstream.arrayBuffer()));
+      }
     } catch {
       response.writeHead(502).end();
     }
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Cannot determine test deployment URL.');
+  return {
+    version,
+    origin: `http://127.0.0.1:${address.port}`,
+    deploy: () => { redeployed = true; },
+    close: () => {
+      server.closeAllConnections();
+      return new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    },
+  };
+}
+
+test('upgrades a legacy controller once and runs Beautify with the new release’s worker and WASM', async ({ page, context, baseURL, browserName, isMobile }) => {
+  test.skip(browserName !== 'chromium' || isMobile, 'Run deployment updates once in desktop Chromium.');
+  const server = await deployments(baseURL!, true);
   try {
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Cannot determine test deployment URL.');
-    await page.goto(`http://127.0.0.1:${address.port}/`);
+    await page.addInitScript(() => {
+      if (location.pathname === '/images/') {
+        sessionStorage.setItem('imageLoads', String(Number(sessionStorage.getItem('imageLoads')) + 1));
+      }
+      const update = ServiceWorkerRegistration.prototype.update;
+      ServiceWorkerRegistration.prototype.update = function () {
+        sessionStorage.setItem('updates', String(Number(sessionStorage.getItem('updates')) + 1));
+        return update.call(this);
+      };
+    });
+    await page.goto(server.origin + '/legacy-install/');
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    expect(await page.evaluate(async () => (await (await fetch('/workers/image.worker.js')).text()).includes('Unknown image tool'))).toBe(true);
+
+    server.deploy();
+    await page.goto(server.origin + '/images/?tool=beautify', { waitUntil: 'commit' });
+    await page.waitForFunction(() => Number(sessionStorage.getItem('imageLoads')) === 2, undefined, { timeout: 45_000 });
     await waitForOffline(page);
-    redeployed = true;
+    expect(await page.evaluate(() => Number(sessionStorage.getItem('updates')))).toBeGreaterThan(0);
+    const versions = await page.evaluate(async () => {
+      const pageVersion = document.querySelector<HTMLMetaElement>('meta[name="filekit-build"]')?.content;
+      const channel = new MessageChannel();
+      const activeVersion = await new Promise<string>(resolve => {
+        channel.port1.onmessage = event => { channel.port1.close(); resolve(event.data.version); };
+        navigator.serviceWorker.controller!.postMessage('filekit-offline-status', [channel.port2]);
+      });
+      return { pageVersion, activeVersion };
+    });
+    expect(versions).toEqual({ pageVersion: server.version, activeVersion: server.version });
+    await context.setOffline(true);
+    const worker = page.waitForEvent('worker', { predicate: worker => worker.url().endsWith('/workers/image.worker.js') });
+    const wasm = context.waitForEvent('request', { predicate: request => /\/workers\/squoosh_png[^/]*\.wasm$/.test(request.url()) });
+    await pick(page, 'oriented.png');
+    await waitForImage(page, 'oriented.png');
+    await toolTab(page, 'Beautify').click();
+    await chooseOption(page.getByRole('combobox', { name: 'Canvas size' }), 'square');
+    await button(page, 'Apply beautify').click();
+    const metadata = await sharp((await downloadResult(page, 'Export image')).bytes).metadata();
+    expect(metadata).toMatchObject({ format: 'png', width: 2160, height: 2160 });
+    expect((await worker).url()).toContain(`/_filekit/${server.version}/`);
+    expect((await wasm).url()).toContain(`/_filekit/${server.version}/`);
+    expect(await page.evaluate(() => Number(sessionStorage.getItem('imageLoads')))).toBe(2);
+  } finally {
+    await server.close();
+  }
+});
+
+test('uses the existing update prompt while a file is open', async ({ page, baseURL, browserName, isMobile }) => {
+  test.skip(browserName !== 'chromium' || isMobile, 'Run deployment updates once in desktop Chromium.');
+  const server = await deployments(baseURL!);
+  try {
+    await page.goto(server.origin + '/images/');
+    await waitForOffline(page);
+    await pick(page, 'oriented.png');
+    await waitForImage(page, 'oriented.png');
+    server.deploy();
     await page.evaluate(async () => (await navigator.serviceWorker.ready).update().then(() => {}));
     await expect(page.getByText('Update available', { exact: true })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('img', { name: 'Preview of oriented.png' })).toBeVisible();
     await Promise.all([page.waitForEvent('load'), button(page, 'Reload').click()]);
     await waitForOffline(page);
     await expect(page.getByText('Update available', { exact: true })).toHaveCount(0);
   } finally {
-    server.closeAllConnections();
-    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await server.close();
   }
 });
 

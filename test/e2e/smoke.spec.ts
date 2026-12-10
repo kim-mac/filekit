@@ -122,7 +122,9 @@ test('static pages and same-origin assets support shared WASM memory', async ({ 
       shared: typeof SharedArrayBuffer,
     }))).toEqual({ isolated: true, shared: 'function' });
   }
-  const workerPath = '/workers/image.worker.js';
+  const version = await page.locator('meta[name="filekit-build"]').getAttribute('content');
+  expect(version).toMatch(/^[a-f0-9]{20}$/);
+  const workerPath = `/_filekit/${version}/workers/image.worker.js`;
   const workerHeaders = (await request.get(workerPath)).headers();
   const validators: Record<string, string> = {};
   if (workerHeaders.etag) validators['If-None-Match'] = workerHeaders.etag;
