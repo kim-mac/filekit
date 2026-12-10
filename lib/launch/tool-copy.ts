@@ -1,6 +1,10 @@
 type Copy = [slug: string, task: string, input: string, action: string, download: string, question: string, answer: string];
 
 export const toolCopy: Record<string, Copy> = {
+  'image/adjust': ['adjust-image', 'Adjust an image', 'an image',
+    'Choose a filter or adjust the light, color, and detail sliders. Use Compare to check the preview.',
+    'Select Apply adjust and save the edited image from Export.',
+    'Can I soften a filter?', 'Yes. Lower Strength to blend the effect with the current image, or fine-tune any slider.'],
   'image/markup': ['annotate-image', 'Annotate an image', 'an image',
     'Choose a Markup tool, draw on the image, and adjust the item in the panel.',
     'Select Apply markup, then save the image from Export.',

@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 const workspaces = [
   { category: 'images', exportName: 'Export image', exportOptions: ['Output format', 'Keep metadata'], tools: {
     Resize: ['Preset', 'Units', 'Width', 'Height', 'Lock aspect ratio'], Crop: ['Crop ratio'],
+    Adjust: ['Filters', 'Strength', 'Brightness', 'Contrast', 'Highlights', 'Shadows', 'Saturation', 'Warmth', 'Tint', 'Sharpen', 'Vignette', 'Grain'],
     Blur: ['Region tool', 'Brush size', 'Effect', 'Strength', 'Invert selected regions'],
     'Remove background': ['Model', 'Background after removal'], Upscale: ['Scale', 'Image mode'],
     Beautify: ['Canvas size', 'Padding', 'Corner radius', 'Shadow', 'Shadow opacity', 'Inset border',

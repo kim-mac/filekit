@@ -6,6 +6,7 @@ import { upscaleTool } from './upscale';
 import { convertTool } from './convert';
 import { compressTool } from './compress';
 import { cropTool } from './crop';
+import { adjustTool } from './adjust';
 import { imageOcrTool } from './ocr';
 import { removeBackgroundTool } from './remove-background';
 import { resizeTool } from './resize';
@@ -17,6 +18,7 @@ export const imageTools = new CategoryRegistry<ImageState, ImageToolContext>('im
 
 imageTools.register(resizeTool);
 imageTools.register(cropTool);
+imageTools.register(adjustTool);
 imageTools.register(blurTool);
 imageTools.register(removeBackgroundTool);
 imageTools.register(upscaleTool);

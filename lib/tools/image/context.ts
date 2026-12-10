@@ -37,8 +37,10 @@ export interface ImageToolContext {
   readonly previewBlob?: Blob;
   readonly upscale?: UpscaleQuality;
   readonly preparePreview: (command: EditCommand, signal: AbortSignal, report: (update: ToolProgress) => void) => Promise<void>;
-  readonly renderDraft: (command: EditCommand) => Promise<ImageData | undefined>;
+  readonly renderDraft: (command?: EditCommand) => Promise<ImageData | undefined>;
   readonly previewTarget: HTMLElement | null;
+  readonly adjustPreviewTarget?: HTMLElement | null;
+  readonly setAdjustPreview?: (active: boolean) => void;
   readonly resumeDrawing?: () => void;
   readonly setDraftSize: (size?: Size) => void;
   readonly disabled: boolean;

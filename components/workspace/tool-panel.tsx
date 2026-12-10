@@ -24,11 +24,12 @@ export function useDesktopToolsLayout(query: string) {
 
 export function ToolPanel<State, Context>({
   registry, session, emptyContext, onBusyChange, onToolChange, onToolActivate, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
-  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress, defaults,
+  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress, defaults, resettableTool,
 }: {
   registry: CategoryRegistry<State, Context>;
   emptyContext: Context;
   defaults?: Readonly<Record<string, unknown>>;
+  resettableTool?: string;
   session?: {
     context: Context;
     initialOptions: Readonly<Record<string, unknown>>;
@@ -93,6 +94,7 @@ export function ToolPanel<State, Context>({
   const emptyHint = `${addFileHint} to use ${tool.name}.`;
   const controlsReason = !session ? emptyHint : disabled || busy ? 'Wait for the current operation to finish.' : undefined;
   const applyReason = controlsReason ?? (session && tool.getApplyError?.(options, session.context));
+  const resettable = activeId === resettableTool;
   async function submit(input: unknown) {
     if (!session || disabled || busy || activeJob.current || tool.getApplyError?.(input, session.context)) return;
     const controller = new AbortController();
@@ -147,9 +149,16 @@ export function ToolPanel<State, Context>({
       {navigation ? navigation.container && createPortal(list, navigation.container) : inlineToolList ?
         <div className="tool-navigation" data-collapsed={inlineToolList.collapsed}>{inlineToolList.toggle}{list}</div> : list}
       <TabsContent value={activeId}>
-        {(navigation || tool.description) && <div className="tool-description">
-          <h3>{navigation && <tool.icon aria-hidden />}{tool.name}</h3>{tool.description && <p>{tool.description}</p>}
-        </div>}
+        {(navigation || tool.description) && (resettable
+          ? <div className="tool-description flex items-start justify-between gap-2">
+            <div><h3>{tool.name}</h3>{tool.description && <p>{tool.description}</p>}</div>
+            <Button className="h-11" variant="ghost" type="button" disabledReason={controlsReason} onClick={() => {
+              if (session) setDraft({ revision: session.revision, options: { ...drafts, [activeId]: tool.defaultOptions } });
+            }}>Reset</Button>
+          </div>
+          : <div className="tool-description">
+            <h3>{navigation && <tool.icon aria-hidden />}{tool.name}</h3>{tool.description && <p>{tool.description}</p>}
+          </div>)}
         {!session && <p className="section-note tool-empty-hint">{emptyHint}</p>}
         <form onSubmit={(event) => {
           event.preventDefault();

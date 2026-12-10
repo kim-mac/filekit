@@ -32,7 +32,7 @@ export function CategoryGrid() {
       const Icon = icons[id];
       const registry = registries[id];
       const tools: ToolChip[] = registry.list()
-        .filter(({ id: toolId }) => id !== 'image' || toolId !== 'markup')
+        .filter(({ id: toolId }) => id !== 'image' || !['markup', 'adjust'].includes(toolId))
         .map(({ id: toolId, name, icon }) => ({
           id: toolId, name: id === 'image' && toolId === 'compress' ? 'Compress' : name, icon,
           href: `${href}?tool=${encodeURIComponent(toolId)}`,

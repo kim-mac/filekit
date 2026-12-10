@@ -24,7 +24,7 @@ for (const { id, name, href } of categories) {
     name: id === 'image' && toolId === 'compress' ? 'Compress' : name,
     suffix: `?tool=${toolId}`,
     tab: name,
-    homeChip: id !== 'image' || toolId !== 'markup',
+    homeChip: id !== 'image' || !['markup', 'adjust'].includes(toolId),
   }));
   if (id === 'image' || id === 'audio') destinations.push({ name: 'Convert format', suffix: '#export' });
 

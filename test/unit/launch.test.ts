@@ -34,6 +34,14 @@ describe('launch catalog', () => {
     expect(searchEntries.some(entry => entry.href === toolHref(slug))).toBe(true);
   });
 
+  it.each(['adjust-image', 'photo-filters', 'black-and-white-photo'])('opens Adjust and publishes %s for discovery', slug => {
+    const path = toolHref(slug);
+    expect(taskPages.find(page => page.slug === slug)?.workspace).toEqual({ category: 'image', tool: 'adjust' });
+    expect(searchEntries.some(entry => entry.href === path)).toBe(true);
+    expect(knownPages).toContain(path);
+    expect(llmsText()).toContain(absolute(path));
+  });
+
   it('routes all three image OCR pages to the Images tool', () => {
     for (const slug of ['image-to-text', 'screenshot-to-text', 'jpg-to-text']) {
       expect(taskPages.find(page => page.slug === slug)?.workspace).toMatchObject({ category: 'image', tool: 'image-to-text' });

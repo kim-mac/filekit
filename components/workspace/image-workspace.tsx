@@ -158,6 +158,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const stageId = useId();
   const [previewTarget, setPreviewTarget] = useState<HTMLDivElement | null>(null);
+  const [adjustPreviewTarget, setAdjustPreviewTarget] = useState<HTMLDivElement | null>(null);
+  const [adjustPreview, setAdjustPreview] = useState(false);
   const [draftSize, setDraftSize] = useState<Size>();
   const [beautifyDraft, setBeautifyDraft] = useState<BeautifyOptions>();
   const prepareBeautifyImage = useCallback((image: BeautifyImage) => client.prepareBeautifyImage(image), [client]);
@@ -220,8 +222,10 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const stylePending = Boolean(styleRequest && stylePreview?.request !== styleRequest && !jobsLocked);
   const styleUrl = useObjectUrl(stylePreview?.blob);
   const styleSize = stylePreview?.blob && beautifyLayout(stylePreview.request.size, stylePreview.request.options).size;
-  const comparisonUrl = useObjectUrl(!styleRequest && comparing && previewIsCurrent && selected?.stack.cursor &&
+  const comparingAdjustment = activeTool === 'adjust' && adjustPreview && previewIsCurrent;
+  const originalComparisonUrl = useObjectUrl(!comparingAdjustment && !styleRequest && comparing && previewIsCurrent && selected?.stack.cursor &&
     before?.key === comparisonKey ? before?.blob : undefined);
+  const comparisonUrl = comparingAdjustment && comparing ? previewUrl : originalComparisonUrl;
   const previewSize = shownPreview?.result.info;
   const canvasSize = (styleUrl && styleSize) || (previewSize && !comparisonUrl ? draftSize ?? previewSize : previewSize);
   const drawingTool = activeTool === 'blur' || activeTool === 'crop' || activeTool === 'markup';
@@ -232,7 +236,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const resumeDrawing = () => viewport.setPanTool(false);
   const comparisonOriginal = selected?.stack.original;
   const beforeKey = before?.key;
-  const comparisonPending = Boolean(!styleRequest && comparing && previewIsCurrent && !jobsLocked && !work &&
+  const comparisonPending = Boolean(!comparingAdjustment && !styleRequest && comparing && previewIsCurrent && !jobsLocked && !work &&
     comparisonKey && beforeKey !== comparisonKey);
   const selectedOutput = selected && entryOutput(selected);
   const exportEntry = useMemo(() => {
@@ -255,7 +259,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const warnings = [...new Set([selectionWarning, ...exportWarnings])].filter(warning => warning && !dismissedWarnings.has(warning));
   const lastBeautify = activeEdits.findLastIndex(command => command.toolId === 'beautify');
   const lastComposition = activeEdits.findLastIndex(command =>
-    command.toolId === 'beautify' || command.toolId === 'text' || command.toolId === 'markup');
+    command.toolId === 'beautify' || command.toolId === 'text' || command.toolId === 'markup' || command.toolId === 'adjust');
   const backgroundRevision = activeEdits[lastComposition];
   const aiResults = useMemo<ImageAIResults>(() => ({}), [activeId, backgroundRevision]);
   const editKey = useMemo(() => JSON.stringify(activeEdits), [activeEdits]);
@@ -276,20 +280,30 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
     }
   }, [activeId, activeStack, activeEdits, lastComposition, client]);
   const shapeText = useCallback((style: TextShapeStyle) => client.shapeText(style), [client]);
-  const renderDraft = useCallback(async (command: EditCommand) => {
+  const renderDraft = useCallback(async (command?: EditCommand) => {
     if (activeId && activeStack) {
-      return client.renderDraft({ id: activeId, commands: [...activeCommands(activeStack), command] });
+      if (command) return client.renderDraft({ id: activeId, commands: [...activeEdits, command] });
+      return client.renderAdjustSource({ id: activeId, commands: activeEdits });
     }
-  }, [activeId, activeStack, client]);
+  }, [activeId, activeStack, activeEdits, client]);
   const preparePreview = useCallback(async (command: EditCommand, signal: AbortSignal, report: (update: ToolProgress) => void) => {
     if (!activeId || !activeStack) throw new Error('Select an image before applying this edit.');
     signal.throwIfAborted();
     const abort = () => client.stop();
     signal.addEventListener('abort', abort, { once: true });
     try {
-      await client.run((worker, progress) => worker.renderPreview({
+      const request = {
         id: activeId, original: activeStack.original, commands: [...activeCommands(activeStack), command],
-      }, progress), update => report(previewJob(command.toolId === 'upscale', update)));
+      };
+      if (command.toolId === 'adjust') {
+        await client.run((worker, progress) => worker.prepareAdjustment(request, progress), update => report({
+          message: update.detail ?? (update.stage === 'Decoding' ? 'Preparing full-resolution image' : 'Applying adjustments'),
+          step: update.stage === 'Decoding' ? 1 : 2, totalSteps: 2, tiles: update.tiles, download: update.download,
+        }));
+      } else {
+        await client.run((worker, progress) => worker.renderPreview(request, progress),
+          update => report(previewJob(command.toolId === 'upscale', update)));
+      }
       signal.throwIfAborted();
     } finally {
       signal.removeEventListener('abort', abort);
@@ -298,7 +312,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const toolsDisabled = !previewIsCurrent || selected?.status !== 'ready' || jobsLocked || Boolean(work);
 
   useEffect(() => {
-    if (styleRequest || !comparing || !previewIsCurrent || jobsLocked || work || !activeId || !comparisonOriginal ||
+    if (comparingAdjustment || styleRequest || !comparing || !previewIsCurrent || jobsLocked || work || !activeId || !comparisonOriginal ||
         !comparisonKey || beforeKey === comparisonKey || !mapping) return;
     let current = true;
     client.renderComparison({ id: activeId, original: comparisonOriginal, mapping }).then(blob => {
@@ -310,7 +324,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
       }
     });
     return () => { current = false; };
-  }, [activeId, beforeKey, client, comparing, comparisonKey, comparisonOriginal, jobsLocked, mapping, previewIsCurrent, styleRequest, work]);
+  }, [activeId, beforeKey, client, comparing, comparingAdjustment, comparisonKey, comparisonOriginal, jobsLocked, mapping, previewIsCurrent, styleRequest, work]);
 
   const updateEntry = useCallback((id: string, update: Partial<Entry>) => {
     setEntries((current) => current.map((entry) => entry.id === id ? { ...entry, ...update } : entry));
@@ -379,7 +393,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
     // Expensive edits reuse the bounded preview for estimates.
     const measurePng = output.format === 'png' && !commands.some(command =>
       command.toolId === 'upscale' || command.toolId === 'remove-background' || command.toolId === 'beautify' ||
-      command.toolId === 'text' || command.toolId === 'markup');
+      command.toolId === 'text' || command.toolId === 'markup' || command.toolId === 'adjust');
     const measurement = measurePng ? new ImageWorkerClient() : undefined;
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -722,8 +736,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
               <PreviewPanButton active={viewport.panTool} onChange={viewport.setPanTool} />
             </div>
             <div className="preview-controls">
-              <Toggle size="sm" variant="outline" pressed={Boolean(!styleRequest && comparing && selected?.stack.cursor)}
-                disabled={!previewIsCurrent || !selected?.stack.cursor || jobsLocked || Boolean(styleRequest)}
+              <Toggle size="sm" variant="outline" pressed={Boolean(!styleRequest && comparing && (comparingAdjustment || selected?.stack.cursor))}
+                disabled={!previewIsCurrent || (!comparingAdjustment && !selected?.stack.cursor) || jobsLocked || Boolean(styleRequest)}
                 onPressedChange={setComparing} aria-label="Compare">
                 <Columns2 aria-hidden /> Compare
               </Toggle>
@@ -778,7 +792,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                   ? undefined : `translate(${viewport.view.x}px, ${viewport.view.y}px) scale(${viewport.view.scale})`,
               }}>
                 <ImageComparison name={fileName(selected)} editedUrl={styleUrl ?? previewUrl} originalUrl={comparisonUrl}
-                  livePreview={Boolean(styleUrl)} fitOriginal={lastBeautify >= 0}
+                  livePreview={Boolean(styleUrl) || comparingAdjustment} fitOriginal={!comparingAdjustment && lastBeautify >= 0}
+                  adjustPreviewRef={activeTool === 'adjust' ? setAdjustPreviewTarget : undefined}
                   width={styleUrl && styleSize ? styleSize.width : shownPreview.result.info.width}
                   height={styleUrl && styleSize ? styleSize.height : shownPreview.result.info.height}
                   position={split} onPositionChange={setSplit} />
@@ -851,7 +866,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
               })} />
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
-            <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool}
+            <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool} resettableTool="adjust"
               defaults={compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : undefined}
               onToolActivate={id => {
                 if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text' || id === 'markup') resumeDrawing();
@@ -869,7 +884,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                   original: selected.stack.original, editKey, aiResults, releaseImageMemory: () => client.releaseFullPreview(),
                   output: selectedOutput, estimator,
                   size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
-                  previewTarget, setDraftSize, renderDraft, preparePreview, resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
+                  previewTarget, adjustPreviewTarget, setAdjustPreview, setDraftSize, renderDraft, preparePreview,
+                  resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
                   mobile, setBeautifyDraft: changeBeautifyDraft, beautifyHistory, prepareBeautifyImage,
                   backgroundSource: backgroundRevision ? backgroundSource : undefined,
                   compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),

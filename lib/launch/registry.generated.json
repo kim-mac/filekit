@@ -13,6 +13,12 @@
   },
   {
     "category": "image",
+    "id": "adjust",
+    "name": "Adjust",
+    "inExport": false
+  },
+  {
+    "category": "image",
     "id": "blur",
     "name": "Blur",
     "inExport": false
