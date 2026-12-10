@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { estimateAudioBytes, formatBitrate, formatRate, formatTime, outputFormat, parseTime } from '../../lib/audio/settings';
+import { audioFormats, defaultAudioConvert, estimateAudioBytes, formatBitrate, formatRate, formatTime, outputFormat, parseTime, supportsVariableBitrate } from '../../lib/audio/settings';
+import { parseAudioConvert } from '../../lib/tools/audio/convert';
 
 describe('audio settings', () => {
   it('round trips editor timestamps and accepts plain seconds', () => {
@@ -28,5 +29,13 @@ describe('audio settings', () => {
     expect(formatRate('ogg', 24000)).toBe(48000);
     expect(formatBitrate('m4a', 8000, 192, 1)).toBe(48);
     expect(formatBitrate('m4a', 48000, 320, 2)).toBe(320);
+  });
+
+  it('offers .opus with the same encoder settings as Ogg Opus', () => {
+    expect(audioFormats.opus).toBe('Opus (.opus)');
+    expect(parseAudioConvert({ ...defaultAudioConvert, format: 'opus' }).format).toBe('opus');
+    expect(formatRate('opus', 44100)).toBe(48000);
+    expect(supportsVariableBitrate('opus')).toBe(true);
+    expect(outputFormat('original', 'opus')).toBe('opus');
   });
 });

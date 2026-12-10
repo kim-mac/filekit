@@ -7,7 +7,7 @@ import type { LaunchProps } from '../../../lib/launch/workspace-launch';
 import { Archive, ArrowDownToLine, AudioLines, FileUp, Music, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { audioError } from '../../../lib/audio/errors';
-import { audioFormats, defaultAudioConvert, estimateAudioBytes, formatBitrate, formatChannels, formatRate, formatTime, outputFormat } from '../../../lib/audio/settings';
+import { audioFormats, canCopyOggOpus, defaultAudioConvert, estimateAudioBytes, formatBitrate, formatChannels, formatRate, formatTime, outputFormat } from '../../../lib/audio/settings';
 import type { AudioCardPreview, AudioConvert, AudioInfo, AudioMerge, AudioPreviewData, AudioSource } from '../../../lib/audio/types';
 import type { EditCommand } from '../../../lib/core/contracts';
 import { isMobileDevice } from '../../../lib/core/device';
@@ -91,13 +91,16 @@ function fileSummary(entry: Entry) {
   const timeline = waveformStack === stack ? card : undefined;
   const duration = timeline?.duration ?? (stack.cursor ? undefined : info.duration);
   const format = outputFormat(conversion.format, info.originalFormat);
+  if (canCopyOggOpus(conversion, info, Boolean(stack.cursor))) {
+    return { format, duration, rate: info.sampleRate, bytes: info.size, copied: true };
+  }
   const rate = formatRate(format, conversion.sampleRate || (timeline?.timelineRate ?? info.sampleRate));
   const channels = formatChannels(format, conversion.channels || (timeline?.timelineChannels ?? info.channels));
   const bitrate = formatBitrate(format, rate, conversion.bitrate, channels);
-  return { format, duration, rate, bytes: duration === undefined ? undefined : estimateAudioBytes(format, duration, rate, channels, bitrate) };
+  return { format, duration, rate, bytes: duration === undefined ? undefined : estimateAudioBytes(format, duration, rate, channels, bitrate), copied: false };
 }
 
-export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchProps<'audio'> = {}) {
+export function AudioWorkspace({ embedded, tool, format: launchFormat, preserveMetadata = false }: LaunchProps<'audio'> = {}) {
   const [activeTool, setActiveTool, requested] = useToolSelection(audioTools, tool ?? 'trim');
   const picker = useRef<HTMLInputElement>(null);
   const emptyPicker = useRef<HTMLButtonElement>(null);
@@ -136,7 +139,9 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
   const targetStack = staged?.next ?? stack;
   const info = selected?.info;
   const ready = entries.filter(entry => entry.info);
-  const conversion = selected || !launchFormat ? conversionOf(selected) : { ...defaultAudioConvert, format: launchFormat };
+  const launchOutput = useMemo(() => launchFormat
+    ? { ...defaultAudioConvert, format: launchFormat, keepMetadata: preserveMetadata } : undefined, [launchFormat, preserveMetadata]);
+  const conversion = selected ? conversionOf(selected) : launchOutput ?? defaultAudioConvert;
   const { sampleRate, channels } = conversion;
   const format = outputFormat(conversion.format, info?.originalFormat);
   // Playback uses the chosen rate and channels. Bitrate and tags only affect the exported bytes.
@@ -317,8 +322,8 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
 
   const addFiles = useCallback((files: File[]) => inspectFiles(files.map(file => ({
     id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'audio'), stack: createEditStack(file),
-    output: launchFormat ? { ...defaultAudioConvert, format: launchFormat } : undefined,
-  })), true), [launchFormat, inspectFiles]);
+    output: launchOutput,
+  })), true), [launchOutput, inspectFiles]);
   useIntakeFiles('audio', filesLocked, addFiles);
 
   useEffect(() => {
@@ -496,6 +501,7 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
     label: 'Tool progress', cancelLabel: 'Cancel edit', cancel: () => worker.stop(),
   };
   const selectedSummary = selected && fileSummary(selected);
+  const copyAvailable = info && canCopyOggOpus({ ...conversion, bitrate: defaultAudioConvert.bitrate, reencode: false }, info, Boolean(stack?.cursor));
 
   return <WorkspaceShell embedded={embedded} title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked}
     onFiles={files => void addFiles(files)}
@@ -580,9 +586,10 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
       <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
           <AudioExportSettings value={conversion} onChange={changeOutput} info={info}
-            timelineRate={timelineRate} timelineChannels={timelineChannels} disabled={filesLocked} />
+            timelineRate={timelineRate} timelineChannels={timelineChannels} disabled={filesLocked}
+            copyOriginal={selectedSummary?.copied} copyAvailable={copyAvailable} />
           <ExportSummary detail={selectedSummary && `${audioFormats[selectedSummary.format]} · ${selectedSummary.rate.toLocaleString('en-US')} Hz`}
-            bytes={selectedSummary?.bytes} files={ready.map(entry => fileSummary(entry)?.bytes)} />
+            bytes={selectedSummary?.bytes} exact={selectedSummary?.copied} files={ready.map(entry => fileSummary(entry)?.bytes)} />
           {exportJob && !exporting?.file ? <InlineWorkspaceProgress job={exportJob} /> : <div className="export-buttons">
             <Button disabled={locked || previewPending || !selected?.info}
               disabledReason={!info ? 'Add a file to export' : undefined} onClick={() => selected && void startExport([selected])}>

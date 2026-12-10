@@ -1,8 +1,10 @@
 import { LaunchArticle, ReferenceTable } from '../../components/launch-article';
 import { categories } from '../../lib/core/categories';
-import { formatName } from '../../lib/launch/catalog';
+import { formatName, taskPages, toolHref } from '../../lib/launch/catalog';
+import { formatFacts, type FormatId } from '../../lib/launch/format-facts';
 import { formats } from '../../lib/launch/formats';
 import { pageMetadata } from '../../lib/launch/metadata';
+import { isConversion } from '../../lib/launch/tool-links';
 
 export const metadata = pageMetadata('/formats/', 'Supported file formats and limits · FileKit', 'Check supported image, PDF, audio, and video inputs, export formats, and device limits in FileKit.');
 
@@ -12,6 +14,7 @@ const notes: Record<string, string> = {
   heic: 'HEIF files are also accepted.',
   m4a: 'Audio export uses AAC.',
   ogg: 'Audio export uses Opus.',
+  opus: 'Opus audio in an Ogg container with the .opus extension.',
   webm: 'Audio export uses Opus. Video codec support depends on your browser.',
   'webp (animated)': 'Export from the animation tool.',
   txt: 'Plain text.',
@@ -24,16 +27,25 @@ export default function Formats() {
     {categories.map(({ id, name, href }) => {
       const input: readonly string[] = formats[id].input;
       const output: readonly string[] = formats[id].output;
+      const conversions = taskPages.filter(page => page.workspace.category === id && isConversion(page));
       return <section key={id}>
         <h2><a href={href}>{name}</a></h2>
         <ReferenceTable caption={`${name} input and export formats`}>
           <thead><tr><th scope="col">Format</th><th scope="col">What you can do</th><th scope="col">Notes</th></tr></thead>
-          <tbody>{[...new Set([...input, ...output])].map(format => <tr key={format}>
-            <th scope="row">{format === 'webp (animated)' ? 'WebP (animated)' : formatName(format)}</th>
-            <td>{input.includes(format) ? (output.includes(format) ? 'Open and export' : 'Open') : 'Export'}</td>
-            <td>{notes[format] ?? '—'}</td>
-          </tr>)}</tbody>
+          <tbody>{[...new Set([...input, ...output])].map(format => {
+            const fact = formatFacts[(format === 'webp (animated)' ? 'webp' : format) as FormatId];
+            const label = format === 'webp (animated)' ? 'WebP (animated)' : formatName(format);
+            return <tr key={format}>
+              <th scope="row">{label}</th>
+              <td>{input.includes(format) ? (output.includes(format) ? 'Open and export' : 'Open') : 'Export'}</td>
+              <td>{notes[format] ?? fact.about} {fact.features} <a href={fact.source} aria-label={`${label} format reference`}>Format reference</a></td>
+            </tr>;
+          })}</tbody>
         </ReferenceTable>
+        <details>
+          <summary>{name} conversion pages</summary>
+          <ul>{conversions.map(({ slug, task }) => <li key={slug}><a href={toolHref(slug)}>{task}</a></li>)}</ul>
+        </details>
       </section>;
     })}
     <section>

@@ -1,0 +1,33 @@
+import type { Category } from '../core/contracts';
+import { taskPages, toolHref, type TaskPage } from './catalog';
+
+const featured = {
+  image: [['Compress image', 'compress-image'], ['Remove background', 'remove-background'], ['Upscale image', 'upscale-image']],
+  pdf: [['Compress PDF', 'compress-pdf'], ['Merge PDFs', 'merge-pdf'], ['PDF to Word', 'pdf-to-word']],
+  audio: [['Convert audio', 'convert-audio'], ['Trim audio', 'trim-audio'], ['MP3 to OPUS', 'mp3-to-opus']],
+  video: [['Trim video', 'trim-video'], ['Compress video', 'compress-video'], ['Video to GIF', 'video-to-gif']],
+} as const satisfies Record<Category, readonly (readonly [label: string, slug: string])[]>;
+
+export function featuredToolLinks(category: Category) {
+  return featured[category].map(([label, slug]) => ({ label, href: toolHref(slug) }));
+}
+
+const generalConversions = new Set(['images-to-pdf', 'pdf-to-images', 'video-to-gif', 'video-to-webp']);
+
+export function isConversion(page: TaskPage) {
+  return Boolean(page.pair) || generalConversions.has(page.slug);
+}
+
+export function relatedTools(page: TaskPage) {
+  const candidates = taskPages.filter(other => other.slug !== page.slug && other.workspace.category === page.workspace.category);
+  const [from, to] = page.pair ?? [];
+  const featuredHrefs = featuredToolLinks(page.workspace.category).map(({ href }) => href);
+  function relevance(other: TaskPage) {
+    if (!other.pair) return 3 * Number(Boolean(page.workspace.tool) && page.workspace.tool === other.workspace.tool) +
+      Number(featuredHrefs.includes(toolHref(other.slug)));
+    const [input, output] = other.pair;
+    return 2 * Number(input === from) + 2 * Number(output === to) + Number(input === to) + Number(output === from);
+  }
+  const ranked = candidates.sort((a, b) => relevance(b) - relevance(a));
+  return [...ranked.filter(isConversion).slice(0, 5), ...ranked.filter(other => !isConversion(other)).slice(0, 2)];
+}

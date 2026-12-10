@@ -336,6 +336,62 @@ test('exports all audio containers and imports their decoded results', async ({ 
   }
 });
 
+test('plays an exported .opus file and copies it byte for byte to .ogg', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Native Ogg Opus playback check');
+  await page.addInitScript(() => {
+    const createObjectUrl = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = object => {
+      if (object instanceof Blob && object.type.startsWith('audio/ogg')) {
+        document.documentElement.dataset.audioExportMime = object.type;
+      }
+      return createObjectUrl(object);
+    };
+  });
+  async function openWithPicker(file: string | { name: string; mimeType: string; buffer: Buffer }) {
+    const chooser = page.waitForEvent('filechooser', { timeout: 20_000 });
+    await page.getByRole('button', { name: /Drop audio or video here/ }).click();
+    await (await chooser).setFiles(file);
+    await waitForPlayback(page);
+  }
+  await page.goto('/tools/mp3-to-opus/');
+  await openWithPicker(fixturePath('audio/speech.mp3'));
+  await expect(page.getByRole('combobox', { name: 'Output format' })).toHaveText('Opus (.opus)');
+  const opus = await exportFile(page, 'Export audio');
+  expect(opus.name).toBe('speech.opus');
+  const mime = 'audio/ogg; codecs=opus';
+  await expect(page.locator('html')).toHaveAttribute('data-audio-export-mime', mime);
+  const native = await page.evaluate(async bytes => {
+    const audio = new AudioContext();
+    try {
+      const decoded = await audio.decodeAudioData(Uint8Array.from(bytes).buffer);
+      return { duration: decoded.duration,
+        audible: decoded.getChannelData(0).some(sample => Math.abs(sample) > 0.01) };
+    } finally {
+      await audio.close();
+    }
+  }, [...opus.bytes]);
+  expect(native.audible).toBe(true);
+  expect(native.duration).toBeGreaterThan(0);
+
+  await page.goto('/tools/opus-to-ogg/');
+  await openWithPicker({ name: opus.name, mimeType: mime, buffer: opus.bytes });
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Output format' })).toHaveText('Opus (OGG)');
+  await expect(page.getByRole('combobox', { name: 'Bitrate', exact: true })).toHaveText('Keep source bitrate');
+  await expect(page.getByText('This export copies the original Opus audio without re-encoding.')).toBeVisible();
+  await expect(page.locator('.output-estimate')).toHaveAttribute('data-estimated-bytes', String(opus.bytes.length));
+  const ogg = await exportFile(page, 'Export audio');
+  expect(ogg.name).toBe('speech.ogg');
+  expect(ogg.bytes.equals(opus.bytes)).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('data-audio-export-mime', 'audio/ogg');
+
+  await chooseOption(page.getByRole('combobox', { name: 'Bitrate', exact: true }), '192');
+  await expect(page.getByText('This export copies the original Opus audio without re-encoding.')).toHaveCount(0);
+  expect((await exportFile(page, 'Export audio')).bytes.equals(opus.bytes)).toBe(false);
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`checks Audio workspace accessibility in ${colorScheme}`, async ({ page }, info) => {
     test.skip(!['desktop-chromium', 'android-chromium'].includes(info.project.name), 'Chromium accessibility sweep');

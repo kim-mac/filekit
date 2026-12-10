@@ -1,6 +1,6 @@
 import type { Category } from '../core/contracts';
 import { outputFormats } from '../tools/image/formats';
-import { audioFormats } from '../audio/settings';
+import { audioFormats, oggOpusMime } from '../audio/settings';
 
 export const imageInputs = ['jpg', 'png', 'webp', 'avif', 'gif', 'heic'] as const;
 export const audioInputs = ['mp3', 'wav', 'aac', 'm4a', 'ogg', 'opus', 'flac'] as const;
@@ -12,7 +12,7 @@ export const formats = {
   pdf: { input: ['pdf', ...imageInputs], output: ['pdf', 'png', 'jpg', 'webp', 'txt', 'md', 'docx'],
     detail: 'Images can become PDF pages. PDF page images are limited to 64 MP on desktop and 16 MP on mobile. OCR needs a language pack on first use.' },
   audio: { input: [...audioInputs, ...videoInputs], output: Object.keys(audioFormats),
-    detail: 'Audio can read a video’s audio track. Export uses AAC in M4A and Opus in Ogg or WebM. File size and duration depend on browser memory.' },
+    detail: 'Audio can read a video’s primary audio track. Export uses AAC in M4A and Opus in Ogg (.opus or .ogg) or WebM. File size and duration depend on browser memory.' },
   video: { input: videoInputs, output: [...videoOutputs, 'gif', 'webp (animated)', 'png', 'jpg', 'mp3', 'm4a', 'wav'],
     detail: 'Codec availability varies by browser. GIF, animated WebP, still frames, and audio tracks are exported from their tool panels.' },
 } satisfies Record<Category, { input: readonly string[]; output: readonly string[]; detail: string }>;
@@ -23,7 +23,7 @@ const mimeCategories = new Map<string, Category>([
   ['image/heic', 'image'], ['image/heif', 'image'], ['audio/mpeg', 'audio'],
   ['image/bmp', 'image'], ['image/x-ms-bmp', 'image'],
   ['audio/wav', 'audio'], ['audio/x-wav', 'audio'], ['audio/aac', 'audio'],
-  ['audio/mp4', 'audio'], ['audio/ogg', 'audio'], ['audio/opus', 'audio'],
+  ['audio/mp4', 'audio'], ['audio/ogg', 'audio'], ['audio/opus', 'audio'], [oggOpusMime, 'audio'],
   ['audio/flac', 'audio'], ['audio/webm', 'audio'], ['video/mp4', 'video'],
   ['video/quicktime', 'video'], ['video/webm', 'video'], ['video/x-matroska', 'video'],
 ]);

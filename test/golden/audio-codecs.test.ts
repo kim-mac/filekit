@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { BlobSource, EncodedPacketSink, Input, MP3 } from 'mediabunny';
 import type { AudioConvert, AudioFormat, AudioStream } from '../../lib/audio/types';
+import { defaultAudioConvert } from '../../lib/audio/settings';
 import { encodeAudio, openAudio } from '../../lib/workers/audio/codecs';
 import { exportAudio } from '../../lib/workers/audio/pipeline';
 
@@ -59,8 +60,40 @@ test('round trips frame-accurate stereo WAVE audio and strips tags by default', 
 });
 
 const outputs = [
-  ['mp3', 'mp3'], ['wav', 'pcm-s16'], ['m4a', 'aac'], ['ogg', 'opus'], ['webm', 'opus'], ['flac', 'flac'],
+  ['mp3', 'mp3'], ['wav', 'pcm-s16'], ['m4a', 'aac'], ['ogg', 'opus'], ['opus', 'opus'], ['webm', 'opus'], ['flac', 'flac'],
 ] as const satisfies readonly (readonly [AudioFormat, string])[];
+
+test('exports a playable .opus file and copies an unchanged Ogg Opus stream to .ogg', async () => {
+  const opus = await exportAudio({ file: await fixture('stereo.wav'), baseName: 'voice', commands: [],
+    output: { ...defaultAudioConvert, format: 'opus' } }, () => {});
+  expect(opus.name).toBe('voice.opus');
+  expect(opus.blob.type).toBe('audio/ogg; codecs=opus');
+  const file = new File([opus.blob], opus.name, { type: opus.blob.type });
+  const audio = await openAudio(file);
+  try {
+    expect(audio.info).toMatchObject({ originalFormat: 'opus', codec: 'opus', channels: 2 });
+    expect((await measure(audio.stream)).rms[0]).toBeGreaterThan(0.1);
+  } finally {
+    audio.dispose();
+  }
+  const request = { file, baseName: 'voice', commands: [],
+    output: { ...defaultAudioConvert, format: 'ogg', keepMetadata: true } } as const;
+  const ogg = await exportAudio(request, () => {});
+  expect(ogg.name).toBe('voice.ogg');
+  expect(ogg.blob.type).toBe('audio/ogg');
+  expect(new Uint8Array(await ogg.blob.arrayBuffer())).toEqual(new Uint8Array(await file.arrayBuffer()));
+
+  const encoded = await exportAudio({ ...request, output: { ...request.output, reencode: true } }, () => {});
+  expect(encoded.timings?.encodeAndMuxMs).toBeGreaterThan(0);
+
+  const edited = await exportAudio({ ...request, output: { ...request.output, channels: 1 } }, () => {});
+  const mono = await openAudio(new File([edited.blob], edited.name));
+  try {
+    expect(mono.info.channels).toBe(1);
+  } finally {
+    mono.dispose();
+  }
+});
 
 test('applies current export options after replaying an older conversion and trim', async () => {
   const result = await exportAudio({

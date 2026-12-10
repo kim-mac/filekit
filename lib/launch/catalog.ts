@@ -1,178 +1,193 @@
 import { audioFormats } from '../audio/settings';
-import type { Category } from '../core/contracts';
-import registryIndex from './registry.generated.json';
 import type { AudioFormat } from '../audio/types';
 import { categories } from '../core/categories';
+import type { Category } from '../core/contracts';
 import { outputFormats, type OutputFormat } from '../tools/image/formats';
-import { audioInputs, imageInputs, videoInputs, videoOutputs } from './formats';
+import { conversionCopy, formatComparison } from './conversion-copy';
+import { formatFacts, type FormatId } from './format-facts';
+import { audioInputs, imageInputs, videoInputs } from './formats';
+import type { Comparison, Question, Steps } from './page-copy';
+import registryIndex from './registry.generated.json';
+import { toolBenefits } from './tool-benefits';
 import { toolCopy } from './tool-copy';
 import type { SearchEntry, WorkspaceLaunch } from './workspace-launch';
 
-type Question = { question: string; answer: string };
-type TaskPage = {
-  slug: string;
-  task: string;
-  workspace: WorkspaceLaunch;
+type PageIdentity = { slug: string; task: string; workspace: WorkspaceLaunch; keywords: string };
+type ToolDraft = PageIdentity & { steps: Steps; question: Question; pair?: [FormatId, FormatId] };
+
+export type TaskPage = PageIdentity & {
+  title: string;
+  heading: string;
+  description: string;
   answer: string;
-  steps: [string, string, string];
+  why: string;
+  reasons: string[];
+  comparisonHeading: string;
+  comparison: Comparison;
+  howTo: string;
+  steps: Steps;
   faq: Question[];
-  keywords: string;
+  pair?: [FormatId, FormatId];
 };
 
 const categoryLabel = { image: 'image', pdf: 'PDF', audio: 'audio', video: 'video' };
-const sharedQuestions: Question[] = [
-  { question: 'Do I need an account?', answer: 'No. FileKit is free to use and opens files directly in your browser.' },
-  { question: 'Can I work offline?', answer: 'The app and its basic tools work offline after they are cached. Download any optional codec, model, or language pack before going offline.' },
+const titleSuffix = ' – Free, No Signup | FileKit';
+const privacy = 'It’s free to use in your browser, with no account and no file uploads.';
+const standardFaq: Question[] = [
+  { question: 'Is it free?', answer: 'Yes. You can use FileKit for free as often as you need.' },
+  { question: 'Do I need to sign up or create an account?', answer: 'No. Open the tool and start working with your file.' },
+  { question: 'Are my files uploaded?', answer: 'No. The original and the result stay on your device.' },
 ];
 
-function toolPage(workspace: WorkspaceLaunch, label: string): TaskPage {
-  const key = workspace.tool ?? 'convert';
-  const [slug, task, input, action, download, question, answer] =
-    toolCopy[workspace.category + '/' + key] ?? [
-      key + '-' + workspace.category, label + ' (' + categoryLabel[workspace.category] + ')',
-      'a supported file', 'Choose your settings in ' + label + '.', 'Save the result to your device.',
-      'Where can I find supported formats?', 'See the FileKit formats page for inputs, outputs, and device limits.',
-    ];
+function faq(quality: string, question: Question) {
+  return [...standardFaq, { question: 'Will I lose quality?', answer: quality }, question];
+}
+
+function formatHeading(pair: [FormatId, FormatId]) {
+  return pair.map(id => formatFacts[id].name).join(' to ');
+}
+
+function formatPage(from: FormatId, to: FormatId, workspace: WorkspaceLaunch): TaskPage {
+  if (workspace.category === 'pdf') throw new Error('PDF conversions use the PDF tool copy');
+  const pair: [FormatId, FormatId] = [from, to];
+  const name = formatHeading(pair);
+  const slug = `${from}-to-${to}`;
+  const extractsAudio = workspace.category === 'audio' && videoInputs.some(input => input === from);
+  const copy = conversionCopy(from, to, workspace.category, extractsAudio);
+  const action = extractsAudio ? `Extract its soundtrack as ${formatFacts[to].name}` : `Make a copy in ${formatFacts[to].name}`;
   return {
-    slug, task, workspace, keywords: label + ' ' + categoryLabel[workspace.category] + (slug === 'image-to-text' ? ' OCR' : ''),
-    answer: slug === 'image-to-text'
-      ? 'To extract text from an image, paste a screenshot or open a file below. The image stays on your device.'
-      : 'To ' + task[0].toLowerCase() + task.slice(1) + ' without uploading, open ' + input + ' in the FileKit workspace below. FileKit processes it in your browser.',
-    steps: [slug === 'image-to-text' ? 'Paste, drop, or select one or more images.' : (key === 'beautify' ? 'Paste, drop, or select ' : 'Drop or select ') + input + '.', action, download],
-    faq: [{ question, answer }, ...sharedQuestions],
+    slug, task: `Convert ${name}`, workspace, keywords: name,
+    title: `${name} Converter${titleSuffix}`,
+    heading: `Convert ${name} — free, no signup`,
+    description: `Convert ${name} free with no signup or uploads. ${copy.detail}`,
+    answer: copy.intro + ' ' + (copy.intro === formatFacts[from].about
+      ? `${action} for free in your browser, with no account or file uploads.` : privacy),
+    why: `Why convert ${name}`,
+    reasons: copy.reasons,
+    comparisonHeading: `${formatFacts[from].name} vs ${formatFacts[to].name}`,
+    comparison: copy.comparison,
+    howTo: `How to convert ${name}`,
+    steps: copy.steps,
+    faq: faq(copy.quality, copy.question),
+    pair,
   };
 }
 
-function formatPage(from: string, to: string, workspace: WorkspaceLaunch, notes: string): TaskPage {
-  const input = formatName(from), output = formatName(to);
+function toolPage(draft: ToolDraft): TaskPage {
+  const { slug, task, pair } = draft;
+  const [intro, detail, reason, original, result, size, use, quality] = toolBenefits[slug];
+  const name = pair ? formatHeading(pair) : task;
+  const columns: Comparison['columns'] = ['Original file', 'Result'];
   return {
-    slug: from + '-to-' + to, task: 'Convert ' + input + ' to ' + output, workspace, keywords: input + ' ' + output,
-    answer: 'To convert ' + input + ' to ' + output + ' privately, open your ' + input + ' file below and export it as ' + output + '. FileKit converts the file in your browser without uploading it.',
-    steps: ['Drop or select your ' + input + ' file.', 'Check the ' + output + ' settings in Export.', 'Download the ' + output + ' file to your device.'],
-    faq: [{ question: 'What should I know about converting to ' + output + '?', answer: notes }, ...sharedQuestions],
+    ...draft,
+    title: `${pair ? name + ' Converter' : name}${titleSuffix}`,
+    heading: `${pair ? 'Convert ' : ''}${name} — free, no signup`,
+    description: `${task} for free with no signup or uploads. ${detail}`,
+    answer: `${intro} ${privacy}`,
+    why: `Why ${pair ? 'convert ' + name : task[0].toLowerCase() + task.slice(1)}`,
+    reasons: [reason, use],
+    comparisonHeading: pair ? pair.map(id => formatFacts[id].name).join(' vs ') : 'Original vs edited file',
+    comparison: pair ? formatComparison(...pair) : { columns, rows: [
+      ['Contents', original, result], ['File size', 'Size of your source.', size], ['Use', 'Keep for reference or future edits.', use],
+    ] },
+    howTo: pair ? `How to convert ${name}` : `How to ${task[0].toLowerCase() + task.slice(1)}`,
+    faq: faq(quality, draft.question),
   };
 }
 
 export function formatName(format: string) {
-  if (format === 'webp') return 'WebP';
-  if (format === 'webm') return 'WebM';
-  return format.toUpperCase();
+  return format === 'webp' ? 'WebP' : format === 'webm' ? 'WebM' : format.toUpperCase();
 }
 
-const toolPages = registryIndex.map(({ category: id, id: tool, name, inExport }) => {
+const tools = registryIndex.map(({ category: id, id: tool, name, inExport }): ToolDraft => {
   const category = id as Category;
-  if (category === 'pdf') return toolPage({ category, tool, format: tool === 'pdf-convert' ? 'docx' : undefined }, name);
-  return toolPage({ category, tool: inExport ? undefined : tool }, name);
-});
-
-const imageConversions = imageInputs.flatMap(from => Object.entries(outputFormats)
-  .filter(([, format]) => format.extension !== from)
-  .map(([format, { extension, lossy, alpha }]) => formatPage(from, extension, {
-    category: 'image', format: format as OutputFormat,
-  }, [
-    lossy ? 'The quality setting controls the trade-off between detail and file size.' : 'The export uses the current edited dimensions, within applicable device limits.',
-    alpha ? 'The format supports transparency.' : 'Transparent areas are filled with a solid color.',
-    from === 'gif' ? 'FileKit uses the first frame of an animated GIF.' : '',
-  ].filter(Boolean).join(' '))));
-
-const audioConversions = [...audioInputs, ...videoInputs].flatMap(from => Object.keys(audioFormats)
-  .filter(to => to !== from && (to !== 'webm' || !videoInputs.some(input => input === from)))
-  .map(to => formatPage(from, to, { category: 'audio', format: to as AudioFormat },
-    videoInputs.some(input => input === from)
-      ? 'The audio workspace reads the audio track and exports audio. A source must have a decodable audio track.'
-      : 'The export settings show the rates and channel layouts that the target codec supports.')));
-
-const videoConversions = videoInputs.flatMap(from => videoOutputs.filter(to => to !== from && (to !== 'webm' || !videoInputs.some(input => input === from)))
-  .map(to => formatPage(from, to, { category: 'video', format: to },
-    'FileKit copies compatible tracks when it can. Re-encoding and available codecs depend on the browser.')));
-
-const gif = toolPages.find(page => page.slug === 'video-to-gif')!;
-const word = toolPages.find(page => page.slug === 'pdf-to-word')!;
-const compressImage = toolPages.find(page => page.slug === 'compress-image')!;
-const adjust = toolPages.find(page => page.slug === 'adjust-image')!;
-const adjustVariants: TaskPage[] = [
-  { ...adjust, slug: 'photo-filters', task: 'Apply photo filters', keywords: 'photo filters preset vivid vintage warm cool adjust',
-    answer: 'To apply a filter, open a photo below and compare the filter thumbnails. Use Strength to soften the look.',
-    steps: [adjust.steps[0], 'Choose a filter thumbnail and fine-tune it with the sliders.', adjust.steps[2]] },
-  { ...adjust, slug: 'black-and-white-photo', task: 'Make a black-and-white photo', keywords: 'black and white photo grayscale monochrome desaturate adjust',
-    answer: 'To turn a photo black and white, open it below and choose B&W. Adjust Contrast to define highlights and shadows.',
-    steps: [adjust.steps[0], 'Choose B&W and leave Strength at 100% for a fully grayscale image.', adjust.steps[2]] },
-];
-const beautify = toolPages.find(page => page.slug === 'beautify-screenshot')!;
-const beautifyVariants: TaskPage[] = [
-  { ...beautify, slug: 'rounded-corners', task: 'Round image corners', keywords: 'rounded corners screenshot image beautify',
-    answer: 'To round an image’s corners, paste or open it below. Choose a transparent background and save a PNG to keep the corners clear.',
-    steps: [beautify.steps[0], 'Adjust Corner radius and select Transparent for clear corners.', beautify.steps[2]] },
-  { ...beautify, slug: 'screenshot-background', task: 'Add a screenshot background', keywords: 'screenshot background gradient wallpaper beautify',
-    answer: 'To add a screenshot background, paste or open a screenshot below and choose a gradient, an abstract pattern, or a backdrop inspired by the image itself.',
-    steps: [beautify.steps[0], 'Choose a background, then adjust the padding to reveal it.', beautify.steps[2]] },
-];
-const compressionVariants: TaskPage[] = (['jpeg', 'png'] as const).map(format => {
-  const label = format === 'jpeg' ? 'JPG' : 'PNG';
+  const [slug, task, input, action, download, question, answer] = toolCopy[`${category}/${tool}`];
+  const workspace: WorkspaceLaunch = category === 'pdf'
+    ? { category, tool, format: tool === 'pdf-convert' ? 'docx' : undefined }
+    : { category, tool: inExport ? undefined : tool };
+  const intake = slug === 'image-to-text' ? 'Paste, drop, or select one or more images.'
+    : `${tool === 'beautify' ? 'Paste, drop, or select' : 'Drop or select'} ${input}.`;
   return {
-    ...compressImage,
-    slug: 'compress-' + label.toLowerCase(), task: 'Compress ' + label, keywords: 'compress image ' + label,
-    workspace: { category: 'image', tool: 'compress', compressionFormat: format },
-    answer: 'To make a ' + label + ' smaller, open it in the FileKit workspace below. FileKit compresses the image in your browser.',
-    steps: ['Drop or select a ' + label + ' file.', compressImage.steps[1], compressImage.steps[2]],
+    slug, task, workspace, steps: [intake, action, download], question: { question, answer },
+    keywords: `${name} ${categoryLabel[category]}${slug === 'image-to-text' ? ' OCR' : ''}`,
+    pair: slug === 'pdf-to-word' ? ['pdf', 'docx'] : undefined,
   };
 });
-const imageOcr = toolPages.find(page => page.slug === 'image-to-text')!;
-const imageText = toolPages.find(page => page.slug === 'add-text-to-image')!;
-const markup = toolPages.find(page => page.slug === 'annotate-image')!;
-const markupVariants: TaskPage[] = [
-  {
-    ...markup, slug: 'highlight-image', task: 'Highlight part of an image', keywords: 'highlight image screenshot marker markup',
+
+function bySlug(slug: string) {
+  return tools.find(tool => tool.slug === slug)!;
+}
+
+const adjust = bySlug('adjust-image');
+const beautify = bySlug('beautify-screenshot');
+const compress = bySlug('compress-image');
+const imageOcr = bySlug('image-to-text');
+const text = bySlug('add-text-to-image');
+const markup = bySlug('annotate-image');
+const gif = bySlug('video-to-gif');
+const word = bySlug('pdf-to-word');
+
+const variants: ToolDraft[] = [
+  ...(['jpeg', 'png'] as const).map(compressionFormat => {
+    const name = compressionFormat === 'jpeg' ? 'JPG' : 'PNG';
+    return { ...compress, slug: `compress-${name.toLowerCase()}`, task: `Compress ${name}`, keywords: `compress image ${name}`,
+      workspace: { category: 'image', tool: 'compress', compressionFormat } as const,
+      steps: [`Drop or select a ${name} file.`, compress.steps[1], compress.steps[2]] as Steps };
+  }),
+  { ...beautify, slug: 'rounded-corners', task: 'Round image corners', keywords: 'rounded corners screenshot image beautify',
+    steps: [beautify.steps[0], 'Adjust Corner radius and select Transparent for clear corners.', beautify.steps[2]] },
+  { ...beautify, slug: 'screenshot-background', task: 'Add a screenshot background', keywords: 'screenshot background gradient wallpaper beautify',
+    steps: [beautify.steps[0], 'Choose a background, then adjust the padding to reveal it.', beautify.steps[2]] },
+  { ...adjust, slug: 'photo-filters', task: 'Apply photo filters', keywords: 'photo filters preset vivid vintage warm cool adjust',
+    steps: [adjust.steps[0], 'Choose a filter thumbnail and fine-tune it with the sliders.', adjust.steps[2]] },
+  { ...adjust, slug: 'black-and-white-photo', task: 'Make a black-and-white photo', keywords: 'black and white photo grayscale monochrome desaturate adjust',
+    steps: [adjust.steps[0], 'Choose B&W and leave Strength at 100% for a fully grayscale image.', adjust.steps[2]] },
+  { ...imageOcr, slug: 'screenshot-to-text', task: 'Extract text from a screenshot', keywords: 'screenshot to text OCR',
+    steps: ['Paste a screenshot, or drop or select a saved screenshot.', imageOcr.steps[1], imageOcr.steps[2]] },
+  { ...imageOcr, slug: 'jpg-to-text', task: 'Extract text from a JPG', keywords: 'jpg to text OCR', pair: ['jpg', 'txt'],
+    steps: ['Paste, drop, or select a JPG image.', imageOcr.steps[1], imageOcr.steps[2]] },
+  { ...text, slug: 'meme-generator', task: 'Make a meme', keywords: 'add text to image meme generator',
+    steps: [text.steps[0], 'Add your text and choose the Meme preset. Add another layer for a second line.', text.steps[2]] },
+  { ...text, slug: 'caption-image', task: 'Caption an image', keywords: 'add text to image photo caption label',
+    steps: [text.steps[0], 'Add your caption and choose Caption bar to give the text a colored backing.', text.steps[2]] },
+  { ...markup, slug: 'highlight-image', task: 'Highlight part of an image', keywords: 'highlight image screenshot marker markup',
     workspace: { category: 'image', tool: 'markup', markupKind: 'highlight' },
-    answer: 'To highlight part of an image, open it below and draw over the area with the translucent marker. Dark text stays readable.',
-    steps: [markup.steps[0], 'Draw over the part you want to highlight. Adjust the color and opacity as needed.', markup.steps[2]],
-  },
-  {
-    ...markup, slug: 'screenshot-arrow', task: 'Add an arrow to a screenshot', keywords: 'draw arrow screenshot image markup',
+    steps: [markup.steps[0], 'Draw over the part you want to highlight. Adjust the color and opacity as needed.', markup.steps[2]] },
+  { ...markup, slug: 'screenshot-arrow', task: 'Add an arrow to a screenshot', keywords: 'draw arrow screenshot image markup',
     workspace: { category: 'image', tool: 'markup', markupKind: 'arrow' },
-    answer: 'To add an arrow to a screenshot, open it below and drag from where the arrow should start to the detail you want to point out.',
-    steps: [markup.steps[0], 'Draw an arrow, then adjust its color, thickness, or arrowhead size.', markup.steps[2]],
-  },
-];
-const textVariants: TaskPage[] = [
-  {
-    ...imageText, slug: 'meme-generator', task: 'Make a meme', keywords: 'add text to image meme generator',
-    answer: 'To make a meme privately, add an image below and use the Meme preset for bold white text with a black outline.',
-    steps: [imageText.steps[0], 'Add your text and choose the Meme preset. Add another layer for a second line.', imageText.steps[2]],
-  },
-  {
-    ...imageText, slug: 'caption-image', task: 'Caption an image', keywords: 'add text to image photo caption label',
-    answer: 'To caption an image privately, open it below and place a text layer where you want the caption.',
-    steps: [imageText.steps[0], 'Add your caption and choose Caption bar to give the text a colored backing.', imageText.steps[2]],
-  },
-];
-const ocrVariants: TaskPage[] = ([
-  ['screenshot', 'Extract text from a screenshot', 'Paste a screenshot, or drop or select a saved screenshot.'],
-  ['jpg', 'Extract text from a JPG', 'Paste, drop, or select a JPG image.'],
-] as const).map(([kind, task, intake]) => ({
-  ...imageOcr, slug: kind + '-to-text', task, keywords: kind + ' to text OCR',
-  answer: `To extract text from a ${kind === 'jpg' ? 'JPG' : kind}, open it below. Edit, copy, or save the text as a TXT file.`,
-  steps: [intake, 'Choose the languages in the image. Use Select area to focus on a portion of the image.', imageOcr.steps[2]],
-}));
-const otherConversions: TaskPage[] = [
+    steps: [markup.steps[0], 'Draw an arrow, then adjust its color, thickness, or arrowhead size.', markup.steps[2]] },
   { ...gif, slug: 'video-to-webp', task: 'Convert a video to animated WebP', workspace: { category: 'video', tool: 'animation', animation: 'webp' },
-    answer: 'To make an animated WebP, open a video below, choose a range, and export WebP. The conversion runs entirely in your browser.',
-    steps: [gif.steps[0], gif.steps[1], 'Select Export WebP and save the animation.'],
-    faq: [{ question: 'Does animated WebP include audio?', answer: 'Animated WebP stores image frames without audio.' }, ...sharedQuestions] },
-  ...(['txt', 'md'] as const).map(format => {
+    steps: ['Add the source video and scrub to the start of the moment you want to show.',
+      'Set the start and end times in Video to GIF/WebP. Choose a width suitable for the web page.',
+      'Select Export WebP, then test the saved animation at its intended display size.'],
+    question: { question: 'Does animated WebP include audio?', answer: 'Animated WebP stores image frames without audio.' } },
+  ...(['txt', 'md'] as const).map((format): ToolDraft => {
     const output = format === 'txt' ? 'plain text' : 'Markdown';
-    return {
-      ...word, slug: format === 'txt' ? 'pdf-to-text' : 'pdf-to-markdown', task: 'Convert a PDF to ' + output,
-      workspace: { category: 'pdf' as const, tool: 'pdf-convert', format },
-      answer: 'To extract ' + output + ' from a PDF, open it below and export ' + output + ' from the Convert panel. FileKit reads the PDF on your device.',
-      steps: [word.steps[0], 'Check the page break option in Convert.', 'Export ' + output + ' and save the result.'] as TaskPage['steps'],
-      faq: [{ question: 'Can I extract text from a scanned PDF?', answer: 'Run OCR first to add searchable text to scanned pages.' }, ...sharedQuestions],
-    };
+    return { ...word, slug: format === 'txt' ? 'pdf-to-text' : 'pdf-to-markdown', task: `Convert a PDF to ${output}`,
+      workspace: { category: 'pdf', tool: 'pdf-convert', format }, pair: ['pdf', format],
+      steps: format === 'txt'
+        ? ['Open a PDF with selectable text, or open a searchable PDF saved after OCR.',
+          'In Convert, choose Plain text and decide whether to mark page breaks.', 'Export the .txt and check reading order in a text editor.']
+        : ['Open the PDF you want to turn into an editable documentation draft.',
+          'Select Markdown in Convert and decide whether to include page breaks as you work.', 'Export the .md and review structure in your Markdown editor.'],
+      question: format === 'txt'
+        ? { question: 'What if I can’t select the words in my PDF?', answer: 'A scan may store only pictures of the words. Run OCR to make it searchable before exporting TXT.' }
+        : { question: 'Will my PDF’s columns and styles become Markdown syntax?', answer: 'The result is a text extraction. Review the sequence of paragraphs and add headings or other markup where your document needs them.' } };
   }),
 ];
 
-export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...adjustVariants, ...ocrVariants, ...textVariants,
-  ...markupVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
+const imageConversions = imageInputs.flatMap(from => Object.entries(outputFormats)
+  .filter(([, format]) => format.extension !== from)
+  .map(([format, { extension }]) => formatPage(from, extension, { category: 'image', format: format as OutputFormat })));
+
+const audioConversions = [...audioInputs, ...videoInputs].flatMap(from => (Object.keys(audioFormats) as AudioFormat[])
+  .filter(to => (to !== from || to === 'opus') && (to !== 'webm' || !videoInputs.some(input => input === from)))
+  .map(to => formatPage(from, to, { category: 'audio', format: to, ...(from === 'opus' && to === 'ogg' ? { preserveMetadata: true } : {}) })));
+
+const videoConversions = videoInputs.filter(from => from !== 'mp4')
+  .map(from => formatPage(from, 'mp4', { category: 'video', format: 'mp4' }));
+
+export const taskPages = [...tools.map(toolPage), ...variants.map(toolPage), ...imageConversions, ...audioConversions, ...videoConversions];
 if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw new Error('Duplicate tool page slug');
 
 export function toolHref(slug: string) {

@@ -1,10 +1,13 @@
-import type { AudioConvert, AudioFormat } from './types';
+import type { AudioConvert, AudioFormat, AudioInfo } from './types';
+
+export const oggOpusMime = 'audio/ogg; codecs=opus';
 
 export const audioFormats = {
   mp3: 'MP3',
   wav: 'WAV',
   m4a: 'AAC (M4A)',
   ogg: 'Opus (OGG)',
+  opus: 'Opus (.opus)',
   webm: 'Opus (WebM)',
   flac: 'FLAC',
 } satisfies Record<AudioFormat, string>;
@@ -22,9 +25,19 @@ export function outputFormat(requested: AudioConvert['format'], original: AudioF
   return requested === 'original' ? original ?? 'wav' : requested;
 }
 
+export function isOggOpus(format: AudioConvert['format'] | undefined) {
+  return format === 'ogg' || format === 'opus';
+}
+
+export function canCopyOggOpus(output: AudioConvert, info: AudioInfo, edited: boolean) {
+  return isOggOpus(info.originalFormat) && isOggOpus(output.format) && output.format !== info.originalFormat &&
+    !edited && !output.reencode && !output.sampleRate && !output.channels && output.bitrate === defaultAudioConvert.bitrate &&
+    output.bitrateMode === defaultAudioConvert.bitrateMode && (output.keepMetadata || info.hasMetadata === false);
+}
+
 export function formatRate(format: AudioFormat, preferred: number) {
   const rates = format === 'mp3' ? standardRates : format === 'm4a' ? aacRates : format === 'flac' ? flacRates
-    : format === 'ogg' || format === 'webm' ? [48000] : undefined;
+    : isOggOpus(format) || format === 'webm' ? [48000] : undefined;
   return rates?.reduce((best, candidate) =>
     Math.abs(candidate - preferred) < Math.abs(best - preferred) ? candidate : best, rates[0]) ?? preferred;
 }
@@ -34,7 +47,7 @@ export function formatChannels(format: AudioFormat, preferred: number) {
 }
 
 export function supportsVariableBitrate(format: AudioFormat) {
-  return format === 'mp3' || format === 'ogg' || format === 'webm';
+  return format === 'mp3' || isOggOpus(format) || format === 'webm';
 }
 
 export function formatBitrate(format: AudioFormat, rate: number, bitrate: number, channels: number) {

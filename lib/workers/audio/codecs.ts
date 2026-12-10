@@ -6,6 +6,7 @@ import {
   type AudioCodec, type InputAudioTrack, type InputFormat, type MetadataTags,
 } from 'mediabunny';
 import type { AudioChunk, AudioConvert, AudioFormat, AudioInfo, AudioStream } from '../../audio/types';
+import { isOggOpus, oggOpusMime } from '../../audio/settings';
 import { OpusOggEnd, readMp3EndPadding, readOpusOggEnd } from './gapless';
 
 const inputFormats = [WAVE, MP3, MP4, QTFF, OGG, WEBM, MATROSKA, FLAC, ADTS];
@@ -14,22 +15,23 @@ const formats: Record<Exclude<AudioFormat, 'mp3'>, { codec: AudioCodec; containe
   wav: { codec: 'pcm-s16', container: () => new WavOutputFormat({ metadataFormat: 'id3' }), mime: 'audio/wav' },
   m4a: { codec: 'aac', container: () => new Mp4OutputFormat({ fastStart: false }), mime: 'audio/mp4' },
   ogg: { codec: 'opus', container: () => new OggOutputFormat(), mime: 'audio/ogg' },
+  opus: { codec: 'opus', container: () => new OggOutputFormat(), mime: oggOpusMime },
   webm: { codec: 'opus', container: () => new WebMOutputFormat(), mime: 'audio/webm' },
   flac: { codec: 'flac', container: () => new FlacOutputFormat(), mime: 'audio/flac' },
 };
 
-function originalFormat(format: InputFormat, codec: AudioCodec): AudioFormat | undefined {
+function originalFormat(format: InputFormat, codec: AudioCodec, filename: string): AudioFormat | undefined {
   if (format === WAVE) return 'wav';
   if (format === MP3) return 'mp3';
   if ((format === MP4 || format === QTFF) && codec === 'aac') return 'm4a';
-  if (format === OGG && codec === 'opus') return 'ogg';
+  if (format === OGG && codec === 'opus') return /\.opus$/i.test(filename) ? 'opus' : 'ogg';
   if (format === WEBM && codec === 'opus') return 'webm';
   if (format === FLAC) return 'flac';
 }
 
 async function openTrack(input: Input) {
   const format = await input.getFormat().catch(() => {
-    throw new Error('Choose an MP3, WAV, M4A, AAC, Ogg, WebM or FLAC audio file, or an MP4, MOV, WebM or MKV video.');
+    throw new Error('Choose an MP3, WAV, M4A, AAC, Ogg, Opus, WebM or FLAC audio file, or an MP4, MOV, WebM or MKV video.');
   });
   const [track, video] = await Promise.all([input.getPrimaryAudioTrack(), input.getPrimaryVideoTrack()]);
   if (!track) throw new Error('This file does not contain an audio track.');
@@ -133,13 +135,13 @@ function displayTags(metadata: MetadataTags): AudioInfo['tags'] {
     ? { title: title?.slice(0, 16384), artist: artist?.slice(0, 16384), album: album?.slice(0, 16384), cover: coverArt } : undefined;
 }
 
-export async function openAudio(file: File, window?: { start: number; duration: number }): Promise<{ info: AudioInfo; stream: AudioStream; dispose: () => void }> {
+export async function openAudio(file: File, window?: { start: number; duration: number }) {
   const input = new Input({ source: new BlobSource(file, { maxCacheSize: 4 * 2 ** 20 }), formats: inputFormats });
   try {
     const { format, track, video, codec } = await openTrack(input);
     const [sampleRate, channels, first, end, bitrate, tags, endPadding, oggEnd] = await Promise.all([
       track.getSampleRate(), track.getNumberOfChannels(), track.getFirstTimestamp(), track.computeDuration(),
-      track.getAverageBitrate(), input.getMetadataTags().catch(() => ({})),
+      track.getAverageBitrate(), input.getMetadataTags().catch(() => undefined),
       format === MP3 ? readMp3EndPadding(file) : 0,
       format === OGG && codec === 'opus' ? readOpusOggEnd(file) : undefined,
     ]);
@@ -152,9 +154,10 @@ export async function openAudio(file: File, window?: { start: number; duration: 
     const duration = frames / sampleRate;
     const stream: AudioStream = { sampleRate, channels, frames, chunks: () => readSamples(track, start, stream, Boolean(window)) };
     const info: AudioInfo = {
-      format: format.name, originalFormat: video ? undefined : originalFormat(format, codec), codec, duration,
+      format: format.name, originalFormat: video ? undefined : originalFormat(format, codec, file.name), codec, duration,
       sampleRate, channels, bitrate: bitrate ?? (video ? (await track.computePacketStats(128)).averageBitrate
-        : Math.round(file.size * 8 / duration)), size: file.size, tags: displayTags(tags), video,
+        : Math.round(file.size * 8 / duration)), size: file.size, tags: tags && displayTags(tags),
+      hasMetadata: !tags || Object.keys(tags).length > 0, video,
     };
     return { info, stream, dispose: () => input.dispose() };
   } catch (error) {
@@ -307,7 +310,7 @@ export async function encodeAudio(
   const bytes = new BlobOutput();
   const target = new StreamTarget(new WritableStream({ write: chunk => bytes.write(chunk.data, chunk.position) }),
     { chunked: true, chunkSize: 512 * 1024 });
-  const oggEnd = format === 'ogg' ? new OpusOggEnd() : undefined;
+  const oggEnd = isOggOpus(format) ? new OpusOggEnd() : undefined;
   const output = new Output({
     format: oggEnd ? new OggOutputFormat({ onPage: (data, position) => oggEnd.accept(data, position) }) : container(),
     target,
