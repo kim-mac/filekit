@@ -5,13 +5,14 @@ import { exportVideo, exportZip, preview, thumbnail } from './video/pipeline';
 import { snapTrim } from './video/remux';
 import { openAudio } from './audio/codecs';
 
-const staticAsset = /^\/workers\/[\w.-]+\.(?:js|mjs|wasm)$/;
+const codecRoot = new URL('.', globalThis.location.href).pathname;
+const codecFile = /^[\w.-]+\.(?:js|mjs|wasm)$/;
 const load = globalThis.fetch.bind(globalThis);
 globalThis.fetch = async (resource, init) => {
   const request = new Request(resource, init);
   const url = new URL(request.url);
   if (request.method !== 'GET' || request.body || url.origin !== globalThis.location.origin ||
-    url.search || url.hash || !staticAsset.test(url.pathname)) {
+    url.search || url.hash || !url.pathname.startsWith(codecRoot) || !codecFile.test(url.pathname.slice(codecRoot.length))) {
     throw new Error('The video worker can only load same-origin static codecs.');
   }
   return load(request, { redirect: 'error' });

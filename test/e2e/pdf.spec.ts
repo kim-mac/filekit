@@ -4,7 +4,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
-import { chooseOption, downloadAfter, expectDownloadName, expectZipEstimate, fixturePath, waitForFonts } from './helpers';
+import { chooseOption, downloadAfter, expectDownloadName, expectZipEstimate, fixturePath, isStaticWorkerAsset, waitForFonts } from './helpers';
 
 const pageButton = (page: Page, number: number) => page.getByRole('button', { name: `Page ${number}`, exact: true });
 const selectTool = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
@@ -369,7 +369,7 @@ test('requests only static same-origin assets when loading, unlocking and raster
     urls.add(url);
     const parsed = new URL(url);
     const staticDownload = ['/pdf/', '/manifest.webmanifest'].includes(parsed.pathname) ||
-      /^\/(?:_next|fonts|brand|workers)\//.test(parsed.pathname);
+      /^\/(?:_next|fonts|brand)\//.test(parsed.pathname) || isStaticWorkerAsset(parsed.pathname);
     const forbidden = parsed.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
       !staticDownload || markers.some(marker => decodeURI(url).toLowerCase().includes(marker));
     if (forbidden) violations.add(url);

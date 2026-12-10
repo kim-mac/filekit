@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { fixturePath, sendFiles, waitForFonts } from './helpers';
+import { fixturePath, isStaticWorkerAsset, sendFiles, waitForFonts } from './helpers';
 import pdfSamples from '../fixtures/pdf/ocr-expected.json';
 
 const toolPath = '/tools/image-to-text/';
@@ -150,7 +150,8 @@ test('extracts known text from four fixed samples using the self-hosted workers'
     const url = new URL(request.url());
     if (url.protocol === 'blob:') return route.continue();
     const valid = url.origin === new URL(baseURL!).origin && request.method() === 'GET' && request.postDataBuffer() === null &&
-      (/^\/(?:_next|workers|fonts|brand)\//.test(url.pathname) || [toolPath, '/manifest.webmanifest'].includes(url.pathname)) &&
+      (/^\/(?:_next|fonts|brand)\//.test(url.pathname) || isStaticWorkerAsset(url.pathname) ||
+        [toolPath, '/manifest.webmanifest'].includes(url.pathname)) &&
       !/screenshot\.png|printed-page\.jpg|rotated\.jpg|multilingual\.jpg/i.test(url.href);
     if (!valid) {
       rejected.push(url.href);
