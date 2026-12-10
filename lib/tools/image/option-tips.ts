@@ -3,6 +3,20 @@ import type { OptionTipText } from '../../../components/ui/option-tip';
 const transparencyFill = ['Fill transparent areas with', 'Replaces see-through parts with a solid color in JPG or BMP. Use white for a plain background, or match the color where you’ll place the image.'] as const;
 
 export const imageOptionTips = {
+  adjust: {
+    filter: ['Filters', 'A filter sets several adjustments at once. Choose Original for a clean starting point or choose a look and fine-tune it below.'],
+    strength: ['Strength', 'Blends the adjustments with the image as it was when you opened Adjust. Lower it for a subtler effect.'],
+    brightness: ['Brightness', 'Lightens or darkens the whole image. Raise it when the image looks too dark overall.'],
+    contrast: ['Contrast', 'Changes the difference between light and dark areas. Lower it for a softer look or raise it for more separation.'],
+    highlights: ['Highlights', 'Changes the brightest areas more than the rest of the image. Lower it to bring out detail in a bright sky.'],
+    shadows: ['Shadows', 'Changes the darkest areas more than the rest of the image. Raise it to reveal detail in shade.'],
+    saturation: ['Saturation', 'Changes how intense the colors look. Lower it for softer colors or set it to −100 for black and white.'],
+    warmth: ['Warmth', 'Shifts the image between blue and orange. Raise it for a warmer look or lower it to cool the colors.'],
+    tint: ['Tint', 'Shifts the colors between green and magenta. Raise it to correct a green cast or lower it to correct a pink cast.'],
+    sharpen: ['Sharpen', 'Makes edges look clearer. Start with a small amount to keep outlines natural.'],
+    vignette: ['Vignette', 'Darkens the outer parts of the image. Add a little to draw attention toward the center.'],
+    grain: ['Grain', 'Adds texture like the fine speckles in film photos. Use a small amount for a subtle effect.'],
+  },
   markup: {
     kind: ['Markup type', 'Choose a shape, arrow, marker, numbered badge, magnifier, or freehand pen. Drag on the image or select Add item to place it.'],
     items: ['Items', 'Select a mark to edit it, or use its buttons to hide or delete it. Hidden badges keep their numbers, and deleting a badge renumbers the rest.'],

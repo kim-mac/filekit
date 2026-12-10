@@ -132,6 +132,7 @@ export interface ImageWorkerApi {
   renderPreview(request: PreviewRequest, onProgress: ProgressCallback): Promise<PreviewResult>;
   renderComparison(request: ComparisonRequest): Promise<Blob>;
   exportImage(request: ImageExportRequest, onProgress: ProgressCallback): Promise<ImageExport>;
+  prepareAdjustment(request: ImageRequest, onProgress: ProgressCallback): Promise<void>;
   exportZip(requests: readonly ImageExportRequest[], onProgress: ProgressCallback): Promise<ZipResult>;
   compressImage(request: CompressionRequest, onProgress: ProgressCallback): Promise<CompressionResult>;
   compressionReference(request: CompressionReferenceRequest, onProgress: ProgressCallback): Promise<Blob>;

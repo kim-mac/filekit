@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, Ref } from 'react';
 import { Slider } from '../ui/slider';
 
 interface ImageComparisonProps {
@@ -6,6 +6,7 @@ interface ImageComparisonProps {
   editedUrl: string;
   originalUrl?: string;
   livePreview?: boolean;
+  adjustPreviewRef?: Ref<HTMLDivElement>;
   fitOriginal?: boolean;
   width: number;
   height: number;
@@ -13,12 +14,13 @@ interface ImageComparisonProps {
   onPositionChange: (position: number) => void;
 }
 
-export function ImageComparison({ name, editedUrl, originalUrl, livePreview, fitOriginal, width, height, position, onPositionChange }: ImageComparisonProps) {
+export function ImageComparison({ name, editedUrl, originalUrl, livePreview, adjustPreviewRef, fitOriginal, width, height, position, onPositionChange }: ImageComparisonProps) {
   return (
     <div className="preview-media" style={{ '--preview-ratio': width / height, '--split': `${position}%` } as CSSProperties}>
       {/* Preview and comparison URLs point to local Blobs. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="preview-image" src={editedUrl} alt={`Preview of ${name}`} draggable={false} data-live-preview={livePreview || undefined} />
+      {adjustPreviewRef && <div className="absolute inset-0 pointer-events-none" ref={adjustPreviewRef} />}
       {originalUrl && (
         <>
           <div className="comparison-before">

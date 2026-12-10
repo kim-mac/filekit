@@ -1,6 +1,6 @@
 import { expose, releaseProxy, transfer, type Remote } from 'comlink';
 import {
-  compressImage, compressionReference, exportImage, exportZip, renderBeautifyDraft, renderComparison, renderDraft, renderPreview,
+  compressImage, compressionReference, exportImage, exportZip, prepareAdjustment, renderBeautifyDraft, renderComparison, renderDraft, renderPreview,
   retainPreview, releaseFullPreview, zipCompressed,
 } from './image/pipeline';
 import type { ImageOcrOutcome, ImageOcrRequest, ImageWorkerApi, OcrProgress } from './image/types';
@@ -32,6 +32,7 @@ const api: ImageWorkerApi = {
     return prepareBeautifyImage(image);
   },
   renderPreview: withProgress(renderPreview),
+  prepareAdjustment: withProgress(prepareAdjustment),
   renderComparison,
   exportImage: withProgress(exportImage),
   exportZip: withProgress(exportZip),

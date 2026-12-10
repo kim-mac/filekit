@@ -13,6 +13,7 @@ import { upscaleCacheBudget } from '../upscale/cache-budget';
 import models from '../upscale/models.json';
 import { mapSource, projectMatte, sourceMapping, type SourceMapping } from '../upscale/matte';
 import { applyRegionBlur } from './blur';
+import { adjustRaster } from './adjust';
 import { decodeImage, encodeImage, encodeOptimizedPng } from './codecs';
 import { compressRaster } from './compress';
 import { hasTransparency, previewMaxEdge, renderGeometry, resizePreview, resizeRaster } from './pixels';
@@ -251,7 +252,8 @@ async function applyRasterEdits(frame: ImageData, original: Size, state: ImageSt
 // Raster stages consume the edited raster at their position in history.
 // Later geometry and regions are expressed in the new pixel coordinate space.
 const isBeautify = ({ toolId }: EditCommand) => toolId === 'beautify';
-const startsComposition = ({ toolId }: EditCommand) => toolId === 'beautify' || toolId === 'text' || toolId === 'markup';
+const startsComposition = ({ toolId }: EditCommand) =>
+  toolId === 'beautify' || toolId === 'text' || toolId === 'markup' || toolId === 'adjust';
 const createsRaster = (command: EditCommand) =>
   command.toolId === 'upscale' || command.toolId === 'resize' || startsComposition(command);
 
@@ -347,7 +349,7 @@ async function renderCheckpoint(
   for (let index = reused ? program.lastUpscale + 1 : 0; index < program.prefix.length; index++) {
     const command = program.prefix[index];
     state = await imageTools.get(command.toolId).apply(state, command.options);
-    if (!state.upscaleEdit && !state.resizeEdit && !state.beautifyEdit && !state.textEdit && !state.markupEdit) continue;
+    if (!state.upscaleEdit && !state.resizeEdit && !state.beautifyEdit && !state.textEdit && !state.markupEdit && !state.adjustEdit) continue;
     if (first && program.maxEdge) frame = resizePreview(frame, program.maxEdge);
     first = false;
     const cap = program.stageCaps.get(command);
@@ -369,11 +371,14 @@ async function renderCheckpoint(
       originalMapping = undefined;
       mapping = sourceMapping;
       quality = undefined;
-    } else if (state.textEdit || state.markupEdit) {
+    } else if (state.textEdit || state.markupEdit || state.adjustEdit) {
       const inputSize = geometrySize(state.geometry);
       if (frame.data.buffer === retained?.data.buffer) frame = new ImageData(frame.data.slice(), frame.width, frame.height);
       size = cap ? geometrySize(scaleGeometry(state.geometry, size, fitWithinEdge(size, cap))) : inputSize;
-      if (state.markupEdit) {
+      if (state.adjustEdit) {
+        report('Applying edits', 'Adjusting light and color');
+        adjustRaster(frame, state.adjustEdit);
+      } else if (state.markupEdit) {
         report('Applying edits', 'Drawing markup');
         const { composeMarkup } = await import('./compose-markup');
         await composeMarkup(frame, size, state.markupEdit.items);
@@ -506,6 +511,12 @@ export async function renderOcrInput(request: ImageRequest, report: ReportStage)
   const prepared = await prepareExport(request, report, undefined, true);
   if (!prepared.frame) throw new Error('Could not prepare this image for text recognition.');
   return prepared.frame;
+}
+
+export async function prepareAdjustment(request: ImageRequest, progress: ProgressCallback) {
+  await prepareExport(request, (stage, detail) => progress({
+    id: request.id, stage, detail, index: 1, total: 1,
+  }), undefined, true);
 }
 
 async function encodeRequest(request: ImageExportRequest, report: ReportStage): Promise<ImageExport> {

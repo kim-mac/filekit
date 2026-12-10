@@ -89,6 +89,15 @@ const videoConversions = videoInputs.flatMap(from => videoOutputs.filter(to => t
 const gif = toolPages.find(page => page.slug === 'video-to-gif')!;
 const word = toolPages.find(page => page.slug === 'pdf-to-word')!;
 const compressImage = toolPages.find(page => page.slug === 'compress-image')!;
+const adjust = toolPages.find(page => page.slug === 'adjust-image')!;
+const adjustVariants: TaskPage[] = [
+  { ...adjust, slug: 'photo-filters', task: 'Apply photo filters', keywords: 'photo filters preset vivid vintage warm cool adjust',
+    answer: 'To apply a filter, open a photo below and compare the filter thumbnails. Use Strength to soften the look.',
+    steps: [adjust.steps[0], 'Choose a filter thumbnail and fine-tune it with the sliders.', adjust.steps[2]] },
+  { ...adjust, slug: 'black-and-white-photo', task: 'Make a black-and-white photo', keywords: 'black and white photo grayscale monochrome desaturate adjust',
+    answer: 'To turn a photo black and white, open it below and choose B&W. Adjust Contrast to define highlights and shadows.',
+    steps: [adjust.steps[0], 'Choose B&W and leave Strength at 100% for a fully grayscale image.', adjust.steps[2]] },
+];
 const beautify = toolPages.find(page => page.slug === 'beautify-screenshot')!;
 const beautifyVariants: TaskPage[] = [
   { ...beautify, slug: 'rounded-corners', task: 'Round image corners', keywords: 'rounded corners screenshot image beautify',
@@ -162,7 +171,7 @@ const otherConversions: TaskPage[] = [
   }),
 ];
 
-export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...ocrVariants, ...textVariants,
+export const taskPages = [...toolPages, ...compressionVariants, ...beautifyVariants, ...adjustVariants, ...ocrVariants, ...textVariants,
   ...markupVariants, ...otherConversions, ...imageConversions, ...audioConversions, ...videoConversions];
 if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw new Error('Duplicate tool page slug');
 
@@ -172,7 +181,8 @@ export function toolHref(slug: string) {
 
 export const searchEntries: SearchEntry[] = [
   ...categories.map(({ name, href, id }) => ({ title: name, href, keywords: categoryLabel[id] + ' workspace' })),
-  ...taskPages.map(({ task, slug, keywords }) => slug === 'annotate-image'
-    ? { title: 'Markup', href: toolHref(slug), keywords: task + ' ' + keywords }
-    : { title: task, href: toolHref(slug), keywords }),
+  ...taskPages.map(({ task, slug, keywords }) => {
+    const title = { 'annotate-image': 'Markup', 'adjust-image': 'Adjust' }[slug];
+    return { title: title ?? task, href: toolHref(slug), keywords: title ? task + ' ' + keywords : keywords };
+  }),
 ];

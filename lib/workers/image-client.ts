@@ -11,6 +11,7 @@ export class ImageWorkerClient {
   private connecting?: { controller: AbortController; result: Promise<Remote<ImageWorkerApi>> };
   private rejectJob?: (error: Error) => void;
   private rejectDraft?: (error: Error) => void;
+  private activeDraft?: Promise<unknown>;
   private rejectComparison?: (error: Error) => void;
   private rejectBeautifyImage?: (error: Error) => void;
   private pendingText = new Set<(error: Error) => void>();
@@ -65,6 +66,12 @@ export class ImageWorkerClient {
     return this.runDraft(worker => worker.renderDraft(request));
   }
 
+  async renderAdjustSource(request: Pick<ImageRequest, 'id' | 'commands'>) {
+    // A tool that just closed may still be drawing from the preview cache.
+    while (this.activeDraft) await this.activeDraft.catch(() => {});
+    return this.renderDraft(request);
+  }
+
   renderBeautifyDraft(request: BeautifyDraftRequest) {
     return this.runDraft(worker => worker.renderBeautifyDraft(request));
   }
@@ -98,10 +105,14 @@ export class ImageWorkerClient {
     let rejectDraft!: (error: Error) => void;
     const interrupted = new Promise<never>((_, reject) => { rejectDraft = reject; });
     this.rejectDraft = rejectDraft;
+    let result: Promise<Result> | undefined;
     try {
-      return await Promise.race([invoke(this.remote), interrupted]);
+      result = Promise.race([invoke(this.remote), interrupted]);
+      this.activeDraft = result;
+      return await result;
     } finally {
       if (this.rejectDraft === rejectDraft) this.rejectDraft = undefined;
+      if (this.activeDraft === result) this.activeDraft = undefined;
     }
   }
 
@@ -131,6 +142,7 @@ export class ImageWorkerClient {
     this.rejectJob = undefined;
     this.rejectDraft?.(reason);
     this.rejectDraft = undefined;
+    this.activeDraft = undefined;
     this.rejectComparison?.(reason);
     this.rejectComparison = undefined;
     this.rejectBeautifyImage?.(reason);

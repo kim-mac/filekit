@@ -16,7 +16,7 @@ for (const category of ['Images', 'Audio'] as const) {
       await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
     }
     const tabs = page.getByRole('tablist', { name: 'Available tools' });
-    await expect(tabs.getByRole('tab')).toHaveCount(category === 'Images' ? 10 : 5);
+    await expect(tabs.getByRole('tab')).toHaveCount(category === 'Images' ? 11 : 5);
     await expect(page.locator('.file-tile')).toHaveCount(4);
     await expect(page.locator('button:not(.option-tip-button) .lucide-info')).toHaveCount(0);
     await waitForFonts(page);
@@ -138,7 +138,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await waitForImage(page, 'oriented.png');
       await expect(page.getByRole('button', { name: 'Export ZIP' })).toBeEnabled();
       await waitForFonts(page);
-      for (const tool of ['Resize', 'Crop', 'Blur', 'Remove background', 'Upscale']) {
+      for (const tool of ['Resize', 'Crop', 'Adjust', 'Blur', 'Remove background', 'Upscale']) {
         await toolTab(page, tool).click();
         await expect(page.getByRole('button', { name: `Apply ${tool.toLowerCase()}` })).toBeVisible();
         await checkWidth();
