@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import createQpdf, { type QpdfInstance } from '@neslinesli93/qpdf-wasm';
 import { isEngineLoadError, loadStaticAsset } from '../../core/engine-loader.mjs';
 import { pdfPasswordMaxBytes, type PdfPermissions } from '../../tools/pdf/security';
@@ -66,7 +67,7 @@ async function runQpdf(file: Blob, args: readonly string[], wasmBinary?: Uint8Ar
     }],
   };
   try {
-    const binary = wasmBinary ?? new Uint8Array(await loadStaticAsset('PDF', new URL('/workers/pdf/qpdf.wasm', self.location.origin),
+    const binary = wasmBinary ?? new Uint8Array(await loadStaticAsset('PDF', new URL(versionedAssetPath('/workers/pdf/qpdf.wasm'), self.location.origin),
       undefined, { read: response => response.arrayBuffer() }));
     // A fresh instance holds the temporary filesystem and any native password copies.
     const runtimeOptions = { ...options, locateFile: () => 'qpdf.wasm', wasmBinary: binary };

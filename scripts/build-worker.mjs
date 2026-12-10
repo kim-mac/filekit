@@ -67,8 +67,23 @@ const workerBuild = await build({
           throw new Error('Review the AAC encoder standalone worker patch.');
         }
         const contents = source.slice(0, start) +
-          'var encode_worker_default = () => new Worker("/workers/ffmpeg-aac.worker.js");\n' + source.slice(end);
+          'var encode_worker_default = () => new Worker(new URL("./ffmpeg-aac.worker.js", import.meta.url));\n' + source.slice(end);
         return { contents, resolveDir: dirname(path) };
+      });
+    },
+  }, {
+    name: 'versioned-ios-inference-worker',
+    setup(builder) {
+      builder.onLoad({ filter: /[/\\]@bg0[/\\]browser[/\\]dist[/\\]ios\.js$/ }, async ({ path }) => {
+        const source = await readFile(path, 'utf8');
+        const worker = "'/bg-runtime/ios/worker.mjs'";
+        if (!source.includes(worker)) throw new Error('Review the iOS inference worker URL.');
+        const helper = resolve('lib/pwa/asset-version.mjs');
+        return {
+          contents: `import { versionedAssetPath } from ${JSON.stringify(helper)};\n` +
+            source.replace(worker, `versionedAssetPath(${worker})`),
+          resolveDir: dirname(path),
+        };
       });
     },
   }, {

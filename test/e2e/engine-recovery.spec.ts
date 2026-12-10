@@ -50,7 +50,7 @@ test('prefetches each category worker without downloading optional models', asyn
   });
   for (const category of ['image', 'pdf', 'audio', 'video']) {
     await page.goto(`/${category === 'image' ? 'images' : category}/`);
-    await expect(page.locator(`link[rel="prefetch"][href="/workers/${category}.worker.js"]`))
+    await expect(page.locator(`link[rel="prefetch"][href$="/workers/${category}.worker.js"]`))
       .toHaveAttribute('fetchpriority', 'low');
   }
   expect(models).toEqual([]);

@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { categories } from '../lib/core/categories';
 import type { Category } from '../lib/core/contracts';
 import { groupFiles } from '../lib/launch/formats';
+import { useOpenFiles } from '../lib/pwa/open-files';
 import { Notice } from './ui/notice';
 
 interface IntakeFiles { files: File[]; tool?: string }
@@ -21,6 +22,8 @@ export function FileIntake({ children }: { children: ReactNode }) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
   const pending = useRef(new Map<Category, IntakeFiles>());
+  const [hasPendingFiles, setHasPendingFiles] = useState(false);
+  useOpenFiles(hasPendingFiles);
   const [summary, setSummary] = useState<{ others: Category[]; unsupported: string[] }>();
   const [announcement, setAnnouncement] = useState('');
 
@@ -34,6 +37,7 @@ export function FileIntake({ children }: { children: ReactNode }) {
     const { groups, unsupported, first } = groupFiles(files);
     pending.current = new Map([...groups].map(([category, files]) =>
       [category, { files, tool: category === first ? tool : undefined }]));
+    setHasPendingFiles(pending.current.size > 0);
     setSummary({ others: [...groups.keys()].filter(category => category !== first), unsupported });
     if (first) {
       const category = categories.find(({ id }) => id === first)!;
@@ -47,11 +51,13 @@ export function FileIntake({ children }: { children: ReactNode }) {
     const files = pending.current.get(category);
     if (!files || summary?.others.includes(category)) return undefined;
     pending.current.delete(category);
+    setHasPendingFiles(pending.current.size > 0);
     return files;
   }
 
   function dismiss() {
     for (const category of summary?.others ?? []) pending.current.delete(category);
+    setHasPendingFiles(pending.current.size > 0);
     setSummary(undefined);
   }
 

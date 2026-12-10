@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import { isMemoryError, memoryRecovery } from '../../core/processing-error';
 import { isEngineLoadError } from '../../core/engine-loader.mjs';
 import type { ModelDownload } from '../../core/contracts';
@@ -52,14 +53,14 @@ async function openEngine(model: Model, provider: Provider, weights: ArrayBuffer
   const ort: Ort = provider === 'webgpu'
     ? await import('onnxruntime-web/webgpu') : await import('onnxruntime-web/wasm');
   const stem = provider === 'webgpu' ? 'ort-wasm-simd-threaded.asyncify' : 'ort-wasm-simd-threaded';
-  const base = new URL(runtimeRoot, location.origin).href;
+  const base = new URL(versionedAssetPath(runtimeRoot), location.origin).href;
   ort.env.wasm.numThreads = wasmThreads(mobile);
   ort.env.wasm.proxy = false;
   ort.env.wasm.wasmPaths = { mjs: `${base}${stem}.mjs`, wasm: `${base}${stem}.wasm` };
   if (provider === 'webgpu') {
     if (!adapter) throw new Error('WebGPU adapter unavailable.');
     ort.env.webgpu.adapter = adapter;
-    webgpuBinary ??= await (await assetResponse(`${runtimeRoot}${stem}.wasm.json`)).arrayBuffer();
+    webgpuBinary ??= await (await assetResponse(`${base}${stem}.wasm.json`)).arrayBuffer();
     ort.env.wasm.wasmBinary = webgpuBinary;
   }
   const session = await ort.InferenceSession.create(weights, {

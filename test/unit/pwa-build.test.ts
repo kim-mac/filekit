@@ -1,29 +1,35 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, test } from 'vitest';
 
 test('the offline build precaches categories and core codecs, and leaves models and optional codecs lazy', () => {
-  const output = mkdtempSync(join(tmpdir(), 'filekit-export-'));
+  const temp = mkdtempSync(join(tmpdir(), 'filekit-export-'));
   try {
-    for (const path of [
-      'index.html', 'images/index.html', 'pdf/index.html', 'audio/index.html', 'video/index.html', 'video/index.txt',
-      'manifest.webmanifest', '_next/static/chunks/entry.js', '_next/static/chunks/entry.js.map', '_next/static/media/embedpdf-test.wasm',
-      'workers/pdf.worker.js', 'workers/render-ABC12345.js', 'workers/mozjpeg_dec-ABC12345.wasm', 'workers/magick.wasm',
-      'bg-runtime/onnx/ort-wasm-simd-threaded.wasm', 'face-models/yunet.onnx',
-      `bg-models/chunks/${'a'.repeat(64)}/0.bin`, 'workers/pdf/ocr/abc/eng.traineddata',
-    ]) {
-      const target = join(output, path);
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, path);
-    }
-    function generate() {
+    function generate(id: string, html = '<html><head></head></html>') {
+      const output = join(temp, id);
+      for (const path of [
+        'index.html', 'images/index.html', 'pdf/index.html', 'audio/index.html', 'video/index.html', 'video/index.txt',
+        'manifest.webmanifest', '_next/static/chunks/entry.js', '_next/static/chunks/entry.js.map', '_next/static/media/embedpdf-test.wasm',
+        'workers/pdf.worker.js', 'workers/render-ABC12345.js', 'workers/mozjpeg_dec-ABC12345.wasm', 'workers/magick.wasm',
+        'bg-runtime/onnx/ort-wasm-simd-threaded.wasm', 'face-models/yunet.onnx',
+        `bg-models/chunks/${'a'.repeat(64)}/0.bin`, 'workers/pdf/ocr/abc/eng.traineddata',
+      ]) {
+        const target = join(output, path);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, path.endsWith('.html') ? html : path);
+      }
       execFileSync(process.execPath, ['scripts/build-pwa.mjs', output], { stdio: 'pipe' });
-      return JSON.parse(readFileSync(join(output, 'sw.js'), 'utf8').split('\n')[0].slice('const build = '.length, -1));
+      const build = JSON.parse(readFileSync(join(output, 'sw.js'), 'utf8').split('\n')[0].slice('const build = '.length, -1));
+      expect(readFileSync(join(output, 'images/index.html'), 'utf8')).toContain(`<meta name="filekit-build" content="${build.version}">`);
+      expect(readFileSync(join(output, '_filekit', build.version, 'workers/pdf.worker.js'), 'utf8')).toBe('workers/pdf.worker.js');
+      expect(existsSync(join(output, 'workers/pdf.worker.js'))).toBe(false);
+      expect(existsSync(join(output, 'workers/pdf/ocr/abc/eng.traineddata'))).toBe(true);
+      return build;
     }
 
-    const build = generate();
+    const build = generate('first');
     expect(build.precache).toEqual(expect.arrayContaining([
       '/', '/images/', '/pdf/', '/audio/', '/video/', '/video/index.txt',
       '/workers/pdf.worker.js', '/workers/render-ABC12345.js', '/workers/mozjpeg_dec-ABC12345.wasm',
@@ -35,10 +41,10 @@ test('the offline build precaches categories and core codecs, and leaves models 
     expect(build.assets['/_next/static/chunks/entry.js.map']).toBeUndefined();
     expect(build.assets['/workers/magick.wasm'].hash).toMatch(/^[a-f0-9]{64}$/);
     expect(build.assets['/face-models/yunet.onnx'].verified).toBe(true);
-    expect(generate().version).toBe(build.version);
-    writeFileSync(join(output, 'index.html'), 'new build');
-    expect(generate().version).not.toBe(build.version);
+    expect(build.assets['/images/'].hash).toBeUndefined();
+    expect(generate('same').version).toBe(build.version);
+    expect(generate('updated', '<html><head></head>new build</html>').version).not.toBe(build.version);
   } finally {
-    rmSync(output, { recursive: true, force: true });
+    rmSync(temp, { recursive: true, force: true });
   }
 });

@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import {
   getDocument, PasswordException, PasswordResponses, PDFWorker, type PDFPageProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -11,7 +12,7 @@ import { resizePreview } from '../image/pixels';
 import type { IntakeResult, PdfDetails, RasterOptions, ReportPdfProgress, WorkerPreview } from './types';
 import type { openPdfiumRaster, PdfRasterRegion } from './pdfium-raster';
 
-const assetRoot = new URL('/workers/pdf/', self.location.origin).href;
+const assetRoot = new URL(versionedAssetPath('/workers/pdf/'), self.location.origin).href;
 
 type Surface = { canvas: OffscreenCanvas; context: OffscreenCanvasRenderingContext2D };
 

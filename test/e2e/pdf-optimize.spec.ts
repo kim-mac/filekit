@@ -121,7 +121,7 @@ test('Protect and Unlock use a local password and keep protected exports encrypt
     if (url.protocol === 'blob:') return false;
     assets.add(url.pathname);
     const invalid = url.origin !== origin || request.method() !== 'GET' || request.postDataBuffer() !== null ||
-      !(['/pdf/', '/manifest.webmanifest'].includes(url.pathname) || /^\/(?:_next|workers|fonts|brand)\//.test(url.pathname)) ||
+      !(['/pdf/', '/manifest.webmanifest'].includes(url.pathname) || /^\/(?:_next|_filekit\/[a-f0-9]{20}\/workers|fonts|brand)\//.test(url.pathname)) ||
       /(?:mixed|form)\.pdf|fixture-only-passphrase|bad-password/i.test(decodeURI(url.href));
     if (invalid) violations.add(url.href);
     return invalid;
@@ -129,16 +129,18 @@ test('Protect and Unlock use a local password and keep protected exports encrypt
   context.on('request', check);
   await context.route('**/*', route => check(route.request()) ? route.abort() : route.continue());
   await open(page, 'mixed');
+  const version = await page.locator('meta[name="filekit-build"]').getAttribute('content');
+  const codec = `/_filekit/${version}/workers/pdf/qpdf.wasm`;
   await page.getByLabel('Remove PDF metadata', { exact: true }).check();
   await select(page, 'Protect');
   await page.getByLabel('Open password', { exact: true }).fill(password);
   await expect(page.getByText('Password strength · Strong')).toBeVisible();
   await page.getByLabel('Allow copying', { exact: true }).uncheck();
-  expect(assets.has('/workers/pdf/qpdf.wasm')).toBe(false);
+  expect(assets.has(codec)).toBe(false);
   await auditThemes(page, info);
   const protectedBytes = await exportPdf(page, 'Protect PDF');
   expect((await PDFDocument.load(protectedBytes, { ignoreEncryption: true })).isEncrypted).toBe(true);
-  expect(assets.has('/workers/pdf/qpdf.wasm')).toBe(true);
+  expect(assets.has(codec)).toBe(true);
   const repeat = await exportPdf(page, 'Export PDF');
   expect(repeat.equals(protectedBytes)).toBe(true);
   await page.getByLabel('PDF and image files').setInputFiles(fixturePath('pdf/form.pdf'));

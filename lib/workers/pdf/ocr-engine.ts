@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import { createWorker, OEM, type LoggerMessage, type Worker as TesseractWorker } from 'tesseract.js';
 import { simd } from 'wasm-feature-detect';
 import { loadEngine } from '../../core/engine-loader.mjs';
@@ -5,7 +6,8 @@ import { ocrAssetRoot, type loadOcrPacks } from './ocr-assets';
 
 export async function createOcrEngine(packs: Awaited<ReturnType<typeof loadOcrPacks>>, logger: (update: LoggerMessage) => void) {
   const { languages, orientation } = packs;
-  const root = ocrAssetRoot();
+  const packRoot = ocrAssetRoot();
+  const root = new URL(versionedAssetPath(packRoot.pathname), packRoot);
   const corePath = new URL(`tesseract-core${await simd() ? '-simd' : ''}.js`, root).href;
   const workerPath = new URL('tesseract-worker.js', root).href;
   const engine = await loadEngine('OCR', async () => {

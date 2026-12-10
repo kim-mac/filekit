@@ -35,7 +35,7 @@ afterEach(() => {
 it('encodes and releases a fallback image thumbnail on the main thread', async () => {
   const surfaces: Canvas[] = [];
   vi.stubGlobal('ImageData', ImageData);
-  vi.stubGlobal('document', { createElement: () => {
+  vi.stubGlobal('document', { querySelector: () => null, createElement: () => {
     const canvas = createCanvas(1, 1);
     surfaces.push(canvas);
     return canvas;
@@ -56,7 +56,7 @@ it('encodes and releases a fallback image thumbnail on the main thread', async (
 
 it('keeps previews unavailable when a main-thread canvas cannot be created', async () => {
   const canvas = { getContext: () => null, width: 1, height: 1 };
-  vi.stubGlobal('document', { createElement: () => canvas });
+  vi.stubGlobal('document', { querySelector: () => null, createElement: () => canvas });
   connect({ inspect: async () => ({ kind: 'image', canRender: false }), preview: async () => pixels() });
   const file = new File([], 'image.png');
 
@@ -69,7 +69,7 @@ it('keeps previews unavailable when a main-thread canvas cannot be created', asy
 
 it('uses worker-encoded previews directly and preserves password prompts', async () => {
   const createElement = vi.fn();
-  vi.stubGlobal('document', { createElement });
+  vi.stubGlobal('document', { querySelector: () => null, createElement });
   const file = new File([], 'protected.pdf');
   connect({
     inspect: async () => ({ kind: 'password', incorrect: false }),

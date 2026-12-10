@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../pwa/asset-version.mjs';
 import { expose, releaseProxy, transfer } from 'comlink';
 import { estimatePdfBytes, exportPdf, exportPdfZip } from './pdf/export';
 import type { PdfWorkerApi, ReportPdfProgress } from './pdf/types';
@@ -46,7 +47,7 @@ expose({
     spotAnalyzer = undefined;
     const { openFormSpotDocument } = await import('./pdf/form-spot-document');
     spotAnalyzer = await openFormSpotDocument(new Uint8Array(await blob.arrayBuffer()), {
-      wasmUrl: new URL('/workers/pdf/embedpdf-3.4.0.wasm', self.location.origin).href,
+      wasmUrl: new URL(versionedAssetPath('/workers/pdf/embedpdf-3.4.0.wasm'), self.location.origin).href,
     });
   }),
   formSpots: index => serial(async () => spotAnalyzer?.spots(index) ?? []),

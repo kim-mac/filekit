@@ -1,6 +1,7 @@
 'use client';
 
 import { useIntakeFiles } from '../../file-intake';
+import { useOpenFiles } from '../../../lib/pwa/open-files';
 import type { LaunchProps } from '../../../lib/launch/workspace-launch';
 
 import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FilePlus2, FileText, LayoutGrid, Redo2, ShieldCheck, Square, Undo2 } from 'lucide-react';
@@ -87,6 +88,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
   const { height, handle } = usePreviewHeight('filekit-pdf-preview-height', 560, 'Resize PDF preview', 'pdf-preview');
   const documents = usePdfDocuments(mobile);
   const { entries, selected, work, sources } = documents;
+  useOpenFiles(entries.length > 0);
   const [exporter] = useState(() => new PdfWorkerClient());
   const [exporting, setExporting] = useState<{ id: string; progress: ToolProgress; origin: ExportOrigin; ocr: boolean }>();
   const exportToken = useRef<AbortController>(undefined);

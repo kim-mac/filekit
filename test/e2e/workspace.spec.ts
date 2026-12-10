@@ -86,8 +86,8 @@ for (const [label, format, extension] of [
       const canThread = await page.evaluate(() => crossOriginIsolated && navigator.hardwareConcurrency > 1);
       if (browserName === 'chromium' && canThread) {
         expect([...codecAssets]).toEqual(expect.arrayContaining([
-          expect.stringMatching(/^\/workers\/avif_enc_mt\.worker-.*\.mjs$/),
-          '/workers/avif_enc_mt.js',
+          expect.stringMatching(/^\/_filekit\/[a-f0-9]{20}\/workers\/avif_enc_mt\.worker-.*\.mjs$/),
+          expect.stringMatching(/^\/_filekit\/[a-f0-9]{20}\/workers\/avif_enc_mt\.js$/),
         ]));
       }
     }

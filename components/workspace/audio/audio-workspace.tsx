@@ -1,6 +1,7 @@
 'use client';
 
 import { useIntakeFiles } from '../../file-intake';
+import { useOpenFiles } from '../../../lib/pwa/open-files';
 import type { LaunchProps } from '../../../lib/launch/workspace-launch';
 
 import { Archive, ArrowDownToLine, AudioLines, FileUp, Music, Redo2, Undo2 } from 'lucide-react';
@@ -107,6 +108,7 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat }: LaunchP
   const [thumbnailWorker] = useState(() => new AudioWorkerClient());
   const intakeJob = useRef<symbol>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
+  useOpenFiles(entries.length > 0);
   const [selectedId, setSelectedId] = useState('');
   const [inspecting, setInspecting] = useState(false);
   const [intakeProgress, setIntakeProgress] = useState<Parameters<AudioProgress>[0]>();

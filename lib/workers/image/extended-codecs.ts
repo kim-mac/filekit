@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import {
   DitherMethod, Gravity, ImageMagick, MagickColors, MagickFormat, MagickGeometry, MagickReadSettings,
   QuantizeSettings, initializeImageMagick,
@@ -7,7 +8,7 @@ import { iconSizes, outputFormats, type ResolvedOutput } from '../../tools/image
 let ready: Promise<void> | undefined;
 
 export function initializeExtendedCodecs(wasm?: Uint8Array<ArrayBuffer>) {
-  return ready ??= initializeImageMagick(wasm ?? new URL('/workers/magick.wasm', location.origin))
+  return ready ??= initializeImageMagick(wasm ?? new URL(versionedAssetPath('/workers/magick.wasm'), location.origin))
     .catch((error: unknown) => {
       ready = undefined;
       throw error;

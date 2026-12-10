@@ -219,6 +219,6 @@ test('iPhone WebKit uses the quantized Lite worker and shows its output cap', as
   await selectFormat(page, 'PNG');
   const result = await downloadResult(page, 'Export image');
   expect(await sharp(result.bytes).metadata()).toMatchObject({ format: 'png', hasAlpha: true });
-  expect(requests).toContain('/bg-runtime/ios/int8-full-512.ort.json');
+  expect(requests).toContainEqual(expect.stringMatching(/^\/_filekit\/[a-f0-9]{20}\/bg-runtime\/ios\/int8-full-512\.ort\.json$/));
   expect(violations).toEqual([]);
 });

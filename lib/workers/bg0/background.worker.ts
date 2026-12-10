@@ -1,3 +1,4 @@
+import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import { wasmThreads } from '../wasm-threads.mjs';
 import { expose, releaseProxy, type Remote } from 'comlink';
 import { getAutoModel, isIosBrowser, prepareBackgroundRemoval, removeBackground, type RemovalProgress } from '@bg0/browser';
@@ -45,7 +46,7 @@ async function configure(request: Omit<RemovalRequest, 'original'>, ios: boolean
     const current = wasm.wasmPaths;
     const basename = typeof current === 'object' && String(current.mjs).endsWith('.asyncify.mjs')
       ? 'ort-wasm-simd-threaded.asyncify' : 'ort-wasm-simd-threaded';
-    const runtime = new URL('/bg-runtime/onnx/', location.origin).href;
+    const runtime = new URL(versionedAssetPath('/bg-runtime/onnx/'), location.origin).href;
     env.useWasmCache = false;
     if (basename.endsWith('.asyncify')) {
       wasm.wasmBinary = new Uint8Array(await (await assetResponse(`${runtime}${basename}.wasm.json`)).arrayBuffer());
