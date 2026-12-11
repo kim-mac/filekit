@@ -207,3 +207,15 @@ export function resizeRaster(frame: ImageData, { width, height }: { width: numbe
   }
   return preview;
 }
+
+export function roundCorners({ width, height, data }: ImageData, percent: number) {
+  const radius = Math.min(width, height) * percent / 100;
+  for (let y = 0; y < height; y++) {
+    const dy = radius - Math.min(y + .5, height - y - .5);
+    if (dy <= 0) continue;
+    for (let x = 0; x < width; x++) {
+      const dx = radius - Math.min(x + .5, width - x - .5);
+      if (dx > 0) data[(y * width + x) * 4 + 3] *= Math.max(0, Math.min(1, radius + .5 - Math.hypot(dx, dy)));
+    }
+  }
+}

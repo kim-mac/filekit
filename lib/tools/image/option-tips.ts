@@ -142,7 +142,19 @@ export const imageOptionTips = {
     height: ['Height', 'Sets how tall the image will be. With aspect ratio locked, the width changes with it.'],
     lock: ['Lock aspect ratio', 'Keeps the image’s current proportions when you change either dimension. Turn it off to set width and height independently.'],
   },
+  combine: {
+    layout: ['Layout', 'Match heights side by side or widths when stacked. Choose Grid for equal cells.'],
+    columns: ['Columns', 'Sets how many images fit across each row. Use fewer columns for a narrower grid.'],
+    gap: ['Gap', 'Adds space between images. Set it to zero to join the edges.'],
+    background: ['Background', 'Leave blank areas transparent for layering, or choose Color for a solid backdrop.'],
+    color: ['Color', 'Fills transparent areas. Choose a color that contrasts with the subject.'],
+  },
+  favicon: {
+    padding: ['Padding', 'Adds space around the icon. Increase it if the design touches the edges.'],
+    radius: ['Corner radius', 'Rounds the outer corners. Choose 50% for a circle.'],
+  },
   crop: {
+    shape: ['Shape', 'Choose Rectangle for a standard crop or Circle for a round PNG with clear corners.'],
     ratio: ['Crop ratio', 'Locks the shape of the crop box without setting its final size. Use Free for any shape, 1:1 for a square, 4:5 for a portrait post, 16:9 for a wide screen, or 9:16 for a phone story.'],
   },
   blur: {

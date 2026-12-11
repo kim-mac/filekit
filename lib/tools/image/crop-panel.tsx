@@ -1,4 +1,5 @@
 import { OptionLabel } from '../../../components/ui/option-tip';
+import { defaultConvertOptions } from './formats';
 import { imageOptionTips } from './option-tips';
 import { OutputEstimate } from '../../../components/workspace/output-estimate';
 import { Button } from '../../../components/ui/button';
@@ -111,7 +112,7 @@ export function CropEditor({ value, context, onChange, children, label = 'Crop b
         <div
           ref={box} className="crop-box" role="group" aria-label={label} aria-describedby={instructions}
           tabIndex={context.disabled ? -1 : 0} aria-disabled={context.disabled}
-          style={{ left: `${left * 100}%`, top: `${top * 100}%`, right: `${(1 - right) * 100}%`, bottom: `${(1 - bottom) * 100}%` }}
+          style={{ borderRadius: value.shape === 'circle' ? '50%' : undefined, left: `${left * 100}%`, top: `${top * 100}%`, right: `${(1 - right) * 100}%`, bottom: `${(1 - bottom) * 100}%` }}
           onPointerDown={(event) => startDrag(event, 'move')}
           onPointerMove={moveDrag}
           onPointerUp={finishDrag}
@@ -154,7 +155,7 @@ export default function CropOptionsPanel({ value, context, onChange }: PanelProp
       if (preset === '4:5') nextPreset = 'Free';
     }
     onChange({
-      orientation: combineOrientations(orientation, next), bounds: orientBounds(bounds, next), preset: nextPreset,
+      ...value, orientation: combineOrientations(orientation, next), bounds: orientBounds(bounds, next), preset: nextPreset,
     });
   }
 
@@ -175,6 +176,13 @@ export default function CropOptionsPanel({ value, context, onChange }: PanelProp
     <div className="option-fields">
       {context.previewTarget && createPortal(<CropEditor context={context} value={value} onChange={onChange} />, context.previewTarget)}
       <fieldset>
+        <legend><OptionLabel tip={imageOptionTips.crop.shape} /></legend>
+        <ChoiceGroup label="Shape" items={[{ value: 'rectangle', label: 'Rectangle' }, { value: 'circle', label: 'Circle' }] as const}
+          value={value.shape ?? 'rectangle'} disabled={context.disabled} onChange={shape =>
+            onChange({ ...value, shape, preset: shape === 'circle' ? '1:1' : 'Free',
+              bounds: shape === 'circle' ? centeredCrop(orientedSize(context.size, orientation), 1) : bounds })} />
+      </fieldset>
+      {value.shape === 'circle' ? <p className="section-note">Circle exports as PNG with a transparent background</p> : <fieldset>
         <legend><OptionLabel tip={imageOptionTips.crop.ratio} /></legend>
         <ChoiceGroup label="Crop ratio" className="crop-ratios"
           items={(Object.keys(cropPresets) as CropPreset[]).map(name => ({ value: name, label: name }))}
@@ -182,7 +190,7 @@ export default function CropOptionsPanel({ value, context, onChange }: PanelProp
             const aspect = cropPresets[name];
             onChange({ ...value, preset: name, bounds: aspect ? centeredCrop(orientedSize(context.size, orientation), aspect) : bounds });
           }} />
-      </fieldset>
+      </fieldset>}
       <div className="transform-controls" role="group" aria-label="Rotate and flip">
         {transformControls.map(({ label, shortcut, orientation: next, Icon }) => (
           <Button
@@ -195,7 +203,7 @@ export default function CropOptionsPanel({ value, context, onChange }: PanelProp
       </div>
       {context.original && <>
         <p className="setting-row">Image size <output className="crop-size" aria-label="Crop size">{dimension.width} × {dimension.height} px</output></p>
-        <OutputEstimate estimator={context.estimator} preview={context.previewBlob} output={context.output}
+        <OutputEstimate estimator={context.estimator} preview={context.previewBlob} output={value.shape === 'circle' ? defaultConvertOptions : context.output}
           size={dimension} crop={{ bounds, orientation }} paused={context.disabled} />
       </>}
       <p className="section-note" id="crop-instructions">Drag the box or its corners. Use arrow keys to move the focused box or corner.</p>

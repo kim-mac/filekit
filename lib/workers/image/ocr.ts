@@ -7,7 +7,7 @@ import { loadOcrPacks } from '../pdf/ocr-assets';
 import { createOcrEngine, type OcrEngine } from '../pdf/ocr-engine';
 import { encodeImage } from './codecs';
 import { prepareOcrPixels } from './ocr-pixels';
-import { renderOcrInput } from './pipeline';
+import { renderEditedFrame } from './pipeline';
 import type { ImageOcrOutcome, ImageOcrRequest, OcrProgress } from './types';
 
 async function readText(engine: OcrEngine, { frame, bounds: area }: ReturnType<typeof prepareOcrPixels>): Promise<ImageOcrResult> {
@@ -68,7 +68,7 @@ export async function recognizeImages({ files, languages, mobile }: ImageOcrRequ
       last = -Infinity;
       try {
         update('Preparing image', 2, .1);
-        const frame = await renderOcrInput(file, (stage, detail, tiles, download) => {
+        const frame = await renderEditedFrame(file, (stage, detail, tiles, download) => {
           if (download || tiles) report({ message: detail ?? stage, step: 2, totalSteps: 4, download, tiles });
         });
         const prepared = prepareOcrPixels(frame, 1, file.area, mobile);

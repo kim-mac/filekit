@@ -4,6 +4,7 @@ import type { EditCommand } from '../../core/contracts';
 import { sameBackground, type BackgroundOptions } from '../../tools/image/background-options';
 import { beautifyLayout, parseBeautify } from '../../tools/image/beautify-options';
 import { compositeBackground } from './background';
+import { isCircle } from '../../tools/image/crop';
 import { imageTools } from '../../tools/image';
 import { canReuseEncoding, defaultConvertOptions, keepOriginalOptions, outputFormats, outputName, resolveOutput, type ImageState, type ResolvedOutput } from '../../tools/image/formats';
 import { fitWithinEdge, fullGeometry, geometrySize, sameGeometry, scaleGeometry, type ImageGeometry, type Size } from '../../tools/image/geometry';
@@ -16,7 +17,7 @@ import { applyRegionBlur } from './blur';
 import { adjustRaster } from './adjust';
 import { decodeImage, encodeImage, encodeOptimizedPng } from './codecs';
 import { compressRaster } from './compress';
-import { hasTransparency, previewMaxEdge, renderGeometry, resizePreview, resizeRaster } from './pixels';
+import { roundCorners, hasTransparency, previewMaxEdge, renderGeometry, resizePreview, resizeRaster } from './pixels';
 import type {
   ComparisonRequest, CompressionReferenceRequest, CompressionRequest, FileFailure, ImageExport, ImageExportRequest, ImageProgress, ImageRequest, ImageStage,
   BeautifyDraftRequest, PreviewRequest, PreviewResult, ProgressCallback, WatermarkDraftRequest, ZipResult,
@@ -260,8 +261,8 @@ async function applyRasterEdits(frame: ImageData, original: Size, state: ImageSt
 // Raster stages consume the edited raster at their position in history.
 // Later geometry and regions are expressed in the new pixel coordinate space.
 const isBeautify = ({ toolId }: EditCommand) => toolId === 'beautify';
-const startsComposition = ({ toolId }: EditCommand) =>
-  toolId === 'beautify' || toolId === 'text' || toolId === 'markup' || toolId === 'adjust' || toolId === 'watermark';
+const startsComposition = ({ toolId, options }: EditCommand) =>
+  isCircle({ toolId, options }) || toolId === 'beautify' || toolId === 'text' || toolId === 'markup' || toolId === 'adjust' || toolId === 'watermark';
 const createsRaster = (command: EditCommand) =>
   command.toolId === 'upscale' || command.toolId === 'resize' || startsComposition(command);
 
@@ -383,7 +384,9 @@ async function renderCheckpoint(
       const inputSize = geometrySize(state.geometry);
       if (frame.data.buffer === retained?.data.buffer) frame = new ImageData(frame.data.slice(), frame.width, frame.height);
       size = cap ? geometrySize(scaleGeometry(state.geometry, size, fitWithinEdge(size, cap))) : inputSize;
-      if (state.adjustEdit) {
+      if (isCircle(command)) {
+        roundCorners(frame, 50);
+      } else if (state.adjustEdit) {
         report('Applying edits', 'Adjusting light and color');
         adjustRaster(frame, state.adjustEdit);
       } else if (state.markupEdit) {
@@ -428,7 +431,8 @@ async function renderCheckpoint(
   return { frame, size, format, details, mapping, originalMapping, comparison, quality };
 }
 
-function exportOutput(format: DecodedImage['format'], fallback: ImageState['output'], request?: ImageExportRequest) {
+function exportOutput(format: DecodedImage['format'], fallback: ImageState['output'], request?: ImageExportRequest): ResolvedOutput {
+  if (request?.commands.some(isCircle)) return defaultConvertOptions;
   const selected = request?.output ? imageTools.get('convert').parseOptions(request.output) as ImageState['output'] : fallback;
   return resolveOutput(format, request?.format ? { ...selected, format: request.format } : selected);
 }
@@ -519,9 +523,9 @@ async function prepareExport(request: ImageExportRequest, report: ReportStage, c
   return { frame: renderGeometry(bounded, mapped, mode), output };
 }
 
-export async function renderOcrInput(request: ImageRequest, report: ReportStage) {
+export async function renderEditedFrame(request: ImageRequest, report: ReportStage) {
   const prepared = await prepareExport(request, report, undefined, true);
-  if (!prepared.frame) throw new Error('Could not prepare this image for text recognition.');
+  if (!prepared.frame) throw new Error('Could not prepare the edited image.');
   return prepared.frame;
 }
 

@@ -41,6 +41,9 @@ export default async function ToolPage(props: Props) {
         <header className="launch-article tool-intro page-container">
           <h1>{heading}</h1>
           <p>{answer}</p>
+          {page.slug === 'circle-crop' && <p><a href="/images/?tool=crop&shape=circle">Open Circle crop in Images</a></p>}
+          {page.slug === 'combine-images' && <p><a href="/images/?tool=combine">Open Combine in Images</a></p>}
+          {page.slug === 'favicon-generator' && <p><a href="/images/?tool=favicon">Open Favicon in Images</a></p>}
           {page.slug === 'watermark-image' && <p><a href="/images/?tool=watermark">Open Watermark in Images</a></p>}
         </header>
         <EmbeddedWorkspace workspace={workspace} />
