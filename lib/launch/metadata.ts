@@ -1,27 +1,32 @@
 import type { Metadata } from 'next';
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '../site-config';
+import { SITE_NAME, SITE_URL } from '../site-config';
+import { siteDescription } from './site';
 
 export function absolute(path: string) {
   return new URL(path, SITE_URL).href;
 }
 
-export function pageMetadata(path: string, title: string, description: string, image = 'filekit'): Metadata {
+export function pageMetadata(path: string, title: string, description: string, image = 'filekit') {
   const url = absolute(path);
   const share = {
     url: absolute('/share/' + image + '.png'), width: 1200, height: 630, alt: title,
   };
   return {
     title, description, alternates: { canonical: url },
-    openGraph: { url, title, description, siteName: 'FileKit', type: 'website', images: [share] },
+    openGraph: { url, title, description, siteName: SITE_NAME, type: 'website', images: [share] },
     twitter: { card: 'summary_large_image', title, description, images: [share], site: '@kimwmac' },
-  };
+  } satisfies Metadata;
 }
 
-export const homeMetadata = pageMetadata('/', SITE_NAME, SITE_DESCRIPTION);
+export const homeMetadata = pageMetadata('/', 'FileKit – Free Online File Tools, No Signup, No Uploads', siteDescription.short);
 
 export const categoryMetadata = {
-  image: pageMetadata('/images/', 'Image editing and conversion · FileKit', 'Resize, crop, blur, upscale, remove backgrounds, and convert photos on your device.', 'images'),
-  pdf: pageMetadata('/pdf/', 'PDF editing and conversion · FileKit', 'Merge, split, compress, edit, secure, and convert PDFs in your browser without uploading.', 'pdf'),
-  audio: pageMetadata('/audio/', 'Audio editing and conversion · FileKit', 'Trim, merge, fade, normalize, and convert audio locally in your browser.', 'audio'),
-  video: pageMetadata('/video/', 'Video editing and conversion · FileKit', 'Trim, compress, crop, and convert videos on your device, or extract audio and frames.', 'video'),
+  image: pageMetadata('/images/', 'Image Tools – Free, No Signup | FileKit',
+    'Resize, crop, compress, upscale, convert, and remove backgrounds from images. Files never leave your device.', 'images'),
+  pdf: pageMetadata('/pdf/', 'PDF Tools – Free, No Signup | FileKit',
+    'Merge, split, compress, edit and sign, convert, and make scanned PDFs searchable. Files never leave your device.', 'pdf'),
+  audio: pageMetadata('/audio/', 'Audio Tools – Free, No Signup | FileKit',
+    'Trim, merge, fade, normalize, and convert audio. Files never leave your device.', 'audio'),
+  video: pageMetadata('/video/', 'Video Tools – Free, No Signup | FileKit',
+    'Trim, crop, compress, merge, and convert videos, or extract their audio. Files never leave your device.', 'video'),
 };

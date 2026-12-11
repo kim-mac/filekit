@@ -19,8 +19,8 @@ async function getComparison({ params }: Props) {
 }
 
 export async function generateMetadata(props: Props) {
-  const { alternative, name, task } = await getComparison(props);
-  return pageMetadata('/compare/' + alternative + '/', 'FileKit vs ' + name, 'Compare FileKit and ' + name + ' for ' + task + ', including processing, accounts, limits, licensing, and pricing.');
+  const { alternative, name, difference, description } = await getComparison(props);
+  return pageMetadata('/compare/' + alternative + '/', `FileKit vs ${name}: ${difference} (Free, No Upload)`, description);
 }
 
 export default async function CompareAlternative(props: Props) {

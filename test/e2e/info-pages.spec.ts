@@ -7,10 +7,22 @@ const pages = [
   ['/about/', 'About FileKit'],
   ['/formats/', 'Supported formats and limits'],
   ['/privacy/', 'FileKit privacy'],
+  ['/changelog/', 'FileKit changelog'],
   ['/compare/', 'Compare web file tools'],
   ...Object.entries(comparisons).map(([slug, { name }]) => [`/compare/${slug}/`, `FileKit vs ${name}`]),
   ['/about/licenses/', 'Licenses'],
 ];
+
+test('publishes a concise title and description for each comparison', async ({ page }) => {
+  for (const [slug, comparison] of Object.entries(comparisons)) {
+    await page.goto('/compare/' + slug + '/');
+    const title = 'FileKit vs ' + comparison.name + ': ' + comparison.difference + ' (Free, No Upload)';
+    expect(title.length).toBeLessThanOrEqual(60);
+    expect(comparison.description.length).toBeLessThanOrEqual(160);
+    await expect(page).toHaveTitle(title);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', comparison.description);
+  }
+});
 
 test('About and Privacy show the support address, and About uses the project name', async ({ page }) => {
   await page.goto('/about/');

@@ -1,12 +1,13 @@
 import { LaunchArticle } from '../../components/launch-article';
 import { SupportContact } from '../../components/site-footer';
 import { pageMetadata } from '../../lib/launch/metadata';
+import { siteDescription } from '../../lib/launch/site';
 import { GITHUB_URL } from '../../lib/site-config';
 
-export const metadata = pageMetadata('/about/', 'About FileKit', 'FileKit is an open-source project with on-device file tools and an auditable privacy model.');
+export const metadata = pageMetadata('/about/', 'About FileKit', siteDescription.short);
 
 export default function About() {
-  return <LaunchArticle title="About FileKit" intro="Free, open-source tools for editing and converting images, PDFs, audio, and video in your browser.">
+  return <LaunchArticle title="About FileKit" intro={siteDescription.long}>
     <section>
       <h2>Who makes FileKit?</h2>
       <p>FileKit is an MIT-licensed project maintained by open-source contributors. Read the source, report issues, or propose changes on GitHub.</p>

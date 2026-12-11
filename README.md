@@ -5,7 +5,9 @@
   <img src="public/brand/light/icon-64.png" alt="FileKit logo" width="64" height="64">
 </picture>
 
-FileKit is a free, open-source toolkit for images, PDFs, audio, and video. Open, drop, or paste a file on the home page, or use Ctrl/⌘ K to find a tool.
+Free, open-source file tools that run in your browser. Edit, convert and compress images, PDFs, audio and video. No uploads, no signup, works offline. Upload a file once and use every tool on it, with no re-uploading between tools.
+
+Open, drop, or paste a file on the home page, or use Ctrl/⌘ K to find a tool.
 
 [Open FileKit](https://filekit.xyz/) · [Browse the tools](https://filekit.xyz/tools/) · [See supported formats](https://filekit.xyz/formats/)
 

@@ -9,11 +9,11 @@ import { audioInputs, imageInputs, videoInputs } from './formats';
 import type { Comparison, Question, Steps } from './page-copy';
 import registryIndex from './registry.generated.json';
 import { toolBenefits } from './tool-benefits';
-import { toolCopy } from './tool-copy';
+import { pdfEditVariants, toolCopy } from './tool-copy';
 import type { SearchEntry, WorkspaceLaunch } from './workspace-launch';
 
 type PageIdentity = { slug: string; task: string; workspace: WorkspaceLaunch; keywords: string };
-type ToolDraft = PageIdentity & { steps: Steps; question: Question; pair?: [FormatId, FormatId] };
+type ToolDraft = PageIdentity & { steps: Steps; question: Question; pair?: [FormatId, FormatId]; title?: string };
 
 export type TaskPage = PageIdentity & {
   title: string;
@@ -80,7 +80,7 @@ function toolPage(draft: ToolDraft): TaskPage {
   const columns: Comparison['columns'] = ['Original file', 'Result'];
   return {
     ...draft,
-    title: `${pair ? name + ' Converter' : name}${titleSuffix}`,
+    title: `${draft.title ?? (pair ? name + ' Converter' : name)}${titleSuffix}`,
     heading: `${pair ? 'Convert ' : ''}${name} — free, no signup`,
     description: `${task} for free with no signup or uploads. ${detail}`,
     answer: `${intro} ${privacy}`,
@@ -128,6 +128,10 @@ const gif = bySlug('video-to-gif');
 const word = bySlug('pdf-to-word');
 
 const variants: ToolDraft[] = [
+  ...pdfEditVariants.map(({ copy: [slug, task, input, action, download, question, answer], title, keywords }): ToolDraft => ({
+    slug, task, workspace: bySlug('edit-pdf').workspace, title, keywords,
+    steps: [`Drop or select ${input}.`, action, download], question: { question, answer },
+  })),
   ...(['jpeg', 'png'] as const).map(compressionFormat => {
     const name = compressionFormat === 'jpeg' ? 'JPG' : 'PNG';
     return { ...compress, slug: `compress-${name.toLowerCase()}`, task: `Compress ${name}`, keywords: `compress image ${name}`,

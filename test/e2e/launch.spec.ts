@@ -5,9 +5,58 @@ import { categories } from '../../lib/core/categories';
 import { taskPages, toolHref } from '../../lib/launch/catalog';
 import { comparisons } from '../../lib/launch/comparisons';
 import { knownPages } from '../../lib/launch/discovery';
-import { absolute } from '../../lib/launch/metadata';
+import { absolute, categoryMetadata, homeMetadata } from '../../lib/launch/metadata';
+import { siteDescription } from '../../lib/launch/site';
+import { lastUpdated } from '../../lib/launch/updated';
 import registry from '../../lib/launch/registry.generated.json';
 import { downloadResult, fixtureBytes, fixturePath, sendFiles, waitForImage } from './helpers';
+
+const pdfEditors = ['edit-pdf-without-uploading', 'offline-pdf-editor'] as const;
+const discoveryPages = [
+  homeMetadata,
+  ...Object.values(categoryMetadata),
+  { title: 'FileKit Changelog',
+    description: 'See what’s new in FileKit’s browser-based image, PDF, audio, and video tools, including features and fixes since launch.',
+    alternates: { canonical: absolute('/changelog/') } },
+  ...pdfEditors.map(slug => {
+    const { title, description } = taskPages.find(task => task.slug === slug)!;
+    return { title, description, alternates: { canonical: absolute(toolHref(slug)) } };
+  }),
+];
+
+for (const { title, description, alternates: { canonical } } of discoveryPages) {
+  const path = new URL(canonical).pathname;
+  const tool = pdfEditors.some(slug => path === toolHref(slug));
+  test(path + ' serves its canonical metadata and JSON-LD without CSP errors', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'Static metadata and CSP only need one project');
+    const violations: string[] = [];
+    page.on('console', message => {
+      if (message.type() === 'error' && /content security policy/i.test(message.text())) violations.push(message.text());
+    });
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', event => console.error('Content Security Policy: ' + event.violatedDirective));
+    });
+    const response = await page.goto(path);
+    expect(response?.headers()['content-security-policy']).toContain("script-src 'self'");
+    await expect(page).toHaveTitle(title);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical);
+    const graphs = (await page.locator('script[type="application/ld+json"]').allTextContents())
+      .map(json => JSON.parse(json));
+    expect(graphs.every(graph => graph['@context'] === 'https://schema.org')).toBe(true);
+    const nodes = graphs.flatMap(graph => graph['@graph']);
+    expect(nodes.map(node => node['@type'])).toEqual(tool
+      ? ['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage', 'HowTo', 'BreadcrumbList']
+      : ['Organization', 'WebSite', 'WebPage']);
+    for (const node of nodes.slice(0, 2)) expect(node.description).toBe(siteDescription.long);
+    const webPage = nodes.find(node => node['@type'] === (tool ? 'FAQPage' : 'WebPage'));
+    expect(webPage).toMatchObject({ url: canonical, dateModified: lastUpdated(path), description });
+    if (tool) {
+      await expect(page.getByRole('tab', { name: 'Edit', selected: true, exact: true })).toBeVisible();
+    }
+    expect(violations).toEqual([]);
+  });
+}
 
 test('opens global search, fuzzy-matches tools, and lists recent tools first', async ({ page, isMobile }) => {
   await page.goto('/');

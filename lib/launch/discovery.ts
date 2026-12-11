@@ -4,20 +4,21 @@ import { formatName, taskPages, toolHref } from './catalog';
 import { comparisons } from './comparisons';
 import { formats } from './formats';
 import { absolute } from './metadata';
+import { siteDescription } from './site';
 
 export const knownPages = ['/', ...categories.map(({ href }) => href), '/tools/', '/about/', '/about/licenses/',
-  '/formats/', '/privacy/', '/compare/', ...Object.keys(comparisons).map(slug => '/compare/' + slug + '/'),
+  '/formats/', '/privacy/', '/changelog/', '/compare/', ...Object.keys(comparisons).map(slug => '/compare/' + slug + '/'),
   ...taskPages.map(({ slug }) => toolHref(slug))];
 
 export function llmsText(full = false) {
   const sections = [
     '# ' + SITE_NAME,
-    '> FileKit is a free browser app for images, PDFs, audio, and video. It edits and converts local files without uploads, accounts, or tracking scripts.',
+    '> ' + siteDescription.long,
     'Originals, previews, edits, and exports stay on the device. Codecs and models download as same-origin static assets. After caching those assets, the tools can run offline.',
     'License: [MIT](' + GITHUB_URL + '/blob/main/LICENSE). [Source](' + GITHUB_URL + ') and [third-party licenses](' + absolute('/about/licenses/') + ').',
     '## Reference\n\n' + [
       ['About FileKit', '/about/'], ['Privacy and verification', '/privacy/'], ['Formats and limits', '/formats/'],
-      ['Tool directory', '/tools/'], ['Web tool comparisons', '/compare/'],
+      ['Tool directory', '/tools/'], ['Web tool comparisons', '/compare/'], ['Changelog', '/changelog/'],
       ...(!full ? [['Extended reference', '/llms-full.txt']] : []),
     ].map(([label, path]) => '- [' + label + '](' + absolute(path) + ')').join('\n'),
     ...categories.map(({ id, href, name }) => [

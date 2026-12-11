@@ -1,7 +1,7 @@
 const checked = '2026-12-06';
 
 type Fact = { label: string; filekit: string; other: string; source: string };
-type Comparison = { name: string; task: string; tool: string; checked: string; facts: Fact[] };
+type Comparison = { name: string; task: string; tool: string; difference: string; description: string; checked: string; facts: Fact[] };
 const fact = (label: string, filekit: string, other: string, source: string): Fact => ({ label, filekit, other, source });
 const processing = (other: string, source: string) => fact('File processing', 'Runs on your device in the browser.', other, source);
 const account = (other: string, source: string) => fact('Account', 'No account.', other, source);
@@ -11,7 +11,9 @@ const price = (other: string, source: string) => fact('Price', 'Free.', other, s
 
 export const comparisons: Record<string, Comparison> = {
   'remove-bg': {
-    name: 'remove.bg', task: 'image background removal', tool: 'remove-background', checked, facts: [
+    name: 'remove.bg', task: 'image background removal', tool: 'remove-background', difference: 'Local Removal',
+    description: 'Compare FileKit and remove.bg for background removal. FileKit runs in your browser for free, with no account or image uploads.',
+    checked, facts: [
       processing('The web tool accepts image uploads.', 'https://www.remove.bg/upload'),
       account('The site lists a free account with one bonus credit. The public upload page offers an image picker.', 'https://www.remove.bg/cs/help/a/what-is-the-difference-between-the-free-plan-subscription-and-pay-as-you-go'),
       limits('Device-dependent. Original-stage output on iOS has a 1,280 px long-edge cap.',
@@ -23,7 +25,9 @@ export const comparisons: Record<string, Comparison> = {
     ],
   },
   ilovepdf: {
-    name: 'iLovePDF', task: 'PDF compression', tool: 'compress-pdf', checked, facts: [
+    name: 'iLovePDF', task: 'PDF compression', tool: 'compress-pdf', difference: 'Local Compression',
+    description: 'Compare FileKit and iLovePDF for PDF compression. FileKit shrinks PDFs for free on your device, with no account or file uploads.',
+    checked, facts: [
       processing('The web service processes files on its servers.', 'https://www.ilovepdf.com/help/security'),
       account('The public compressor offers a file picker. The service terms describe registered and unregistered users.', 'https://www.ilovepdf.com/help/terms'),
       limits('Depends on device memory. Oversized source images may retain their original encoding.',
@@ -33,7 +37,9 @@ export const comparisons: Record<string, Comparison> = {
     ],
   },
   smallpdf: {
-    name: 'Smallpdf', task: 'PDF compression', tool: 'compress-pdf', checked, facts: [
+    name: 'Smallpdf', task: 'PDF compression', tool: 'compress-pdf', difference: 'Local Compression',
+    description: 'Compare FileKit and Smallpdf. Compress PDFs for free in your browser with FileKit, with no daily quota, signup, or file uploads.',
+    checked, facts: [
       processing('The web compressor accepts uploads and describes server-side file deletion.', 'https://smallpdf.com/compress-pdf'),
       account('The public compressor offers a free upload flow.', 'https://smallpdf.com/compress-pdf'),
       limits('Depends on device memory. Oversized source images may retain their original encoding.',
@@ -43,7 +49,9 @@ export const comparisons: Record<string, Comparison> = {
     ],
   },
   cloudconvert: {
-    name: 'CloudConvert', task: 'format conversion', tool: 'mp4-to-mp3', checked, facts: [
+    name: 'CloudConvert', task: 'format conversion', tool: 'mp4-to-mp3', difference: 'Local Conversion',
+    description: 'Compare FileKit and CloudConvert for file conversion. FileKit converts media on your device for free, with no signup or file uploads.',
+    checked, facts: [
       processing('The service processes uploaded files on its infrastructure.', 'https://cloudconvert.com/security'),
       account('The published free plan offers sign-up.', 'https://cloudconvert.com/pricing'),
       limits('Depends on browser codec support, available memory, and the format.',
