@@ -261,6 +261,13 @@ describe('launch catalog', () => {
     expect(relatedEdits.some(link => link.workspace.tool === 'text' && link.slug !== slug)).toBe(true);
   });
 
+  it.each(['circle-crop', 'combine-images', 'favicon-generator'])('indexes %s with unique metadata', slug => {
+    const page = taskPages.find(entry => entry.slug === slug)!;
+    expect(taskPages.filter(entry => entry.title === page.title || entry.description === page.description)).toEqual([page]);
+    expect(knownPages).toContain(toolHref(slug));
+    expect(sitemap()).toContainEqual({ url: absolute(toolHref(slug)), lastModified: '2026-12-11' });
+  });
+
   it('indexes the image watermark guide with its own metadata and related links', () => {
     const slug = 'watermark-image';
     const page = taskPages.find(entry => entry.slug === slug)!;

@@ -1,3 +1,4 @@
+import { encodeIco } from './ico';
 import { versionedAssetPath } from '../../pwa/asset-version.mjs';
 import {
   DitherMethod, Gravity, ImageMagick, MagickColors, MagickFormat, MagickGeometry, MagickReadSettings,
@@ -56,22 +57,7 @@ export async function encodeExtended(frame: ImageData, options: ResolvedOutput &
       return image.write(MagickFormat.Png32, bytes => new Uint8Array(bytes));
     })));
 
-    // ICO stores a directory followed by one image for each selected size.
-    const directory = new DataView(new ArrayBuffer(6 + sizes.length * 16));
-    directory.setUint16(2, 1, true);
-    directory.setUint16(4, sizes.length, true);
-    let offset = directory.byteLength;
-    for (const [index, size] of sizes.entries()) {
-      const entry = 6 + index * 16;
-      directory.setUint8(entry, size % 256);
-      directory.setUint8(entry + 1, size % 256);
-      directory.setUint16(entry + 4, 1, true);
-      directory.setUint16(entry + 6, 32, true);
-      directory.setUint32(entry + 8, images[index].byteLength, true);
-      directory.setUint32(entry + 12, offset, true);
-      offset += images[index].byteLength;
-    }
-    return new Blob([directory.buffer, ...images], { type: outputFormats.ico.mime });
+    return encodeIco(sizes, images.map(bytes => new Blob([bytes])));
   }
 
   const format = formats[options.format];

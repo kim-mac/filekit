@@ -3,6 +3,7 @@ type ChangelogEntry = { date: string; changes: readonly string[] };
 // Use the merge date for each user-facing change.
 export const changelog: readonly ChangelogEntry[] = [
   { date: '2026-12-11', changes: [
+    'Combine images side by side, in a stack, or in a grid, create a favicon ZIP, and crop a photo to a transparent circle.',
     'Added Watermark for images: text or logo, single or tiled, applied to all images at once.',
   ] },
   { date: '2026-12-10', changes: [

@@ -60,7 +60,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
   await expect(images.getByRole('link', { name: 'Text', exact: true })).toBeVisible();
   await expect(images.locator('a[href="/images/?tool=markup"]')).toHaveCount(0);
   await expect(images.locator('a[href="/images/?tool=adjust"]')).toHaveCount(0);
-  await images.getByText('+2 more', { exact: true }).click();
+  await images.getByText('+4 more', { exact: true }).click();
 
   for (const { id, name, href } of categories) {
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });

@@ -1,3 +1,4 @@
+import { combineTool, faviconTool } from './composition-tools';
 import { CategoryRegistry } from '../../core/registry';
 import type { ImageToolContext } from './context';
 import { blurTool } from './blur';
@@ -28,5 +29,7 @@ imageTools.register(imageOcrTool);
 imageTools.register(beautifyTool);
 imageTools.register(textTool);
 imageTools.register(watermarkTool);
+imageTools.register(combineTool);
+imageTools.register(faviconTool);
 imageTools.register(markupTool);
 imageTools.register(convertTool, { visible: false });

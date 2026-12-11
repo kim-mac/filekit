@@ -51,3 +51,5 @@
   .images-page .image-canvas-card.workspace-card[data-slot="card"] { padding-bottom: 32px; }
   .canvas-size-handle { height: 44px; }
 }
+
+.images-page .crop-box::before { border-radius: inherit; }

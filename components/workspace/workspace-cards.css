@@ -50,6 +50,10 @@
 .editor-page .tool-panel[data-orientation="horizontal"] .tool-bar {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); overflow: visible;
 }
+.images-page .tool-panel[data-orientation="horizontal"] .tool-navigation[data-collapsed="false"] .tool-bar {
+  /* Fit three columns in the 412px laptop panel so drawing controls stay beside the canvas. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+}
 .editor-page .tool-panel[data-orientation="horizontal"] .tool-navigation[data-collapsed="true"] .tool-bar {
   grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
 }

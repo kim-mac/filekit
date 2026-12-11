@@ -109,7 +109,9 @@ const tools = registryIndex.map(({ category: id, id: tool, name, inExport }): To
     : `${tool === 'beautify' ? 'Paste, drop, or select' : 'Drop or select'} ${input}.`;
   return {
     slug, task, workspace, steps: [intake, action, download], question: { question, answer },
-    keywords: slug === 'watermark-image' ? 'add watermark to photo watermark images in bulk logo text'
+    keywords: tool === 'combine' ? 'combine images merge photos side by side stitch images'
+      : tool === 'favicon' ? 'favicon generator png to ico'
+      : slug === 'watermark-image' ? 'add watermark to photo watermark images in bulk logo text'
       : `${name} ${categoryLabel[category]}${slug === 'image-to-text' ? ' OCR' : ''}`,
     title: slug === 'watermark-image' ? 'Add Watermark to Photos' : undefined,
     pair: slug === 'pdf-to-word' ? ['pdf', 'docx'] : undefined,
@@ -130,6 +132,10 @@ const gif = bySlug('video-to-gif');
 const word = bySlug('pdf-to-word');
 
 const variants: ToolDraft[] = [
+  { slug: 'circle-crop', task: 'Circle Crop Image', keywords: 'crop image to circle round profile picture',
+    workspace: { category: 'image', tool: 'crop', shape: 'circle' },
+    steps: ['Choose an image.', 'Drag the circle to frame your subject and select Apply crop.', 'Export the round picture as a PNG.'],
+    question: { question: 'Why is the file still square?', answer: 'PNG files have rectangular dimensions. The pixels outside the circle are transparent.' } },
   ...pdfEditVariants.map(({ copy: [slug, task, input, action, download, question, answer], title, keywords }): ToolDraft => ({
     slug, task, workspace: bySlug('edit-pdf').workspace, title, keywords,
     steps: [`Drop or select ${input}.`, action, download], question: { question, answer },

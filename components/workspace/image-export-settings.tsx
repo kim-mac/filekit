@@ -10,7 +10,8 @@ import { activeCommands, type EditStack } from '../../lib/core/edit-stack';
 import { imageOptionTips } from '../../lib/tools/image/option-tips';
 import type { ImageInfo } from '../../lib/workers/image/types';
 
-export function ImageExportSettings({ stack, value, info, onChange, disabled }: {
+export function ImageExportSettings({ stack, value, info, onChange, disabled, combined }: {
+  combined?: boolean;
   stack?: EditStack;
   value: ConvertOptions;
   info?: ImageInfo;
@@ -47,7 +48,7 @@ export function ImageExportSettings({ stack, value, info, onChange, disabled }: 
       <Slider className="h-9" aria-label="Quality" min={1} max={100} value={[value.quality]}
         aria-describedby={qualityDescriptionId} onValueChange={([quality]) => onChange({ ...value, quality })} disabled={disabled} />
     </div>}
-    {info?.hasAlpha && (format === 'jpeg' || format === 'bmp') && <div>
+    {!combined && info?.hasAlpha && (format === 'jpeg' || format === 'bmp') && <div>
       <ColorField tip={tips.fill} value={value.background} disabled={disabled} onChange={background => onChange({ ...value, background })} />
     </div>}
     {format === 'ico' && <fieldset>
@@ -62,7 +63,7 @@ export function ImageExportSettings({ stack, value, info, onChange, disabled }: 
     </fieldset>}
     {value.format === 'original' && info?.format === 'heic' && <p className="section-note setting-row">HEIC input is exported as JPG.</p>}
     {format === 'gif' && originalBytes === undefined && <p className="section-note setting-row">Exports one frame. Animated inputs use their first frame.</p>}
-    <OptionCheckbox className="image-metadata-check" tip={tips.metadata} checked={value.keepMetadata === true} disabled={disabled}
-      onChange={event => onChange({ ...value, keepMetadata: event.currentTarget.checked })} />
+    {!combined && <OptionCheckbox className="image-metadata-check" tip={tips.metadata} checked={value.keepMetadata === true} disabled={disabled}
+      onChange={event => onChange({ ...value, keepMetadata: event.currentTarget.checked })} />}
   </div></DisabledOptions>;
 }

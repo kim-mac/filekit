@@ -1,3 +1,4 @@
+import { compose } from './image/composition';
 import { expose, releaseProxy, transfer, type Remote } from 'comlink';
 import {
   compressImage, compressionReference, exportImage, exportZip, prepareAdjustment, renderBeautifyDraft, renderComparison, renderDraft, renderPreview,
@@ -16,6 +17,7 @@ function withProgress<Request, Result, Update>(run: (request: Request, progress:
 }
 
 const api: ImageWorkerApi = {
+  compose: withProgress(compose),
   retainPreview,
   releaseFullPreview,
   async renderDraft(request) {

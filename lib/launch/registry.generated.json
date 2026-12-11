@@ -67,6 +67,18 @@
   },
   {
     "category": "image",
+    "id": "combine",
+    "name": "Combine",
+    "inExport": false
+  },
+  {
+    "category": "image",
+    "id": "favicon",
+    "name": "Favicon",
+    "inExport": false
+  },
+  {
+    "category": "image",
     "id": "markup",
     "name": "Markup",
     "inExport": false

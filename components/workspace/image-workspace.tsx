@@ -11,6 +11,10 @@ import { clipboardFiles } from '../../lib/core/clipboard-files';
 import { processingMessage } from '../../lib/core/processing-error';
 import { isMobileDevice } from '../../lib/core/device';
 import { originalBaseName } from '../../lib/core/file-name';
+import { circleCrop, isCircle } from '../../lib/tools/image/crop';
+import { combineLayout, defaults } from '../../lib/tools/image/composition';
+import type { CompositionRequest } from '../../lib/workers/image/composition';
+import { useCompositionPreview } from './use-composition-preview';
 import type { EditCommand, ToolProgress } from '../../lib/core/contracts';
 import { activeCommands, createEditStack, hasUnexportedEdits, recordEdit, redo, undo, type EditStack } from '../../lib/core/edit-stack';
 import { imageTools } from '../../lib/tools/image';
@@ -58,6 +62,7 @@ interface Entry {
   readonly error?: string;
   readonly exportError?: string;
   readonly thumbnail?: Blob;
+  readonly previewBlob?: Blob;
   readonly thumbnailStack?: EditStack;
   readonly output?: ConvertOptions;
   readonly estimate?: { stack: EditStack; key: string; bytes: number | null; exact?: boolean };
@@ -71,6 +76,7 @@ interface Preview {
 }
 
 interface ExportJob {
+  readonly composition?: CompositionRequest;
   readonly kind: 'image' | 'zip';
   readonly entries: readonly Entry[];
   readonly direct?: boolean;
@@ -88,10 +94,11 @@ const textInputTypes = ['text', 'search', 'email', 'url', 'tel', 'password', 'nu
 const inputFormats = '.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,.bmp,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,image/bmp,image/x-ms-bmp';
 
 function requestFor({ id, stack, baseName, output }: Entry) {
-  return { id, original: stack.original, commands: activeCommands(stack), baseName, output };
+  return { id, original: stack.original, commands: activeCommands(stack), baseName, output: activeCommands(stack).some(isCircle) ? defaultConvertOptions : output };
 }
 
-function entryOutput(entry: Entry) {
+function entryOutput(entry: Entry): ReturnType<typeof resolveOutput> | undefined {
+  if (activeCommands(entry.stack).some(isCircle)) return defaultConvertOptions;
   return entry.info && resolveOutput(entry.info.format, entry.output ?? entry.info.conversion);
 }
 
@@ -132,8 +139,13 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
   return { message, step, totalSteps: zip ? 4 : 3, tiles: update?.tiles, download: update?.download };
 }
 
-export function ImageWorkspace({ embedded, tool, format, compressionFormat, markupKind }: LaunchProps<'image'> = {}) {
-  const [activeTool, setActiveTool] = useToolSelection(imageTools, tool ?? 'resize');
+export function ImageWorkspace({ embedded, tool, format, compressionFormat, markupKind, shape }: LaunchProps<'image'> = {}) {
+  const [activeTool, setActiveTool, requested] = useToolSelection(imageTools, tool ?? 'resize');
+  const circleLink = shape === 'circle' || (requested === 'crop' && new URLSearchParams(window.location.search).get('shape') === 'circle');
+  const [combine, setCombine] = useState(defaults);
+  const [favicon, setFavicon] = useState(defaults);
+  const kind = activeTool === 'combine' || activeTool === 'favicon' ? activeTool : undefined;
+  const settings = kind === 'combine' ? combine : favicon;
   const watermark = useWatermark(activeTool === 'watermark');
   const [client] = useState(() => new ImageWorkerClient());
   const [estimator] = useState(() => new SizeEstimator());
@@ -214,7 +226,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const copyEntry = entries.find(({ id }) => id === copyFeedback?.id);
   const copyStatus = copyEntry ? copyFeedback?.status : undefined;
   const canCopy = !jobsLocked && !work;
-  const canCopySelected = canCopy && selected?.status === 'ready' && previewIsCurrent;
+  const canCopySelected = !kind && canCopy && selected?.status === 'ready' && previewIsCurrent;
   const previewUrl = useObjectUrl(shownPreview?.result.blob);
   const mapping = shownPreview?.result.mapping;
   const comparisonKey = selected && mapping ? JSON.stringify([selected.id, mapping]) : undefined;
@@ -232,8 +244,23 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const originalComparisonUrl = useObjectUrl(!comparingAdjustment && !styleRequest && comparing && previewIsCurrent && selected?.stack.cursor &&
     before?.key === comparisonKey ? before?.blob : undefined);
   const comparisonUrl = comparingAdjustment && comparing ? previewUrl : originalComparisonUrl;
+  const composition = useMemo<CompositionRequest | undefined>(() => {
+    if (!kind || !selected?.info || selected.status !== 'ready') return;
+    const sources = kind === 'combine' ? entries : [selected];
+    if (kind === 'combine' && (sources.length < 2 || sources.some(entry => entry.status !== 'ready'))) return;
+    return { kind, settings, output: resolveOutput(selected.info.format, selected.output ?? selected.info.conversion),
+      files: sources.map(entry => ({ ...requestFor(entry), previewBlob: entry.thumbnailStack === entry.stack ? entry.previewBlob : undefined,
+        size: { width: entry.info!.width, height: entry.info!.height } })) };
+  }, [entries, kind, selected, settings]);
+  const layout = composition?.kind === 'combine' ? combineLayout(composition.files.map(file => file.size), settings) : undefined;
+  const draft = useCompositionPreview(composition);
+  const combinedUrl = useObjectUrl(layout ? draft?.blob : undefined);
+  const compositionContext = kind && {
+    kind, settings, layout, icons: draft?.icons, error: draft?.error,
+    change: kind === 'combine' ? setCombine : setFavicon,
+  } as const;
   const previewSize = shownPreview?.result.info;
-  const canvasSize = (styleUrl && styleSize) || (previewSize && !comparisonUrl ? draftSize ?? previewSize : previewSize);
+  const canvasSize = (combinedUrl && layout) || (styleUrl && styleSize) || (previewSize && !comparisonUrl ? draftSize ?? previewSize : previewSize);
   const drawingTool = activeTool === 'blur' || activeTool === 'crop' || activeTool === 'markup';
   const viewport = usePreviewView(stage, canvasSize, selected?.id, {
     onSwipe: entries.length > 1 ? selectAdjacent : undefined,
@@ -258,14 +285,15 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
       },
     };
   }, [draftHasAlpha, selected, styleRequest]);
+  const forcedPng = kind === 'combine' ? settings.transparent : activeEdits.some(isCircle);
   const exportInfo = exportEntry?.info;
   const exportOutput = exportEntry && entryOutput(exportEntry);
-  const selectionWarning = exportInfo?.hasAlpha && exportOutput && !outputFormats[exportOutput.format].alpha
+  const selectionWarning = !kind && exportInfo?.hasAlpha && exportOutput && !outputFormats[exportOutput.format].alpha
     ? transparencyWarning(exportOutput) : '';
   const warnings = [...new Set([selectionWarning, ...exportWarnings])].filter(warning => warning && !dismissedWarnings.has(warning));
   const lastBeautify = activeEdits.findLastIndex(command => command.toolId === 'beautify');
   const lastComposition = activeEdits.findLastIndex(command =>
-    command.toolId === 'beautify' || command.toolId === 'text' || command.toolId === 'markup' ||
+    isCircle(command) || command.toolId === 'beautify' || command.toolId === 'text' || command.toolId === 'markup' ||
     command.toolId === 'adjust' || command.toolId === 'watermark');
   const backgroundRevision = activeEdits[lastComposition];
   const aiResults = useMemo<ImageAIResults>(() => ({}), [activeId, backgroundRevision]);
@@ -369,7 +397,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
         if (!pending) return;
         pending = false;
         if (shouldPreviewSelection) setPreview({ id: workId, stack: workStack, result });
-        const update = { status: 'ready', info: result.info, thumbnail: result.thumbnail ?? workThumbnail,
+        const update = { status: 'ready', info: result.info, previewBlob: result.blob, thumbnail: result.thumbnail ?? workThumbnail,
           thumbnailStack: result.thumbnail ? workStack : workThumbnailStack, error: undefined } as const;
         if (workBatch) {
           // The selected preview can still be canceled until it finishes. Commit the batch only after it succeeds.
@@ -399,7 +427,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
     };
   }, [client, shouldPreviewSelection, updateEntry, workApplyBase, workBatch, workId, workStack, workThumbnail, workThumbnailStack]);
 
-  const estimateEntry = jobsLocked ? undefined : [selected, ...completed].find(entry =>
+  const estimateEntry = jobsLocked || kind ? undefined : [selected, ...completed].find(entry =>
     entry?.status === 'ready' && entry.thumbnail && entry.thumbnailStack === entry.stack && !fileEstimate(entry));
   const estimateId = estimateEntry?.id;
   const estimateStack = estimateEntry?.stack;
@@ -459,7 +487,11 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
       setExportJob(undefined);
       setExportProgress(undefined);
     };
-    if (exportJob.kind === 'image') {
+    const request = exportJob.composition;
+    if (request) {
+      client.run((worker, report) => worker.compose(request, report), progress)
+        .then(result => finish(result), error => finish(undefined, processingMessage(error)));
+    } else if (exportJob.kind === 'image') {
       const entry = exportJob.entries[0];
       client.run((worker, report) => worker.exportImage(requestFor(entry), report), progress).then(
         (result) => {
@@ -758,7 +790,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
             </div>
             <div className="preview-controls">
               <Toggle size="sm" variant="outline" pressed={Boolean(!styleRequest && comparing && (comparingAdjustment || selected?.stack.cursor))}
-                disabled={!previewIsCurrent || (!comparingAdjustment && !selected?.stack.cursor) || jobsLocked || Boolean(styleRequest)}
+                disabled={Boolean(kind) || !previewIsCurrent || (!comparingAdjustment && !selected?.stack.cursor) || jobsLocked || Boolean(styleRequest)}
                 onPressedChange={setComparing} aria-label="Compare">
                 <Columns2 aria-hidden /> Compare
               </Toggle>
@@ -812,11 +844,11 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                 transform: viewport.view.scale === 1 && viewport.view.x === 0 && viewport.view.y === 0
                   ? undefined : `translate(${viewport.view.x}px, ${viewport.view.y}px) scale(${viewport.view.scale})`,
               }}>
-                <ImageComparison name={fileName(selected)} editedUrl={styleUrl ?? previewUrl} originalUrl={comparisonUrl}
+                <ImageComparison name={combinedUrl ? 'combined images' : fileName(selected)} editedUrl={combinedUrl ?? styleUrl ?? previewUrl} originalUrl={comparisonUrl}
                   livePreview={Boolean(styleUrl) || comparingAdjustment} fitOriginal={!comparingAdjustment && lastBeautify >= 0}
                   adjustPreviewRef={activeTool === 'adjust' ? setAdjustPreviewTarget : undefined}
-                  width={styleUrl && styleSize ? styleSize.width : shownPreview.result.info.width}
-                  height={styleUrl && styleSize ? styleSize.height : shownPreview.result.info.height}
+                  width={combinedUrl && layout ? layout.width : styleUrl && styleSize ? styleSize.width : shownPreview.result.info.width}
+                  height={combinedUrl && layout ? layout.height : styleUrl && styleSize ? styleSize.height : shownPreview.result.info.height}
                   position={split} onPositionChange={setSplit} />
               </div>
             )}
@@ -845,7 +877,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
           </>}
           {previewUrl && selected && selectedInfo && <div className="preview-footer">
             <div className="preview-facts">
-              <p><span className="preview-dimensions">{formatDimensions(selectedInfo)}</span> · {formatBytes(selected.stack.original.size)}</p>
+              <p><span className="preview-dimensions">{formatDimensions(layout ?? selectedInfo)}</span>
+                {layout ? ' · ' + entries.length + ' images' : ' · ' + formatBytes(selected.stack.original.size)}</p>
               <ImageDetails info={selectedInfo} />
             </div>
           </div>}
@@ -888,21 +921,21 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
             <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool} resettableTool="adjust"
-              defaults={{ watermark: watermark.options,
+              defaults={{ ...(circleLink ? { crop: circleCrop(selectedInfo ?? { width: 1, height: 1 }) } : {}), watermark: watermark.options,
                 ...(compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : {}) }}
               onToolActivate={id => {
                 if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text' || id === 'markup' || id === 'watermark') resumeDrawing();
-                if (id === imageOcrId || id === 'text' || id === 'markup' || id === 'watermark') setComparing(false);
+                if (id === 'combine' || id === 'favicon' || id === imageOcrId || id === 'text' || id === 'markup' || id === 'watermark') setComparing(false);
               }}
               disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
-              emptyContext={{
+              emptyContext={{ composition: compositionContext,
                 editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
                 estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,
                 renderDraft, preparePreview, disabled: true, ocrFiles, ocrPending, ocrState, setOcrState, markupKind,
               }}
               session={selected && selectedInfo && selectedOutput ? {
                 revision: selected.stack,
-                context: {
+                context: { composition: compositionContext,
                   original: selected.stack.original, editKey, aiResults, releaseImageMemory: () => client.releaseFullPreview(),
                   output: selectedOutput, estimator,
                   size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
@@ -938,7 +971,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
 
           <WorkspaceCard title="Export" area="export">
             <div className="export-content">
-              <ImageExportSettings info={exportInfo}
+              {kind === 'favicon' ? <p>ZIP with ICO, PNG icons, manifest and setup instructions</p> :
+              forcedPng ? <p>PNG · Transparent background</p> : <ImageExportSettings combined={kind === 'combine'} info={exportInfo}
                 stack={exportEntry?.stack}
                 value={exportEntry?.output ?? exportInfo?.conversion ?? (format ? { ...keepOriginalOptions, format } : keepOriginalOptions)}
                 disabled={toolsDisabled} onChange={output => {
@@ -948,8 +982,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                   setNotice('');
                   setExportError('');
                   setExportWarnings([]);
-                }} />
-              {exportEntry && exportInfo && exportOutput && <ExportSummary
+                }} />}
+              {!kind && exportEntry && exportInfo && exportOutput && <ExportSummary
                 detail={`${outputFormats[exportOutput.format].label} · ${exportOutput.format === 'ico'
                   ? formatIconDimensions(exportOutput.iconSizes ?? iconSizes) : formatDimensions(exportInfo)}`}
                 bytes={fileEstimate(exportEntry)?.bytes ?? undefined} exact={fileEstimate(exportEntry)?.exact}
@@ -963,6 +997,14 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
               )}
               {exportFeedback && !exportJob?.direct ? <InlineWorkspaceProgress job={exportFeedback} /> :
               <div className="export-buttons">
+                {kind ? <Button disabled={!composition || toolsDisabled}
+                  onClick={() => {
+                    setDownload(undefined);
+                    setExportError('');
+                    setExportJob({ kind: kind === 'favicon' ? 'zip' : 'image', entries: kind === 'combine' ? completed : [selected], composition });
+                  }}>
+                  <ArrowDownToLine aria-hidden /> {kind === 'favicon' ? 'Export ZIP' : 'Export image'}
+                </Button> : <>
                 <Button disabled={selected?.status !== 'ready' || !previewIsCurrent || jobsLocked}
                   disabledReason={!selectedInfo ? 'Add a file to export' : undefined}
                   onClick={() => exportEntry && startExport('image', [exportEntry])}>
@@ -979,6 +1021,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                   onClick={() => startExport('zip', completed)}>
                   <Archive size={17} aria-hidden /> Export ZIP
                 </Button>
+                </>}
               </div>}
               <p className="copy-status section-note" role="status">
                 {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : ''}

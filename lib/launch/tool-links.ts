@@ -24,6 +24,16 @@ export function relatedTools(page: TaskPage) {
   const [from, to] = page.pair ?? [];
   const featuredHrefs = featuredToolLinks(page.workspace.category).map(({ href }) => href);
   function relevance(other: TaskPage) {
+    if (page.workspace.category === 'image') {
+      const related: Record<string, string[]> = {
+        'crop-image': ['circle-crop', 'combine-images'],
+        'circle-crop': ['crop-image', 'favicon-generator'],
+        'favicon-generator': ['circle-crop', 'resize-image'],
+        'combine-images': ['crop-image', 'resize-image'],
+        'resize-image': ['combine-images', 'favicon-generator'],
+      };
+      if (related[page.slug]?.includes(other.slug)) return 5;
+    }
     if (other.slug === 'watermark-image' && page.workspace.tool && watermarkRelatedTools.has(page.workspace.tool)) return 4;
     if (!other.pair) return 3 * Number(Boolean(page.workspace.tool) && page.workspace.tool === other.workspace.tool) +
       Number(featuredHrefs.includes(toolHref(other.slug)));
