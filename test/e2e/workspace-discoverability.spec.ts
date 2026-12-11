@@ -12,6 +12,7 @@ const workspaces = [
     'Compress image': ['Compression mode', 'Quality preset', 'Output format', 'Max dimensions', 'Keep metadata'],
     'Image to text': ['Language', 'Area', 'Text layout'],
     Text: ['Layer text', 'Style preset', 'Font', 'Upload font', 'Font size'],
+    Watermark: ['Mode', 'Watermark text', 'Font', 'Color', 'Size', 'Opacity', 'Rotation', 'Outline', 'Layout', 'Position', 'Margin'],
     Markup: ['Markup type', 'Color', 'Custom color', 'Thickness', 'Opacity', 'Corner radius'],
   } },
   { category: 'audio', exportName: 'Export audio',

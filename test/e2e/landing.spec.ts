@@ -60,7 +60,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
   await expect(images.getByRole('link', { name: 'Text', exact: true })).toBeVisible();
   await expect(images.locator('a[href="/images/?tool=markup"]')).toHaveCount(0);
   await expect(images.locator('a[href="/images/?tool=adjust"]')).toHaveCount(0);
-  await images.getByText('+1 more', { exact: true }).click();
+  await images.getByText('+2 more', { exact: true }).click();
 
   for (const { id, name, href } of categories) {
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
@@ -157,7 +157,7 @@ test('format conversion chips lead to the Export panel', async ({ page }) => {
   for (const [category, path] of [['Images', '/images/'], ['Audio', '/audio/']]) {
     await page.goto('/');
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: category, exact: true }) });
-    if (category === 'Images') await card.getByText('+1 more', { exact: true }).click();
+    if (category === 'Images') await card.getByText(/^\+\d+ more$/).click();
     await card.getByRole('link', { name: 'Convert format' }).click();
     await expect(page).toHaveURL(`${path}#export`);
     await expect(page.getByRole('region', { name: 'Export' })).toBeInViewport();
