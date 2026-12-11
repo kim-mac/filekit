@@ -23,7 +23,7 @@ test('opens Markup and its variants from discovery', async ({ page, isMobile }) 
   await page.goto('/images/');
   const tools = page.getByRole('tablist', { name: 'Available tools' }).getByRole('tab');
   const names = await tools.evaluateAll(tabs => tabs.map(tab => tab.getAttribute('aria-label') || tab.textContent?.trim()));
-  expect(names[names.indexOf('Text') + 1]).toBe('Markup');
+  expect(names.slice(names.indexOf('Text'), names.indexOf('Text') + 3)).toEqual(['Text', 'Watermark', 'Markup']);
   const search = page.getByRole('button', { name: 'Search FileKit' });
   if (isMobile) await search.click();
   else await search.press('Control+k');

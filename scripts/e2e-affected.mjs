@@ -6,7 +6,7 @@ export const areas = {
   image: [
     'background', 'beautify', 'blur', 'clipboard', 'crop', 'edited-media-thumbnails',
     'file-management', 'image-compression', 'image-ocr',
-    'image-real-use', 'image-redesign', 'image-text', 'layout', 'performance',
+    'image-real-use', 'image-redesign', 'image-text', 'image-watermark', 'layout', 'performance',
     'preview-view', 'privacy', 'select', 'upscale', 'workspace', 'workspace-ui',
   ],
   pdf: ['edited-media-thumbnails', 'pdf', 'pdf-edit', 'pdf-layout', 'pdf-ocr-convert', 'pdf-optimize', 'preview-view'],

@@ -7,6 +7,7 @@ import type { ImageGeometry, Size } from './geometry';
 import type { UpscaleOptions } from './upscale-options';
 import type { TextOptions } from './text-options';
 import type { MarkupOptions } from './markup-options';
+import type { WatermarkOptions } from './watermark-options';
 
 export const outputFormats = {
   jpeg: { label: 'JPG (JPEG)', mime: 'image/jpeg', extension: 'jpg', lossy: true, alpha: false },
@@ -48,6 +49,7 @@ export interface ImageState {
   readonly beautifyEdit?: BeautifyOptions;
   readonly textEdit?: TextOptions;
   readonly markupEdit?: MarkupOptions;
+  readonly watermarkEdit?: WatermarkOptions;
   readonly output: ConvertOptions;
 }
 

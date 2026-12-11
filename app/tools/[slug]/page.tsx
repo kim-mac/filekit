@@ -41,6 +41,7 @@ export default async function ToolPage(props: Props) {
         <header className="launch-article tool-intro page-container">
           <h1>{heading}</h1>
           <p>{answer}</p>
+          {page.slug === 'watermark-image' && <p><a href="/images/?tool=watermark">Open Watermark in Images</a></p>}
         </header>
         <EmbeddedWorkspace workspace={workspace} />
         <div className="launch-article page-container">

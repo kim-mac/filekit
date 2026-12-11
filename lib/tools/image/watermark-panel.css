@@ -1,0 +1,38 @@
+.watermark-fields .watermark-position {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: 4px;
+}
+
+.watermark-fields .watermark-logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.watermark-logo-thumbnail {
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.watermark-logo-thumbnail img { width: 100%; height: 100%; object-fit: contain; }
+
+.preview-media:has(> .watermark-preview) > .preview-image { opacity: 0; }
+.preview-media > .watermark-preview { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.preview-media > .watermark-drag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.preview-media > .watermark-drag:active { cursor: grabbing; }
+.is-pan-tool .watermark-drag { pointer-events: none; }

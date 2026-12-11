@@ -181,6 +181,7 @@ const coreEngines = Object.fromEntries(['image', 'pdf', 'audio', 'video'].map(ca
 await writeFile(`${outdir}/core-engines.json`, JSON.stringify(coreEngines));
 
 await copyAsset(require.resolve('@imagemagick/magick-wasm/magick.wasm'), `${outdir}/magick.wasm`);
+await copyAsset(require.resolve('@resvg/resvg-wasm/index_bg.wasm'), `${outdir}/resvg.wasm`);
 await cp(resolve('licenses/audio'), resolve('public/licenses/audio'), { recursive: true });
 
 const pdf = dirname(require.resolve('pdfjs-dist/package.json'));

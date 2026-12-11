@@ -2,6 +2,9 @@ type ChangelogEntry = { date: string; changes: readonly string[] };
 
 // Use the merge date for each user-facing change.
 export const changelog: readonly ChangelogEntry[] = [
+  { date: '2026-12-11', changes: [
+    'Added Watermark for images: text or logo, single or tiled, applied to all images at once.',
+  ] },
   { date: '2026-12-10', changes: [
     'Added Adjust for images, with brightness, contrast, color, grain, and photo filters.',
     'Added OPUS audio export, including audio extracted from video. OPUS can be saved as OGG at its source bitrate.',

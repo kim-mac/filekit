@@ -105,7 +105,7 @@ function rasterize(path: Vertex[], box: Vertex[], layer: TextLayer, bold: number
   });
 }
 
-function composite(frame: ImageData, base: TextBox, tile: TextBox, ink: Uint8Array, opacity: number, shadow?: {
+export function compositeOverlay(frame: ImageData, base: TextBox, tile: TextBox, ink: Uint8Array | Uint8ClampedArray, opacity: number, shadow?: {
   pixels: Uint8Array; color: number;
 }) {
   for (let y = base.y; y < base.y + base.height; y++) {
@@ -129,11 +129,11 @@ function composite(frame: ImageData, base: TextBox, tile: TextBox, ink: Uint8Arr
   }
 }
 
-export async function composeText(frame: ImageData, size: Size, layers: readonly TextLayer[]) {
+export async function composeText(frame: ImageData, size: Size, layers: readonly TextLayer[], preparedShape?: TextShape) {
   await initializeExtendedCodecs();
   const scale = { width: frame.width / size.width, height: frame.height / size.height };
   for (const layer of layers.filter(hasText)) {
-    const shape = await shapeText(layer);
+    const shape = preparedShape ?? await shapeText(layer);
     const bounds = textBounds(shape, layer);
     const rotated = rotatedTextBounds(bounds, layer.rotation);
     const margin = Math.max(2, layer.outline ? layer.outlineWidth + 1 : 0, shape.syntheticBold ? layer.size * .02 + 1 : 0);
@@ -156,7 +156,7 @@ export async function composeText(frame: ImageData, size: Size, layers: readonly
         const ink = rasterize(path, box, layer, bold, tile, scale, false, 0);
         if (!ink) throw new Error('The text could not be drawn. Try a smaller text layer.');
         const pixels = layer.shadow ? rasterize(path, box, layer, bold, tile, scale, true, blur) : undefined;
-        composite(frame, base, tile, ink, layer.opacity / 100, pixels && { pixels, color: shadowColor });
+        compositeOverlay(frame, base, tile, ink, layer.opacity / 100, pixels && { pixels, color: shadowColor });
       }
     }
   }

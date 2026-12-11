@@ -256,8 +256,22 @@ describe('launch catalog', () => {
     const page = taskPages.find(page => page.slug === slug)!;
     expect(page.workspace).toEqual({ category: 'image', tool: 'text' });
     expect(searchEntries.some(entry => entry.href === toolHref(slug))).toBe(true);
-    expect(relatedTools(page).filter(link => !isConversion(link)).map(link => link.slug).sort())
-      .toEqual(['add-text-to-image', 'caption-image', 'meme-generator'].filter(other => other !== slug));
+    const relatedEdits = relatedTools(page).filter(link => !isConversion(link));
+    expect(relatedEdits.map(link => link.slug)).toContain('watermark-image');
+    expect(relatedEdits.some(link => link.workspace.tool === 'text' && link.slug !== slug)).toBe(true);
+  });
+
+  it('indexes the image watermark guide with its own metadata and related links', () => {
+    const slug = 'watermark-image';
+    const page = taskPages.find(entry => entry.slug === slug)!;
+    const path = toolHref(slug);
+    expect(page?.workspace).toEqual({ category: 'image', tool: 'watermark' });
+    expect(page.title).toBe('Add Watermark to Photos – Free, No Signup | FileKit');
+    expect(taskPages.filter(entry => entry.title === page.title || entry.description === page.description)).toEqual([page]);
+    expect(page.keywords).toContain('watermark images in bulk');
+    expect(knownPages).toContain(path);
+    expect(sitemap()).toContainEqual({ url: absolute(path), lastModified: '2026-12-11' });
+    expect(relatedTools(taskPages.find(entry => entry.slug === 'add-text-to-image')!)).toContain(page);
   });
 
   it('opens the right Markup picker from the catalog and indexes Markup by name', () => {

@@ -61,6 +61,12 @@
   },
   {
     "category": "image",
+    "id": "watermark",
+    "name": "Watermark",
+    "inExport": false
+  },
+  {
+    "category": "image",
     "id": "markup",
     "name": "Markup",
     "inExport": false

@@ -25,6 +25,7 @@ const updated: Readonly<Record<string, string>> = {
   '/tools/screenshot-to-text/': '2026-12-08',
   '/tools/jpg-to-text/': '2026-12-08',
   '/tools/add-text-to-image/': '2026-12-09',
+  '/tools/watermark-image/': '2026-12-11',
   '/tools/meme-generator/': '2026-12-09',
   '/tools/caption-image/': '2026-12-09',
   '/tools/annotate-image/': '2026-12-09',

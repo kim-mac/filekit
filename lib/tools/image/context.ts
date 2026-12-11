@@ -12,6 +12,8 @@ import type { BeautifyImage, BeautifyImagePreview, BeautifyOptions } from './bea
 import type { ImageOcrState } from './ocr-state';
 import type { TextFont, TextShape, TextShapeStyle } from './text-options';
 import type { MarkupKind } from './markup-options';
+import type { WatermarkDraftResult } from '../../workers/image/types';
+import type { WatermarkLogo, WatermarkOptions } from './watermark-options';
 
 export interface CompressionFile extends ImageRequest {
   readonly stack: EditStack;
@@ -61,4 +63,14 @@ export interface ImageToolContext {
   readonly addTextFont?: (font: TextFont) => void;
   readonly textRevision?: EditStack;
   readonly markupKind?: MarkupKind;
+  readonly watermark?: {
+    readonly count: number;
+    readonly revision: EditStack;
+    readonly previewTarget?: Element | null;
+    readonly renderDraft: (options: WatermarkOptions) => Promise<WatermarkDraftResult | undefined>;
+    readonly refreshPreview: () => void;
+    readonly prepareLogo: (file: File) => Promise<WatermarkLogo>;
+    readonly change: (options: WatermarkOptions, logoChanged?: boolean) => void;
+    readonly reset: () => void;
+  };
 }

@@ -7,7 +7,8 @@ import type { CompressionOptions } from '../../tools/image/compress-options';
 import type { Bounds, Size } from '../../tools/image/geometry';
 import type { ImageOcrResult, OcrLanguage } from '../../tools/image/ocr-options';
 import type { BeautifyImage, BeautifyImagePreview, BeautifyOptions } from '../../tools/image/beautify-options';
-import type { TextShape, TextShapeStyle } from '../../tools/image/text-options';
+import type { TextBox, TextShape, TextShapeStyle } from '../../tools/image/text-options';
+import type { WatermarkLogo, WatermarkOptions } from '../../tools/image/watermark-options';
 
 export interface ImageRequest {
   readonly id: string;
@@ -35,6 +36,15 @@ export interface BeautifyDraftRequest extends Pick<ImageRequest, 'id' | 'command
 export interface BeautifyDraftResult {
   readonly blob: Blob;
   readonly hasAlpha: boolean;
+}
+
+export interface WatermarkDraftRequest extends Pick<ImageRequest, 'id' | 'commands'> {
+  readonly options: WatermarkOptions;
+}
+
+export interface WatermarkDraftResult {
+  readonly frame: ImageData;
+  readonly bounds?: TextBox;
 }
 
 export interface ComparisonRequest extends Pick<ImageRequest, 'id' | 'original'> {
@@ -128,6 +138,8 @@ export interface ImageWorkerApi {
   renderDraft(request: Pick<ImageRequest, 'id' | 'commands'>): Promise<ImageData | undefined>;
   renderBeautifyDraft(request: BeautifyDraftRequest): Promise<BeautifyDraftResult | undefined>;
   prepareBeautifyImage(image: BeautifyImage): Promise<BeautifyImagePreview>;
+  renderWatermarkDraft(request: WatermarkDraftRequest): Promise<WatermarkDraftResult | undefined>;
+  prepareWatermarkLogo(file: File): Promise<WatermarkLogo>;
   shapeText(style: TextShapeStyle): Promise<TextShape>;
   renderPreview(request: PreviewRequest, onProgress: ProgressCallback): Promise<PreviewResult>;
   renderComparison(request: ComparisonRequest): Promise<Blob>;

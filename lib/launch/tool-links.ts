@@ -13,6 +13,7 @@ export function featuredToolLinks(category: Category) {
 }
 
 const generalConversions = new Set(['images-to-pdf', 'pdf-to-images', 'video-to-gif', 'video-to-webp']);
+const watermarkRelatedTools = new Set(['text', 'markup', 'beautify']);
 
 export function isConversion(page: TaskPage) {
   return Boolean(page.pair) || generalConversions.has(page.slug);
@@ -23,11 +24,15 @@ export function relatedTools(page: TaskPage) {
   const [from, to] = page.pair ?? [];
   const featuredHrefs = featuredToolLinks(page.workspace.category).map(({ href }) => href);
   function relevance(other: TaskPage) {
+    if (other.slug === 'watermark-image' && page.workspace.tool && watermarkRelatedTools.has(page.workspace.tool)) return 4;
     if (!other.pair) return 3 * Number(Boolean(page.workspace.tool) && page.workspace.tool === other.workspace.tool) +
       Number(featuredHrefs.includes(toolHref(other.slug)));
     const [input, output] = other.pair;
     return 2 * Number(input === from) + 2 * Number(output === to) + Number(input === to) + Number(output === from);
   }
   const ranked = candidates.sort((a, b) => relevance(b) - relevance(a));
-  return [...ranked.filter(isConversion).slice(0, 5), ...ranked.filter(other => !isConversion(other)).slice(0, 2)];
+  const edits = page.slug === 'watermark-image'
+    ? ranked.filter(other => ['add-text-to-image', 'annotate-image'].includes(other.slug))
+    : ranked.filter(other => !isConversion(other)).slice(0, 2);
+  return [...ranked.filter(isConversion).slice(0, 5), ...edits];
 }

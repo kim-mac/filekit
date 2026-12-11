@@ -1,7 +1,7 @@
 import { expose, releaseProxy, transfer, type Remote } from 'comlink';
 import {
   compressImage, compressionReference, exportImage, exportZip, prepareAdjustment, renderBeautifyDraft, renderComparison, renderDraft, renderPreview,
-  retainPreview, releaseFullPreview, zipCompressed,
+  renderWatermarkDraft, retainPreview, releaseFullPreview, zipCompressed,
 } from './image/pipeline';
 import type { ImageOcrOutcome, ImageOcrRequest, ImageWorkerApi, OcrProgress } from './image/types';
 
@@ -23,6 +23,14 @@ const api: ImageWorkerApi = {
     return frame && transfer(frame, [frame.data.buffer]);
   },
   renderBeautifyDraft,
+  async renderWatermarkDraft(request) {
+    const draft = await renderWatermarkDraft(request);
+    return draft && transfer(draft, [draft.frame.data.buffer]);
+  },
+  async prepareWatermarkLogo(file) {
+    const { prepareWatermarkLogo } = await import('./image/watermark-logo');
+    return prepareWatermarkLogo(file);
+  },
   async shapeText(style) {
     const { shapeText } = await import('./image/text-shape');
     return shapeText(style);

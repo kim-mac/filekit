@@ -11,6 +11,7 @@ import { imageOcrTool } from './ocr';
 import { removeBackgroundTool } from './remove-background';
 import { resizeTool } from './resize';
 import { textTool } from './text';
+import { watermarkTool } from './watermark';
 import { markupTool } from './markup';
 import type { ImageState } from './formats';
 
@@ -26,5 +27,6 @@ imageTools.register(compressTool);
 imageTools.register(imageOcrTool);
 imageTools.register(beautifyTool);
 imageTools.register(textTool);
+imageTools.register(watermarkTool);
 imageTools.register(markupTool);
 imageTools.register(convertTool, { visible: false });
