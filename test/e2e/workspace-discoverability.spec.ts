@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 
 const workspaces = [
   { category: 'images', exportName: 'Export image', exportOptions: ['Output format', 'Keep metadata'], tools: {
-    Resize: ['Preset', 'Units', 'Width', 'Height', 'Lock aspect ratio'], Crop: ['Crop ratio'],
+    Resize: ['Preset', 'Units', 'Width', 'Height', 'Lock aspect ratio'], Crop: ['Shape', 'Crop ratio'],
     Adjust: ['Filters', 'Strength', 'Brightness', 'Contrast', 'Highlights', 'Shadows', 'Saturation', 'Warmth', 'Tint', 'Sharpen', 'Vignette', 'Grain'],
     Blur: ['Region tool', 'Brush size', 'Effect', 'Strength', 'Invert selected regions'],
     'Remove background': ['Model', 'Background after removal'], Upscale: ['Scale', 'Image mode'],
@@ -13,6 +13,8 @@ const workspaces = [
     'Image to text': ['Language', 'Area', 'Text layout'],
     Text: ['Layer text', 'Style preset', 'Font', 'Upload font', 'Font size'],
     Watermark: ['Mode', 'Watermark text', 'Font', 'Color', 'Size', 'Opacity', 'Rotation', 'Outline', 'Layout', 'Position', 'Margin'],
+    Combine: ['Layout', 'Gap', 'Background'],
+    Favicon: ['Padding', 'Background', 'Corner radius'],
     Markup: ['Markup type', 'Color', 'Custom color', 'Thickness', 'Opacity', 'Corner radius'],
   } },
   { category: 'audio', exportName: 'Export audio',
