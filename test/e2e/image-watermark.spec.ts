@@ -24,6 +24,42 @@ async function downloadFile(page: Page, name: string) {
   return readFile((await download.path())!);
 }
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`shows a full-width Watermark text field in ${theme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto(path);
+    await page.getByLabel('Image files').setInputFiles(await photo('source.png', 320, 210));
+    await waitForImage(page, 'source.png');
+
+    const input = panel(page).getByRole('textbox', { name: 'Watermark text', exact: true });
+    const tip = panel(page).getByRole('button', { name: 'About Watermark text', exact: true });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', theme);
+    await expect(input).toBeVisible();
+    await expect(input).toHaveAttribute('placeholder', '© 2026 Your name');
+    const box = await input.boundingBox();
+    const row = await tip.boundingBox();
+    const field = await input.locator('..').boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
+    expect(box!.width).toBeCloseTo(field!.width);
+    await expect(input).toHaveCSS('border-top-style', 'solid');
+    await expect(input).toHaveCSS('border-top-width', '1px');
+    await expect(input).toHaveCSS('border-top-color', theme === 'light' ? 'rgb(133, 133, 133)' : 'rgb(124, 124, 124)');
+    await expect(input).toHaveCSS('padding-left', '8px');
+    await expect(input).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(28, 28, 28)');
+
+    await tip.focus();
+    await page.keyboard.press('Tab');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveCSS('outline-style', 'solid');
+    await expect(input).toHaveCSS('outline-width', '2px');
+    await expect(input).toHaveCSS('outline-color', theme === 'light' ? 'rgb(18, 108, 60)' : 'rgb(64, 218, 131)');
+    await input.clear();
+    expect(await input.evaluate(node => node.matches(':placeholder-shown'))).toBe(true);
+    await input.fill('FileKit');
+    await expect(input).toHaveValue('FileKit');
+  });
+}
+
 test('opens Watermark from its deep link and tiles text over both originals at full size', async ({ page }) => {
   await page.goto(path);
   await expect(toolTab(page, 'Watermark')).toHaveAttribute('aria-selected', 'true');

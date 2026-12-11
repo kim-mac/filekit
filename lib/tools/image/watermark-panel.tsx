@@ -18,6 +18,7 @@ import { imageOptionTips } from './option-tips';
 import { textFontGroups, textFonts } from './text-options';
 import { hasWatermark, watermarkLimits, watermarkRotation, watermarkTextLimit, type WatermarkOptions } from './watermark-options';
 import { useWatermarkPreview, WatermarkPreview } from './watermark-preview';
+import './text-panel.css';
 import './watermark-panel.css';
 
 const tips = imageOptionTips.watermark;
@@ -104,8 +105,10 @@ export default function WatermarkPanel({ value, context }: { value: WatermarkOpt
       <ChoiceGroup label={tips.mode[0]} items={modes} value={value.mode} onChange={mode => change({ mode })} />
     </div>
     {value.mode === 'text' ? <>
-      <OptionField tip={tips.text}><OptionInput type="text" maxLength={watermarkTextLimit} value={value.text}
-        onChange={event => change({ text: event.currentTarget.value })} /></OptionField>
+      <OptionField tip={tips.text} className="field grid">
+        <OptionInput type="text" className="text-content placeholder:text-muted-foreground" placeholder="© 2026 Your name"
+          maxLength={watermarkTextLimit} value={value.text} onChange={event => change({ text: event.currentTarget.value })} />
+      </OptionField>
       <div className="field">
         <OptionLabel htmlFor={fontId} tip={tips.font} />
         <Select id={fontId} value={value.font} onValueChange={font => change({ font })}>

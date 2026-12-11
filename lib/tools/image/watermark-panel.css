@@ -1,3 +1,5 @@
+.watermark-fields input.text-content { border-color: var(--control-line); }
+
 .watermark-fields .watermark-position {
   display: grid;
   grid-template-columns: repeat(3, 44px);
