@@ -77,7 +77,8 @@ test('compresses the whole batch, reports total savings, and downloads a ZIP', a
   await expect(tool.getByText(/Total saved/)).toBeVisible();
   let saveZip = tool.getByRole('button', { name: 'Download all' });
   if (needsManualSave()) {
-    await saveZip.tap();
+    // Use the same pointer input for both steps of the emulated iPhone save.
+    await saveZip.click();
     saveZip = tool.getByRole('link', { name: 'Save to device', exact: true });
     await expect(saveZip).toHaveAttribute('download', 'compressed-images.zip');
   }
