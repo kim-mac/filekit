@@ -2,7 +2,7 @@ import { engineFailure, workerRecovery } from '../core/processing-error';
 import { proxy, releaseProxy, wrap, type Remote } from 'comlink';
 import type { BeautifyImage } from '../tools/image/beautify-options';
 import type { TextShapeStyle } from '../tools/image/text-options';
-import type { BeautifyDraftRequest, ComparisonRequest, ImageProgress, ImageRequest, ImageWorkerApi } from './image/types';
+import type { BeautifyDraftRequest, ComparisonRequest, ImageProgress, ImageRequest, ImageWorkerApi, WatermarkDraftRequest } from './image/types';
 import { startEngineWorker } from './start-engine-worker';
 
 export class ImageWorkerClient {
@@ -74,6 +74,19 @@ export class ImageWorkerClient {
 
   renderBeautifyDraft(request: BeautifyDraftRequest) {
     return this.runDraft(worker => worker.renderBeautifyDraft(request));
+  }
+
+  async renderWatermarkDraft(request: WatermarkDraftRequest) {
+    while (this.activeDraft) await this.activeDraft.catch(() => {});
+    return this.runDraft(worker => worker.renderWatermarkDraft(request));
+  }
+
+  async prepareWatermarkLogo(file: File) {
+    await this.connect();
+    while (this.activeDraft) await this.activeDraft.catch(() => {});
+    const logo = await this.runDraft(worker => worker.prepareWatermarkLogo(file));
+    if (!logo) throw new Error(workerRecovery);
+    return logo;
   }
 
   async shapeText(style: TextShapeStyle) {

@@ -22,6 +22,8 @@ import { createImageOcrState } from '../../lib/tools/image/ocr-state';
 import type { ImageAIResults } from '../../lib/tools/image/ai-results';
 import type { Size } from '../../lib/tools/image/geometry';
 import type { TextFont, TextShapeStyle } from '../../lib/tools/image/text-options';
+import { useWatermark } from '../../lib/tools/image/use-watermark';
+import type { WatermarkOptions } from '../../lib/tools/image/watermark-options';
 import { canReuseEncoding, defaultConvertOptions, iconSizes, keepOriginalOptions, outputFormats, resolveOutput, transparencyWarning, type ConvertOptions } from '../../lib/tools/image/formats';
 import { bmpBytes, formatBytes, formatDimensions, formatIconDimensions } from '../../lib/tools/image/size-estimate';
 import { ImageWorkerClient } from '../../lib/workers/image-client';
@@ -132,6 +134,7 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
 
 export function ImageWorkspace({ embedded, tool, format, compressionFormat, markupKind }: LaunchProps<'image'> = {}) {
   const [activeTool, setActiveTool] = useToolSelection(imageTools, tool ?? 'resize');
+  const watermark = useWatermark(activeTool === 'watermark');
   const [client] = useState(() => new ImageWorkerClient());
   const [estimator] = useState(() => new SizeEstimator());
   const [entries, setEntries] = useState<readonly Entry[]>([]);
@@ -144,7 +147,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const [preview, setPreview] = useState<Preview>();
   const [previewProgress, setPreviewProgress] = useState<ImageProgress>();
   const [toolBusy, setToolBusy] = useState(false);
-  const [applying, setApplying] = useState<{ base: EditStack; next: EditStack }>();
+  const [applying, setApplying] = useState<{ base: EditStack; next: EditStack; batch?: EditCommand }>();
   const [exportJob, setExportJob] = useState<ExportJob>();
   const [exportProgress, setExportProgress] = useState<ImageProgress>();
   const [copyFeedback, setCopyFeedback] = useState<CopyFeedback>();
@@ -183,6 +186,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const selectedInfo = selected?.info;
   const activeId = selected?.id;
   const activeStack = selected?.stack;
+  const watermarkCount = entries.filter(entry => entry.status === 'ready').length;
   const activeEdits = useMemo(() => activeStack ? activeCommands(activeStack) : [], [activeStack]);
   const beautifyHistory = activeStack?.commands.some(command => command.toolId === 'beautify') ?? false;
   const liveBeautify = beautifyDraft ?? (beautifyHistory ? undefined : defaultBeautify);
@@ -261,7 +265,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const warnings = [...new Set([selectionWarning, ...exportWarnings])].filter(warning => warning && !dismissedWarnings.has(warning));
   const lastBeautify = activeEdits.findLastIndex(command => command.toolId === 'beautify');
   const lastComposition = activeEdits.findLastIndex(command =>
-    command.toolId === 'beautify' || command.toolId === 'text' || command.toolId === 'markup' || command.toolId === 'adjust');
+    command.toolId === 'beautify' || command.toolId === 'text' || command.toolId === 'markup' ||
+    command.toolId === 'adjust' || command.toolId === 'watermark');
   const backgroundRevision = activeEdits[lastComposition];
   const aiResults = useMemo<ImageAIResults>(() => ({}), [activeId, backgroundRevision]);
   const editKey = useMemo(() => JSON.stringify(activeEdits), [activeEdits]);
@@ -282,6 +287,9 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
     }
   }, [activeId, activeStack, activeEdits, lastComposition, client]);
   const shapeText = useCallback((style: TextShapeStyle) => client.shapeText(style), [client]);
+  const renderWatermarkDraft = useCallback((options: WatermarkOptions) => activeId
+    ? client.renderWatermarkDraft({ id: activeId, commands: activeEdits, options }) : Promise.resolve(undefined), [activeId, activeEdits, client]);
+  const prepareWatermarkLogo = useCallback((file: File) => client.prepareWatermarkLogo(file), [client]);
   const renderDraft = useCallback(async (command?: EditCommand) => {
     if (activeId && activeStack) {
       if (command) return client.renderDraft({ id: activeId, commands: [...activeEdits, command] });
@@ -342,6 +350,8 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const workStack = work?.stack;
   const workThumbnail = work?.thumbnail;
   const workThumbnailStack = work?.thumbnailStack;
+  const workBatch = activeApply?.batch;
+  const workApplyBase = activeApply?.base;
   useEffect(() => {
     if (!workId || !workStack) return;
     let pending = true;
@@ -359,13 +369,22 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
         if (!pending) return;
         pending = false;
         if (shouldPreviewSelection) setPreview({ id: workId, stack: workStack, result });
-        updateEntry(workId, { status: 'ready', info: result.info, thumbnail: result.thumbnail ?? workThumbnail,
-          thumbnailStack: result.thumbnail ? workStack : workThumbnailStack, error: undefined });
+        const update = { status: 'ready', info: result.info, thumbnail: result.thumbnail ?? workThumbnail,
+          thumbnailStack: result.thumbnail ? workStack : workThumbnailStack, error: undefined } as const;
+        if (workBatch) {
+          // The selected preview can still be canceled until it finishes. Commit the batch only after it succeeds.
+          setEntries(current => current.map(entry => entry.id === workId ? { ...entry, ...update }
+            : entry.status === 'ready' ? { ...entry, stack: recordEdit(entry.stack, workBatch), exportError: undefined } : entry));
+          setCopyFeedback(undefined);
+        } else updateEntry(workId, update);
         setApplying(previous => previous?.next === workStack ? undefined : previous);
       }, (error: unknown) => {
         if (!pending) return;
         pending = false;
-        updateEntry(workId, { status: 'error', error: processingMessage(error) });
+        if (workBatch && workApplyBase) {
+          updateEntry(workId, { stack: workApplyBase });
+          setExportError(processingMessage(error, 'Could not apply the watermark. Try again.'));
+        } else updateEntry(workId, { status: 'error', error: processingMessage(error) });
         setApplying(previous => previous?.next === workStack ? undefined : previous);
       });
     };
@@ -378,7 +397,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
       window.clearTimeout(timer);
       if (started) client.stop();
     };
-  }, [client, shouldPreviewSelection, updateEntry, workId, workStack, workThumbnail, workThumbnailStack]);
+  }, [client, shouldPreviewSelection, updateEntry, workApplyBase, workBatch, workId, workStack, workThumbnail, workThumbnailStack]);
 
   const estimateEntry = jobsLocked ? undefined : [selected, ...completed].find(entry =>
     entry?.status === 'ready' && entry.thumbnail && entry.thumbnailStack === entry.stack && !fileEstimate(entry));
@@ -395,7 +414,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
     // Expensive edits reuse the bounded preview for estimates.
     const measurePng = output.format === 'png' && !commands.some(command =>
       command.toolId === 'upscale' || command.toolId === 'remove-background' || command.toolId === 'beautify' ||
-      command.toolId === 'text' || command.toolId === 'markup' || command.toolId === 'adjust');
+      command.toolId === 'text' || command.toolId === 'markup' || command.toolId === 'adjust' || command.toolId === 'watermark');
     const measurement = measurePng ? new ImageWorkerClient() : undefined;
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -605,7 +624,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
       const images = clipboardFiles(event.clipboardData).filter(file => fileCategory(file) === 'image');
       if (!images.length) return;
       event.preventDefault();
-      if (activeTool !== 'beautify' && activeTool !== 'text' && activeTool !== 'markup') setActiveTool(imageOcrId);
+      if (activeTool !== 'beautify' && activeTool !== 'text' && activeTool !== 'markup' && activeTool !== 'watermark') setActiveTool(imageOcrId);
       setSelectedId(addFiles(images));
       setComparing(false);
       viewport.setPanTool(false);
@@ -869,10 +888,11 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
             <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool} resettableTool="adjust"
-              defaults={compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : undefined}
+              defaults={{ watermark: watermark.options,
+                ...(compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : {}) }}
               onToolActivate={id => {
-                if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text' || id === 'markup') resumeDrawing();
-                if (id === imageOcrId || id === 'text' || id === 'markup') setComparing(false);
+                if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text' || id === 'markup' || id === 'watermark') resumeDrawing();
+                if (id === imageOcrId || id === 'text' || id === 'markup' || id === 'watermark') setComparing(false);
               }}
               disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
               emptyContext={{
@@ -894,6 +914,11 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                   ocrFiles, ocrPending, ocrState, setOcrState,
                   ocrSelection: { id: selected.id, name: fileName(selected) },
                   shapeText, textFonts, addTextFont, textRevision: selected.stack, markupKind,
+                  watermark: activeTool === 'watermark' ? {
+                    count: watermarkCount, revision: selected.stack, previewTarget: comparisonUrl ? null : previewTarget,
+                    renderDraft: renderWatermarkDraft, refreshPreview, prepareLogo: prepareWatermarkLogo,
+                    change: watermark.change, reset: watermark.reset,
+                  } : undefined,
                 },
                 initialOptions: {
                   ...Object.fromEntries(activeEdits
@@ -904,7 +929,9 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                 },
                 onApply: (command: EditCommand) => {
                   const next = recordEdit(selected.stack, command);
-                  setApplying({ base: selected.stack, next });
+                  const applyToAll = command.toolId === 'watermark' && watermarkCount > 1 &&
+                    (command.options as WatermarkOptions).applyToAll !== false;
+                  setApplying({ base: selected.stack, next, batch: applyToAll ? command : undefined });
                   edit(selected, next);
                 },
               } : undefined} />

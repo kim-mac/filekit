@@ -3,6 +3,22 @@ import type { OptionTipText } from '../../../components/ui/option-tip';
 const transparencyFill = ['Fill transparent areas with', 'Replaces see-through parts with a solid color in JPG or BMP. Use white for a plain background, or match the color where you’ll place the image.'] as const;
 
 export const imageOptionTips = {
+  watermark: {
+    mode: ['Mode', 'Use Text for a name or copyright notice. Use Logo for a graphic saved on this device.'],
+    text: ['Watermark text', 'Enter the words to put on the image. A short name or notice is easier to read at small sizes.'],
+    font: ['Font', 'Changes the lettering. Choose a simple font for a small watermark.'],
+    color: ['Color', 'Sets the text color. Choose a light color on dark photos or a dark color on light photos.'],
+    logo: ['Logo file', 'Choose a PNG, JPG, WebP, or SVG from this device. Use a transparent logo to let the image show through.'],
+    size: ['Size', 'Sets the width or height of the watermark, whichever is longer, as a percentage of the image’s shorter side. Increase it for a more prominent mark.'],
+    opacity: ['Opacity', 'Controls how strongly the watermark shows. Lower it to let more of the image show through.'],
+    rotation: ['Rotation', 'Tilts the watermark. Use 0° for level text or a diagonal angle for a tiled pattern.'],
+    outline: ['Outline', 'Adds a thin contrasting edge to the text. Turn it on when the lettering is hard to read.'],
+    layout: ['Layout', 'Use Single to place one watermark. Use Tiled to repeat it across the whole image.'],
+    position: ['Position', 'Choose an edge, corner, or the center. Drag the watermark or use the arrow keys on the canvas to fine-tune it.'],
+    margin: ['Margin', 'Sets how far the watermark sits from the edge, as a percentage of the shorter side. Increase it for more breathing room.'],
+    spacing: ['Spacing', 'Sets the gap between repeats as a percentage of the shorter side. Lower it for a denser pattern.'],
+    batch: ['Apply to all images', 'Applies the same watermark to every loaded image. Clear it to edit only the selected image.'],
+  },
   adjust: {
     filter: ['Filters', 'A filter sets several adjustments at once. Choose Original for a clean starting point or choose a look and fine-tune it below.'],
     strength: ['Strength', 'Blends the adjustments with the image as it was when you opened Adjust. Lower it for a subtler effect.'],

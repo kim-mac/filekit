@@ -109,7 +109,9 @@ const tools = registryIndex.map(({ category: id, id: tool, name, inExport }): To
     : `${tool === 'beautify' ? 'Paste, drop, or select' : 'Drop or select'} ${input}.`;
   return {
     slug, task, workspace, steps: [intake, action, download], question: { question, answer },
-    keywords: `${name} ${categoryLabel[category]}${slug === 'image-to-text' ? ' OCR' : ''}`,
+    keywords: slug === 'watermark-image' ? 'add watermark to photo watermark images in bulk logo text'
+      : `${name} ${categoryLabel[category]}${slug === 'image-to-text' ? ' OCR' : ''}`,
+    title: slug === 'watermark-image' ? 'Add Watermark to Photos' : undefined,
     pair: slug === 'pdf-to-word' ? ['pdf', 'docx'] : undefined,
   };
 });

@@ -19,7 +19,7 @@ import { compressRaster } from './compress';
 import { hasTransparency, previewMaxEdge, renderGeometry, resizePreview, resizeRaster } from './pixels';
 import type {
   ComparisonRequest, CompressionReferenceRequest, CompressionRequest, FileFailure, ImageExport, ImageExportRequest, ImageProgress, ImageRequest, ImageStage,
-  BeautifyDraftRequest, PreviewRequest, PreviewResult, ProgressCallback, ZipResult,
+  BeautifyDraftRequest, PreviewRequest, PreviewResult, ProgressCallback, WatermarkDraftRequest, ZipResult,
 } from './types';
 
 type ReportStage = (stage: ImageStage, detail?: string, tiles?: ImageProgress['tiles'], download?: ImageProgress['download']) => void;
@@ -205,6 +205,14 @@ export async function renderBeautifyDraft({ id, commands, size, options }: Beaut
   return { blob: await encodePreview(painted, hasAlpha, 'png'), hasAlpha };
 }
 
+export async function renderWatermarkDraft({ id, commands, options }: WatermarkDraftRequest) {
+  const draft = await draftRaster({ id, commands });
+  if (!draft) return;
+  const { composeWatermark } = await import('./compose-watermark');
+  const bounds = await composeWatermark(draft.frame, draft.size, options);
+  return { frame: draft.frame, bounds };
+}
+
 export async function renderPreview(request: PreviewRequest, progress: ProgressCallback): Promise<PreviewResult> {
   const report: ReportStage = (stage, detail, tiles, download) => progress({ id: request.id, stage, detail, tiles, download, index: 1, total: 1 });
   const program = rasterProgram(request.commands);
@@ -253,7 +261,7 @@ async function applyRasterEdits(frame: ImageData, original: Size, state: ImageSt
 // Later geometry and regions are expressed in the new pixel coordinate space.
 const isBeautify = ({ toolId }: EditCommand) => toolId === 'beautify';
 const startsComposition = ({ toolId }: EditCommand) =>
-  toolId === 'beautify' || toolId === 'text' || toolId === 'markup' || toolId === 'adjust';
+  toolId === 'beautify' || toolId === 'text' || toolId === 'markup' || toolId === 'adjust' || toolId === 'watermark';
 const createsRaster = (command: EditCommand) =>
   command.toolId === 'upscale' || command.toolId === 'resize' || startsComposition(command);
 
@@ -349,7 +357,7 @@ async function renderCheckpoint(
   for (let index = reused ? program.lastUpscale + 1 : 0; index < program.prefix.length; index++) {
     const command = program.prefix[index];
     state = await imageTools.get(command.toolId).apply(state, command.options);
-    if (!state.upscaleEdit && !state.resizeEdit && !state.beautifyEdit && !state.textEdit && !state.markupEdit && !state.adjustEdit) continue;
+    if (!state.upscaleEdit && !state.resizeEdit && !startsComposition(command)) continue;
     if (first && program.maxEdge) frame = resizePreview(frame, program.maxEdge);
     first = false;
     const cap = program.stageCaps.get(command);
@@ -371,7 +379,7 @@ async function renderCheckpoint(
       originalMapping = undefined;
       mapping = sourceMapping;
       quality = undefined;
-    } else if (state.textEdit || state.markupEdit || state.adjustEdit) {
+    } else if (startsComposition(command)) {
       const inputSize = geometrySize(state.geometry);
       if (frame.data.buffer === retained?.data.buffer) frame = new ImageData(frame.data.slice(), frame.width, frame.height);
       size = cap ? geometrySize(scaleGeometry(state.geometry, size, fitWithinEdge(size, cap))) : inputSize;
@@ -386,6 +394,10 @@ async function renderCheckpoint(
         report('Applying edits', 'Drawing text layers');
         const { composeText } = await import('./compose-text');
         await composeText(frame, size, state.textEdit.layers);
+      } else if (state.watermarkEdit) {
+        report('Applying edits', 'Drawing watermark');
+        const { composeWatermark } = await import('./compose-watermark');
+        await composeWatermark(frame, size, state.watermarkEdit);
       }
       originalMapping = nextOriginalMapping;
       mapping = sourceMapping;

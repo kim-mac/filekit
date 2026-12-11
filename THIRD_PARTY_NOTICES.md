@@ -144,6 +144,7 @@ Package names match the client and worker build reports. The table also includes
 | `@floating-ui/utils` | MIT | [License](/licenses/browser/floating-ui-core-LICENSE.txt) · [Source](https://www.npmjs.com/package/@floating-ui/utils/v/0.2.12) |
 | `@huggingface/transformers` | Apache-2.0 | [License](/licenses/Transformers-Apache-2.0.txt) · [Source](https://www.npmjs.com/package/@huggingface/transformers/v/4.3.0) |
 | `@imagemagick/magick-wasm` | Apache-2.0 | [License](/licenses/Magick-WASM-Apache-2.0.txt) · [Source](https://www.npmjs.com/package/@imagemagick/magick-wasm/v/0.0.46) |
+| `@resvg/resvg-wasm` | MPL-2.0 | [License](/licenses/browser/Resvg-MPL-2.0.txt) · [Source](https://github.com/thx/resvg-js/tree/v2.6.2) |
 | `@jsquash/avif` | Apache-2.0 | [License](/licenses/browser/jSquash-Apache-2.0.txt) · [Source](https://www.npmjs.com/package/@jsquash/avif/v/2.1.1) |
 | `@jsquash/jpeg` | Apache-2.0 | [License](/licenses/browser/jSquash-Apache-2.0.txt) · [Source](https://www.npmjs.com/package/@jsquash/jpeg/v/1.6.0) |
 | `@jsquash/oxipng` | Apache-2.0 | [License](/licenses/jSquash-Oxipng-Apache-2.0.txt) · [Source](https://www.npmjs.com/package/@jsquash/oxipng/v/2.3.0) |
