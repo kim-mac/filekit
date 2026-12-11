@@ -17,11 +17,10 @@ async function openImages(page: Page, files: Parameters<FileChooser['setFiles']>
   await (await pending).setFiles(files);
 }
 
-async function save(page: Page, control: Locator, touch = false) {
-  const pending = page.waitForEvent('download');
+async function save(page: Page, control: Locator) {
+  const pending = page.waitForEvent('download', { timeout: 30_000 });
   void pending.catch(() => {});
-  if (touch) await control.tap();
-  else await control.click();
+  await control.click();
   const download = await pending;
   return { name: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
 }
@@ -78,11 +77,13 @@ test('compresses the whole batch, reports total savings, and downloads a ZIP', a
   await expect(tool.getByText(/Total saved/)).toBeVisible();
   let saveZip = tool.getByRole('button', { name: 'Download all' });
   if (needsManualSave()) {
-    await saveZip.tap();
-    saveZip = tool.getByRole('link', { name: 'Save to device' });
-    await expect(saveZip).toHaveAttribute('download', /\.zip$/);
+    // Use the same pointer input for both steps of the emulated iPhone save.
+    await saveZip.click();
+    saveZip = tool.getByRole('link', { name: 'Save to device', exact: true });
+    await expect(saveZip).toHaveAttribute('download', 'compressed-images.zip');
   }
-  const { bytes } = await save(page, saveZip, needsManualSave());
+  const { name, bytes } = await save(page, saveZip);
+  expect(name).toBe('compressed-images.zip');
   expect(Object.keys(unzipSync(bytes))).toEqual(['teapot-clutter.jpg', 'transparent.png']);
 });
 

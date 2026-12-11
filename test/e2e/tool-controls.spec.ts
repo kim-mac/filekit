@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { chooseOption, fixturePath } from './helpers';
+import { fixturePath } from './helpers';
 
 const workspaces = [
   ['images', 'Image files', 'reference.webp', 'Available tools'],
@@ -44,7 +44,15 @@ for (const [path, label, fixture, toolListName] of workspaces) {
       const panel = page.locator('.tool-panel [role="tabpanel"]:visible');
       await expectStyledControls(panel, name);
       if (path === 'pdf' && name === 'Watermark') {
-        await chooseOption(panel.getByRole('combobox', { name: 'Watermark type' }), 'image');
+        const type = panel.getByRole('combobox', { name: 'Watermark type' });
+        await type.press('Enter');
+        const text = page.getByRole('option', { name: 'Text', exact: true });
+        await expect(text).toBeFocused();
+        await text.press('ArrowDown');
+        const image = page.getByRole('option', { name: 'Image', exact: true });
+        await expect(image).toBeFocused();
+        await image.press('Enter');
+        await expect(type).toHaveAttribute('data-select-value', 'image');
         await expect(panel.getByRole('button', { name: 'Choose watermark image' })).toBeVisible();
         await expectStyledControls(panel, 'Image watermark');
       }

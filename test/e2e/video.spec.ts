@@ -438,7 +438,7 @@ test('keeps a range, compares and replays history, then removes multiple cuts', 
   expect(Math.abs((await inspect(removed.bytes)).duration - 4)).toBeLessThan(1 / 12);
 });
 
-test('moves and resizes a crop on the playing video and exports the selected quadrant', async ({ page, isMobile }) => {
+test('moves and resizes a crop on the playing video and exports the selected quadrant', async ({ page, isMobile }, { project }) => {
   test.setTimeout(120_000);
   await openVideo(page, 'quadrants.webm');
   await toolTab(page, 'Crop & rotate').click();
@@ -470,7 +470,8 @@ test('moves and resizes a crop on the playing video and exports the selected qua
   await chooseOption(videoOption(page, 'Rotate'), '0');
   await expect(output).toHaveText('180 × 180');
   const playback = page.getByRole('group', { name: 'Video playback' });
-  const playable = await canPlayWebM(page);
+  // Windows iPhone WebKit advertises VP9 WebM playback but cannot play this fixture.
+  const playable = !(project.name === 'iphone-webkit' && process.platform === 'win32') && await canPlayWebM(page);
   if (playable) {
     await playback.getByRole('button', { name: 'Loop selection' }).click();
     await playback.getByRole('button', { name: 'Play', exact: true }).click();
@@ -688,6 +689,7 @@ test('merges different clip dimensions in file order with a crossfade', async ({
   await toolTab(page, 'Trim & cut').click();
   await selectSeconds(page, 3, 5);
   await videoAction(page, 'Apply trim').click();
+  await expect(merged).toContainText('0:02.0', { timeout: processTimeout });
   await toolTab(page, 'Crop & rotate').click();
   await chooseOption(videoOption(page, 'Crop shape'), '1:1');
   await videoAction(page, 'Apply crop & rotate').click();
