@@ -17,6 +17,7 @@ export function SiteFooter({ contactEmail = CONTACT_EMAIL, toolLinks = [] }: {
       <a href="/formats/">Formats</a>
       <a href="/privacy/">Privacy</a>
       <a href="/compare/">Compare</a>
+      <a href="/changelog/">Changelog</a>
       <a href="/about/licenses/">Licenses</a>
       {toolLinks.map(({ label, href }) => <a key={href} href={href}>{label}</a>)}
     </nav>

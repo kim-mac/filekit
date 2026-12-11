@@ -1,13 +1,13 @@
 import type { MetadataRoute } from 'next';
 
-import { SITE_DESCRIPTION } from '../lib/site-config';
+import { siteDescription } from '../lib/launch/site';
 
 export const dynamic = 'force-static';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/', name: 'FileKit', short_name: 'FileKit', start_url: '/', scope: '/', lang: 'en',
-    description: SITE_DESCRIPTION,
+    description: siteDescription.short,
     categories: ['utilities', 'productivity'],
     shortcuts: [{ name: 'Browse FileKit tools', url: '/tools/' }],
     theme_color: '#126c3c', background_color: '#ffffff', display: 'standalone',

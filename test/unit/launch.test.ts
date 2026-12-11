@@ -1,19 +1,93 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ToolContent } from '../../components/tool-content';
-import { StructuredData } from '../../components/structured-data';
+import { StructuredData, siteSchema } from '../../components/structured-data';
 import registry from '../../lib/launch/registry.generated.json';
 import { registryIndex } from '../../lib/launch/registry-index';
 import { searchEntries, taskPages, toolHref, type TaskPage } from '../../lib/launch/catalog';
+import { changelog } from '../../lib/launch/changelog';
 import { knownPages, llmsText } from '../../lib/launch/discovery';
 import { audioInputs, fileCategory, formats, groupFiles, videoInputs } from '../../lib/launch/formats';
-import { absolute } from '../../lib/launch/metadata';
+import { absolute, categoryMetadata, homeMetadata } from '../../lib/launch/metadata';
 import { formatFacts } from '../../lib/launch/format-facts';
 import { featuredToolLinks, isConversion, relatedTools } from '../../lib/launch/tool-links';
 import { handwrittenConversions } from '../../lib/launch/conversion-copy';
 import { toolSchema } from '../../lib/launch/tool-schema';
 import sitemap from '../../app/sitemap';
+import manifest from '../../app/manifest';
+import About, { metadata as aboutMetadata } from '../../app/about/page';
+
+describe('FileKit discovery metadata', () => {
+  it('uses the same FileKit description across the site and README', () => {
+    const short = 'Free, open-source file tools that run in your browser. Edit, convert and compress images, PDFs, audio and video. No uploads, no signup, works offline.';
+    const long = short + ' Upload a file once and use every tool on it, with no re-uploading between tools.';
+    expect(homeMetadata.description).toBe(short);
+    expect(aboutMetadata.description).toBe(short);
+    expect(About().props.intro).toBe(long);
+    expect(manifest().description).toBe(short);
+    expect(llmsText()).toContain(long);
+    const [, , intro] = readFileSync('README.md', 'utf8').trim().split(/\r?\n\r?\n/);
+    expect(intro).toBe(long);
+    expect(siteSchema.map(node => node.description)).toEqual([long, long]);
+  });
+
+  it('publishes concise home and workspace metadata', () => {
+    expect(homeMetadata.title).toBe('FileKit – Free Online File Tools, No Signup, No Uploads');
+    const categories = { image: 'Image', pdf: 'PDF', audio: 'Audio', video: 'Video' } as const;
+    const descriptions = Object.entries(categories).map(([category, label]) => {
+      const metadata = categoryMetadata[category as keyof typeof categories];
+      expect(metadata.title).toBe(`${label} Tools – Free, No Signup | FileKit`);
+      expect(metadata.description).toMatch(/Files never leave your device/);
+      expect(metadata.description.length).toBeLessThanOrEqual(160);
+      return metadata.description;
+    });
+    expect(new Set(descriptions).size).toBe(4);
+  });
+
+  it('dates all sitemap pages, including routes with a date from merged PRs', () => {
+    const entries = new Map(sitemap().map(({ url, lastModified }) => [url, lastModified]));
+    for (const path of knownPages) expect(entries.get(absolute(path)), path).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const [slug, date] of [
+      ['image-to-text', '2026-12-08'], ['beautify-screenshot', '2026-12-08'],
+      ['add-text-to-image', '2026-12-09'], ['adjust-image', '2026-12-10'],
+      ['mp3-to-opus', '2026-12-10'], ['opus-to-mp3', '2026-12-10'],
+    ]) {
+      expect(entries.get(absolute(toolHref(slug))), slug).toBe(date);
+    }
+    expect(knownPages).toContain('/changelog/');
+  });
+
+  it('publishes distinct local and offline PDF pages that select Edit & sign', () => {
+    const slugs = ['edit-pdf-without-uploading', 'offline-pdf-editor'];
+    for (const slug of slugs) {
+      const path = toolHref(slug);
+      expect(knownPages).toContain(path);
+      expect(sitemap().some(({ url }) => url === absolute(path))).toBe(true);
+      expect(taskPages.find(page => page.slug === slug)?.workspace).toMatchObject({ category: 'pdf', tool: 'edit' });
+    }
+    const editors = taskPages.filter(({ slug }) => [...slugs, 'edit-pdf'].includes(slug));
+    for (const field of ['title', 'description', 'heading', 'answer'] as const) {
+      expect(new Set(editors.map(page => page[field])).size).toBe(3);
+    }
+    for (const page of editors) {
+      expect(relatedTools(page).map(link => link.slug)).toEqual(expect.arrayContaining(
+        editors.filter(other => other !== page).map(other => other.slug),
+      ));
+    }
+  });
+
+  it('groups changelog entries by unique dates, newest first', () => {
+    const dates = changelog.map(({ date }) => date);
+    expect(dates).toEqual([...new Set(dates)].sort().reverse());
+    expect(dates.at(-1)).toBe('2026-12-06');
+    for (const { date, changes } of changelog) {
+      expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(changes.length).toBeGreaterThan(0);
+    }
+  });
+});
 
 describe('launch catalog', () => {
   it('stays in sync with the registered tools', () => {
@@ -129,13 +203,20 @@ describe('launch catalog', () => {
       expect(page.reasons.length).toBeLessThanOrEqual(3);
       expect(html).toContain('<table>');
       for (const badge of ['Free', 'No signup', 'No upload', 'Works offline']) expect(html).toContain(`<li>${badge}</li>`);
-      const schema = renderToStaticMarkup(createElement(StructuredData, { nodes: toolSchema(page, page.workspace.category) }));
+      const schema = renderToStaticMarkup(createElement(StructuredData, { nodes: [...siteSchema, ...toolSchema(page, page.workspace.category)] }));
       const data = JSON.parse(schema.match(/<script type="application\/ld\+json">(.+)<\/script>/)![1]);
       expect(data['@context']).toBe('https://schema.org');
-      const [app, faq, how, crumbs] = data['@graph'];
+      const [organization, website, app, faq, how, crumbs] = data['@graph'];
+      expect(data['@graph'].map((node: { '@type': string }) => node['@type'])).toEqual(
+        ['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage', 'HowTo', 'BreadcrumbList'],
+      );
+      expect(organization).toMatchObject({ name: 'FileKit', url: absolute('/'),
+        logo: absolute('/brand/light/icon-512.png'), sameAs: ['https://github.com/kim-mac/filekit', 'https://x.com/kimwmac'] });
+      expect(website).toMatchObject({ name: 'FileKit', url: absolute('/'), publisher: { '@id': organization['@id'] } });
       expect(app).toMatchObject({ '@type': 'SoftwareApplication', url: path, name: page.heading, description: page.answer,
         offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' } });
-      expect(faq).toEqual({ '@type': 'FAQPage', mainEntity: page.faq.map(({ question, answer }) => ({
+      expect(faq).toMatchObject({ '@type': 'FAQPage', url: path, dateModified: sitemap().find(entry => entry.url === path)?.lastModified,
+        isPartOf: { '@id': website['@id'] }, about: { '@id': app['@id'] }, mainEntity: page.faq.map(({ question, answer }) => ({
         '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer },
       })) });
       for (const { question, answer } of page.faq) {

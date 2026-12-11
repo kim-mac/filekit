@@ -25,6 +25,7 @@ test('the landing footer links to X and the support address', async ({ page }) =
   await page.goto('/');
   const footer = page.locator('footer');
   await expect(footer.getByRole('link', { name: 'Licenses' })).toHaveAttribute('href', '/about/licenses/');
+  await expect(footer.getByRole('link', { name: 'Changelog' })).toHaveAttribute('href', '/changelog/');
   const contact = footer.getByRole('link', { name: '@kimwmac on X' });
   await expect(contact).toHaveAttribute('href', 'https://x.com/kimwmac');
   await expect(contact).toHaveAttribute('target', '_blank');

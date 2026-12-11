@@ -1,5 +1,22 @@
 type Copy = [slug: string, task: string, input: string, action: string, download: string, question: string, answer: string];
 
+export const pdfEditVariants: { copy: Copy; title?: string; keywords: string }[] = [
+  { keywords: 'edit private PDF locally no upload', copy: [
+    'edit-pdf-without-uploading', 'Edit PDF without uploading', 'a PDF from your device',
+    'In the PDF editor, mark up the pages or add the text you need.',
+    'Select Done editing, then save the revised copy from Export.',
+    'Can I edit a PDF without sending its name or contents to FileKit?',
+    'Yes. FileKit downloads its editor code and PDF engine. The document name, pages, and edits stay in your browser.',
+  ] },
+  { title: 'Offline PDF Editor', keywords: 'PDF editor offline no internet', copy: [
+    'offline-pdf-editor', 'Edit a PDF offline', 'a local PDF after preparing the editor in this browser while online',
+    'Fill fields, sign, or annotate the document in the PDF editor.',
+    'Select Done editing and save the result from Export before closing the tab.',
+    'How do I prepare the PDF editor before going offline?',
+    'While online, open this page in the browser you plan to use. Edit and save a sample PDF to load the required files, then try the same action offline before you need it.',
+  ] },
+];
+
 export const toolCopy: Record<string, Copy> = {
   'image/adjust': ['adjust-image', 'Adjust an image', 'an image',
     'Choose a filter or adjust the light, color, and detail sliders. Use Compare to check the preview.',
