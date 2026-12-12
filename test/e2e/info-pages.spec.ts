@@ -63,3 +63,13 @@ for (const [path, title] of pages) {
     }
   });
 }
+
+test('guide headings align with the embedded workspace', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.goto('/tools/png-to-jpg/');
+  await expect(page.getByRole('button', { name: /Drop images here/ })).toBeVisible();
+  await waitForFonts(page);
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const editor = await page.locator('.workspace').boundingBox();
+  expect(heading).toMatchObject({ x: editor!.x, width: editor!.width });
+});

@@ -594,7 +594,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
 
 
   return (
-    <div className={`pdf-workspace editor-page${embedded ? '' : ' astra'}`} data-accent="green">
+    <div className="pdf-workspace editor-page astra" data-accent="green">
     {!embedded && <SiteHeader current="pdf" />}
     <WorkspaceShell embedded={embedded} title="PDF" description="Organize, edit, convert, and secure PDFs" icon={FileText}
       columns={{ category: 'pdf', ...sidebars.layout, height }}

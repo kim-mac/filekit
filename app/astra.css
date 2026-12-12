@@ -1,4 +1,3 @@
-/* Standalone routes opt in explicitly. Embedded editors share workspace classes. */
 .astra {
   --ink: light-dark(#142f29, #f2f8f3);
   --muted: light-dark(#465b55, #c2d0ca);
@@ -57,7 +56,8 @@
 .astra .home-intake-actions button { border-radius: 32px; }
 .astra .home-intake-actions [data-variant="outline"] { background-color: var(--paper); }
 .astra .category-card[data-slot="card"],
-.astra.editor-page .workspace-card[data-slot="card"] {
+.astra.editor-page .workspace-card[data-slot="card"],
+.astra .launch-article :is(section, nav) {
   border: 1px solid var(--line);
   border-radius: 20px;
   box-shadow: 0 3px 0 light-dark(#183a2a0d, #0003);
@@ -67,10 +67,10 @@
   --cover: #ade6c7;
   padding: 14px;
 }
-.astra .category-card:nth-child(2) { --cover: #ffbba8; }
-.astra .category-card:nth-child(3), .astra.audio-page { --cover: #cfc3fa; }
-.astra .category-card:nth-child(4), .astra.video-page { --cover: #ffdb83; }
-.astra .category-card:nth-child(5), .astra.social-page { --cover: #acdafa; }
+.astra .category-card:nth-child(2), .astra .reference-directory[data-category="pdf"] { --cover: #ffbba8; }
+.astra .category-card:nth-child(3), .astra .reference-directory[data-category="audio"], .astra.audio-page { --cover: #cfc3fa; }
+.astra .category-card:nth-child(4), .astra .reference-directory[data-category="video"], .astra.video-page { --cover: #ffdb83; }
+.astra .category-card:nth-child(5), .astra .reference-directory[data-category="social"], .astra.social-page { --cover: #acdafa; }
 .astra .category-link {
   margin: -9px -9px 14px;
   display: flex;
@@ -123,19 +123,22 @@
   width: 48px;
   height: 48px;
 }
-.astra .workspace-title h1 {
+.astra .workspace-title h1, .astra .launch-article h1 {
   font: bold clamp(34px, 3.5vw, 48px)/1 var(--font-sans);
   letter-spacing: -.055em;
 }
 .astra.editor-page .workspace-title p { margin-top: 2px; }
-.astra.editor-page .panel-heading h2 {
+.astra.editor-page .panel-heading h2,
+.astra .launch-article h2 {
   display: flex;
   align-items: center;
   gap: 9px;
   font-size: 17px;
   letter-spacing: -.035em;
 }
-.astra .panel-heading h2::before {
+.astra .panel-heading h2::before,
+.astra .launch-article :is(section:not(.reference-directory), nav) > h2::before {
+  flex-shrink: 0;
   content: '';
   width: 12px;
   height: 16px;
@@ -226,3 +229,35 @@
   .astra:is(.pdf-workspace, .video-page) .workspace-tool-sidebar[data-slot="card"] { border-radius: 20px 0 0 20px; }
   .astra:is(.pdf-workspace, .video-page) .workspace-columns .workspace-context { border-radius: 0 20px 20px 0; border-left: 0; }
 }
+
+/* Shared reference pages and the reading sections below live tools. */
+.astra .launch-article { padding-block: 32px; }
+.astra .tool-intro { padding-bottom: 8px; max-width: none; }
+@media (width >= 840px) {
+  .astra .tool-intro { width: min(100% - 56px, 1560px); }
+}
+.astra .launch-article h1 { line-height: 1.1; text-wrap: balance; }
+.astra :is(.reference-intro, .tool-intro) p { max-width: 76ch; text-wrap: pretty; }
+.astra .reference-page:not(:has(.reference-table, .reference-directory)) { max-width: 920px; }
+.astra .launch-article :is(section, nav) {
+  padding: var(--space-4);
+  background: var(--surface);
+}
+.astra .launch-article section + :is(section, nav) { margin-top: var(--space-4); }
+.astra .reference-page section + section { margin-top: 0; }
+.astra .launch-article h3 { letter-spacing: -.02em; }
+.astra .launch-article li::marker { color: var(--accent); font-weight: 700; }
+.astra .reference-table { border-radius: 12px; }
+.astra .reference-table thead { background: var(--wash); }
+.astra .reference-directory h2 { font-size: 21px; letter-spacing: -.045em; }
+.astra .reference-directory h2 .category-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #143d33;
+  background: var(--cover, #ade6c7);
+}
+.astra .reference-tool-grid { gap: var(--space-2); }
+.astra .reference-tool { align-items: center; min-height: 44px; padding: 10px 12px; }
+.astra .reference-tool strong { font-size: var(--text-body); font-weight: 550; }
+.astra .reference-tool svg { margin: 0; color: var(--muted); }

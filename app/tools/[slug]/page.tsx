@@ -34,7 +34,7 @@ export default async function ToolPage(props: Props) {
   const { heading, workspace, answer } = page;
   const category = categories.find(({ id }) => id === workspace.category)!;
 
-  return <>
+  return <div className="astra">
     <SiteHeader current={category.id} />
     <main>
       <article>
@@ -54,5 +54,5 @@ export default async function ToolPage(props: Props) {
         </div>
       </article>
     </main>
-  </>;
+  </div>;
 }

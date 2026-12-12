@@ -12,10 +12,10 @@ const Social = dynamic(() => import('./social/social-workspace').then(module => 
 
 export function EmbeddedWorkspace({ workspace }: { workspace: WorkspaceLaunch }) {
   switch (workspace.category) {
-    case 'image': return <div className="images-page editor-page" data-accent="green"><Images embedded {...workspace} /></div>;
+    case 'image': return <div className="images-page editor-page astra" data-accent="green"><Images embedded {...workspace} /></div>;
     case 'pdf': return <Pdf embedded {...workspace} />;
-    case 'audio': return <div className="audio-page editor-page" data-accent="green"><Audio embedded {...workspace} /></div>;
-    case 'video': return <div className="video-page editor-page" data-accent="green"><Video embedded {...workspace} /></div>;
-    case 'social': return <div className="images-page social-page editor-page" data-accent="green"><Social embedded {...workspace} /></div>;
+    case 'audio': return <div className="audio-page editor-page astra" data-accent="green"><Audio embedded {...workspace} /></div>;
+    case 'video': return <div className="video-page editor-page astra" data-accent="green"><Video embedded {...workspace} /></div>;
+    case 'social': return <div className="images-page social-page editor-page astra" data-accent="green"><Social embedded {...workspace} /></div>;
   }
 }
