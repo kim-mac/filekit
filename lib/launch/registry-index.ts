@@ -8,6 +8,8 @@ const registries = { image: imageTools, pdf: pdfTools, audio: audioTools, video:
 
 export function registryIndex() {
   return categories.flatMap(({ id: category }) => {
+    // Social shares tool names across platforms and has dedicated launch copy.
+    if (category === 'social') return [];
     const registry = registries[category];
     const tools = [...registry.list()];
     const index = tools.map(({ id, name }) => ({ category, id, name, inExport: false }));

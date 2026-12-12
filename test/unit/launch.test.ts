@@ -138,10 +138,10 @@ describe('launch catalog', () => {
       const links = relatedTools(page);
       const conversions = links.filter(isConversion).length;
       expect(new Set(links.map(link => link.slug)).size, page.slug).toBe(links.length);
-      expect(conversions, page.slug).toBeGreaterThanOrEqual(4);
+      expect(conversions, page.slug).toBeGreaterThanOrEqual(page.workspace.category === 'social' ? 0 : 4);
       expect(conversions, page.slug).toBeLessThanOrEqual(6);
       expect(links.length - conversions, page.slug).toBeGreaterThanOrEqual(1);
-      expect(links.length - conversions, page.slug).toBeLessThanOrEqual(2);
+      expect(links.length - conversions, page.slug).toBeLessThanOrEqual(page.workspace.category === 'social' ? 4 : 2);
       for (const link of links) {
         expect(link.slug).not.toBe(page.slug);
         expect(indexed.has(toolHref(link.slug)), link.slug).toBe(true);

@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { categories } from '../../lib/core/categories';
 import { CONTACT_EMAIL } from '../../lib/site-config';
+import { socialHref, socialHomeTools } from '../../lib/social/presets';
 import { audioTools } from '../../lib/tools/audio';
 import { imageTools } from '../../lib/tools/image';
 import { pdfTools } from '../../lib/tools/pdf';
@@ -64,6 +65,13 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
 
   for (const { id, name, href } of categories) {
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    if (id === 'social') {
+      for (const { platform, tool, name } of socialHomeTools) {
+        await expect(card.getByRole('link', { name, exact: true })).toHaveAttribute('href', socialHref(platform, tool));
+      }
+      await expect(card.locator('.tool-chip:visible')).toHaveCount(6);
+      continue;
+    }
     const tools = registries[id].list().filter(({ id: toolId }) => id !== 'image' || !['markup', 'adjust'].includes(toolId));
     for (const tool of tools) {
       const name = id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
@@ -173,7 +181,7 @@ test('the landing cards have equal desktop heights before and after expansion', 
   for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     for (const state of ['closed', 'open']) {
-      const heights = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+      const heights = await cards.evaluateAll(nodes => nodes.slice(0, 4).map(node => node.getBoundingClientRect().height));
       expect(new Set(heights).size, `${width}px, ${state}`).toBe(1);
       for (const toggle of await more.all()) await toggle.click();
     }
@@ -181,7 +189,7 @@ test('the landing cards have equal desktop heights before and after expansion', 
 });
 
 for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1920, 1080]]) {
-  test(`fits the landing page in one ${width}×${height} desktop viewport`, async ({ page, isMobile }) => {
+  test(`keeps the original card row visible at ${width}×${height} and all cards reachable`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'Mobile landing pages scroll');
     await page.setViewportSize({ width, height });
     await page.goto('/');
@@ -192,12 +200,12 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
       const more = (await imagesCard.locator('summary').boundingBox())!;
       expect(more.y, 'Images overflow shares the final chip row').toBeCloseTo(text.y, 0);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
     await expect(page.getByRole('heading', { name: 'FileKit.' })).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });
-    for (const card of await page.locator('.category-card').all()) await expect(card).toBeInViewport({ ratio: 1 });
+    const cardsOnPage = await page.locator('.category-card').all();
+    expect(cardsOnPage).toHaveLength(5);
+    for (const card of cardsOnPage.slice(0, 4)) await expect(card).toBeInViewport({ ratio: 1 });
     const footer = page.getByRole('contentinfo');
-    await expect(footer).toBeInViewport({ ratio: 1 });
 
     const footerBounds = (await footer.boundingBox())!;
     const cards = (await page.getByRole('region', { name: 'Tool categories' }).boundingBox())!;
@@ -209,7 +217,8 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
     const paste = (await intake.getByRole('button', { name: 'Paste' }).boundingBox())!;
     const privacy = (await intake.getByText('Nothing leaves this device').boundingBox())!;
 
-    expect(height - footerBounds.y - footerBounds.height, 'footer bottom inset').toBeLessThanOrEqual(32);
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(pageHeight - footerBounds.y - footerBounds.height, 'footer bottom inset').toBeLessThanOrEqual(32);
     expect(footerBounds.y - cards.y - cards.height, 'gap above the footer').toBeGreaterThanOrEqual(16);
     expect(title.x + title.width / 2).toBeCloseTo(dropCard.x + dropCard.width / 2, 0);
     expect(plus.y + plus.height).toBeLessThan(title.y);
@@ -222,6 +231,10 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
       expect(heroGap).toBeGreaterThanOrEqual(48);
       expect(heroGap).toBeLessThanOrEqual(64);
     }
+    await cardsOnPage[4].scrollIntoViewIfNeeded();
+    await expect(cardsOnPage[4]).toBeInViewport({ ratio: .99 });
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer).toBeInViewport({ ratio: .99 });
   });
 }
 

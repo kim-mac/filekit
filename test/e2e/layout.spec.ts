@@ -5,7 +5,7 @@ test.use({ colorScheme: 'light' });
 
 test('home and workspace adapt their layout with the same controls', async ({ page, isMobile }) => {
   await page.goto('/');
-  await expect(page.locator('.category-link')).toHaveCount(4);
+  await expect(page.locator('.category-link')).toHaveCount(5);
 
   await openImageWorkspace(page);
   await pick(page, 'transparent.png');

@@ -4,6 +4,23 @@ type Benefits = [
 ];
 
 export const toolBenefits: Record<string, Benefits> = {
+  'social-media-image-resizer': ['Format photos and graphics for posts, headers, banners, stories, and profile photos across six platforms.',
+    'Choose a platform preset and preview common crops and overlays.', 'Keep important details visible with a platform guide.',
+    'A photo or graphic at its original dimensions.', 'An image at the selected platform dimensions.', 'Depends on the image format and preset.',
+    'A file ready to add to your post or profile.', 'Start with a large photo for the sharpest output. PNG avoids lossy encoding.'],
+  'instagram-grid-maker': ['Turn one image into a grid of Instagram posts.', 'Make three, six, or nine numbered tiles in one ZIP.',
+    'Plan a multi-row image before publishing the individual posts.', 'One image.', 'A set of numbered portrait or square posts and posting instructions.',
+    'The ZIP contains every encoded tile.', 'A grid that assembles in your profile as you post the tiles in order.',
+    'Start with a large image so each tile has enough detail.'],
+  'instagram-carousel-splitter': ['Slice a panorama or a wide design into swipable Instagram slides.', 'Export two to ten consecutive slides in one ZIP.',
+    'Spread one image across multiple slides for a continuous view.', 'One wide image.', 'A numbered set of slides with shared edges.',
+    'Depends on the slide count and chosen format.', 'A carousel you can publish from left to right.', 'Choose a wide, high-resolution image for the clearest slides.'],
+  'youtube-thumbnail-resizer': ['Size an image for a YouTube video thumbnail.', 'Crop or fit it to a 1280 × 720 image.',
+    'Preview the timestamp area before placing the subject or text.', 'An image at any supported size.', 'A 16:9 thumbnail with the selected framing.',
+    'Depends on the chosen image format and quality.', 'A thumbnail ready to add to a video.', 'Use a sharp source and choose the format and quality in Export.'],
+  'post-screenshot-card': ['Beautify a tweet screenshot with a background, rounded corners, and shadow.', 'Style a screenshot of an X post entirely on your device.',
+    'Frame the post for slides, articles, or sharing.', 'A screenshot saved on your device.', 'A styled card with uniform outside edges trimmed.',
+    'Depends on the background, output size, and format.', 'A wide, portrait, or square card you can share.', 'Choose PNG to keep text and edges sharp.'],
   'adjust-image': ['Adjust color, light, and detail in a photo for sharing, printing, or a matched set of images.',
     'Compare filters and fine-tune color or contrast.', 'Dial back a filter’s strength when the full preset is too strong.',
     'The camera or editor’s existing colors.', 'Your filter and slider adjustments applied to the exported pixels.', 'Depends on the chosen format and photo detail.', 'An image with the look you previewed.', 'Changes to color and tone are intentional. Choose PNG to avoid lossy output compression.'],

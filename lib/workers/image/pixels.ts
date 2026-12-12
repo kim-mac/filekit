@@ -1,4 +1,25 @@
 import { fullGeometry, orientedSize, orientationMatrix, sameGeometry, type ImageGeometry } from '../../tools/image/geometry';
+import type { Placement } from '../../tools/image/composition';
+
+export function placeRaster(dest: ImageData, source: ImageData, box: Placement, overOpaqueBackground = false) {
+  const scaled = resizeRaster(source, box);
+  const stride = scaled.width * 4;
+  for (let row = 0; row < scaled.height; row++) {
+    const start = ((row + box.y) * dest.width + box.x) * 4;
+    const pixels = scaled.data.subarray(row * stride, (row + 1) * stride);
+    if (!overOpaqueBackground) {
+      dest.data.set(pixels, start);
+      continue;
+    }
+    for (let i = 0; i < stride; i += 4) {
+      const alpha = pixels[i + 3] / 255;
+      for (let channel = 0; channel < 3; channel++) {
+        const index = start + i + channel;
+        dest.data[index] = pixels[i + channel] * alpha + dest.data[index] * (1 - alpha);
+      }
+    }
+  }
+}
 
 export function orient(frame: ImageData, orientation: number): ImageData {
   switch (orientation) {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { categories } from '../../lib/core/categories';
+import { socialHomeTools, socialPresets } from '../../lib/social/presets';
 import { audioTools } from '../../lib/tools/audio';
 import { imageTools } from '../../lib/tools/image';
 import { pdfTools } from '../../lib/tools/pdf';
@@ -20,7 +21,9 @@ async function expectDestination(page: Page, category: string, destination: Dest
 }
 
 for (const { id, name, href } of categories) {
-  const destinations: Destination[] = registries[id].list().map(({ id: toolId, name }) => ({
+  const destinations: Destination[] = id === 'social' ? socialHomeTools.map(({ name, tool, platform }) => ({
+    name, suffix: `?platform=${platform}&tool=${tool}`, tab: socialPresets[platform].find(preset => preset.id === tool)!.name,
+  })) : registries[id].list().map(({ id: toolId, name }) => ({
     name: id === 'image' && toolId === 'compress' ? 'Compress' : name,
     suffix: `?tool=${toolId}`,
     tab: name,

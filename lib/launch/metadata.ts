@@ -29,4 +29,6 @@ export const categoryMetadata = {
     'Trim, merge, fade, normalize, and convert audio. Files never leave your device.', 'audio'),
   video: pageMetadata('/video/', 'Video Tools – Free, No Signup | FileKit',
     'Trim, crop, compress, merge, and convert videos, or extract their audio. Files never leave your device.', 'video'),
+  social: pageMetadata('/social/', 'Social Image Tools – Free, No Signup | FileKit',
+    'Resize images for six social platforms, make Instagram grids and carousels, and style post screenshots on your device.', 'social'),
 };

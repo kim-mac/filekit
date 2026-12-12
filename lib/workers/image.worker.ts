@@ -17,6 +17,7 @@ function withProgress<Request, Result, Update>(run: (request: Request, progress:
 }
 
 const api: ImageWorkerApi = {
+  renderSocial: withProgress(async (request, progress) => (await import('./image/social')).renderSocial(request, progress)),
   compose: withProgress(compose),
   retainPreview,
   releaseFullPreview,

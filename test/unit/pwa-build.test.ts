@@ -5,12 +5,15 @@ import { dirname, join } from 'node:path';
 import { expect, test } from 'vitest';
 
 test('the offline build precaches categories and core codecs, and leaves models and optional codecs lazy', () => {
+  const social = ['/social/', '/tools/social-media-image-resizer/', '/tools/instagram-grid-maker/',
+    '/tools/instagram-carousel-splitter/', '/tools/youtube-thumbnail-resizer/', '/tools/post-screenshot-card/'];
   const temp = mkdtempSync(join(tmpdir(), 'filekit-export-'));
   try {
     function generate(id: string, html = '<html><head></head></html>') {
       const output = join(temp, id);
       for (const path of [
         'index.html', 'images/index.html', 'pdf/index.html', 'audio/index.html', 'video/index.html', 'video/index.txt',
+        ...social.flatMap(path => [path.slice(1) + 'index.html', path.slice(1) + 'index.txt']),
         'manifest.webmanifest', '_next/static/chunks/entry.js', '_next/static/chunks/entry.js.map', '_next/static/media/embedpdf-test.wasm',
         'workers/pdf.worker.js', 'workers/render-ABC12345.js', 'workers/mozjpeg_dec-ABC12345.wasm', 'workers/magick.wasm',
         'bg-runtime/onnx/ort-wasm-simd-threaded.wasm', 'face-models/yunet.onnx',
@@ -32,6 +35,7 @@ test('the offline build precaches categories and core codecs, and leaves models 
     const build = generate('first');
     expect(build.precache).toEqual(expect.arrayContaining([
       '/', '/images/', '/pdf/', '/audio/', '/video/', '/video/index.txt',
+      ...social.flatMap(path => [path, path + 'index.txt']),
       '/workers/pdf.worker.js', '/workers/render-ABC12345.js', '/workers/mozjpeg_dec-ABC12345.wasm',
     ]));
     expect(build.precache).not.toContain('/workers/magick.wasm');

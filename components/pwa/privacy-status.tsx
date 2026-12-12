@@ -13,6 +13,7 @@ const offlineTools = {
   pdf: 'Organize, edit, and export PDFs',
   audio: 'Trim, edit, and export audio',
   video: 'Trim, edit, and export video',
+  social: 'Resize social images, split grids and carousels, and style post screenshots',
 };
 
 export function PrivacyStatus() {

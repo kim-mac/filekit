@@ -9,6 +9,7 @@ const updated: Readonly<Record<string, string>> = {
   '/pdf/': '2026-12-10',
   '/audio/': '2026-12-10',
   '/video/': '2026-12-10',
+  '/social/': '2026-12-11',
   '/tools/': '2026-12-10',
   '/formats/': '2026-12-10',
   '/about/': '2026-12-08',
@@ -41,6 +42,8 @@ const updated: Readonly<Record<string, string>> = {
   '/tools/convert-audio/': '2026-12-10',
   ...Object.fromEntries(taskPages.filter(({ pair }) => pair?.includes('opus'))
     .map(({ slug }) => [toolHref(slug), '2026-12-10'])),
+  ...Object.fromEntries(taskPages.filter(({ workspace }) => workspace.category === 'social')
+    .map(({ slug }) => [toolHref(slug), '2026-12-11'])),
   '/changelog/': '2026-12-11',
   '/tools/edit-pdf-without-uploading/': '2026-12-11',
   '/tools/offline-pdf-editor/': '2026-12-11',

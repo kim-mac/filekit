@@ -9,6 +9,7 @@ import { categories } from '../../../lib/core/categories';
 import { taskPages, toolHref } from '../../../lib/launch/catalog';
 import { pageMetadata } from '../../../lib/launch/metadata';
 import { toolSchema } from '../../../lib/launch/tool-schema';
+import { socialHref } from '../../../lib/social/presets';
 
 type Props = { params: Promise<{ slug: string }> };
 export const dynamicParams = false;
@@ -45,6 +46,7 @@ export default async function ToolPage(props: Props) {
           {page.slug === 'combine-images' && <p><a href="/images/?tool=combine">Open Combine in Images</a></p>}
           {page.slug === 'favicon-generator' && <p><a href="/images/?tool=favicon">Open Favicon in Images</a></p>}
           {page.slug === 'watermark-image' && <p><a href="/images/?tool=watermark">Open Watermark in Images</a></p>}
+          {workspace.category === 'social' && <p><a href={socialHref(workspace.platform, workspace.tool)}>Open in Social</a></p>}
         </header>
         <EmbeddedWorkspace workspace={workspace} />
         <div className="launch-article page-container">
