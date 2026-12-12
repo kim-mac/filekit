@@ -117,8 +117,9 @@ for (const { category, picker, file, tool } of [
       const [files, right] = await Promise.all([filesCard.boundingBox(), options.boundingBox()]);
       return Math.abs(files!.x + files!.width + 16 - right!.x);
     }).toBeLessThan(0.5);
+    const [leftCard, middleCard] = category === 'PDF' ? [preview(page), tools] : [tools, preview(page)];
     const [left, middle, right, files] = await Promise.all([
-      tools.boundingBox(), preview(page).boundingBox(), options.boundingBox(), filesCard.boundingBox(),
+      leftCard.boundingBox(), middleCard.boundingBox(), options.boundingBox(), filesCard.boundingBox(),
     ]);
     expect(left!.x).toBeLessThan(middle!.x);
     expect(right!.x).toBeGreaterThan(middle!.x);

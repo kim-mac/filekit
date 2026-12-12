@@ -1,4 +1,4 @@
-/* Only the two standalone routes opt in. Social and embedded editors also use .images-page. */
+/* Standalone routes opt in explicitly. Embedded editors share workspace classes. */
 .astra {
   --ink: light-dark(#142f29, #f2f8f3);
   --muted: light-dark(#465b55, #c2d0ca);
@@ -147,13 +147,14 @@
 .astra .file-panel h2::before { background: #76bee9; }
 .astra .export-panel h2::before { background: #ffb45a; }
 .astra .empty-picker .empty-icon { width: 168px; height: min(108px, 32cqh); }
+.astra.pdf-workspace .empty-picker .empty-icon { background-image: url('./documents.svg'); }
 .astra .empty-picker b { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .astra .empty-picker small { letter-spacing: .035em; }
-.astra.editor-page .settings-panel .tool-bar [role="tab"] {
+.astra.editor-page :is(.settings-panel, .workspace-tool-sidebar) .tool-bar [role="tab"] {
   border-radius: 12px;
   font-weight: 550;
 }
-.astra.editor-page .settings-panel .tool-bar [aria-selected="true"] {
+.astra.editor-page :is(.settings-panel, .workspace-tool-sidebar) .tool-bar [aria-selected="true"] {
   font-weight: 700;
   background-color: var(--wash);
   box-shadow: inset 3px 0 var(--accent);
@@ -172,3 +173,37 @@
 .astra.editor-page .file-list[data-view] .file-row { border-radius: 15px; }
 .astra .file-row[data-selected] { box-shadow: inset 0 0 0 1px var(--accent); }
 .astra .export-panel .export-settings { border-radius: 14px; background: var(--paper); }
+
+/* Keep PDF's independently collapsible tool list and options together beside the preview. */
+.astra .workspace-tool-sidebar h2::before { background: #b49df2; }
+.astra .pdf-document-icon { display: none; }
+.astra.editor-page .pdf-document-title h2 { display: block; }
+.astra .pdf-document-title h2::before { display: inline-block; margin-right: 9px; vertical-align: middle; }
+.astra.pdf-workspace .workspace-context:not([data-sheet-open="true"]) {
+  border-radius: 20px;
+  box-shadow: 0 3px 0 light-dark(#183a2a0d, #0003);
+}
+@media (width < 840px) {
+  .astra.pdf-workspace .workspace-grid.workspace-columns {
+    grid-template-areas: 'preview' 'tools' 'sheet-trigger' 'context' 'files';
+  }
+  .astra.pdf-workspace .pdf-preview:has(.empty-picker) { min-height: 320px; }
+}
+@media (width >= 840px) {
+  .astra.pdf-workspace .workspace-grid.workspace-columns[data-category="pdf"] {
+    --export-width: max(284px, calc((100% - 22px) / 2.65 - 176px));
+    grid-template-columns: minmax(0, 1fr) var(--tools-width) var(--options-width);
+    grid-template-areas: 'preview tools context' 'files files files';
+    gap: 20px 0;
+  }
+  .astra.pdf-workspace .workspace-columns[data-right-collapsed="false"] {
+    --options-width: var(--export-width);
+  }
+  .astra.pdf-workspace .workspace-title { padding-inline: 8px; }
+  .astra.pdf-workspace .pdf-preview[data-slot="card"] { margin-right: 22px; padding: 20px 20px 22px; }
+  .astra.pdf-workspace .workspace-columns:not([data-custom-height]):has(.empty-picker) {
+    --workspace-row-height: max(560px, 67dvh);
+  }
+  .astra.pdf-workspace .workspace-tool-sidebar[data-slot="card"] { border-radius: 20px 0 0 20px; }
+  .astra.pdf-workspace .workspace-columns .workspace-context { border-radius: 0 20px 20px 0; border-left: 0; }
+}
