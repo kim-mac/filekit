@@ -189,7 +189,10 @@ test('X styles a pasted screenshot with only same-origin static requests', async
   await page.evaluate(({ data, name }) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([Uint8Array.from(atob(data), char => char.charCodeAt(0))], name, { type: 'image/png' }));
-    document.body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+    // Firefox ignores clipboardData passed to the ClipboardEvent constructor.
+    Object.defineProperty(event, 'clipboardData', { value: transfer });
+    document.body.dispatchEvent(event);
   }, { data: file.buffer.toString('base64'), name: file.name });
   await expect(page.getByRole('img', { name: 'Post card preview' })).toBeVisible();
   await chooseOption(page.getByLabel('Output size', { exact: true }), 'square');
