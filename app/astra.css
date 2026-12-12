@@ -70,7 +70,7 @@
 .astra .category-card:nth-child(2) { --cover: #ffbba8; }
 .astra .category-card:nth-child(3), .astra.audio-page { --cover: #cfc3fa; }
 .astra .category-card:nth-child(4), .astra.video-page { --cover: #ffdb83; }
-.astra .category-card:nth-child(5) { --cover: #acdafa; }
+.astra .category-card:nth-child(5), .astra.social-page { --cover: #acdafa; }
 .astra .category-link {
   margin: -9px -9px 14px;
   display: flex;
@@ -149,6 +149,7 @@
 .astra .empty-picker .empty-icon { width: 168px; height: min(108px, 32cqh); }
 .astra:is(.pdf-workspace, .video-page) .empty-picker .empty-icon { background-image: url('./documents.svg'); }
 .astra.video-page .empty-picker .empty-icon { background-image: url('./clapperboard.svg'); }
+.astra.social-page .empty-picker .empty-icon { background-image: url('./social-post.svg'); }
 /* Center the 44px Theater target in the same 33px heading as Canvas. */
 .astra.video-page .preview-panel:has(.empty-picker) > .panel-heading { height: 33px; flex-wrap: nowrap; }
 .astra.audio-page .empty-picker small { text-wrap: balance; }
