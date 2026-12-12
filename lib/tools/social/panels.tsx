@@ -6,18 +6,17 @@ import { OptionCheckbox, OptionField, OptionLabel, OptionTip } from '../../../co
 import { Select, SelectOption } from '../../../components/ui/select';
 import { Slider } from '../../../components/ui/slider';
 import type { SocialOptions } from '../../social/options';
-import { instagramTileSizes, postCardSizes } from '../../social/presets';
+import { instagramTileSizes, postCardSizes, type SocialTool } from '../../social/presets';
 import { gradientPresets, type BeautifyOptions } from '../image/beautify-options';
+import { formatDimensions } from '../image/size-estimate';
 import type { SocialToolContext } from './index';
 import { socialOptionTips as tips } from './option-tips';
 
-const tileChoices = Object.entries(instagramTileSizes).map(([value, { width, height }]) => ({
-  value: value as keyof typeof instagramTileSizes, label: `${value === 'portrait' ? 'Portrait' : 'Square'} (${width} × ${height})`,
-}));
+const tileChoices = [{ value: 'portrait', label: 'Portrait' }, { value: 'square', label: 'Square' }] as const;
 const cardLabels = { post: 'X post', portrait: 'Portrait', square: 'Square' };
 const backgroundChoices = { gradient: 'Gradient', solid: 'Solid color', image: 'Blurred screenshot', 'custom-image': 'Custom image' } as const;
 
-export function SocialOptionsPanel({ value, context }: { value: SocialOptions; context: SocialToolContext }) {
+export function SocialOptionsPanel({ value, context, preset }: { value: SocialOptions; context: SocialToolContext; preset: SocialTool }) {
   const { disabled, update } = context;
   if (value.kind === 'card') {
     const { style } = value;
@@ -25,10 +24,10 @@ export function SocialOptionsPanel({ value, context }: { value: SocialOptions; c
     return <>
       <OptionField tip={tips.cardSize}>
         <Select value={value.size} disabled={disabled} onValueChange={size => update({ ...value, size: size as typeof value.size })}>
-          {Object.entries(postCardSizes).map(([key, { width, height }]) =>
-            <SelectOption key={key} value={key}>{cardLabels[key as keyof typeof cardLabels]} ({width} × {height})</SelectOption>)}
+          {Object.entries(cardLabels).map(([key, label]) => <SelectOption key={key} value={key}>{label}</SelectOption>)}
         </Select>
       </OptionField>
+      <p className="section-note">{formatDimensions(postCardSizes[value.size])}</p>
       <OptionField tip={tips.cardBackground}>
         <Select value={style.background} disabled={disabled} onValueChange={background =>
           changeStyle({ background: background as keyof typeof backgroundChoices })}>
@@ -70,11 +69,13 @@ export function SocialOptionsPanel({ value, context }: { value: SocialOptions; c
       <OptionLabel tip={value.kind === 'grid' ? tips.tile : tips.slide} />
       <ChoiceGroup label={value.kind === 'grid' ? 'Tile size' : 'Slide size'} items={tileChoices} value={value.shape}
         onChange={shape => update({ ...value, shape })} disabled={disabled} />
+      <p className="section-note social-size-hint">{formatDimensions(instagramTileSizes[value.shape])}</p>
     </fieldset>}
     <fieldset>
       <OptionLabel tip={tips.mode} />
-      <ChoiceGroup label="Mode" items={[{ value: 'fill', label: 'Fill' }, { value: 'fit', label: 'Fit + background' }] as const}
+      <ChoiceGroup label="Mode" items={[{ value: 'fill', label: 'Fill' }, { value: 'fit', label: 'Fit' }] as const}
         value={value.mode} onChange={mode => update({ ...value, mode })} disabled={disabled} />
+      {preset.kind === 'size' && <p className="section-note social-size-hint">{formatDimensions(preset)}</p>}
     </fieldset>
     {value.mode === 'fit' && <>
       <OptionField tip={tips.background}>

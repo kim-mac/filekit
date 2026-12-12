@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { chooseOption, downloadResult, toolTab, waitForFonts } from './helpers';
 
 function input(page: Page) { return page.getByLabel('Social image files'); }
+function platformTabs(page: Page) { return page.getByRole('tablist', { name: 'Platforms' }); }
 
 async function image(name: string, width: number, height: number, pixel: (x: number, y: number) => number[]) {
   const data = Buffer.alloc(width * height * 3);
@@ -30,20 +31,85 @@ test('home adds Social below Images and navigation filters tools by platform', a
   await expect(nav.locator('.category-segments a')).toHaveText(['Images', 'PDF', 'Audio', 'Video', 'Social']);
   await nav.getByRole('link', { name: 'Social', exact: true }).click();
   await expect(page).toHaveURL('/social/');
-  const picker = page.getByRole('group', { name: 'Platforms' });
-  await expect(picker.getByRole('button')).toHaveText(['X', 'Instagram', 'LinkedIn', 'YouTube', 'TikTok', 'Facebook']);
-  await picker.getByRole('button', { name: 'Instagram' }).click();
-  await expect(page.getByRole('tab')).toHaveText(['Square post', 'Portrait post', 'Story/Reel', 'Profile photo', 'Split grid', 'Carousel split']);
-  await page.getByRole('button', { name: 'Change platform, current: Instagram' }).click();
-  await picker.getByRole('button', { name: 'YouTube' }).click();
-  await expect(page.getByRole('tab')).toHaveText(['Thumbnail', 'Channel banner', 'Profile photo']);
+  const platforms = platformTabs(page);
+  const tools = page.getByRole('tablist', { name: 'Available tools' });
+  await expect(page.getByRole('region', { name: 'Tools' }).getByRole('tablist', { name: 'Platforms' })).toBeVisible();
+  await expect(platforms.getByRole('tab')).toHaveText(['X', 'Instagram', 'LinkedIn', 'YouTube', 'TikTok', 'Facebook']);
+  await expect(platforms.getByRole('tab', { name: 'X', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(toolTab(page, 'Post image')).toHaveAttribute('aria-selected', 'true');
+  await platforms.getByRole('tab', { name: 'Instagram' }).click();
+  await expect(tools.getByRole('tab')).toHaveText(['Square post', 'Portrait post', 'Story/Reel', 'Profile photo', 'Split grid', 'Carousel split']);
+  await platforms.getByRole('tab', { name: 'YouTube' }).click();
+  await expect(tools.getByRole('tab')).toHaveText(['Thumbnail', 'Channel banner', 'Profile photo']);
   await page.reload();
+  await expect(platforms.getByRole('tab', { name: 'YouTube' })).toHaveAttribute('aria-selected', 'true');
   await expect(toolTab(page, 'Thumbnail')).toHaveAttribute('aria-selected', 'true');
+  await page.goto('/social/?platform=instagram&tool=split-grid');
+  await expect(platforms.getByRole('tab', { name: 'Instagram' })).toHaveAttribute('aria-selected', 'true');
+  await expect(toolTab(page, 'Split grid')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('platform tabs scroll in one row on mobile and work when storage is blocked', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get: () => { throw new Error('Storage unavailable'); } });
+  });
+  await page.goto('/social/');
+  const platforms = platformTabs(page);
+  const first = platforms.getByRole('tab', { name: 'X', exact: true });
+  const last = platforms.getByRole('tab', { name: 'Facebook' });
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  const before = (await first.boundingBox())!;
+  expect((await last.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  expect(await platforms.evaluate(node => node.scrollWidth)).toBeGreaterThan((await platforms.boundingBox())!.width);
+  await first.focus();
+  await first.press('End');
+  await expect(last).toBeFocused();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await expect(toolTab(page, 'Post')).toHaveAttribute('aria-selected', 'true');
+  await expect(last).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('Social uses the Images card and tool column alignment', async ({ page }) => {
+  async function layout(path: string) {
+    await page.goto(path);
+    await waitForFonts(page);
+    await expect(page.getByRole('tablist', { name: 'Available tools' }).getByRole('tab', { selected: true })).toBeVisible();
+    return page.locator('.workspace-grid').evaluate(grid => {
+      const bounds = (selector: string) => {
+        const { x, y, width, height } = grid.querySelector(selector)!.getBoundingClientRect();
+        return { x, y, width, bottom: y + height };
+      };
+      const canvas = bounds('.preview-panel');
+      const tools = bounds('.settings-panel');
+      const files = bounds('.file-panel');
+      const output = bounds('.export-panel');
+      const list = bounds('[aria-label="Available tools"]');
+      const controls = bounds('.tool-panel > [data-slot="tabs-content"]');
+      const desktop = canvas.x < tools.x;
+      return {
+        canvas, toolsX: tools.x, toolsWidth: tools.width, toolsTop: tools.y - (desktop ? canvas.y : canvas.bottom),
+        filesX: files.x, filesWidth: files.width, filesGap: files.y - (desktop ? canvas.bottom : tools.bottom),
+        exportX: output.x, exportWidth: output.width, exportGap: output.y - (desktop ? tools.bottom : files.bottom),
+        listX: list.x, listWidth: list.width, controlsX: controls.x, controlsWidth: controls.width,
+      };
+    });
+  }
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    const images = await layout('/images/?tool=resize');
+    const social = await layout('/social/?platform=instagram&tool=split-grid');
+    expect(social).toEqual(images);
+  }
 });
 
 test('Instagram split grid exports nine portrait tiles in posting order', async ({ page }) => {
   await page.goto('/social/?platform=instagram&tool=split-grid');
   await expect(toolTab(page, 'Split grid')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('radio', { name: 'Portrait', exact: true })).toBeChecked();
+  await expect(page.getByRole('tabpanel', { name: 'Split grid' }).getByText('1080 × 1350 px', { exact: true })).toBeVisible();
   const file = await image('grid.png', 240, 300, (x, y) => [30 + 30 * Math.floor(x / 80), 40 + 40 * Math.floor(y / 100), 20]);
   await input(page).setInputFiles(file);
   await chooseOption(page.getByLabel('Grid layout', { exact: true }), '3');
@@ -91,7 +157,7 @@ test('size presets can apply framing to all files and keep a profile export squa
   await page.goto('/social/?platform=x&tool=profile-photo');
   await input(page).setInputFiles(await Promise.all(['one.png', 'two.png'].map(name => image(name, 160, 80, () => [240, 50, 70]))));
   await expect(page.locator('.social-zone-circle')).toBeVisible();
-  await page.getByRole('radio', { name: 'Fit + background' }).check();
+  await page.getByRole('radio', { name: 'Fit', exact: true }).check();
   await chooseOption(page.getByLabel('Background', { exact: true }), 'solid');
   await page.getByRole('button', { name: 'Apply to all', exact: true }).click();
   const entries = unzipSync((await downloadResult(page, 'Export ZIP')).bytes);
@@ -135,7 +201,7 @@ test('the five guides launch Social and search finds the tweet screenshot guide'
     await page.goto(`/tools/${slug}/`);
     await expect(page.getByRole('link', { name: 'Open in Social' })).toHaveAttribute('href', /^\/social\//);
     if (tool) await expect(toolTab(page, tool)).toHaveAttribute('aria-selected', 'true');
-    else await expect(page.getByRole('group', { name: 'Platforms' })).toBeVisible();
+    else await expect(platformTabs(page)).toBeVisible();
   }
   await page.getByRole('button', { name: 'Search FileKit' }).click();
   await page.getByRole('combobox', { name: 'Search categories, tools, and actions' }).fill('beautify tweet screenshot');

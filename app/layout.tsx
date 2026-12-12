@@ -5,6 +5,7 @@ import { TouchFeedback } from '../components/touch-feedback';
 import { initTheme } from '../lib/theme-preference';
 import { CommandPalette } from '../components/command-palette';
 import { FileIntake } from '../components/file-intake';
+import { SiteFooter } from '../components/site-footer';
 import { StructuredData, siteSchema } from '../components/structured-data';
 import { searchEntries } from '../lib/launch/catalog';
 import { homeMetadata } from '../lib/launch/metadata';
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <TouchFeedback />
         <StructuredData nodes={siteSchema} />
         <OfflineApp><FileIntake><CommandPalette entries={searchEntries}>{children}</CommandPalette></FileIntake></OfflineApp>
+        <SiteFooter />
       </body>
     </html>
   );

@@ -22,7 +22,7 @@ function registerPlatform(platform: Platform) {
         : tool.id === 'profile-photo' ? ScanFace : Crop,
       defaultOptions: defaultSocialOptions(tool), actionLabel: false,
       parseOptions: value => parseSocialOptions(tool, value),
-      OptionsPanel: ({ value, context }) => createElement(SocialOptionsPanel, { value, context }),
+      OptionsPanel: ({ value, context }) => createElement(SocialOptionsPanel, { value, context, preset: tool }),
       apply: async (_, options) => ({ tool, options }),
     });
   }

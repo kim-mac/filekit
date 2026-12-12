@@ -1,18 +1,17 @@
-.social-page .social-platform-card {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  width: min(100%, 480px);
-  margin: 0 auto;
+.social-page .social-platform-tabs {
+  width: 100%;
+  height: auto;
+  justify-content: start;
+  overflow-x: auto;
 }
-.social-platform-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+.social-platform-tabs [role="tab"] { min-height: 44px; flex: 1 0 auto; }
+.social-platform-tabs [aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--accent);
 }
-.social-platform-grid button { min-height: 44px; }
-.social-platform-grid button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-subtle); }
-.social-tools { grid-area: tools; display: grid; gap: var(--space-2); }
-.social-tools > button { justify-self: start; min-height: 44px; }
+.social-page .choice-group label > span { white-space: nowrap; }
+.social-size-hint { margin-top: var(--space-1); }
 .social-frame {
   position: relative;
   width: min(100cqw, calc(100cqh * var(--social-ratio)));
@@ -33,6 +32,3 @@
 .social-zone-avatar { border-radius: 50%; }
 .social-piece { display: grid; place-items: center; border: 1px solid rgb(255 255 255 / 82%); }
 .social-piece > span { color: white; background: #17251c; padding: 0 6px; border-radius: 4px; font-size: var(--text-helper); }
-@media (width >= 840px) {
-  .social-page .social-tools { grid-area: auto; }
-}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Archive, ArrowDownToLine, ChevronDown, ImagePlus, PanelsTopLeft } from 'lucide-react';
+import { Archive, ArrowDownToLine, ImagePlus, PanelsTopLeft } from 'lucide-react';
 import { clipboardFiles } from '../../../lib/core/clipboard-files';
 import { originalBaseName } from '../../../lib/core/file-name';
 import { processingMessage } from '../../../lib/core/processing-error';
@@ -14,13 +14,12 @@ import { savePlatform, socialSelection } from '../../../lib/social/selection';
 import { keepOriginalOptions, resolveOutput, type ConvertOptions } from '../../../lib/tools/image/formats';
 import { formatBytes, formatDimensions } from '../../../lib/tools/image/size-estimate';
 import { socialTools } from '../../../lib/tools/social';
-import { socialOptionTips } from '../../../lib/tools/social/option-tips';
 import { ImageWorkerClient } from '../../../lib/workers/image-client';
 import type { SocialSource } from '../../../lib/workers/image/social';
 import type { ImageExport, ImageProgress, PreviewResult } from '../../../lib/workers/image/types';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { OptionTip } from '../../ui/option-tip';
+import { Tabs, TabsList, TabsTrigger } from '../../ui/tabs';
 import { ExportDownload } from '../export-feedback';
 import { FilesStrip } from '../files-strip';
 import { ImageCanvasCard } from '../image-canvas-card';
@@ -45,9 +44,7 @@ const inputFormats = '.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,.bmp';
 
 export function SocialWorkspace({ embedded, platform: launchPlatform, tool: launchTool }: LaunchProps<'social'> = {}) {
   const launch = useMemo(() => ({ platform: launchPlatform, tool: launchTool }), [launchPlatform, launchTool]);
-  const [selection, setSelection] = useState<ReturnType<typeof socialSelection>>(() => launchPlatform
-    ? socialSelection('', launch) : { platform: undefined, tool: undefined });
-  const [switching, setSwitching] = useState(false);
+  const [selection, setSelection] = useState(() => socialSelection('', { ...launch, platform: launchPlatform ?? 'x' }));
   const [entries, setEntries] = useState<readonly Entry[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [output, setOutput] = useState<ConvertOptions>(keepOriginalOptions);
@@ -65,42 +62,51 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   const queue = useRef<Promise<void>>(Promise.resolve());
   const intakeQueue = useRef<Promise<void>>(Promise.resolve());
   const picker = useRef<HTMLInputElement>(null);
-  const platformSwitch = useRef<HTMLButtonElement>(null);
-  const pickerGrid = useRef<HTMLDivElement>(null);
+  const platformTabs = useRef<HTMLDivElement>(null);
   const stageId = useId();
-  const platformPickerId = useId();
+  const platformId = useId();
   useOpenFiles(entries.length > 0);
 
   useEffect(() => {
-    if (embedded) return;
-    const sync = () => setSelection(socialSelection(window.location.search, launch));
+    const sync = () => setSelection(socialSelection(embedded ? '' : window.location.search, launch));
     sync();
+    if (embedded) return;
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, [embedded, launch]);
   useEffect(() => () => { intake.stop(); client.stop(); }, [client, intake]);
 
   const { platform } = selection;
-  const tool = platform && socialPresets[platform].find(item => item.id === selection.tool);
-  const registry = platform && socialTools[platform];
+  const presets = socialPresets[platform];
+  const tool = presets.find(item => item.id === selection.tool) ?? presets[0];
+  const registry = socialTools[platform];
   const selected = entries.find(entry => entry.id === selectedId) ?? entries[0];
   const info = selected?.result?.info;
-  const key = tool && platform ? `${platform}/${tool.id}` : undefined;
-  const defaultOptions = useMemo(() => tool ? defaultSocialOptions(tool) : undefined, [tool]);
-  const options = key && selected?.options[key] || defaultOptions;
-  const choosing = !platform || switching;
+  const key = `${platform}/${tool.id}`;
+  const defaultOptions = useMemo(() => defaultSocialOptions(tool), [tool]);
+  const options = selected?.options[key] ?? defaultOptions;
   const pending = entries.find(entry => !entry.result && !entry.error);
   const pendingId = pending?.id;
   const pendingFile = pending?.original;
   const hasBackground = !(options?.kind === 'card' && options.style.background === 'custom-image' && !options.style.customImage);
-  const layout = tool && options && info ? socialComposition(tool, options, info) : undefined;
-  const previewKey = key && selected ? `${selected.id}/${key}` : undefined;
+  const layout = info ? socialComposition(tool, options, info) : undefined;
+  const previewKey = selected ? `${selected.id}/${key}` : undefined;
   const source = selected?.result;
   const original = selected?.original;
   const id = selected?.id;
   const previewUrl = useObjectUrl(preview?.key === previewKey && hasBackground ? preview?.blob : undefined);
   const displayError = previewError?.key === previewKey ? previewError?.message : undefined;
-  const isSplit = tool?.kind === 'grid' || tool?.kind === 'carousel';
+  const isSplit = tool.kind === 'grid' || tool.kind === 'carousel';
+
+  useEffect(() => {
+    const list = platformTabs.current;
+    const tab = list?.querySelector('[aria-selected="true"]');
+    if (!list || !tab) return;
+    const visible = list.getBoundingClientRect();
+    const active = tab.getBoundingClientRect();
+    if (active.left < visible.left) list.scrollLeft += active.left - visible.left;
+    else if (active.right > visible.right) list.scrollLeft += active.right - visible.right;
+  }, [platform]);
 
   const addFiles = useCallback((files: File[]) => {
     const added = files.filter(file => fileCategory(file) === 'image')
@@ -142,7 +148,7 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   }, [intake, pendingFile, pendingId]);
 
   useEffect(() => {
-    if (!id || !source || !original || !tool || !options || !registry || !previewKey || !hasBackground || exporting) return;
+    if (!id || !source || !original || !previewKey || !hasBackground || exporting) return;
     let active = true;
     setPreviewError(undefined);
     const timer = setTimeout(() => {
@@ -166,17 +172,15 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   function choose(next: Platform, nextTool?: string) {
     savePlatform(next);
     setSelection({ platform: next, tool: nextTool ?? socialPresets[next][0].id });
-    setSwitching(false);
     setDownload(undefined);
-    if (switching) requestAnimationFrame(() => platformSwitch.current?.focus());
   }
 
   function updateOptions(next: SocialOptions, all = false) {
-    if (!key || !selected) return;
+    if (!selected) return;
     setEntries(list => list.map(entry => entry.id === selected.id || all
       ? { ...entry, options: { ...entry.options, [key]: next } } : entry));
     setDownload(undefined);
-    if (all) setAnnouncement(`Applied ${tool && tool.name} to ${entries.length} images.`);
+    if (all) setAnnouncement(`Applied ${tool.name} to ${entries.length} images.`);
   }
 
   function cancelExport() {
@@ -187,7 +191,7 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   }
 
   async function startExport(files: readonly Entry[]) {
-    if (!tool || !registry || !defaultOptions || !key || exportToken.current) return;
+    if (exportToken.current) return;
     const token = Symbol();
     exportToken.current = token;
     setError('');
@@ -218,106 +222,94 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
 
   const ready = entries.filter(entry => entry.result);
   const toolContext = { disabled: exporting || !info, update: updateOptions,
-    applyToAll: options && entries.length > 1 ? () => updateOptions(options, true) : undefined };
+    applyToAll: entries.length > 1 ? () => updateOptions(options, true) : undefined };
 
   return <WorkspaceShell embedded={embedded} title="Social" description="Format images for social platforms" icon={PanelsTopLeft}
     locked={exporting} onFiles={addFiles} picker={<input ref={picker} type="file" accept={inputFormats} multiple hidden aria-label="Social image files"
       onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
-    {choosing && <WorkspaceCard title="Choose a platform" area="settings" className="social-platform-card"
-      actions={<OptionTip tip={socialOptionTips.platform} />}>
-      <div className="social-platform-grid" id={platformPickerId} ref={pickerGrid} role="group" aria-label="Platforms">
-        {(Object.keys(platforms) as Platform[]).map(item => <Button key={item} type="button" variant="outline"
-          aria-pressed={platform === item} onClick={() => choose(item)}>{platforms[item]}</Button>)}
-      </div>
-      {platform && <Button variant="ghost" onClick={() => {
-        setSwitching(false);
-        requestAnimationFrame(() => platformSwitch.current?.focus());
-      }}>Cancel</Button>}
-      {error && <Notice variant="error" onDismiss={() => setError('')}>{error}</Notice>}
-    </WorkspaceCard>}
-
-    {!choosing && tool && platform && registry && options && <>
-      <ImageCanvasCard stageId={stageId} heightKey="filekit-social-canvas-height">
-        <WorkspacePreviewStage>
-          <div className={`preview-stage${previewUrl ? ' checkerboard' : ''}`} id={stageId}
-            aria-busy={Boolean(selected && !selected.error && !displayError && !previewUrl && hasBackground)}>
-            {previewUrl && info && layout ? <SocialCanvas key={previewKey} url={previewUrl} source={info} tool={tool}
-              options={options} layout={layout} disabled={exporting} onPosition={position => {
-                if (options.kind !== 'card') updateOptions({ ...options, position });
-              }} /> : !selected ? <button type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
-                <span className="empty-icon"><ImagePlus size={30} aria-hidden /></span>
-                <strong>Drop {tool.kind === 'card' ? 'a post screenshot' : 'images'} here</strong>
-                <span><b>Choose files</b> or paste an image</span>
-                <small>JPG, PNG, WebP, AVIF, GIF, HEIC, BMP</small>
-              </button> : <p role="status">{selected.error ? 'Could not open image.' : !hasBackground ? 'Choose a background image.'
-                : displayError ? 'Preview unavailable.' : 'Preparing preview…'}</p>}
-          </div>
-        </WorkspacePreviewStage>
-        {displayError && <Notice variant="error" onRetry={() => setRetry(value => value + 1)}>{displayError}</Notice>}
-        {layout && info && <div className="preview-footer">
-          <p><span className="preview-dimensions">{formatDimensions(layout.tile)}</span>{isSplit ? ` · ${layout.columns * layout.rows} ${tool.kind === 'grid' ? 'tiles' : 'slides'}` : ''}</p>
-          <p className="section-note">{formatBytes(selected!.original.size)} original</p>
-        </div>}
-        {options.kind === 'size' && options.safeZone && previewUrl && <p className="section-note">{tool.kind === 'size' && tool.zones.map(zone => zone.name).join(' · ')}</p>}
-        {tool.kind === 'grid' && previewUrl && <p className="section-note">Post in number order, starting at the bottom right.</p>}
-      </ImageCanvasCard>
-
-      <FilesStrip layout="grid" tiles={entries.map(entry => {
-        const extension = entry.original.name.slice(originalBaseName(entry.original.name).length);
-        return { id: entry.id, name: entry.baseName ? entry.baseName + extension : entry.original.name,
-          baseName: entry.baseName ?? originalBaseName(entry.original.name), extension, thumbnail: entry.result?.thumbnail,
-          selected: entry.id === selected?.id, processing: entry.id === pending?.id, ready: Boolean(entry.result),
-          details: entry.result ? [formatDimensions(entry.result.info), formatBytes(entry.original.size)] : entry.error ? 'Could not open' : 'Preparing',
-          error: entry.error, disabled: exporting, menuOnly: true, accent: 'green' as const,
-          onSelect: () => { setSelectedId(entry.id); setDownload(undefined); },
-          onDownload: () => void startExport([entry]),
-          onRemove: () => { setEntries(list => list.filter(item => item.id !== entry.id)); setDownload(undefined); },
-          onRename: baseName => setEntries(list => list.map(item => item.id === entry.id ? { ...item, baseName } : item)),
-          onRetry: entry.error ? () => setEntries(list => list.map(item => item.id === entry.id ? { ...item, error: undefined } : item)) : undefined,
-        };
-      })} locked={exporting} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file"
-        empty="Added images appear here." announcement={announcement} onMove={(id, index) => {
-          setEntries(list => {
-            const from = list.findIndex(entry => entry.id === id);
-            if (from < 0 || index < 0 || index >= list.length) return list;
-            const moved = [...list];
-            moved.splice(index, 0, ...moved.splice(from, 1));
-            return moved;
-          });
-        }} />
-
-      <aside className="workspace-sidebar" aria-label="Editing and export">
-        <div className="social-tools">
-          <Button ref={platformSwitch} type="button" variant="outline" aria-label={`Change platform, current: ${platforms[platform]}`}
-            disabled={exporting} onClick={() => {
-              setSwitching(true);
-              requestAnimationFrame(() => pickerGrid.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus());
-            }}>{platforms[platform]} <ChevronDown aria-hidden /></Button>
-          <WorkspaceTools key={platform} registry={registry} selectedTool={tool.id} onToolChange={next => choose(platform, next)}
-            disabled={exporting} emptyContext={{ ...toolContext, disabled: true, applyToAll: undefined }}
-            session={selected && info && key ? { revision: selected.original, context: toolContext,
-              initialOptions: { [tool.id]: options }, onApply: () => {} } : undefined} />
+    <ImageCanvasCard stageId={stageId} heightKey="filekit-social-canvas-height"
+      onClick={selected ? undefined : event => {
+        if (!(event.target as HTMLElement).closest('button')) picker.current?.click();
+      }}>
+      <WorkspacePreviewStage>
+        <div className={`preview-stage${previewUrl ? ' checkerboard' : ''}`} id={stageId}
+          aria-busy={Boolean(selected && !selected.error && !displayError && !previewUrl && hasBackground)}>
+          {previewUrl && info && layout ? <SocialCanvas key={previewKey} url={previewUrl} source={info} tool={tool}
+            options={options} layout={layout} disabled={exporting} onPosition={position => {
+              if (options.kind !== 'card') updateOptions({ ...options, position });
+            }} /> : !selected ? <button type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
+              <span className="empty-icon"><ImagePlus size={30} aria-hidden /></span>
+              <strong>Drop {tool.kind === 'card' ? 'a post screenshot' : 'images'} here</strong>
+              <span><b>Choose files</b> or paste an image</span>
+              <small>JPG, PNG, WebP, AVIF, GIF, HEIC, BMP</small>
+            </button> : <p role="status">{selected.error ? 'Could not open image.' : !hasBackground ? 'Choose a background image.'
+              : displayError ? 'Preview unavailable.' : 'Preparing preview…'}</p>}
         </div>
-        <WorkspaceCard title="Export" area="export">
-          <div className="export-content">
-            <ImageExportSettings fixedSize value={output} info={info} disabled={exporting || !info}
-              onChange={value => { setOutput(value); setDownload(undefined); }} />
-            {exporting ? <InlineWorkspaceProgress job={{
-              label: 'Export progress', cancelLabel: 'Cancel export', cancel: cancelExport, file: progress,
-              update: { message: progress?.stage ?? 'Preparing export', step: progress?.stage === 'Packaging' ? 3 : progress?.stage === 'Encoding' ? 2 : 1, totalSteps: 3 },
-            }} /> : <div className="export-buttons">
-              <Button disabledReason={!info ? 'Add an image to export.' : !hasBackground ? 'Choose a background image.' : undefined}
-                onClick={() => selected && void startExport([selected])}>
-                {isSplit ? <Archive aria-hidden /> : <ArrowDownToLine aria-hidden />}{isSplit ? 'Export ZIP' : 'Export image'}
-              </Button>
-              {tool.kind === 'size' && <Button variant="outline" disabledReason={ready.length < 2 || pending ? 'Add two or more ready images.' : undefined}
-                onClick={() => void startExport(ready)}><Archive aria-hidden /> Export ZIP</Button>}
-            </div>}
-            {error && <Notice variant="error" onDismiss={() => setError('')}>{error}</Notice>}
-            <ExportDownload download={download} />
-          </div>
-        </WorkspaceCard>
-      </aside>
-    </>}
+      </WorkspacePreviewStage>
+      {displayError && <Notice variant="error" onRetry={() => setRetry(value => value + 1)}>{displayError}</Notice>}
+      {layout && info && <div className="preview-footer">
+        <p><span className="preview-dimensions">{formatDimensions(layout.tile)}</span>{isSplit ? ` · ${layout.columns * layout.rows} ${tool.kind === 'grid' ? 'tiles' : 'slides'}` : ''}</p>
+        <p className="section-note">{formatBytes(selected!.original.size)} original</p>
+      </div>}
+      {options.kind === 'size' && options.safeZone && previewUrl && <p className="section-note">{tool.kind === 'size' && tool.zones.map(zone => zone.name).join(' · ')}</p>}
+      {tool.kind === 'grid' && previewUrl && <p className="section-note">Post in number order, starting at the bottom right.</p>}
+    </ImageCanvasCard>
+
+    <FilesStrip layout="grid" tiles={entries.map(entry => {
+      const extension = entry.original.name.slice(originalBaseName(entry.original.name).length);
+      return { id: entry.id, name: entry.baseName ? entry.baseName + extension : entry.original.name,
+        baseName: entry.baseName ?? originalBaseName(entry.original.name), extension, thumbnail: entry.result?.thumbnail,
+        selected: entry.id === selected?.id, processing: entry.id === pending?.id, ready: Boolean(entry.result),
+        details: entry.result ? [formatDimensions(entry.result.info), formatBytes(entry.original.size)] : entry.error ? 'Could not open' : 'Preparing',
+        error: entry.error, disabled: exporting, menuOnly: true, accent: 'green' as const,
+        onSelect: () => { setSelectedId(entry.id); setDownload(undefined); },
+        onDownload: () => void startExport([entry]),
+        onRemove: () => { setEntries(list => list.filter(item => item.id !== entry.id)); setDownload(undefined); },
+        onRename: baseName => setEntries(list => list.map(item => item.id === entry.id ? { ...item, baseName } : item)),
+        onRetry: entry.error ? () => setEntries(list => list.map(item => item.id === entry.id ? { ...item, error: undefined } : item)) : undefined,
+      };
+    })} locked={exporting} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file"
+      empty="Added images appear here." announcement={announcement} onMove={(id, index) => {
+        setEntries(list => {
+          const from = list.findIndex(entry => entry.id === id);
+          if (from < 0 || index < 0 || index >= list.length) return list;
+          const moved = [...list];
+          moved.splice(index, 0, ...moved.splice(from, 1));
+          return moved;
+        });
+      }} />
+
+    <aside className="workspace-sidebar" aria-label="Editing and export">
+      <WorkspaceTools registry={registry} selectedTool={tool.id} onToolChange={next => choose(platform, next)}
+        disabled={exporting} emptyContext={{ ...toolContext, disabled: true, applyToAll: undefined }}
+        tabPanel={{ id: platformId, labelledBy: `${platformId}-${platform}` }}
+        beforeTools={<Tabs value={platform} onValueChange={value => choose(value as Platform)}>
+          <TabsList ref={platformTabs} aria-label="Platforms" className="social-platform-tabs">
+            {(Object.keys(platforms) as Platform[]).map(item => <TabsTrigger key={item} value={item}
+              id={`${platformId}-${item}`} aria-controls={platformId} disabled={exporting}>{platforms[item]}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>}
+        session={selected && info ? { revision: selected.original, context: toolContext,
+          initialOptions: { [tool.id]: options }, onApply: () => {} } : undefined} />
+      <WorkspaceCard title="Export" area="export">
+        <div className="export-content">
+          <ImageExportSettings fixedSize value={output} info={info} disabled={exporting || !info}
+            onChange={value => { setOutput(value); setDownload(undefined); }} />
+          {exporting ? <InlineWorkspaceProgress job={{
+            label: 'Export progress', cancelLabel: 'Cancel export', cancel: cancelExport, file: progress,
+            update: { message: progress?.stage ?? 'Preparing export', step: progress?.stage === 'Packaging' ? 3 : progress?.stage === 'Encoding' ? 2 : 1, totalSteps: 3 },
+          }} /> : <div className="export-buttons">
+            <Button disabledReason={!info ? 'Add an image to export.' : !hasBackground ? 'Choose a background image.' : undefined}
+              onClick={() => selected && void startExport([selected])}>
+              {isSplit ? <Archive aria-hidden /> : <ArrowDownToLine aria-hidden />}{isSplit ? 'Export ZIP' : 'Export image'}
+            </Button>
+            {tool.kind === 'size' && <Button variant="outline" disabledReason={ready.length < 2 || pending ? 'Add two or more ready images.' : undefined}
+              onClick={() => void startExport(ready)}><Archive aria-hidden /> Export ZIP</Button>}
+          </div>}
+          {error && <Notice variant="error" onDismiss={() => setError('')}>{error}</Notice>}
+          <ExportDownload download={download} />
+        </div>
+      </WorkspaceCard>
+    </aside>
   </WorkspaceShell>;
 }

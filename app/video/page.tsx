@@ -1,5 +1,4 @@
 import { categoryMetadata } from '../../lib/launch/metadata';
-import { CategoryToolLinks } from '../../components/category-tool-links';
 import { SiteHeader } from '../../components/site-header';
 import { StructuredData } from '../../components/structured-data';
 import { webPageSchema } from '../../lib/launch/page-schema';
@@ -12,6 +11,5 @@ export default function VideoPage() {
     <StructuredData nodes={[webPageSchema(metadata)]} />
     <SiteHeader current="video" />
     <div data-accent="green"><VideoWorkspace /></div>
-    <CategoryToolLinks category="video" />
   </div>;
 }

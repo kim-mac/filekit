@@ -1,8 +1,7 @@
 import type { OptionTipText } from '../../../components/ui/option-tip';
 
 export const socialOptionTips = {
-  platform: ['Platform', 'Choose where you plan to post. The available image sizes and guides change with the platform.'],
-  mode: ['Mode', 'Fill covers the whole frame and lets you drag to reposition the crop. Use Fit + background to keep the entire image visible.'],
+  mode: ['Mode', 'Fill covers the whole frame and lets you drag to reposition the crop. Use Fit to keep the entire image visible and fill extra space with a background.'],
   background: ['Background', 'Use a blurred copy of your image to fill empty space, or choose a solid color for a clean border.'],
   color: ['Background color', 'Pick the color that fills the empty space around the image.'],
   safeZone: ['Safe-zone overlay', 'Show parts of the image a platform may crop or cover. Use the guides to position important details before export.'],

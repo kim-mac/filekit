@@ -1,5 +1,4 @@
 import { SiteHeader } from './site-header';
-import { SiteFooter } from './site-footer';
 import type { ReactNode } from 'react';
 
 export function LaunchArticle({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
@@ -11,7 +10,6 @@ export function LaunchArticle({ title, intro, children }: { title: string; intro
         {children}
       </article>
     </main>
-    <div className="page-container"><SiteFooter /></div>
   </>;
 }
 

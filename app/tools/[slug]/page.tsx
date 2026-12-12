@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { SiteFooter } from '../../../components/site-footer';
 import { SiteHeader } from '../../../components/site-header';
 import { StructuredData } from '../../../components/structured-data';
 import { ToolContent } from '../../../components/tool-content';
@@ -55,6 +54,5 @@ export default async function ToolPage(props: Props) {
         </div>
       </article>
     </main>
-    <div className="page-container"><SiteFooter /></div>
   </>;
 }

@@ -8,7 +8,7 @@ function platformId(value: string | null | undefined): Platform | undefined {
 }
 
 export function savePlatform(platform: Platform, storage: () => PlatformStorage = () => window.localStorage) {
-  try { storage().setItem(storageKey, platform); } catch { /* The picker still works for this visit. */ }
+  try { storage().setItem(storageKey, platform); } catch { /* Keep the in-memory selection. */ }
 }
 
 export function socialSelection(search: string, fallback?: { platform?: Platform; tool?: string },
@@ -17,9 +17,10 @@ export function socialSelection(search: string, fallback?: { platform?: Platform
   const requested = platformId(query.get('platform'));
   let platform = requested ?? fallback?.platform;
   if (!platform) {
-    try { platform = platformId(storage().getItem(storageKey)); } catch { /* Use the platform picker. */ }
+    try { platform = platformId(storage().getItem(storageKey)); } catch { /* Use X as the default. */ }
   }
+  platform ??= 'x';
   const tool = requested ? query.get('tool') : fallback?.tool;
-  const tools = platform && socialPresets[platform];
-  return { platform, tool: tools ? (tools.find(preset => preset.id === tool) ?? tools[0]).id : undefined };
+  const tools = socialPresets[platform];
+  return { platform, tool: (tools.find(preset => preset.id === tool) ?? tools[0]).id };
 }

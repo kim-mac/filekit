@@ -73,13 +73,14 @@ test('auto carousel count rounds to the nearest slide and clamps to 2–10', () 
 test('platform choice persists, deep links take priority, and storage errors fall back', () => {
   const stored = new Map<string, string>();
   const storage = () => ({ getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } });
+  expect(socialSelection('', undefined, storage)).toEqual({ platform: 'x', tool: 'post-image' });
   savePlatform('youtube', storage);
   expect(socialSelection('', undefined, storage)).toEqual({ platform: 'youtube', tool: 'thumbnail' });
   expect(socialSelection('?platform=instagram&tool=split-grid', undefined, storage)).toEqual({ platform: 'instagram', tool: 'split-grid' });
   expect(socialSelection('?platform=instagram&tool=header', undefined, storage)).toEqual({ platform: 'instagram', tool: 'square-post' });
   const blocked = () => { throw new Error('Storage unavailable'); };
   expect(() => savePlatform('facebook', blocked)).not.toThrow();
-  expect(socialSelection('', undefined, blocked)).toEqual({ platform: undefined, tool: undefined });
+  expect(socialSelection('', undefined, blocked)).toEqual({ platform: 'x', tool: 'post-image' });
   expect(socialSelection('?platform=x&tool=post-card', undefined, blocked)).toEqual({ platform: 'x', tool: 'post-card' });
 });
 

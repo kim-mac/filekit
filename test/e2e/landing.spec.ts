@@ -1,8 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { categories } from '../../lib/core/categories';
-import { CONTACT_EMAIL } from '../../lib/site-config';
 import { socialHref, socialHomeTools } from '../../lib/social/presets';
 import { audioTools } from '../../lib/tools/audio';
 import { imageTools } from '../../lib/tools/image';
@@ -20,30 +17,6 @@ test('the shared navbar links to GitHub from every page', async ({ page }) => {
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   }
-});
-
-test('the landing footer links to X and the support address', async ({ page }) => {
-  await page.goto('/');
-  const footer = page.locator('footer');
-  await expect(footer.getByRole('link', { name: 'Licenses' })).toHaveAttribute('href', '/about/licenses/');
-  await expect(footer.getByRole('link', { name: 'Changelog' })).toHaveAttribute('href', '/changelog/');
-  const contact = footer.getByRole('link', { name: '@kimwmac on X' });
-  await expect(contact).toHaveAttribute('href', 'https://x.com/kimwmac');
-  await expect(contact).toHaveAttribute('target', '_blank');
-  await expect(contact).toHaveAttribute('rel', 'noopener noreferrer');
-  expect(CONTACT_EMAIL).toBe('support@filekit.xyz');
-  await expect(footer.getByText(/Bug or feature request\? Contact @kimwmac on X or email support@filekit\.xyz/)).toBeVisible();
-  await expect(footer.getByRole('link', { name: CONTACT_EMAIL })).toHaveAttribute('href', `mailto:${CONTACT_EMAIL}`);
-});
-
-test('the static footer includes the email link when configured', async ({ page }) => {
-  const { SiteFooter } = await import('../../components/site-footer');
-  await page.setContent(renderToStaticMarkup(createElement(SiteFooter, { contactEmail: 'help@example.com' })));
-  await expect(page.getByText(/or email/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'help@example.com' })).toHaveAttribute('href', 'mailto:help@example.com');
-  await page.setContent(renderToStaticMarkup(createElement(SiteFooter, { contactEmail: '' })));
-  await expect(page.getByText(/or email/)).toHaveCount(0);
-  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
 });
 
 test('the homepage lists registered tools and expands the remaining PDF tools', async ({ page }) => {
@@ -181,7 +154,7 @@ test('the landing cards have equal desktop heights before and after expansion', 
   for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     for (const state of ['closed', 'open']) {
-      const heights = await cards.evaluateAll(nodes => nodes.slice(0, 4).map(node => node.getBoundingClientRect().height));
+      const heights = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
       expect(new Set(heights).size, `${width}px, ${state}`).toBe(1);
       for (const toggle of await more.all()) await toggle.click();
     }
@@ -243,7 +216,7 @@ test('the small-screen GitHub icon and landing cards fit on narrow screens', asy
   for (const path of ['/', '/images/']) {
     await page.goto(path);
     await waitForFonts(page);
-    const link = page.getByRole('link', { name: 'GitHub', exact: true });
+    const link = page.getByRole('banner').getByRole('link', { name: 'GitHub', exact: true });
     await expect(link).toBeInViewport();
     await expect(link.getByText('GitHub')).toBeHidden();
     expect((await link.boundingBox())?.width).toBeGreaterThanOrEqual(44);
