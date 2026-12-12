@@ -1,3 +1,4 @@
+import './astra.css';
 import { Code, ShieldCheck, UserX } from 'lucide-react';
 import { HomeIntake } from '../components/home-intake';
 import { CategoryGrid } from '../components/category-grid';
@@ -9,7 +10,7 @@ import { TAGLINE } from '../lib/site-config';
 
 export default function HomePage() {
   return (
-    <div className="home-page">
+    <div className="home-page astra">
       <StructuredData nodes={[webPageSchema(homeMetadata)]} />
       <SiteHeader />
       <div className="home page-container">

@@ -47,7 +47,17 @@
   font-display: swap;
 }
 
+/* Gelasio is a Georgia-compatible subset for the FileKit wordmark. */
+@font-face {
+  font-family: Gelasio;
+  src: url('/fonts/wordmark.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 700;
+  font-display: block;
+}
+
 :root {
+  --wordmark-font: Georgia, Gelasio, serif;
   color-scheme: light;
   --ground: #f5f5f5;
   --surface: #fff;
@@ -113,7 +123,7 @@ button, a, label, summary { touch-action: manipulation; }
 }
 .site-brand, .site-actions { display: flex; align-items: center; gap: var(--space-2); }
 .site-brand { gap: var(--space-4); }
-.wordmark { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: 44px; border-radius: 7px; font-weight: 800; font-size: 19px; letter-spacing: -.055em; }
+.wordmark { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: 44px; border-radius: 7px; font: bold italic 21px/1 var(--wordmark-font); letter-spacing: -.075em; }
 .wordmark-mark-light {
   @variant dark { display: none; }
 }
@@ -552,8 +562,8 @@ button, a, label, summary { touch-action: manipulation; }
   .privacy-long, .site-github-label { display: none; }
   .privacy { width: 44px; }
 }
-@media (width <= 400px) {
-  .site-brand:has(nav) .wordmark-mark { display: none; }
+@media (width <= 440px) {
+  .site-brand:has(nav) .wordmark { gap: 4px; font-size: 17px; }
   .category-dropdown [data-slot="button"] { gap: var(--space-1); padding-inline: var(--space-2); }
 }
 @media (width < 360px) { .category-dropdown button span { display: none; } }

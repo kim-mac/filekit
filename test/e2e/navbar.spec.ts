@@ -14,6 +14,7 @@ test('GitHub, privacy, and theme controls align on every navbar', async ({ page,
   for (const path of ['/', ...categories.map(({ href }) => href), '/about/licenses/']) {
     await page.goto(path);
     const header = page.getByRole('banner');
+    await expect(header.locator('.wordmark img:visible')).toHaveCount(1);
     const controls = [
       header.getByRole('link', { name: 'GitHub' }),
       header.getByRole('button', { name: 'Files stay on this device' }),
@@ -68,6 +69,10 @@ test('the theme menu and logo follow System and apply saved themes before hydrat
     await page.getByRole('banner').screenshot({ path, animations: 'disabled' });
     await info.attach(`Navbar in ${mode} mode`, { path, contentType: 'image/png' });
   };
+  await expect(page.locator('link[rel="preload"][as="font"][href="/fonts/wordmark.woff2"]')).toHaveCount(1);
+  const hero = page.locator('.home-intro h1');
+  await expect(hero).toHaveCSS('font-style', 'italic');
+  await expect(page.locator('.wordmark')).toHaveCSS('font-family', await hero.evaluate(el => getComputedStyle(el).fontFamily));
   await expectLogo('light');
   await captureNavbar('light');
   if (!isMobile) {
@@ -134,7 +139,7 @@ for (const width of [1280, 1440]) {
     const cards = page.getByRole('region', { name: 'Tool categories' });
     const images = cards.getByRole('link', { name: 'Images', exact: true });
     const first = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Images' }) }));
-    const last = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Video' }) }));
+    const last = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: width >= 1366 ? 'Social' : 'Video' }) }));
     expect(Math.abs(home.left - first.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(home.right - last.right)).toBeLessThanOrEqual(1);
 
