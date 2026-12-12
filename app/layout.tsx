@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { preload } from 'react-dom';
 import { OfflineApp } from '../components/pwa/offline-app';
 import { TouchFeedback } from '../components/touch-feedback';
 import { initTheme } from '../lib/theme-preference';
@@ -38,6 +39,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#126c3c' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  preload('/fonts/wordmark.woff2', { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
     <html lang="en" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: initTheme }} /></head>

@@ -7,7 +7,6 @@
   --wash: light-dark(#e2f3e9, #1c342e);
   --dots: light-dark(#b7d8c9, #34544b);
   --rule: light-dark(#89a59a, #6d9184);
-  --display: Georgia, 'Times New Roman', serif;
   background: var(--paper);
   color: var(--ink);
   display: flow-root;
@@ -25,16 +24,8 @@
 .astra .category-segments a { border-radius: 20px; }
 .astra .home { padding-top: clamp(28px, 5svh, 64px); padding-bottom: 36px; }
 .astra .home-intro h1 {
-  font: bold italic clamp(78px, min(12vw, 16svh), 151px)/.96 var(--display);
+  font: bold italic clamp(78px, min(12vw, 16svh), 151px)/.96 var(--wordmark-font);
   letter-spacing: -.075em;
-}
-.astra .home-intro h1::after {
-  content: '';
-  display: inline-block;
-  width: .53em;
-  height: .53em;
-  margin: 0 0 .34em .12em;
-  background: url('./sun.svg') center / contain no-repeat;
 }
 .astra .home-intro p {
   font-size: clamp(18px, 2vw, 30px);
@@ -133,7 +124,7 @@
   height: 48px;
 }
 .astra .workspace-title h1 {
-  font: bold italic clamp(34px, 3.5vw, 48px)/1 var(--display);
+  font: bold clamp(34px, 3.5vw, 48px)/1 var(--font-sans);
   letter-spacing: -.055em;
 }
 .astra.editor-page .workspace-title p { margin-top: 2px; }
@@ -168,7 +159,7 @@
   box-shadow: inset 3px 0 var(--accent);
 }
 .astra.editor-page .tool-description h3 {
-  font: bold 26px/1.2 var(--display);
+  font: bold 26px/1.2 var(--font-sans);
   letter-spacing: -.04em;
   margin-bottom: 6px;
 }
