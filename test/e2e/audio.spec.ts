@@ -246,6 +246,21 @@ test('renders file waveforms before selection and copies files for independent e
   await expect(fileRow(page, 'speech.mp3')).toBeVisible();
 });
 
+test('empty Audio preview and Files match the Images workspace', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  async function layout(route: string) {
+    await page.goto(route);
+    await expect(page.locator('.empty-picker')).toBeEnabled();
+    await waitForFonts(page);
+    const stage = await page.locator('.preview-stage').boundingBox();
+    const files = await page.locator('.file-panel').boundingBox();
+    return { ...stage, filesWidth: files!.width, filesTop: isMobile ? undefined : files!.y };
+  }
+  const images = await layout('/images/');
+  expect(await layout('/audio/')).toEqual(images);
+  await expect(page.locator('.workspace-icon')).toHaveCSS('background-color', 'rgb(207, 195, 250)');
+});
+
 test('places Audio tools beside the panel at 1440 and above it at smaller widths', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop layout');
   await page.goto('/audio/');

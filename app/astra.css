@@ -68,7 +68,7 @@
   padding: 14px;
 }
 .astra .category-card:nth-child(2) { --cover: #ffbba8; }
-.astra .category-card:nth-child(3) { --cover: #cfc3fa; }
+.astra .category-card:nth-child(3), .astra.audio-page { --cover: #cfc3fa; }
 .astra .category-card:nth-child(4) { --cover: #ffdb83; }
 .astra .category-card:nth-child(5) { --cover: #acdafa; }
 .astra .category-link {
@@ -117,7 +117,7 @@
 /* Keep the preview dimensions and the tool rail's breakpoints under workspace control. */
 .astra.editor-page .workspace-heading { margin-bottom: 18px; }
 .astra.editor-page .workspace-icon {
-  background: #ade6c7;
+  background: var(--cover, #ade6c7);
   color: #143d33;
   border-radius: 50%;
   width: 48px;
@@ -148,6 +148,16 @@
 .astra .export-panel h2::before { background: #ffb45a; }
 .astra .empty-picker .empty-icon { width: 168px; height: min(108px, 32cqh); }
 .astra.pdf-workspace .empty-picker .empty-icon { background-image: url('./documents.svg'); }
+.astra.audio-page .empty-picker small { text-wrap: balance; }
+.astra.audio-page .empty-picker .empty-icon { background-image: url('./cassette.svg'); }
+.astra.audio-page .preview-panel:has(.empty-picker) { padding-bottom: 22px; }
+@media (any-pointer: coarse) {
+  .astra.audio-page .preview-panel:has(.empty-picker) { padding-bottom: 32px; }
+}
+@media (width >= 840px) and (not (any-pointer: coarse)) {
+  .astra.audio-page .preview-panel:has(.empty-picker) { height: 67dvh; min-height: 320px; }
+  .astra.audio-page .preview-stage:has(.empty-picker) { flex: 1; min-height: 0; }
+}
 .astra .empty-picker b { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .astra .empty-picker small { letter-spacing: .035em; }
 .astra.editor-page :is(.settings-panel, .workspace-tool-sidebar) .tool-bar [role="tab"] {
