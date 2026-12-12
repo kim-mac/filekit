@@ -1,14 +1,21 @@
-import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { fillBounds, gridSlices, slices, unit, type CropPosition } from '../../../lib/social/layout';
 import type { SocialOptions, socialComposition } from '../../../lib/social/options';
 import type { SocialTool } from '../../../lib/social/presets';
-import type { Size } from '../../../lib/tools/image/geometry';
+import { useCropDrag } from '../../../lib/tools/image/use-crop-drag';
+import type { Bounds, Size } from '../../../lib/tools/image/geometry';
 
 export function SocialCanvas({ url, source, tool, options, layout, disabled, onPosition }: {
   url: string; source: Size; tool: SocialTool; options: SocialOptions; layout: ReturnType<typeof socialComposition>;
   disabled: boolean; onPosition: (position: CropPosition) => void;
 }) {
-  const drag = useRef<{ x: number; y: number; start: CropPosition; pointer: number }>(null);
+  const drag = useCropDrag(disabled, source, layout.width / layout.height);
+  const image = useRef<HTMLImageElement>(null);
+  const frame = useRef<number | undefined>(undefined);
+  const pending = useRef<Bounds | undefined>(undefined);
+  useEffect(() => () => {
+    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+  }, []);
   const position = options.kind !== 'card' && options.mode === 'fill' ? options.position : undefined;
   const bounds = position && fillBounds(source, layout, position);
   const xRange = bounds ? Math.max(0, 1 - (bounds.right - bounds.left)) : 0;
@@ -17,13 +24,31 @@ export function SocialCanvas({ url, source, tool, options, layout, disabled, onP
   const zones = tool.kind === 'size' && options.kind === 'size' && options.safeZone ? tool.zones : [];
   const pieces = tool.kind === 'grid' ? gridSlices(layout.rows, layout.tile) : tool.kind === 'carousel' ? slices(layout.columns, 1, layout.tile) : [];
 
+  function transform(crop: Bounds) {
+    return `translate3d(${-100 * crop.left}%, ${-100 * crop.top}%, 0)`;
+  }
+
   function move(event: PointerEvent<HTMLDivElement>) {
-    if (!movable || drag.current?.pointer !== event.pointerId || !drag.current) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const { start, x, y } = drag.current;
-    onPosition({
-      x: xRange ? unit(start.x - (event.clientX - x) / rect.width * (1 - xRange) / xRange) : start.x,
-      y: yRange ? unit(start.y - (event.clientY - y) / rect.height * (1 - yRange) / yRange) : start.y,
+    const next = drag.moveDrag(event, true);
+    if (!next) return;
+    pending.current = next;
+    if (frame.current === undefined) frame.current = requestAnimationFrame(() => {
+      frame.current = undefined;
+      if (image.current && pending.current) image.current.style.transform = transform(pending.current);
+    });
+  }
+
+  function finish(event: PointerEvent<HTMLDivElement>) {
+    const initial = drag.finishDrag(event);
+    if (!initial || !position) return;
+    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+    frame.current = undefined;
+    const next = event.type === 'pointercancel' ? undefined : pending.current;
+    pending.current = undefined;
+    if (image.current) image.current.style.transform = transform(next ?? initial);
+    if (next) onPosition({
+      x: xRange ? unit(next.left / xRange) : position.x,
+      y: yRange ? unit(next.top / yRange) : position.y,
     });
   }
 
@@ -45,11 +70,11 @@ export function SocialCanvas({ url, source, tool, options, layout, disabled, onP
       role="group" tabIndex={movable ? 0 : undefined} data-movable={movable || undefined}
       style={{ '--social-ratio': layout.width / layout.height } as CSSProperties}
       onPointerDown={event => {
-        if (!movable || !position || event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { x: event.clientX, y: event.clientY, start: position, pointer: event.pointerId };
-      }} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }} onKeyDown={nudge}>
-      <img src={url} alt={`${tool.name} preview`} draggable={false} />
+        if (movable && bounds) drag.startDrag(event, 'move', bounds, event.currentTarget);
+      }} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onKeyDown={nudge}>
+      <img ref={image} style={bounds ? {
+        width: `${100 / (1 - xRange)}%`, height: `${100 / (1 - yRange)}%`, transform: transform(bounds),
+      } : undefined} src={url} alt={`${tool.name} preview`} draggable={false} />
       {zones.map(zone => <span key={zone.name} className={`social-zone social-zone-${zone.kind}`} aria-hidden
         style={zone.kind === 'circle' ? undefined : { left: `${zone.x * 100}%`, top: `${zone.y * 100}%`,
           width: `${zone.width * 100}%`, height: `${zone.height * 100}%` }} />)}

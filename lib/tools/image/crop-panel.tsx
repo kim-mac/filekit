@@ -9,11 +9,11 @@ import { createPortal } from 'react-dom';
 import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from 'lucide-react';
 import type { ImageToolContext } from './context';
 import { adjustCropBounds, centeredCrop, cropHandles as handles, type CropHandle as Handle } from '../../core/crop-bounds';
-import { framePoint } from './preview-view';
+import { useCropDrag } from './use-crop-drag';
 import { cropPresets, type CropOptions, type CropPreset } from './crop';
 import {
   combineOrientations, editGeometry, fullGeometry, geometrySize, orientBounds, orientedSize, orientationMatrix,
-  type Bounds, type Orientation, type Size,
+  type Orientation, type Size,
 } from './geometry';
 
 const transformControls = [
@@ -29,9 +29,6 @@ export function CropEditor({ value, context, onChange, children, label = 'Crop b
   const viewport = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const instructions = useId();
-  const drag = useRef<{
-    pointerId: number; handle: Handle; bounds: Bounds; x: number; y: number; viewport: DOMRect;
-  } | null>(null);
   const { bounds, orientation, preset = 'Free' } = value;
   const size = orientedSize(context.size, orientation);
   const sourceIsTransposed = orientation >= 5;
@@ -52,31 +49,16 @@ export function CropEditor({ value, context, onChange, children, label = 'Crop b
     cropBox.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, []);
 
-  function startDrag(event: PointerEvent<HTMLElement>, handle: Handle) {
-    if (context.disabled || event.button !== 0 || drag.current || !viewport.current) return;
-    event.stopPropagation();
-    event.preventDefault();
-    event.currentTarget.focus({ preventScroll: true });
-    if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = {
-      pointerId: event.pointerId, handle, bounds, x: event.clientX, y: event.clientY,
-      viewport: viewport.current.getBoundingClientRect(),
-    };
-  }
+  const drag = useCropDrag(context.disabled, size, cropPresets[preset]);
 
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
-    const start = drag.current;
-    if (context.disabled || !start || start.pointerId !== event.pointerId) return;
-    const before = framePoint(start, start.viewport);
-    const after = framePoint({ x: event.clientX, y: event.clientY }, start.viewport);
-    onChange({ ...value, bounds: adjustCropBounds(start.bounds, start.handle, after.x - before.x, after.y - before.y, size, cropPresets[preset]) });
+    const next = drag.moveDrag(event);
+    if (next) onChange({ ...value, bounds: next });
   }
 
   function finishDrag(event: PointerEvent<HTMLDivElement>) {
-    const start = drag.current;
-    if (!start || start.pointerId !== event.pointerId) return;
-    drag.current = null;
-    if (event.type === 'pointercancel') onChange({ ...value, bounds: start.bounds });
+    const initial = drag.finishDrag(event);
+    if (initial && event.type === 'pointercancel') onChange({ ...value, bounds: initial });
   }
 
   function nudge(event: KeyboardEvent<HTMLElement>, handle: Handle) {
@@ -113,7 +95,7 @@ export function CropEditor({ value, context, onChange, children, label = 'Crop b
           ref={box} className="crop-box" role="group" aria-label={label} aria-describedby={instructions}
           tabIndex={context.disabled ? -1 : 0} aria-disabled={context.disabled}
           style={{ borderRadius: value.shape === 'circle' ? '50%' : undefined, left: `${left * 100}%`, top: `${top * 100}%`, right: `${(1 - right) * 100}%`, bottom: `${(1 - bottom) * 100}%` }}
-          onPointerDown={(event) => startDrag(event, 'move')}
+          onPointerDown={(event) => drag.startDrag(event, 'move', bounds, viewport.current)}
           onPointerMove={moveDrag}
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
@@ -124,7 +106,7 @@ export function CropEditor({ value, context, onChange, children, label = 'Crop b
             <button
               key={corner} className={`crop-handle ${corner}`} type="button"
               aria-label={`Resize crop from ${corner.replace('-', ' ')}`} disabled={context.disabled}
-              onPointerDown={(event) => startDrag(event, corner)}
+              onPointerDown={(event) => drag.startDrag(event, corner, bounds, viewport.current)}
               onKeyDown={(event) => nudge(event, corner)}
             />
           ))}

@@ -50,6 +50,7 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   const [output, setOutput] = useState<ConvertOptions>(keepOriginalOptions);
   const [intake] = useState(() => new ImageWorkerClient());
   const [client] = useState(() => new ImageWorkerClient());
+  const [blurCache] = useState(() => new WeakMap<PreviewResult, Map<string, Blob>>());
   const [preview, setPreview] = useState<{ key: string; blob: Blob }>();
   const [previewError, setPreviewError] = useState<{ key: string; message: string }>();
   const [retry, setRetry] = useState(0);
@@ -94,8 +95,13 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   const source = selected?.result;
   const original = selected?.original;
   const id = selected?.id;
-  const previewUrl = useObjectUrl(preview?.key === previewKey && hasBackground ? preview?.blob : undefined);
-  const displayError = previewError?.key === previewKey ? previewError?.message : undefined;
+  const fill = options.kind !== 'card' && options.mode === 'fill';
+  const blurKey = options.kind !== 'card' && !fill && options.background === 'blur' && layout
+    ? `${key}/${layout.width}x${layout.height}` : undefined;
+  const cached = source && blurKey ? blurCache.get(source)?.get(blurKey) : undefined;
+  const previewUrl = useObjectUrl(fill ? source?.blob : cached ??
+    (preview?.key === previewKey && hasBackground ? preview?.blob : undefined));
+  const displayError = !fill && !cached && previewError?.key === previewKey ? previewError?.message : undefined;
   const isSplit = tool.kind === 'grid' || tool.kind === 'carousel';
 
   useEffect(() => {
@@ -148,18 +154,30 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   }, [intake, pendingFile, pendingId]);
 
   useEffect(() => {
-    if (!id || !source || !original || !previewKey || !hasBackground || exporting) return;
+    if (fill || cached || !id || !source || !original || !previewKey || !hasBackground || exporting) return;
     let active = true;
     setPreviewError(undefined);
     const timer = setTimeout(() => {
       queue.current = queue.current.then(async () => {
         if (!active) return;
         try {
+          if (blurKey) {
+            const previous = blurCache.get(source)?.get(blurKey);
+            if (previous) {
+              setPreview({ key: previewKey, blob: previous });
+              return;
+            }
+          }
           const edit = await registry.get(tool.id).apply(undefined, options);
           if (!edit || !active) return;
           const previewSource = { ...edit, id, original, commands: [], size: source.info,
             previewBlob: source.blob, output: source.info.output };
           const result = await client.run((worker, report) => worker.renderSocial({ sources: [previewSource], preview: true }, report), () => {});
+          if (blurKey) {
+            const images = blurCache.get(source) ?? new Map<string, Blob>();
+            images.set(blurKey, result.blob);
+            blurCache.set(source, images);
+          }
           if (active) setPreview({ key: previewKey, blob: result.blob });
         } catch (cause) {
           if (active) setPreviewError({ key: previewKey, message: processingMessage(cause, 'Could not prepare the preview. Try again.') });
@@ -167,7 +185,7 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
       });
     }, 70);
     return () => { active = false; clearTimeout(timer); };
-  }, [client, exporting, hasBackground, id, options, original, previewKey, registry, retry, source, tool]);
+  }, [blurCache, blurKey, cached, fill, client, exporting, hasBackground, id, options, original, previewKey, registry, retry, source, tool]);
 
   function choose(next: Platform, nextTool?: string) {
     savePlatform(next);
