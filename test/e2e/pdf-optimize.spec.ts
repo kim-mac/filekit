@@ -43,7 +43,7 @@ async function auditThemes(page: Page, info: TestInfo) {
   const panel = page.getByRole('complementary', { name: 'Tool options' });
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    const ink = colorScheme === 'dark' ? 'rgb(245, 245, 245)' : 'rgb(23, 23, 23)';
+    const ink = colorScheme === 'dark' ? 'rgb(242, 248, 243)' : 'rgb(20, 47, 41)';
     await expect(panel).toHaveCSS('color', ink);
     // Chromium can update the panel before its labels when the scheme changes.
     for (const label of await panel.locator('.option-label > label:visible').all()) {
