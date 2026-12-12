@@ -134,7 +134,7 @@ for (const width of [1280, 1440]) {
     const cards = page.getByRole('region', { name: 'Tool categories' });
     const images = cards.getByRole('link', { name: 'Images', exact: true });
     const first = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Images' }) }));
-    const last = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: 'Video' }) }));
+    const last = await edges(cards.locator('.category-card').filter({ has: page.getByRole('heading', { name: width >= 1366 ? 'Social' : 'Video' }) }));
     expect(Math.abs(home.left - first.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(home.right - last.right)).toBeLessThanOrEqual(1);
 
