@@ -5,7 +5,7 @@ import { useFileIntake } from './file-intake';
 import { ScrollArea } from './ui/scroll-area';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AudioLines, ChevronDown, FileText, Image, Video } from 'lucide-react';
+import { AudioLines, ChevronDown, FileText, Image, PanelsTopLeft, Video } from 'lucide-react';
 import { useEffect } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { categories } from '../lib/core/categories';
@@ -18,7 +18,7 @@ import { Button } from './ui/button';
 import { ControlHint } from './ui/control-hint';
 import { TooltipProvider } from './ui/tooltip';
 
-const categoryIcons = { image: Image, pdf: FileText, audio: AudioLines, video: Video } satisfies Record<Category, typeof Image>;
+const categoryIcons = { image: Image, pdf: FileText, audio: AudioLines, video: Video, social: PanelsTopLeft } satisfies Record<Category, typeof Image>;
 
 function CategoryIcon({ id }: { id: Category }) {
   const Icon = categoryIcons[id];
@@ -73,7 +73,7 @@ function GitHubLink() {
 export function SiteHeader({ current }: { current?: Category }) {
   const pathname = usePathname();
   const intake = useFileIntake();
-  useEffect(() => { if (current) preloadCategoryEngine(current); }, [current]);
+  useEffect(() => { if (current) preloadCategoryEngine(current === 'social' ? 'image' : current); }, [current]);
 
   return (
     <>

@@ -97,8 +97,8 @@ export function OptionLabel({ tip, htmlFor, id, descriptionId }: {
   </span>;
 }
 
-export function OptionField({ tip, className = 'field', children, disabledReason }: {
-  tip: OptionTipText; className?: string; children: ReactElement<{ id?: string }>; disabledReason?: string;
+export function OptionField({ tip, hint, className = 'field', children, disabledReason }: {
+  tip: OptionTipText; hint?: string; className?: string; children: ReactElement<{ id?: string }>; disabledReason?: string;
 }) {
   const generatedId = useId();
   const id = children.props.id ?? generatedId;
@@ -106,6 +106,7 @@ export function OptionField({ tip, className = 'field', children, disabledReason
   return <DisabledOptions reason={disabledReason}><div className={className}>
     <OptionLabel tip={tip} htmlFor={id} />
     {typeof children.type === 'string' ? <NativeOption>{control}</NativeOption> : control}
+    {hint && <p className="section-note">{hint}</p>}
   </div></DisabledOptions>;
 }
 

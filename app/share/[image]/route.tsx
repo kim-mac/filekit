@@ -5,6 +5,7 @@ import { TAGLINE } from '../../../lib/site-config';
 
 const titles = new Map<string, string>([
   ['filekit', TAGLINE], ['images', 'Image tools'], ['pdf', 'PDF tools'], ['audio', 'Audio tools'], ['video', 'Video tools'],
+  ['social', 'Social image tools'],
   ...taskPages.map(({ slug, task }) => [slug, task] as const),
 ]);
 export const dynamic = 'force-static';

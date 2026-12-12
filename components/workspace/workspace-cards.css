@@ -44,6 +44,9 @@
   max-inline-size: clamp(104px, 9.6vw, 160px);
 }
 .editor-page .tool-panel[data-orientation="vertical"] > .tool-navigation[data-collapsed="true"] { inline-size: 44px; min-inline-size: 0; }
+.images-page .tool-panel[data-orientation="vertical"] > .tool-navigation[data-collapsed="false"] {
+  inline-size: clamp(104px, 9.6vw, 160px);
+}
 .tool-navigation [role="tab"] > span { min-width: 0; overflow-wrap: anywhere; }
 .editor-page .tool-panel [data-slot="tabs-content"] { min-width: 0; }
 .editor-page .tool-bar[data-slot="tabs-list"] { gap: var(--space-1); padding: 0; background: transparent; }

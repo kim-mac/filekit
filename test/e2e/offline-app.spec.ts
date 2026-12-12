@@ -13,7 +13,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function waitForOffline(page: Page) {
   await button(page, 'Files stay on this device').click();
   const privacy = page.getByRole('dialog', { name: 'File privacy' });
-  for (const category of ['Images', 'PDF', 'Audio', 'Video']) {
+  for (const category of ['Images', 'PDF', 'Audio', 'Video', 'Social']) {
     await expect(privacy.getByText(`${category} · Offline ready`, { exact: true })).toBeVisible({ timeout: 45_000 });
   }
   await page.keyboard.press('Escape');
@@ -27,7 +27,7 @@ async function save(page: Page, name: string) {
   return readFile((await download.path())!);
 }
 
-test('installs a valid manifest and processes four categories from the offline shell', async ({ page, context, request, browserName }, info) => {
+test('installs a valid manifest and processes five categories from the offline shell', async ({ page, context, request, browserName }, info) => {
   test.skip(browserName !== 'chromium', 'Exercise offline navigation and downloads in desktop and Android Chromium.');
   const manifest = await (await request.get('/manifest.webmanifest')).json();
   expect(manifest).toMatchObject({ name: 'FileKit', display: 'standalone', start_url: '/', scope: '/' });
@@ -101,6 +101,14 @@ test('installs a valid manifest and processes four categories from the offline s
     const input = new Input({ formats: ALL_FORMATS, source: new BufferSource(await save(page, 'Export video')) });
     try { expect(await input.computeDuration()).toBeCloseTo(2, 0); }
     finally { input.dispose(); }
+  });
+  await test.step('Social deep link and export', async () => {
+    await page.goto('/social/?platform=youtube&tool=thumbnail');
+    await expect(toolTab(page, 'Thumbnail')).toHaveAttribute('aria-selected', 'true');
+    await page.getByLabel('Social image files').setInputFiles(fixturePath('oriented.jpg'));
+    expect(await sharp(await save(page, 'Export image')).metadata()).toMatchObject({ width: 1280, height: 720 });
+    await page.goto('/tools/instagram-grid-maker/');
+    await expect(toolTab(page, 'Split grid')).toHaveAttribute('aria-selected', 'true');
   });
   expect(violations).toEqual([]);
 });

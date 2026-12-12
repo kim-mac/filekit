@@ -6,6 +6,9 @@ const featured = {
   pdf: [['Compress PDF', 'compress-pdf'], ['Merge PDFs', 'merge-pdf'], ['PDF to Word', 'pdf-to-word']],
   audio: [['Convert audio', 'convert-audio'], ['Trim audio', 'trim-audio'], ['MP3 to OPUS', 'mp3-to-opus']],
   video: [['Trim video', 'trim-video'], ['Compress video', 'compress-video'], ['Video to GIF', 'video-to-gif']],
+  social: [['Social media image resizer', 'social-media-image-resizer'], ['Instagram grid maker', 'instagram-grid-maker'],
+    ['Carousel splitter', 'instagram-carousel-splitter'], ['YouTube thumbnail resizer', 'youtube-thumbnail-resizer'],
+    ['Post screenshot card', 'post-screenshot-card']],
 } as const satisfies Record<Category, readonly (readonly [label: string, slug: string])[]>;
 
 export function featuredToolLinks(category: Category) {
@@ -21,6 +24,7 @@ export function isConversion(page: TaskPage) {
 
 export function relatedTools(page: TaskPage) {
   const candidates = taskPages.filter(other => other.slug !== page.slug && other.workspace.category === page.workspace.category);
+  if (page.workspace.category === 'social') return candidates;
   const [from, to] = page.pair ?? [];
   const featuredHrefs = featuredToolLinks(page.workspace.category).map(({ href }) => href);
   function relevance(other: TaskPage) {

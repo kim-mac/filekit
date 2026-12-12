@@ -24,7 +24,7 @@ export function useDesktopToolsLayout(query: string) {
 
 export function ToolPanel<State, Context>({
   registry, session, emptyContext, onBusyChange, onToolChange, onToolActivate, selectedTool, disabled, allowedTools, addFileHint = 'Add an image',
-  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress, defaults, resettableTool,
+  verticalLayout = desktopTools, navigation, inlineToolList, actionProgress, defaults, resettableTool, tabPanel,
 }: {
   registry: CategoryRegistry<State, Context>;
   emptyContext: Context;
@@ -46,6 +46,7 @@ export function ToolPanel<State, Context>({
   verticalLayout?: string;
   actionProgress?: WorkspaceJob;
   inlineToolList?: { id: string; collapsed: boolean; toggle: ReactNode };
+  tabPanel?: { id: string; labelledBy: string };
   navigation?: {
     container: HTMLElement | null;
     groups: readonly { label: string; ids: readonly string[] }[];
@@ -145,6 +146,7 @@ export function ToolPanel<State, Context>({
 
   return (
     <Tabs className="tool-panel" value={activeId} activationMode="manual" orientation={vertical ? 'vertical' : 'horizontal'}
+      {...(tabPanel && { id: tabPanel.id, role: 'tabpanel', 'aria-labelledby': tabPanel.labelledBy })}
       onValueChange={id => { setActiveId(id); setStatus(undefined); onToolChange?.(id); }}>
       {navigation ? navigation.container && createPortal(list, navigation.container) : inlineToolList ?
         <div className="tool-navigation" data-collapsed={inlineToolList.collapsed}>{inlineToolList.toggle}{list}</div> : list}

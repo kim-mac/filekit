@@ -6,9 +6,9 @@ import { ColorField } from '../../../components/ui/color-field';
 import { OptionInput } from '../../../components/ui/control-hint';
 import { FilePicker } from '../../../components/ui/field-inputs';
 import { Notice } from '../../../components/ui/notice';
-import { OptionCheckbox, OptionField, OptionLabel, type OptionTipText } from '../../../components/ui/option-tip';
+import { OptionCheckbox, OptionField, OptionLabel } from '../../../components/ui/option-tip';
 import { Select, SelectGroup, SelectOption } from '../../../components/ui/select';
-import { Slider } from '../../../components/ui/slider';
+import { OptionRange } from '../../../components/ui/option-range';
 import { Toggle } from '../../../components/ui/toggle';
 import { useObjectUrl } from '../../../components/workspace/use-object-url';
 import type { EditStack } from '../../core/edit-stack';
@@ -29,17 +29,6 @@ const positions = [
   ['Middle left', '←', 0, 50], ['Center', '•', 50, 50], ['Middle right', '→', 100, 50],
   ['Bottom left', '↙', 0, 100], ['Bottom center', '↓', 50, 100], ['Bottom right', '↘', 100, 100],
 ] as const;
-
-function Range({ tip, value, limits: [min, max], unit, onChange }: {
-  tip: OptionTipText; value: number; limits: readonly [number, number]; unit: string; onChange: (value: number) => void;
-}) {
-  const id = useId();
-  return <div className="quality-field">
-    <div className="option-value-label"><OptionLabel tip={tip} descriptionId={id} /><output>{value}{unit}</output></div>
-    <Slider className="h-11" aria-label={tip[0]} aria-describedby={id} min={min} max={max}
-      value={[value]} onValueChange={([next]) => onChange(next)} />
-  </div>;
-}
 
 export default function WatermarkPanel({ value, context }: { value: WatermarkOptions; context: ImageToolContext }) {
   const { watermark, disabled, size } = context;
@@ -95,7 +84,7 @@ export default function WatermarkPanel({ value, context }: { value: WatermarkOpt
   }
 
   const range = (key: keyof typeof watermarkLimits, unit = '%') =>
-    <Range tip={tips[key]} value={value[key]} limits={watermarkLimits[key]} unit={unit} onChange={next => change({ [key]: next })} />;
+    <OptionRange tip={tips[key]} value={value[key]} limits={watermarkLimits[key]} unit={unit} onChange={next => change({ [key]: next })} />;
 
   return <div className="option-fields watermark-fields">
     {target && preview?.draft && <WatermarkPreview target={target} draft={preview.draft}

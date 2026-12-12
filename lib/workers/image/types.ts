@@ -133,6 +133,7 @@ export type ImageOcrOutcome = { readonly id: string } & (
 export type OcrProgress = ToolProgress & { readonly file?: { readonly index: number; readonly total: number } };
 
 export interface ImageWorkerApi {
+  renderSocial(request: import('./social').SocialRequest, progress: ProgressCallback): Promise<ImageExport>;
   compose(request: import('./composition').CompositionRequest, progress: ProgressCallback): Promise<ImageExport & { icons?: Blob[] }>;
   retainPreview(id: string): void;
   releaseFullPreview(): void;

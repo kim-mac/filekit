@@ -78,7 +78,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
 
     await page.goto('/');
-    await highlight(page.getByRole('link', { name: 'GitHub', exact: true }));
+    await highlight(page.getByRole('banner').getByRole('link', { name: 'GitHub', exact: true }));
     const cardLink = page.getByRole('link', { name: 'Images', exact: true });
     await cardLink.hover();
     await expect.poll(() => cardLink.evaluate(link => getComputedStyle(link, '::before').backgroundColor))

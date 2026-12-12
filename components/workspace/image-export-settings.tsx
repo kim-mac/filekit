@@ -10,8 +10,9 @@ import { activeCommands, type EditStack } from '../../lib/core/edit-stack';
 import { imageOptionTips } from '../../lib/tools/image/option-tips';
 import type { ImageInfo } from '../../lib/workers/image/types';
 
-export function ImageExportSettings({ stack, value, info, onChange, disabled, combined }: {
+export function ImageExportSettings({ stack, value, info, onChange, disabled, combined, fixedSize }: {
   combined?: boolean;
+  fixedSize?: boolean;
   stack?: EditStack;
   value: ConvertOptions;
   info?: ImageInfo;
@@ -37,7 +38,8 @@ export function ImageExportSettings({ stack, value, info, onChange, disabled, co
       <Select id={formatId} value={value.format} disabled={disabled}
         onValueChange={selection => onChange({ ...value, format: selection as OutputSelection })}>
         <SelectOption value="original">Keep original format{original && ` (${original})`}</SelectOption>
-        {Object.entries(outputFormats).map(([id, { label }]) => <SelectOption key={id} value={id}>{label}</SelectOption>)}
+        {Object.entries(outputFormats).filter(([id]) => !fixedSize || id !== 'ico')
+          .map(([id, { label }]) => <SelectOption key={id} value={id}>{label}</SelectOption>)}
       </Select>
     </div>
     {outputFormats[format].lossy && <div className="quality-field">
@@ -63,7 +65,7 @@ export function ImageExportSettings({ stack, value, info, onChange, disabled, co
     </fieldset>}
     {value.format === 'original' && info?.format === 'heic' && <p className="section-note setting-row">HEIC input is exported as JPG.</p>}
     {format === 'gif' && originalBytes === undefined && <p className="section-note setting-row">Exports one frame. Animated inputs use their first frame.</p>}
-    {!combined && <OptionCheckbox className="image-metadata-check" tip={tips.metadata} checked={value.keepMetadata === true} disabled={disabled}
+    {!combined && !fixedSize && <OptionCheckbox className="image-metadata-check" tip={tips.metadata} checked={value.keepMetadata === true} disabled={disabled}
       onChange={event => onChange({ ...value, keepMetadata: event.currentTarget.checked })} />}
   </div></DisabledOptions>;
 }

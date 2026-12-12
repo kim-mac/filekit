@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isShellPage } from './shell-pages.mjs';
 
 const output = 'out';
 const flightPath = '_next/static/flight';
@@ -20,7 +21,7 @@ for (const file of (await readdir(output, { recursive: true })).sort()) {
     if (!code || /\btype="application\/ld\+json"/.test(attrs)) return tag;
     if (!attrs && code.startsWith('self.__next_f.push(')) {
       const hash = createHash('sha256').update(code).digest('hex');
-      const shell = /^(?:(?:audio|images|pdf|video|about[\\/]licenses)[\\/])?index\.html$/.test(file);
+      const shell = isShellPage(file);
       const name = `${shell ? 'shell-' : ''}${hash}.js`;
       scripts.set(name, code);
       return `<script src="/${flightPath}/${name}"></script>`;

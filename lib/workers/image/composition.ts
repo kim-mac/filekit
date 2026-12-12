@@ -1,9 +1,9 @@
-import { combineLayout, contain, type Placement, type Settings } from '../../tools/image/composition';
+import { combineLayout, contain, type Settings } from '../../tools/image/composition';
 import { defaultConvertOptions, outputName, type ResolvedOutput } from '../../tools/image/formats';
 import type { Size } from '../../tools/image/geometry';
 import { decodeImage, encodeImage } from './codecs';
 import { encodeIco } from './ico';
-import { flatten, resizeRaster, roundCorners } from './pixels';
+import { flatten, placeRaster, roundCorners } from './pixels';
 import { renderEditedFrame, zipCompressed } from './pipeline';
 import type { ImageRequest, ProgressCallback } from './types';
 
@@ -15,19 +15,11 @@ export interface CompositionRequest {
   preview?: boolean;
 }
 
-function place(dest: ImageData, source: ImageData, box: Placement) {
-  const scaled = resizeRaster(source, box);
-  const stride = scaled.width * 4;
-  for (let row = 0; row < scaled.height; row++) {
-    dest.data.set(scaled.data.subarray(row * stride, (row + 1) * stride), ((row + box.y) * dest.width + box.x) * 4);
-  }
-}
-
 export function iconFrame(source: ImageData, size: number, settings: Settings) {
   const frame = new ImageData(size, size);
   const inset = Math.round(size * settings.padding / 100);
   const side = size - inset * 2;
-  place(frame, source, contain(source, side, side, inset, inset));
+  placeRaster(frame, source, contain(source, side, side, inset, inset));
   if (!settings.transparent) flatten(frame, settings.color);
   if (settings.radius) roundCorners(frame, settings.radius);
   return frame;
@@ -76,7 +68,7 @@ export async function compose({ kind, files, settings, output, preview }: Compos
   }
   const plan = combineLayout(files.map(file => file.size), settings, preview ? 1600 : undefined);
   const frame = new ImageData(plan.width, plan.height);
-  for (const [index, box] of plan.items.entries()) place(frame, await render(index), box);
+  for (const [index, box] of plan.items.entries()) placeRaster(frame, await render(index), box);
   if (!settings.transparent) flatten(frame, settings.color);
   const format = preview || settings.transparent ? defaultConvertOptions : output;
   return { name: outputName('combined.png', format.format), blob: await encodeImage(frame, format) };

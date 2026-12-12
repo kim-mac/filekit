@@ -30,7 +30,7 @@ export type TaskPage = PageIdentity & {
   pair?: [FormatId, FormatId];
 };
 
-const categoryLabel = { image: 'image', pdf: 'PDF', audio: 'audio', video: 'video' };
+const categoryLabel = { image: 'image', pdf: 'PDF', audio: 'audio', video: 'video', social: 'social media image' };
 const titleSuffix = ' – Free, No Signup | FileKit';
 const privacy = 'It’s free to use in your browser, with no account and no file uploads.';
 const standardFaq: Question[] = [
@@ -48,7 +48,7 @@ function formatHeading(pair: [FormatId, FormatId]) {
 }
 
 function formatPage(from: FormatId, to: FormatId, workspace: WorkspaceLaunch): TaskPage {
-  if (workspace.category === 'pdf') throw new Error('PDF conversions use the PDF tool copy');
+  if (workspace.category === 'pdf' || workspace.category === 'social') throw new Error('This category uses dedicated tool copy');
   const pair: [FormatId, FormatId] = [from, to];
   const name = formatHeading(pair);
   const slug = `${from}-to-${to}`;
@@ -132,6 +132,26 @@ const gif = bySlug('video-to-gif');
 const word = bySlug('pdf-to-word');
 
 const variants: ToolDraft[] = [
+  { slug: 'social-media-image-resizer', task: 'Social Media Image Resizer', keywords: 'resize social media images posts banners profile photos Instagram Facebook LinkedIn X Twitter TikTok YouTube',
+    workspace: { category: 'social' }, steps: ['Choose X, Instagram, LinkedIn, YouTube, TikTok, or Facebook.',
+      'Add an image and pick a size. Use Fill to crop or Fit + background to keep the full picture.', 'Choose your image format and export.'],
+    question: { question: 'Do the guides appear in my image?', answer: 'The guides appear only on the canvas. Profile photos download as square files so the platform can crop them to a circle.' } },
+  { slug: 'instagram-grid-maker', task: 'Instagram Grid Maker', keywords: 'Instagram split grid photo tiles panorama profile 3x3',
+    workspace: { category: 'social', platform: 'instagram', tool: 'split-grid' }, steps: ['Add the image you want to split.',
+      'Pick one to three rows and choose portrait or square tiles. Check the numbered canvas.', 'Export the ZIP and publish the tiles in filename order, starting at the bottom right.'],
+    question: { question: 'Which tile goes first?', answer: 'Post tile 1 first. It goes at the bottom right of the finished grid. Continue left across the row, then move up one row.' } },
+  { slug: 'instagram-carousel-splitter', task: 'Instagram Carousel Splitter', keywords: 'Instagram carousel panorama swipe split image slides',
+    workspace: { category: 'social', platform: 'instagram', tool: 'carousel-split' }, steps: ['Add a wide image.',
+      'Choose the slide size and count, or use Auto. Choose Fill or Fit + background.', 'Export the ZIP and add the slides to a carousel in filename order.'],
+    question: { question: 'How do the slides line up?', answer: 'Each slide starts where the previous slide ends. Add them from left to right for a continuous swipe.' } },
+  { slug: 'youtube-thumbnail-resizer', task: 'YouTube Thumbnail Resizer', keywords: 'resize YouTube thumbnail 1280 720 16:9 video cover crop',
+    workspace: { category: 'social', platform: 'youtube', tool: 'thumbnail' }, steps: ['Choose a photo, graphic, or video still.',
+      'Use Fill or Fit + background. Keep key details clear of the timestamp guide.', 'Export the 1280 × 720 thumbnail.'],
+    question: { question: 'What does the corner guide show?', answer: 'It marks the bottom-right area where YouTube may display the video duration.' } },
+  { slug: 'post-screenshot-card', task: 'Post Screenshot Card', title: 'Tweet Screenshot Card', keywords: 'tweet screenshot beautify tweet screenshot X Twitter post screenshot card',
+    workspace: { category: 'social', platform: 'x', tool: 'post-card' }, steps: ['Paste, drop, or select an X post screenshot.',
+      'Choose a background and adjust the padding, corners, and shadow.', 'Choose a wide, portrait, or square output and export the card.'],
+    question: { question: 'Can I use a tweet URL?', answer: 'Start with a screenshot you already have. FileKit styles that image on your device without contacting X.' } },
   { slug: 'circle-crop', task: 'Circle Crop Image', keywords: 'crop image to circle round profile picture',
     workspace: { category: 'image', tool: 'crop', shape: 'circle' },
     steps: ['Choose an image.', 'Drag the circle to frame your subject and select Apply crop.', 'Export the round picture as a PNG.'],

@@ -224,7 +224,8 @@ test('exports all tool pages, matching metadata and structured steps, and discov
       expect(html).toContain('rel="canonical" href="' + canonical + '"');
       expect(html).toContain('property="og:image" content="' + absolute('/share/' + task.slug + '.png') + '"');
       expect(html).toContain('name="twitter:card" content="summary_large_image"');
-      expect(html).toContain('class="empty-state empty-picker"');
+      if (task.workspace.category === 'social' && !task.workspace.platform) expect(html).toContain('aria-label="Platforms"');
+      else expect(html).toContain('class="empty-state empty-picker"');
       expect(html).toMatch(/<h1>[^<]+ — free, no signup<\/h1><p>/);
       expect(html).toContain('name="description" content="');
       expect(html).toContain('id="related">Related</h2>');

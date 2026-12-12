@@ -2,12 +2,14 @@ import type { OutputFormat } from '../tools/image/formats';
 import type { MarkupKind } from '../tools/image/markup-options';
 import type { AudioFormat } from '../audio/types';
 import type { Category } from '../core/contracts';
+import type { Platform } from '../social/presets';
 
 export type WorkspaceLaunch =
   | { category: 'image'; shape?: 'circle'; tool?: string; format?: OutputFormat; compressionFormat?: 'jpeg' | 'png'; markupKind?: MarkupKind }
   | { category: 'pdf'; tool?: string; format?: 'txt' | 'md' | 'docx' }
   | { category: 'audio'; tool?: string; format?: AudioFormat; preserveMetadata?: boolean }
-  | { category: 'video'; tool?: string; format?: 'mp4' | 'webm'; animation?: 'gif' | 'webp' };
+  | { category: 'video'; tool?: string; format?: 'mp4' | 'webm'; animation?: 'gif' | 'webp' }
+  | { category: 'social'; platform?: Platform; tool?: string };
 
 export type LaunchProps<C extends Category> = Omit<Extract<WorkspaceLaunch, { category: C }>, 'category'> & {
   embedded?: boolean;

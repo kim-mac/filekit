@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as bundle } from 'esbuild';
 import { versionedAssetPath } from '../lib/pwa/asset-version.mjs';
+import { isShellPage } from './shell-pages.mjs';
 
 const output = resolve(process.argv[2] ?? 'out');
 const assets = Object.create(null);
@@ -18,7 +19,7 @@ const files = (await readdir(output, { recursive: true, withFileTypes: true }))
 
 for (const file of files) {
   // The export is the allowlist. Exclude source maps and server configuration.
-  const shellPage = /^(?:(?:audio|images|pdf|video|about\/licenses)\/)?(?:index\.(?:html|txt)|(?:__[^/]+\/)*__[^/]+\.txt)$/.test(file);
+  const shellPage = isShellPage(file);
   const publicPage = /^(?:tools|compare)(?:\/[a-z0-9-]+)?\/|^(?:about|formats|privacy)\//.test(file) &&
     /(?:^|\/)(?:index\.(?:html|txt)|__[^/]+\.txt)$/.test(file);
   const page = shellPage || publicPage;
@@ -102,7 +103,7 @@ async function digest(file) {
   return hash.digest('hex');
 }
 
-for (const path of ['/', '/images/', '/pdf/', '/audio/', '/video/', '/manifest.webmanifest']) {
+for (const path of ['/', '/images/', '/pdf/', '/audio/', '/video/', '/social/', '/manifest.webmanifest']) {
   if (!assets[path]) throw new Error(`Missing static app asset ${path}`);
 }
 const worker = await bundle({

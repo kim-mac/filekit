@@ -34,9 +34,9 @@ test.describe('desktop export smoke', () => {
     test.setTimeout(45_000);
   });
 
-  test('home opens and links to all four workspaces', async ({ page }) => {
+  test('home opens and links to all five workspaces', async ({ page }) => {
     await openWorkspace(page, '/', 'FileKit.');
-    for (const [path, name] of [['images', 'Images'], ['pdf', 'PDF'], ['audio', 'Audio'], ['video', 'Video']]) {
+    for (const [path, name] of [['images', 'Images'], ['pdf', 'PDF'], ['audio', 'Audio'], ['video', 'Video'], ['social', 'Social']]) {
       const link = page.getByRole('link', { name, exact: true }).filter({
         has: page.getByRole('heading', { name, exact: true, level: 2 }),
       });

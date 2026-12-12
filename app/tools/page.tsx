@@ -1,4 +1,4 @@
-import { ArrowUpRight, AudioLines, FileText, Image, Video } from 'lucide-react';
+import { ArrowUpRight, AudioLines, FileText, Image, PanelsTopLeft, Video } from 'lucide-react';
 import { LaunchArticle } from '../../components/launch-article';
 import { categories } from '../../lib/core/categories';
 import { taskPages, toolHref } from '../../lib/launch/catalog';
@@ -8,7 +8,7 @@ import { isConversion } from '../../lib/launch/tool-links';
 export const metadata = pageMetadata('/tools/', 'File Tools – Free, No Signup | FileKit',
   'Browse free file tools with no signup or uploads. Edit images and PDFs, extract video soundtracks, or convert audio on your device.');
 
-const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video };
+const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video, social: PanelsTopLeft };
 const groups = [{ conversion: false, label: 'Editing tools' }, { conversion: true, label: 'Format conversions' }];
 
 export default function Tools() {
@@ -18,7 +18,7 @@ export default function Tools() {
       const pages = taskPages.filter(page => page.workspace.category === id);
       return <section key={id} className="reference-directory">
         <h2><span className="category-icon"><Icon size={22} aria-hidden /></span>{name}</h2>
-        {groups.map(({ conversion, label }) => <div key={label}>
+        {groups.filter(({ conversion }) => !conversion || id !== 'social').map(({ conversion, label }) => <div key={label}>
           <h3>{label}</h3>
           <ul className="reference-tool-grid" role="list">{pages.filter(page => isConversion(page) === conversion)
             .map(({ slug, task }) => <li key={slug}>
