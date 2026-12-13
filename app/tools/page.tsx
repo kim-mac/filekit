@@ -16,7 +16,7 @@ export default function Tools() {
     {categories.map(({ id, name }) => {
       const Icon = icons[id];
       const pages = taskPages.filter(page => page.workspace.category === id);
-      return <section key={id} className="reference-directory">
+      return <section key={id} className="reference-directory" data-category={id}>
         <h2><span className="category-icon"><Icon size={22} aria-hidden /></span>{name}</h2>
         {groups.filter(({ conversion }) => !conversion || id !== 'social').map(({ conversion, label }) => <div key={label}>
           <h3>{label}</h3>

@@ -44,7 +44,7 @@
   max-inline-size: clamp(104px, 9.6vw, 160px);
 }
 .editor-page .tool-panel[data-orientation="vertical"] > .tool-navigation[data-collapsed="true"] { inline-size: 44px; min-inline-size: 0; }
-.images-page .tool-panel[data-orientation="vertical"] > .tool-navigation[data-collapsed="false"] {
+:is(.images-page, .audio-page:where(.astra)) .tool-panel[data-orientation="vertical"] > .tool-navigation[data-collapsed="false"] {
   inline-size: clamp(104px, 9.6vw, 160px);
 }
 .tool-navigation [role="tab"] > span { min-width: 0; overflow-wrap: anywhere; }
@@ -53,7 +53,7 @@
 .editor-page .tool-panel[data-orientation="horizontal"] .tool-bar {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); overflow: visible;
 }
-.images-page .tool-panel[data-orientation="horizontal"] .tool-navigation[data-collapsed="false"] .tool-bar {
+:is(.images-page, .audio-page:where(.astra)) .tool-panel[data-orientation="horizontal"] .tool-navigation[data-collapsed="false"] .tool-bar {
   /* Fit three columns in the 412px laptop panel so drawing controls stay beside the canvas. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
 }

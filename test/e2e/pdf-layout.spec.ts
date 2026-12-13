@@ -38,6 +38,25 @@ async function expectScrollbarClear(area: Locator, content: Locator) {
   }).toBeGreaterThanOrEqual(1);
 }
 
+test('empty PDF preview matches the Images canvas and comes before tools', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  const stage = page.locator('.preview-stage');
+  await page.goto('/images/');
+  await expect(page.locator('.empty-picker')).toBeEnabled();
+  await waitForFonts(page);
+  const canvas = await stage.boundingBox();
+  await page.goto('/pdf/');
+  await expect(page.locator('.empty-picker')).toBeEnabled();
+  await waitForFonts(page);
+  await expect.poll(async () => {
+    const box = await stage.boundingBox();
+    return Math.max(...(['x', 'y', 'width', 'height'] as const).map(key => Math.abs(box![key] - canvas![key])));
+  }).toBeLessThanOrEqual(1);
+  const tools = await page.getByRole('region', { name: 'PDF tools', exact: true }).boundingBox();
+  if (isMobile) expect(tools!.y).toBeGreaterThan(canvas!.y + canvas!.height);
+  else expect(tools!.x).toBeGreaterThan(canvas!.x + canvas!.width);
+});
+
 test('PDF rail groups all tools and keeps the workspace within supported desktop widths', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop layout sweep');
   await page.setViewportSize({ width: 1440, height: 960 });

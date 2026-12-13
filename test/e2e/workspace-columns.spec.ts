@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fixturePath } from './helpers';
+import { fixturePath, waitForFonts } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const preview = (page: Page) => page.getByRole('region', { name: 'Preview', exact: true });
@@ -118,7 +118,7 @@ for (const { category, picker, file, tool } of [
       return Math.abs(files!.x + files!.width + 16 - right!.x);
     }).toBeLessThan(0.5);
     const [left, middle, right, files] = await Promise.all([
-      tools.boundingBox(), preview(page).boundingBox(), options.boundingBox(), filesCard.boundingBox(),
+      preview(page).boundingBox(), tools.boundingBox(), options.boundingBox(), filesCard.boundingBox(),
     ]);
     expect(left!.x).toBeLessThan(middle!.x);
     expect(right!.x).toBeGreaterThan(middle!.x);
@@ -130,6 +130,25 @@ for (const { category, picker, file, tool } of [
     await expect(button(page, `Collapse ${other} tools`)).toBeVisible();
   });
 }
+
+test('empty Video preview matches the Images canvas and comes before tools', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  const stage = page.locator('.preview-stage');
+  await page.goto('/images/');
+  await expect(page.locator('.empty-picker')).toBeEnabled();
+  await waitForFonts(page);
+  const canvas = await stage.boundingBox();
+  await page.goto('/video/');
+  await expect(page.locator('.empty-picker')).toBeEnabled();
+  await waitForFonts(page);
+  await expect.poll(async () => {
+    const box = await stage.boundingBox();
+    return Math.max(...(['x', 'y', 'width', 'height'] as const).map(key => Math.abs(box![key] - canvas![key])));
+  }).toBeLessThanOrEqual(1);
+  const tools = await page.getByRole('region', { name: 'Video tools', exact: true }).boundingBox();
+  if (isMobile) expect(tools!.y).toBeGreaterThan(canvas!.y + canvas!.height);
+  else expect(tools!.x).toBeGreaterThan(canvas!.x + canvas!.width);
+});
 
 test('Video uses a tall desktop player, theater mode and player fullscreen', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop player dimensions and desktop fullscreen API');

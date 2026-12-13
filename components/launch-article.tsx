@@ -1,8 +1,9 @@
+import '../app/astra.css';
 import { SiteHeader } from './site-header';
 import type { ReactNode } from 'react';
 
-export function LaunchArticle({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
-  return <>
+export function LaunchArticle({ title, intro, children, astra = true }: { astra?: boolean; title: string; intro?: string; children: ReactNode }) {
+  const content = <>
     <SiteHeader />
     <main className="page-container launch-article reference-page">
       <article>
@@ -11,6 +12,7 @@ export function LaunchArticle({ title, intro, children }: { title: string; intro
       </article>
     </main>
   </>;
+  return astra ? <div className="astra">{content}</div> : content;
 }
 
 export function ReferenceTable({ caption, children }: { caption: string; children: ReactNode }) {

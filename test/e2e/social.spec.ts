@@ -94,10 +94,12 @@ test('Social uses the Images card and tool column alignment', async ({ page }) =
       const list = bounds('[aria-label="Available tools"]');
       const controls = bounds('.tool-panel > [data-slot="tabs-content"]');
       const desktop = canvas.x < tools.x;
+      // Firefox can report a 16px gap as 15.99994px after subtracting fractional card bounds.
+      const gap = (top: number, bottom: number) => Number((top - bottom).toFixed(3));
       return {
-        canvas, toolsX: tools.x, toolsWidth: tools.width, toolsTop: tools.y - (desktop ? canvas.y : canvas.bottom),
-        filesX: files.x, filesWidth: files.width, filesGap: files.y - (desktop ? canvas.bottom : tools.bottom),
-        exportX: output.x, exportWidth: output.width, exportGap: output.y - (desktop ? tools.bottom : files.bottom),
+        canvas, toolsX: tools.x, toolsWidth: tools.width, toolsTop: gap(tools.y, desktop ? canvas.y : canvas.bottom),
+        filesX: files.x, filesWidth: files.width, filesGap: gap(files.y, desktop ? canvas.bottom : tools.bottom),
+        exportX: output.x, exportWidth: output.width, exportGap: gap(output.y, desktop ? tools.bottom : files.bottom),
         listX: list.x, listWidth: list.width, controlsX: controls.x, controlsWidth: controls.width,
       };
     });

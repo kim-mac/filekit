@@ -1,3 +1,4 @@
+import '../astra.css';
 import { categoryMetadata } from '../../lib/launch/metadata';
 import { StructuredData } from '../../components/structured-data';
 import { PdfWorkspace } from '../../components/workspace/pdf/pdf-workspace';
