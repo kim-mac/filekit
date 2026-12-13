@@ -15,6 +15,7 @@ test('the offline build precaches categories and core codecs, and leaves models 
         'index.html', 'images/index.html', 'pdf/index.html', 'audio/index.html', 'video/index.html', 'video/index.txt',
         ...social.flatMap(path => [path.slice(1) + 'index.html', path.slice(1) + 'index.txt']),
         'manifest.webmanifest', '_next/static/chunks/entry.js', '_next/static/chunks/entry.js.map', '_next/static/media/embedpdf-test.wasm',
+        'brand/logo.png', 'fonts/body.woff2', '_next/static/chunks/styles.css', 'workers/data.json',
         'workers/pdf.worker.js', 'workers/render-ABC12345.js', 'workers/mozjpeg_dec-ABC12345.wasm', 'workers/magick.wasm',
         'bg-runtime/onnx/ort-wasm-simd-threaded.wasm', 'face-models/yunet.onnx',
         `bg-models/chunks/${'a'.repeat(64)}/0.bin`, 'workers/pdf/ocr/abc/eng.traineddata',
@@ -33,6 +34,9 @@ test('the offline build precaches categories and core codecs, and leaves models 
     }
 
     const build = generate('first');
+    for (const path of ['/brand/logo.png', '/fonts/body.woff2', '/_next/static/chunks/styles.css', '/workers/data.json', '/manifest.webmanifest']) {
+      expect(build.assets[path].hash).toMatch(/^[a-f0-9]{64}$/);
+    }
     expect(build.precache).toEqual(expect.arrayContaining([
       '/', '/images/', '/pdf/', '/audio/', '/video/', '/video/index.txt',
       ...social.flatMap(path => [path, path + 'index.txt']),
