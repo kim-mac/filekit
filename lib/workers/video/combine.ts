@@ -50,7 +50,8 @@ export async function combine({ sources, options }: CombineRequest, report: Vide
     const cropped = crop ? cropVideo(state, { preset: 'free', rotation: 0, flipX: false, flipY: false,
       left: 100 * crop.left / source.width, top: 100 * crop.top / source.height,
       width: 100 * (crop.right - crop.left) / source.width, height: 100 * (crop.bottom - crop.top) / source.height }) : state;
-    const reader = videoImageReader(cropped, target, inputs.trackFor, () => {});
+    // The plan already applied Fit or Fill. Match the preview's drawImage destination exactly.
+    const reader = videoImageReader(cropped, target, inputs.trackFor, () => {}, 'stretch');
     return reader.framesAt(times(plan, tile), target.width)[Symbol.asyncIterator]();
   });
   const last: ImageData[] = [];

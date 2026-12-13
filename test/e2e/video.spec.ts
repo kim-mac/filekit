@@ -54,13 +54,13 @@ async function inspect(bytes: Uint8Array<ArrayBuffer>) {
   }
 }
 
-async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>) {
+async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>, fullSize = false) {
   const input = new Input({ formats: ALL_FORMATS, source: new BufferSource(bytes) });
   try {
     const track = (await input.getPrimaryVideoTrack())!;
     const config = (await track.getDecoderConfig())!;
     const packet = (await new EncodedPacketSink(track).getFirstKeyPacket())!;
-    return await page.evaluate(async ({ config, description, packet }) => {
+    return await page.evaluate(async ({ config, description, packet, fullSize }) => {
       const canvas = document.createElement('canvas');
       canvas.width = 32;
       canvas.height = 18;
@@ -70,6 +70,7 @@ async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>) {
       const decoder = new VideoDecoder({
         output(frame) {
           size = [frame.displayWidth, frame.displayHeight];
+          if (fullSize) [canvas.width, canvas.height] = size;
           context.drawImage(frame, 0, 0, canvas.width, canvas.height);
           frame.close();
         },
@@ -86,7 +87,7 @@ async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>) {
         if (decoder.state !== 'closed') decoder.close();
       }
     }, {
-      config: { codec: config.codec, codedWidth: config.codedWidth, codedHeight: config.codedHeight },
+      fullSize, config: { codec: config.codec, codedWidth: config.codedWidth, codedHeight: config.codedHeight },
       description: config.description && [...new Uint8Array(config.description as ArrayBuffer)],
       packet: { timestamp: packet.microsecondTimestamp, duration: packet.microsecondDuration, data: [...packet.data] },
     });
@@ -952,6 +953,24 @@ test('Combine deep link synchronizes labeled clips and exports shortest and long
   const long = await inspect((await download(page)).bytes);
   expect(long).toMatchObject({ codec: 'avc', audio: 'aac', width: 248, height: 180 });
   expect(long.duration).toBeCloseTo(5.5, 1);
+});
+
+test('Combine fills the outer row and column after rounding a 713px stack to even height', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium');
+  await page.goto('/video/?tool=combine');
+  await picker(page).setInputFiles(['portrait.webm', 'quadrants.webm'].map(videoPath));
+  await expect(exportVideo(page)).toBeEnabled();
+  await page.getByRole('radio', { name: 'Stacked' }).check();
+  await page.getByRole('slider', { name: 'Gap' }).press('Home');
+  const { size, pixels } = await decodeFirstFrame(page, (await download(page)).bytes, true);
+  expect(size).toEqual([320, 714]);
+  const [width, height] = size;
+  // Allow chroma subsampling and compression noise, but reject a black padding line.
+  const visible = (index: number) => pixels[index * 4] + pixels[index * 4 + 1] + pixels[index * 4 + 2] > 80;
+  const bottom = Array.from({ length: width }, (_, x) => visible((height - 1) * width + x));
+  const right = Array.from({ length: height }, (_, y) => visible((y + 1) * width - 1));
+  expect(bottom.filter(Boolean).length).toBeGreaterThan(width * .95);
+  expect(right.filter(Boolean).length).toBeGreaterThan(height * .95);
 });
 
 test('Combine grid uses visible videos and falls back to two tiles after hiding', async ({ page, browserName }) => {

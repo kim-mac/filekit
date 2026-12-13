@@ -14,23 +14,39 @@ export function buildCombineGraph(inputs: CombineClip[], options: CombineSetting
   if (clips.length < 2) return;
   const layout = clips.length < 3 && options.layout === 'grid' ? 'side' : options.layout;
   const sizes = clips.map(({ state }) => videoDimensions(state, videoSettings(state)));
-  const plan = combineLayout(sizes, { ...options, layout }, 1080);
+  // Fit grid needs the full cell boundaries before fitting each source inside.
+  const fitGrid = layout === 'grid' && options.size === 'match';
+  const cell = fitGrid && {
+    width: Math.max(...sizes.map(s => s.width)), height: Math.max(...sizes.map(s => s.height)),
+  };
+  const plan = combineLayout(cell ? sizes.map(() => cell) : sizes, { ...options, layout }, 1080);
+  const width = plan.width + plan.width % 2;
+  const height = plan.height + plan.height % 2;
+  // Move only outer edges so AVC rounding never creates a new gap or Fit bar.
+  function alignEdges(item: typeof plan.items[number]) {
+    return {
+      x: item.x, y: item.y,
+      width: item.x + item.width === plan.width ? width - item.x : item.width,
+      height: item.y + item.height === plan.height ? height - item.y : item.height,
+    };
+  }
   const offsets = clips.map(({ state, id }) => Math.max(0, Math.min(options.offsets[id] ?? 0,
     (Math.ceil(videoDuration(state) * 10) - 1) / 10)));
   const lengths = clips.map(({ state }, i) => videoDuration(state) - offsets[i]);
   const duration = (options.length === 'shortest' ? Math.min : Math.max)(...lengths);
   const audible = clips.filter(({ state, id }) => hasAudio(state) && (options.audio === 'mix' || options.audio === id));
-  // AVC with 4:2:0 chroma needs even dimensions. Pad the trailing edge.
   return {
-    width: plan.width + plan.width % 2, height: plan.height + plan.height % 2,
+    width, height,
     fps: Math.min(60, Math.max(...clips.map(({ state }) => videoFrameRate(state)))),
     duration, layout, color: options.color, style: options.style, position: options.position,
     tiles: clips.map((clip, i) => {
-      const box = plan.items[i];
+      const item = plan.items[i];
+      const box = alignEdges(item);
       const same = options.size === 'same';
       return {
         box, source: { width: clip.state.segments[0].width, height: clip.state.segments[0].height },
-        target: same && options.fit === 'fit' ? contain(sizes[i], box.width, box.height, box.x, box.y) : box,
+        target: fitGrid || (same && options.fit === 'fit')
+          ? alignEdges(contain(sizes[i], item.width, item.height, item.x, item.y)) : box,
         crop: same && options.fit === 'fill' ? fillBounds(clip.state.segments[0], box) : undefined,
         offset: offsets[i], length: lengths[i], freeze: Math.max(0, duration - lengths[i]),
         gain: audible.includes(clip) ? 1 / audible.length : 0,

@@ -24,7 +24,8 @@ describe('video comparison plan', () => {
         if (plan.layout === 'grid') {
           expect([plan.width, plan.height]).toEqual(same ? [248, 368] : [648, 408]);
           expect(boxes[2]).toEqual(same ? { x: 0, y: 188, width: 120, height: 180 } :
-            { x: 0, y: 218, width: 320, height: 180 });
+            { x: 0, y: 208, width: 320, height: 200 });
+          if (!same) expect(plan.tiles[2].target).toEqual({ x: 0, y: 218, width: 320, height: 180 });
         } else if (plan.layout === 'side') {
           expect(boxes[1]).toEqual({ x: same ? 128 : 364, y: 0, width: 120, height: same ? 180 : 200 });
         } else if (same) {
@@ -40,6 +41,41 @@ describe('video comparison plan', () => {
         expect(Math.max(plan.width, plan.height)).toBeLessThanOrEqual(1080);
       });
     }
+  }
+
+  for (const layout of ['side', 'stack', 'grid'] as const) for (const size of ['match', 'same'] as const) {
+    it(`covers the even output in ${layout} / ${size} with odd and even sources`, () => {
+      const sources = [clip('a', 1279, 719), clip('b', 1920, 1080), clip('c', 720, 1280), clip('d', 321, 181)];
+      for (const input of [sources.slice(1, 3), sources.slice(0, 3), sources, [sources[3], ...clips.slice(0, 3)]]) {
+        for (const gap of [0, 7]) {
+          const plan = buildCombineGraph(input, { ...combineDefaults, layout, size, gap })!;
+          const { width, height, tiles } = plan;
+          expect([width % 2, height % 2]).toEqual([0, 0]);
+          const columns = plan.layout === 'grid' ? 2 : plan.layout === 'side' ? tiles.length : 1;
+          const rows = Math.ceil(tiles.length / columns);
+          tiles.forEach(({ box, target }, i) => {
+            const col = i % columns, row = Math.floor(i / columns);
+            if (!col) expect(box.x).toBe(0);
+            if (!row) expect(box.y).toBe(0);
+            if (col === columns - 1) expect(box.x + box.width).toBe(width);
+            if (row === rows - 1) expect(box.y + box.height).toBe(height);
+            if (col) {
+              const left = tiles[i - 1].box;
+              expect(box.x - left.x - left.width).toBeGreaterThanOrEqual(0);
+              expect(box.x - left.x - left.width).toBeLessThanOrEqual(gap);
+              expect([box.y, box.height]).toEqual([left.y, left.height]);
+            }
+            if (row) {
+              const above = tiles[i - columns].box;
+              expect(box.y - above.y - above.height).toBeGreaterThanOrEqual(0);
+              expect(box.y - above.y - above.height).toBeLessThanOrEqual(gap);
+              expect([box.x, box.width]).toEqual([above.x, above.width]);
+            }
+            if (plan.layout !== 'grid' || size === 'same') expect(target).toEqual(box);
+          });
+        }
+      }
+    });
   }
 
   it('maps offset times, caps frame rate, and holds the last frame only for Longest', () => {
@@ -61,6 +97,13 @@ describe('video comparison plan', () => {
       const plan = buildCombineGraph([...clips, clip('e', 400, 400)], { ...combineDefaults, audio })!;
       expect(plan.tiles.map(tile => tile.gain)).toEqual(clips.map(({ id }) => audio === 'mix' ? .25 : Number(audio === id)));
     }
+  });
+
+  it('does not introduce Fit padding when only the output height needs rounding', () => {
+    const input = [clip('a', 321, 181), clip('b', 321, 181)];
+    const plan = buildCombineGraph(input, { ...combineDefaults, size: 'same', fit: 'fit', gap: 0 })!;
+    expect(plan.height).toBe(182);
+    for (const tile of plan.tiles) expect(tile.target).toEqual(tile.box);
   });
 
   it('centers Fit and Fill within identical tiles', () => {
