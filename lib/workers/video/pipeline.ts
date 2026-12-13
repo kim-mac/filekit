@@ -129,6 +129,7 @@ export async function exportVideo(request: VideoExportRequest, report: VideoProg
   let peakRawBytes = 0;
   const memory = (bytes: number) => { peakRawBytes = Math.max(peakRawBytes, bytes); };
   report({ message: 'Reading the original video and replaying edits', step: 1, totalSteps: 2 });
+  if (request.combine) return (await import('./combine')).combine(request.combine, report);
   const state = await replayVideo(request);
   const base = sanitizeBaseName(request.baseName) || originalBaseName(request.file.name, 'video');
   const progress = (message: string, fraction: number) => report({ message, step: 2, totalSteps: 2, fraction });

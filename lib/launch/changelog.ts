@@ -2,6 +2,9 @@ type ChangelogEntry = { date: string; changes: readonly string[] };
 
 // Use the merge date for each user-facing change.
 export const changelog: readonly ChangelogEntry[] = [
+  { date: '2026-12-13', changes: [
+    'Compare up to four videos side by side, stacked, or in a grid. Sync the clips, add labels, and save one MP4 with your choice of audio.',
+  ] },
   { date: '2026-12-12', changes: [
     'Hide files to leave them out of merges, batch edits, and ZIP exports. Select a hidden file to show it again.',
     'Compare images in Combine with equal-sized tiles and optional labels in the preview and export.',

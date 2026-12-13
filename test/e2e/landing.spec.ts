@@ -46,6 +46,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
       continue;
     }
     const tools = registries[id].list().filter(({ id: toolId }) => id !== 'image' || !['markup', 'adjust'].includes(toolId));
+    if (id === 'video') await card.getByText('+1 more', { exact: true }).click();
     for (const tool of tools) {
       const name = id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
       const chip = card.getByRole('link', { name, exact: true });
@@ -73,12 +74,14 @@ for (const { category, label, tabLabel, path, id, fallback } of [
   { category: 'Images', label: 'Text', path: '/images/', id: 'text', fallback: 'Resize' },
   { category: 'PDF', label: 'Compress', path: '/pdf/', id: 'compress', fallback: 'Organize' },
   { category: 'Audio', label: 'Fade', path: '/audio/', id: 'fade', fallback: 'Trim & cut' },
+  { category: 'Video', label: 'Combine', path: '/video/', id: 'combine', fallback: 'Trim & cut' },
   { category: 'Video', label: 'Extract frames', path: '/video/', id: 'frames', fallback: 'Trim & cut' },
 ]) {
   test(`${category} selects ${label} from its chip and on reload`, async ({ page }) => {
     await page.goto('/');
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: category, exact: true }) });
     if (category === 'PDF') await card.getByText('+6 more', { exact: true }).click();
+    if (category === 'Video' && id === 'frames') await card.getByText('+1 more', { exact: true }).click();
     await card.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(`${path}?tool=${id}`);
     const tool = page.getByRole('tab', { name: tabLabel ?? label, exact: true });

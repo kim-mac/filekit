@@ -42,7 +42,8 @@ export default async function ToolPage(props: Props) {
           <h1>{heading}</h1>
           <p>{answer}</p>
           {page.slug === 'circle-crop' && <p><a href="/images/?tool=crop&shape=circle">Open Circle crop in Images</a></p>}
-          {page.slug === 'combine-images' && <p><a href="/images/?tool=combine">Open Combine in Images</a></p>}
+          {page.slug === 'combine-videos' && <p><a href="/video/?tool=combine">Open Combine in Video</a> · <a href="/tools/combine-images/">Combine Images</a></p>}
+          {page.slug === 'combine-images' && <p><a href="/images/?tool=combine">Open Combine in Images</a> · <a href="/tools/combine-videos/">Combine Videos Side by Side</a></p>}
           {page.slug === 'favicon-generator' && <p><a href="/images/?tool=favicon">Open Favicon in Images</a></p>}
           {page.slug === 'watermark-image' && <p><a href="/images/?tool=watermark">Open Watermark in Images</a></p>}
           {workspace.category === 'social' && <p><a href={socialHref(workspace.platform, workspace.tool)}>Open in Social</a></p>}

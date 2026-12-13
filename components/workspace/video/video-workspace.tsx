@@ -35,12 +35,14 @@ import { InlineWorkspaceProgress, workerProgress, WorkspacePreviewProgress } fro
 import { useWorkspaceSidebars, WorkspaceOptionsSidebar, WorkspaceToolSidebar } from '../workspace-sidebars';
 import { nativeFilmstrip } from './native-filmstrip';
 import { VideoExportSettingsFields } from './video-export-settings';
+import { CombinePreview } from './combine-preview';
+import { buildCombineGraph, combineDefaults } from '../../../lib/video/combine';
 import { VideoPreview } from './video-preview';
 import './video-workspace.css';
 
 const inputFormats = 'video/*,.mp4,.m4v,.mov,.webm,.mkv';
 const toolGroups = [
-  { label: 'Edit', ids: ['trim', 'crop', 'speed', 'merge'] },
+  { label: 'Edit', ids: ['trim', 'crop', 'speed', 'merge', 'combine'] },
   { label: 'Audio', ids: ['audio'] },
   { label: 'Optimize', ids: ['resize'] },
   { label: 'Export as', ids: ['animation', 'frames'] },
@@ -152,6 +154,10 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
   const source = useMemo(() => stack && info ? sourceOf(stack, info) : undefined, [info, stack]);
   const ready = useMemo(() => visible.filter(isReady), [visible]);
   const sources = useMemo(() => ready.map(entry => sourceOf(entry.stack, entry.info)), [ready]);
+  const [options, setOptions] = useState(combineDefaults);
+  const combining = activeTool === 'combine';
+  const plan = useMemo(() => combining ? buildCombineGraph(ready, options) : undefined, [combining, ready, options]);
+  const comparison = useMemo(() => sources.slice(0, 4).map((source, i) => ({ ...source, id: ready[i].id })), [sources, ready]);
   const initialOptions = useMemo(() => Object.fromEntries(source?.commands
     .filter(command => videoTools.get(command.toolId).rememberOptions)
     .map(command => [command.toolId, command.options]) ?? []), [source]);
@@ -517,6 +523,8 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
     if (!items.length || actionsLocked || editing.current) return;
     const requests: VideoExportRequest[] = items.map(entry => ({ ...sourceOf(entry.stack, entry.info), baseName: entry.baseName,
       settings: videoSettings(entry.state, entry.overrides), videoOnly: true, job }));
+    const combined = combining && !fromFile && !zip && !job;
+    if (combined) requests[0].combine = { sources: comparison, options };
     clearOutput();
     setDownloadTool(job?.kind);
     setFileExport(fromFile ? items[0].id : undefined);
@@ -525,7 +533,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
       const result = await exportWorker.run((remote, report) => zip ? remote.exportZip(requests, report) : remote.exportVideo(requests[0], report),
         setExportProgress);
       setDownload({ ...result, file: fromFile ? items[0].id : undefined });
-      if (!job) {
+      if (!job && !combined) {
         const exported = new Set((result.exportedIndexes ?? [0]).map(index => items[index].id));
         setEntries(previous => previous.map(entry => exported.has(entry.id) ? { ...entry, exported: entry.stack } : entry));
       }
@@ -601,7 +609,8 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
       </div>}
       {selected?.error && <p className="section-note">Preview unavailable.</p>}
       {selected && !info && !selected.error && <p className="section-note">Reading video…</p>}
-      {source && info && selected && <VideoPreview key={selectedId} file={source.file} info={info} original={current?.original}
+      {plan ? <CombinePreview key={comparison.map(item => item.id + ':' + item.commands.length).join()} plan={plan} sources={comparison} disabled={locked} /> :
+        source && info && selected && <VideoPreview key={selectedId} file={source.file} info={info} original={current?.original}
         edited={current?.edited} changed={source.commands.length > 0} revision={selected.stack} duration={duration} time={time} onTime={setTime}
         crop={activeTool === 'crop' && cropPreviewReady && state?.segments.length ? {
           size: state.segments[0], orientation: cropOrientation, target: setCropTarget,
@@ -632,12 +641,13 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
         actionProgress={applyJob}
         navigation={{ container: sidebars.toolList, groups: toolGroups, label: 'Video tools', onActivate: sidebars.openOptions }}
         verticalLayout="(width >= 840px)" selectedTool={activeTool} onToolChange={id => {
-          if (downloadTool) clearOutput();
+          if (downloadTool || combining || id === 'combine') clearOutput();
           setActiveTool(id);
         }}
         defaults={animation ? { animation: { ...(videoTools.get('animation').defaultOptions as object), format: animation } } : undefined}
         session={selected && isReady(selected) && source ? {
           context: {
+            combine: { clips: ready, options, change: next => { clearOutput(); setOptions(next); } },
             state: selected.state, selection: range, time: Math.min(time, duration), sources, audioDuration,
             cropTarget, cropPreviewReady, setCropOrientation, revision: selected.stack,
             download: job => void startExport([selected], false, false, job),
@@ -658,7 +668,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
       {editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
     </WorkspaceOptionsSidebar>
     <div className="workspace-files-row">
-      <FilesStrip visibility={visibility} layout="grid" tiles={entries.map(entry => {
+      <FilesStrip visibility={combining ? { ...visibility, toggle: id => { clearOutput(); visibility.toggle(id); } } : visibility} layout="grid" tiles={entries.map(entry => {
         const extension = entryExtension(entry);
         const edited = isReady(entry) && !videoPreviewUsesOriginal(entry.state, entry.info);
         const summary = isReady(entry) ? fileSummary(entry) : undefined;
@@ -689,6 +699,14 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
         empty="Added videos will appear here." onMove={move} announcement={announcement} listRef={filesList} />
       <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
+          {combining ? <>
+            <p className="section-note">MP4 · H.264 · Up to 1080 px on the longest side and 60 fps</p>
+            {plan && <p className="setting-row">Combined video <output>{plan.width} × {plan.height} · {formatTime(plan.duration, 1)}</output></p>}
+            {exportJob && !fileExport ? <InlineWorkspaceProgress job={exportJob} /> :
+              <div className="export-buttons"><Button disabled={!canEdit || !plan} onClick={() => void startExport(ready.slice(0, 4))}>
+                <ArrowDownToLine aria-hidden /> Export video
+              </Button></div>}
+          </> : <>
           <VideoExportSettingsFields info={info} state={state} settings={settings ?? (format ? { ...defaultVideoSettings, format } : defaultVideoSettings)} disabled={locked}
             onChange={changeSettings} />
           <ExportSummary detail={summary && `${summary.format} · ${summary.width} × ${summary.height} px`}
@@ -707,6 +725,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
             </Button>
           </div>
           }
+          </>}
           {!downloadTool && feedback}
         </div>
       </WorkspaceCard>

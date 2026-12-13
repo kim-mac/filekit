@@ -54,13 +54,13 @@ async function inspect(bytes: Uint8Array<ArrayBuffer>) {
   }
 }
 
-async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>) {
+async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>, fullSize = false) {
   const input = new Input({ formats: ALL_FORMATS, source: new BufferSource(bytes) });
   try {
     const track = (await input.getPrimaryVideoTrack())!;
     const config = (await track.getDecoderConfig())!;
     const packet = (await new EncodedPacketSink(track).getFirstKeyPacket())!;
-    return await page.evaluate(async ({ config, description, packet }) => {
+    return await page.evaluate(async ({ config, description, packet, fullSize }) => {
       const canvas = document.createElement('canvas');
       canvas.width = 32;
       canvas.height = 18;
@@ -70,6 +70,7 @@ async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>) {
       const decoder = new VideoDecoder({
         output(frame) {
           size = [frame.displayWidth, frame.displayHeight];
+          if (fullSize) [canvas.width, canvas.height] = size;
           context.drawImage(frame, 0, 0, canvas.width, canvas.height);
           frame.close();
         },
@@ -86,7 +87,7 @@ async function decodeFirstFrame(page: Page, bytes: Uint8Array<ArrayBuffer>) {
         if (decoder.state !== 'closed') decoder.close();
       }
     }, {
-      config: { codec: config.codec, codedWidth: config.codedWidth, codedHeight: config.codedHeight },
+      fullSize, config: { codec: config.codec, codedWidth: config.codedWidth, codedHeight: config.codedHeight },
       description: config.description && [...new Uint8Array(config.description as ArrayBuffer)],
       packet: { timestamp: packet.microsecondTimestamp, duration: packet.microsecondDuration, data: [...packet.data] },
     });
@@ -918,4 +919,73 @@ test('benchmarks a sixty-second full-resolution 1080p transcode in Chromium', as
   expect(metrics.mode).toBe('encode');
   expect(metrics.peakRawBytes).toBeGreaterThan(0);
   expect(metrics.peakRawBytes).toBeLessThan(1920 * 1080 * 4 * 10);
+});
+
+test('Combine deep link synchronizes labeled clips and exports shortest and longest MP4s', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium');
+  await page.goto('/tools/combine-videos/');
+  await expect(page).toHaveTitle('Combine Videos Side by Side – Free, No Signup | FileKit');
+  await page.getByRole('link', { name: 'Open Combine in Video' }).click();
+  await expect(toolTab(page, 'Combine')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Show at least 2 videos to combine')).toBeVisible();
+  await picker(page).setInputFiles(['bars.mp4', 'portrait.webm'].map(videoPath));
+  await expect(exportVideo(page)).toBeEnabled();
+  await page.getByRole('radio', { name: 'Same size' }).check();
+  await page.getByRole('checkbox', { name: 'Labels', exact: true }).check();
+  await page.getByPlaceholder('Label 1').fill('Before');
+  await page.getByPlaceholder('Label 2').fill('After');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+  await playhead(page).press('ArrowRight');
+  await playhead(page).press('ArrowRight');
+  await expect.poll(() => player(page).evaluateAll(nodes => nodes.map(node => (node as HTMLVideoElement).currentTime)
+    .filter(time => Math.abs(time - 2 / 12) < .075).length)).toBe(2);
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(() => player(page).evaluateAll(nodes => nodes.every(node =>
+    !(node as HTMLVideoElement).paused && (node as HTMLVideoElement).currentTime > .25))).toBe(true);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect.poll(() => player(page).evaluateAll(nodes => nodes.every(node => (node as HTMLVideoElement).paused))).toBe(true);
+  const short = await inspect((await download(page)).bytes);
+  expect(short).toMatchObject({ codec: 'avc', audio: null, width: 248, height: 180 });
+  expect(short.duration).toBeCloseTo(2, 1);
+  await page.getByRole('radio', { name: 'Longest' }).check();
+  await videoOption(page, 'Clip 1 start offset').fill('0.5');
+  await chooseOption(videoOption(page, 'Audio'), 'mix');
+  const long = await inspect((await download(page)).bytes);
+  expect(long).toMatchObject({ codec: 'avc', audio: 'aac', width: 248, height: 180 });
+  expect(long.duration).toBeCloseTo(5.5, 1);
+});
+
+test('Combine fills the outer row and column after rounding a 713px stack to even height', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium');
+  await page.goto('/video/?tool=combine');
+  await picker(page).setInputFiles(['portrait.webm', 'quadrants.webm'].map(videoPath));
+  await expect(exportVideo(page)).toBeEnabled();
+  await page.getByRole('radio', { name: 'Stacked' }).check();
+  await page.getByRole('slider', { name: 'Gap' }).press('Home');
+  const { size, pixels } = await decodeFirstFrame(page, (await download(page)).bytes, true);
+  expect(size).toEqual([320, 714]);
+  const [width, height] = size;
+  // Allow chroma subsampling and compression noise, but reject a black padding line.
+  const visible = (index: number) => pixels[index * 4] + pixels[index * 4 + 1] + pixels[index * 4 + 2] > 80;
+  const bottom = Array.from({ length: width }, (_, x) => visible((height - 1) * width + x));
+  const right = Array.from({ length: height }, (_, y) => visible((y + 1) * width - 1));
+  expect(bottom.filter(Boolean).length).toBeGreaterThan(width * .95);
+  expect(right.filter(Boolean).length).toBeGreaterThan(height * .95);
+});
+
+test('Combine grid uses visible videos and falls back to two tiles after hiding', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium');
+  await page.goto('/video/?tool=combine');
+  await picker(page).setInputFiles(['bars.mp4', 'portrait.webm', 'bars.webm'].map(videoPath));
+  await expect(exportVideo(page)).toBeEnabled();
+  const grid = page.getByRole('radio', { name: 'Grid 2×2' });
+  await grid.check();
+  expect(await inspect((await download(page)).bytes)).toMatchObject({ width: 648, height: 408 });
+  const hide = page.getByRole('button', { name: 'Hide file' });
+  await hide.nth(1).click();
+  await expect(grid).toBeDisabled();
+  expect(await inspect((await download(page)).bytes)).toMatchObject({ width: 648, height: 180 });
+  await hide.first().click();
+  await expect(page.getByText('Show at least 2 videos to combine')).toBeVisible();
+  await expect(exportVideo(page)).toBeDisabled();
 });

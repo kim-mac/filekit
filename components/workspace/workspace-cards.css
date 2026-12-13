@@ -160,8 +160,10 @@
 }
 
 .images-page .workspace [data-slot="checkbox"], .resize-lock input { accent-color: var(--accent); }
+[data-video-combine] :is(.choice-group [data-state="checked"], .choice-group label:has([data-state="checked"]) > span),
 .images-page :is(.choice-group [data-state="checked"], .choice-group label:has([data-state="checked"]) > span,
   .preview-controls [aria-pressed="true"], .icon-sizes [aria-pressed="true"]) { color: var(--accent); }
+[data-video-combine] .choice-group [data-state="checked"],
 .images-page :is(.choice-group [data-state="checked"], .icon-sizes [aria-pressed="true"]) {
   border-color: var(--accent); background: var(--accent-subtle);
 }

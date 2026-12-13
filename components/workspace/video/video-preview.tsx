@@ -303,18 +303,7 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
         onValueChange={([start]) => setView({ ...view, start })} disabled={disabled} />
     </div>}
     <div className={styles.transport} role="group" aria-label="Video playback">
-      <div className={styles.group}>
-        <Button type="button" size="sm" className={styles.playButton} title={playing ? 'Pause (Space)' : 'Play (Space)'}
-          aria-keyshortcuts="Space" onClick={togglePlay} disabled={unavailable}>
-          {playing ? <Pause aria-hidden /> : <Play aria-hidden />}{playing ? 'Pause' : 'Play'}
-        </Button>
-        <SkipButton direction="back" disabled={unavailable} onClick={() => seek(currentTime - 5)} />
-        <SkipButton direction="forward" disabled={unavailable} onClick={() => seek(currentTime + 5)} />
-        <p className={styles.clock}>
-          <span aria-hidden="true">{formatTime(currentTime, 2)}</span><span aria-hidden="true"> / {formatTime(length, 2)}</span>
-          <span className="sr-only">Playback position {formatTime(currentTime, 2)} of {formatTime(length, 2)}</span>
-        </p>
-      </div>
+      <PlaybackControls playing={playing} unavailable={unavailable} togglePlay={togglePlay} seek={seek} currentTime={currentTime} length={length} />
       <div className={styles.group}>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Previous frame" aria-keyshortcuts="," title="Previous frame (,)"
           disabled={disabled} onClick={() => stepFrame(-1)}><SkipBack aria-hidden /></Button>
@@ -385,4 +374,21 @@ function VideoDetails({ info }: { info: VideoInfo }) {
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>;
+}
+
+export function PlaybackControls({ playing, unavailable, togglePlay, seek, currentTime, length }: {
+  playing: boolean; unavailable: boolean; togglePlay: () => void; seek: (time: number) => void; currentTime: number; length: number;
+}) {
+  return <div className={styles.group}>
+    <Button type="button" size="sm" className={styles.playButton} title={playing ? 'Pause (Space)' : 'Play (Space)'}
+      aria-keyshortcuts="Space" onClick={togglePlay} disabled={unavailable}>
+      {playing ? <Pause aria-hidden /> : <Play aria-hidden />}{playing ? 'Pause' : 'Play'}
+    </Button>
+    <SkipButton direction="back" disabled={unavailable} onClick={() => seek(currentTime - 5)} />
+    <SkipButton direction="forward" disabled={unavailable} onClick={() => seek(currentTime + 5)} />
+    <p className={styles.clock}>
+      <span aria-hidden="true">{formatTime(currentTime, 2)}</span><span aria-hidden="true"> / {formatTime(length, 2)}</span>
+      <span className="sr-only">Playback position {formatTime(currentTime, 2)} of {formatTime(length, 2)}</span>
+    </p>
+  </div>;
 }

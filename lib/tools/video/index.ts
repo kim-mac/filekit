@@ -1,4 +1,4 @@
-import { AudioLines, Combine, Crop, Film, Gauge, Images, Maximize, Scissors } from 'lucide-react';
+import { AudioLines, Columns2, Combine, Crop, Film, Gauge, Images, Maximize, Scissors } from 'lucide-react';
 import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { ToolDefinition, ToolProgress } from '../../core/contracts';
 import { CategoryRegistry } from '../../core/registry';
@@ -13,6 +13,11 @@ import type { ReactNode } from 'react';
 import type { VideoJob } from '../../video/types';
 
 export interface VideoToolContext {
+  combine?: {
+    clips: import('../../video/combine').CombineClip[];
+    options: import('../../video/combine').CombineSettings;
+    change: (options: import('../../video/combine').CombineSettings) => void;
+  };
   state: VideoState;
   selection: VideoRange;
   time: number;
@@ -195,6 +200,12 @@ videoTools.register(trim);
 videoTools.register(crop);
 videoTools.register(speed);
 videoTools.register(merge);
+videoTools.register({
+  id: 'combine', category: 'video', name: 'Combine', icon: Columns2, actionLabel: false,
+  description: 'Compare videos in Files order. Drag thumbnails to change the order.',
+  defaultOptions: {}, parseOptions: () => ({}), async apply(state) { return state; },
+  OptionsPanel: lazyEngine('Video', () => import('./combine-panel')),
+});
 videoTools.register(audio);
 videoTools.register(resize);
 videoTools.register(animation);

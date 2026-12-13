@@ -103,7 +103,10 @@ function bilinear(buffer: Uint8ClampedArray, offset: number, row: number, channe
   return top * (1 - dy) + bottom * dy;
 }
 
-export async function framePixels(sample: VideoSample, segment: VideoSegment, size: Dimensions, memory: FrameMemory): Promise<ImageData> {
+type FrameSizing = 'contain' | 'stretch';
+
+export async function framePixels(sample: VideoSample, segment: VideoSegment, size: Dimensions, memory: FrameMemory,
+  sizing: FrameSizing = 'contain'): Promise<ImageData> {
   const { width, height } = size;
   const { left: rawLeft, top: rawTop, width: rawWidth, height: rawHeight } = sample.visibleRect;
   const row = rawWidth * 4;
@@ -121,8 +124,8 @@ export async function framePixels(sample: VideoSample, segment: VideoSegment, si
   const output = new ImageData(width, height);
   memory(buffer.byteLength + output.data.byteLength);
   const scale = Math.min(width / segment.width, height / segment.height);
-  const fitWidth = Math.min(width, Math.round(segment.width * scale));
-  const fitHeight = Math.min(height, Math.round(segment.height * scale));
+  const fitWidth = sizing === 'stretch' ? width : Math.min(width, Math.round(segment.width * scale));
+  const fitHeight = sizing === 'stretch' ? height : Math.min(height, Math.round(segment.height * scale));
   const left = Math.floor((width - fitWidth) / 2);
   const top = Math.floor((height - fitHeight) / 2);
   for (let offset = 3; offset < output.data.length; offset += 4) output.data[offset] = 255;
@@ -201,7 +204,8 @@ class FrameCursor {
   }
 }
 
-export function videoImageReader(state: VideoState, size: Dimensions, trackFor: TrackFor, memory: FrameMemory): VideoImageReader {
+export function videoImageReader(state: VideoState, size: Dimensions, trackFor: TrackFor, memory: FrameMemory,
+  sizing: FrameSizing = 'contain'): VideoImageReader {
   const duration = videoDuration(state);
   return {
     ...size, duration,
@@ -235,7 +239,7 @@ export function videoImageReader(state: VideoState, size: Dimensions, trackFor: 
             }
             const sourceTime = start + segment.start + (time - segment.at) * segment.speed;
             const sample = await cursor.at(Math.min(start + segment.end - 0.000001, sourceTime));
-            const pixels = await framePixels(sample, segment, dimensions, bytes => memory(bytes + (combined?.data.byteLength ?? 0)));
+            const pixels = await framePixels(sample, segment, dimensions, bytes => memory(bytes + (combined?.data.byteLength ?? 0)), sizing);
             if (!combined) combined = pixels;
             else {
               const mix = opacity / (opacity + weight);

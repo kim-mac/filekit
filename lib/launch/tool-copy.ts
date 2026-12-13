@@ -79,5 +79,9 @@ export const toolCopy: Record<string, Copy> = {
   'video/speed': ['change-video-speed', 'Change video speed', 'a video', 'Set the playback speed and choose whether to preserve audio pitch.', 'Apply the change and save the video from Export.', 'Can I keep the audio pitch?', 'Yes. Enable pitch preservation in the Speed panel.'],
   'video/animation': ['video-to-gif', 'Convert a video to GIF', 'a video', 'Choose a time range, frame rate, and width in Video to GIF/WebP.', 'Select the GIF export in the tool panel and save the animation.', 'Does GIF retain sound?', 'GIF stores animated frames without an audio track.'],
   'video/frames': ['extract-video-frames', 'Extract frames from a video', 'a video', 'Select the current frame or a time interval and choose JPG or PNG.', 'Export the frame or frames from the tool panel.', 'Can I save an image at a specific time?', 'Yes. Scrub to the time you want and export the current frame.'],
+  'video/combine': ['combine-videos', 'Combine Videos Side by Side', 'two to four videos',
+    'Choose a layout and add labels. Adjust the start offsets to line up the action.',
+    'Choose the length and audio, then export the combined MP4.',
+    'What happens when one clip ends first?', 'Shortest stops all clips together. Longest holds each shorter clip on its last frame until the longest clip ends.'],
   'video/merge': ['merge-video', 'Merge videos', 'the clips you want to join', 'Arrange the files in playback order and choose an optional crossfade.', 'Merge the files and save the result from Export.', 'What sets the merged video size?', 'The first clip sets the initial frame rate and dimensions for the merged video.'],
 };
