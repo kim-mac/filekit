@@ -7,9 +7,10 @@ import { ScrollArea } from '../ui/scroll-area';
 import { FileTile, type FileTileProps } from './file-tile';
 import { WorkspaceCard } from './workspace-cards';
 
-type Tile = Omit<FileTileProps, 'canMoveLeft' | 'canMoveRight' | 'dragSource' | 'dropTarget' | 'onDrag' | 'onDragEnd' | 'onMove'>;
+type Tile = Omit<FileTileProps, 'hidden' | 'onToggle' | 'canMoveLeft' | 'canMoveRight' | 'dragSource' | 'dropTarget' | 'onDrag' | 'onDragEnd' | 'onMove'>;
 
-export function FilesStrip({ tiles, locked, onAdd, addLabel, addText, empty, onMove, announcement, externalTarget, listRef, layout }: {
+export function FilesStrip({ visibility, tiles, locked, onAdd, addLabel, addText, empty, onMove, announcement, externalTarget, listRef, layout }: {
+  visibility: { hidden: ReadonlySet<string>; toggle: (id: string) => void };
   tiles: readonly Tile[];
   locked: boolean;
   onAdd: () => void;
@@ -74,12 +75,23 @@ export function FilesStrip({ tiles, locked, onAdd, addLabel, addText, empty, onM
     if (commit && point) onMove(point.id, tiles.findIndex(tile => tile.id === targetAt(point)));
   }
 
+  const visible = tiles.filter(tile => !visibility.hidden.has(tile.id));
   const content = <>
       {!tiles.length ? <p className="section-note">{empty}</p> : <>
         {tiles.length > 1 && <p className="section-note">Drag thumbnails to reorder.</p>}
         <ScrollArea className="file-scroll-area" direction={layout ? 'vertical' : 'horizontal'} viewport={{ ref: scroller }}>
         <ul ref={strip} className="file-list" aria-label="Added files" data-view={view} data-touch={isMobileDevice() || undefined} tabIndex={locked ? 0 : undefined}>
           {tiles.map((tile, index) => <FileTile key={tile.id} {...tile}
+            hidden={visibility.hidden.has(tile.id)}
+            onSelect={() => {
+              if (visibility.hidden.has(tile.id)) visibility.toggle(tile.id);
+              tile.onSelect();
+            }}
+            onToggle={() => {
+              visibility.toggle(tile.id);
+              if (!visible.length) tile.onSelect();
+              else if (tile.selected) visible.find(other => other.id !== tile.id)?.onSelect();
+            }}
             canMoveLeft={index > 0} canMoveRight={index < tiles.length - 1}
             dragSource={drag?.id === tile.id} dropTarget={externalTarget === tile.id || (drag?.target === tile.id && drag.id !== tile.id)}
             onDrag={(x, y) => moveDrag(tile.id, x, y)} onDragEnd={endDrag}
@@ -95,7 +107,7 @@ export function FilesStrip({ tiles, locked, onAdd, addLabel, addText, empty, onM
       <p className="sr-only" role="status">{announcement}</p>
   </>;
 
-  const count = <span className="file-count">{tiles.length}</span>;
+  const count = <span className="file-count" aria-live="polite">{visible.length === tiles.length ? tiles.length : `${visible.length} of ${tiles.length} visible`}</span>;
   if (!layout) return <Card className="workspace-card file-panel" role="region" aria-labelledby="files-title">
     <div className="panel-heading"><h2 id="files-title">Files</h2>{count}</div>{content}
   </Card>;

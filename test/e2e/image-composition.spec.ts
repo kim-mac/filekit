@@ -8,6 +8,43 @@ async function file(background: string) {
   return { name: background + '.png', mimeType: 'image/png', buffer };
 }
 
+test('combines only visible images with equal tiles and baked labels', async ({ page }) => {
+  await page.goto('/images/?tool=combine');
+  const inputs = await Promise.all(['red', 'blue', 'white', 'green'].map(async (background, i) => ({
+    name: background + '.png', mimeType: 'image/png',
+    buffer: await sharp({ create: { width: i === 2 ? 400 : 600, height: i === 2 ? 500 : 300, channels: 3, background } }).png().toBuffer(),
+  })));
+  await page.getByLabel('Image files').setInputFiles(inputs);
+  const hide = page.getByRole('button', { name: 'Hide file' });
+  await hide.nth(3).click();
+  await hide.nth(1).click();
+  await expect(page.getByText('2 of 4 visible')).toBeVisible();
+  await page.getByRole('radio', { name: 'Same size' }).check();
+  await page.getByRole('checkbox', { name: 'Labels', exact: true }).check();
+  await expect(page.getByPlaceholder('Label 1')).toHaveCSS('border-top-width', '1px');
+  await page.getByPlaceholder('Label 1').fill('Before');
+  await page.getByPlaceholder('Label 2').fill('After');
+  await expect(page.getByPlaceholder('Label 3')).toHaveCount(0);
+  await expect(page.locator('.preview-dimensions')).toHaveText('808 × 300 px');
+  const image = sharp((await downloadResult(page, 'Export image')).bytes);
+  expect(await image.metadata()).toMatchObject({ width: 808, height: 300 });
+  const pixels = await image.ensureAlpha().raw().toBuffer();
+  const pixel = (x: number, y: number) => [...pixels.subarray((y * 808 + x) * 4, (y * 808 + x + 1) * 4)];
+  expect(pixel(399, 150)).toEqual([255, 0, 0, 255]);
+  expect(pixel(400, 150)[3]).toBe(0);
+  expect(pixel(408, 150)).toEqual([255, 255, 255, 255]);
+  for (const x of [0, 408]) {
+    const area = Array.from({ length: 60 }, (_, i) => pixel(x + 18 + i, 26)[0]);
+    expect(Math.min(...area)).toBeLessThan(100);
+    expect(Math.max(...area)).toBeGreaterThan(200);
+  }
+  await hide.first().click();
+  await hide.first().click();
+  await expect(page.getByText('Show at least 2 files to combine')).toBeVisible();
+  await page.locator('.select-file').first().click();
+  await expect(page.getByPlaceholder('Label 1')).toHaveValue('Before');
+});
+
 test('combines in Files order in all layouts', async ({ page }) => {
   await page.goto('/images/?tool=combine');
   await expect(toolTab(page, 'Combine')).toHaveAttribute('aria-selected', 'true');

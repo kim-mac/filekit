@@ -143,6 +143,12 @@ export const imageOptionTips = {
     lock: ['Lock aspect ratio', 'Keeps the image’s current proportions when you change either dimension. Turn it off to set width and height independently.'],
   },
   combine: {
+    size: ['Size', 'Match one edge to keep the original proportions. Choose Same size for equal comparison tiles.'],
+    fit: ['Image fit', 'Fill crops the edges to cover the tile. Fit keeps the whole image and leaves space around it.'],
+    labels: ['Labels', 'Add a caption to each visible image for comparisons. Labels appear in the saved image.'],
+    caption: ['Label', 'Name this image or version. Leave the field blank to omit its label.'],
+    position: ['Position', 'Places labels in the same spot on each image. Choose an area away from important details.'],
+    style: ['Style', 'Choose a pill that contrasts with the image or use shadowed text to show more of the picture.'],
     layout: ['Layout', 'Match heights side by side or widths when stacked. Choose Grid for equal cells.'],
     columns: ['Columns', 'Sets how many images fit across each row. Use fewer columns for a narrower grid.'],
     gap: ['Gap', 'Adds space between images. Set it to zero to join the edges.'],

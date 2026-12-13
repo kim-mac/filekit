@@ -1,5 +1,6 @@
 'use client';
 
+import { useFileVisibility } from '../use-file-visibility';
 import { useIntakeFiles } from '../../file-intake';
 import { useOpenFiles } from '../../../lib/pwa/open-files';
 import type { LaunchProps } from '../../../lib/launch/workspace-launch';
@@ -112,7 +113,7 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat, preserveM
   const intakeJob = useRef<symbol>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   useOpenFiles(entries.length > 0);
-  const [selectedId, setSelectedId] = useState('');
+  const [requestedId, setSelectedId] = useState('');
   const [inspecting, setInspecting] = useState(false);
   const [intakeProgress, setIntakeProgress] = useState<Parameters<AudioProgress>[0]>();
   const [preview, setPreview] = useState<Preview>();
@@ -133,12 +134,15 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat, preserveM
   const [announcement, setAnnouncement] = useState('');
   const mergeHistory = useMergeHistory<Entry>(addMerged);
 
-  const selected = entries.find(entry => entry.id === selectedId);
+  const visibility = useFileVisibility(entries);
+  const { visible } = visibility;
+  const selectedId = visibility.hidden.has(requestedId) ? visible[0]?.id ?? '' : requestedId;
+  const selected = visible.find(entry => entry.id === selectedId);
   const stack = selected?.stack;
   const staged = pendingEdit?.id === selectedId && pendingEdit.base === stack ? pendingEdit : undefined;
   const targetStack = staged?.next ?? stack;
   const info = selected?.info;
-  const ready = entries.filter(entry => entry.info);
+  const ready = visible.filter(entry => entry.info);
   const launchOutput = useMemo(() => launchFormat
     ? { ...defaultAudioConvert, format: launchFormat, keepMetadata: preserveMetadata } : undefined, [launchFormat, preserveMetadata]);
   const conversion = selected ? conversionOf(selected) : launchOutput ?? defaultAudioConvert;
@@ -545,7 +549,7 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat, preserveM
         Compact mono playback. Export uses the original audio.
       </p>}
     </WorkspaceCard>
-    <FilesStrip layout="list" tiles={entries.map(entry => {
+    <FilesStrip visibility={visibility} layout="list" tiles={entries.map(entry => {
       const extension = entryExtension(entry);
       const name = entry.baseName + extension;
       const summary = fileSummary(entry);

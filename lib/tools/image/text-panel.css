@@ -23,6 +23,7 @@
   width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 8px;
   background: var(--surface); color: var(--ink); font: inherit;
 }
+input.text-content { border-color: var(--control-line); }
 .text-content { resize: vertical; }
 .text-content:focus-visible, .text-inline-input:focus-visible { outline: 2px solid var(--accent); }
 .text-effect {

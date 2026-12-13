@@ -5,6 +5,13 @@ import { unzipSync } from 'fflate';
 import { parseTime } from '../../lib/audio/settings';
 import { chooseOption, downloadAfter, expectContrast, expectZipEstimate, fileRow, fixtureBytes, fixturePath, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
 
+test('audio ZIP skips hidden files', async ({ page }) => {
+  await page.goto('/audio/');
+  await pickAudio(page, 'tone.wav', 'speech.mp3', 'stereo.wav');
+  await fileRow(page, 'speech.mp3').getByRole('button', { name: 'Hide file' }).click();
+  expect(Object.keys(unzipSync((await exportFile(page, 'Export ZIP')).bytes))).toEqual(['tone.wav', 'stereo.wav']);
+});
+
 async function pickAudio(page: Page, ...names: string[]) {
   await page.getByLabel('Audio and video files').setInputFiles(names.map(name => fixturePath(`audio/${name}`)));
   await waitForPlayback(page);

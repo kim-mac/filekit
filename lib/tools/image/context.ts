@@ -29,6 +29,8 @@ export interface OcrFile extends ImageRequest {
 export interface ImageToolContext {
   composition?: {
     kind: 'combine' | 'favicon';
+    ids: string[];
+    hasHidden: boolean;
     settings: import('./composition').Settings;
     change: (settings: import('./composition').Settings) => void;
     layout?: import('./geometry').Size & { capped: boolean };

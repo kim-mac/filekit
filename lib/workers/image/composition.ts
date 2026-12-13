@@ -1,9 +1,12 @@
-import { combineLayout, contain, type Settings } from '../../tools/image/composition';
+import { combineLayout, contain, fillBounds, labelLayout, type Settings } from '../../tools/image/composition';
 import { defaultConvertOptions, outputName, type ResolvedOutput } from '../../tools/image/formats';
 import type { Size } from '../../tools/image/geometry';
 import { decodeImage, encodeImage } from './codecs';
 import { encodeIco } from './ico';
-import { flatten, placeRaster, roundCorners } from './pixels';
+import { defaultTextLayer } from '../../tools/image/text-options';
+import { composeText } from './compose-text';
+import { shapeText } from './text-shape';
+import { flatten, placeRaster, renderGeometry, roundCorners } from './pixels';
 import { renderEditedFrame, zipCompressed } from './pipeline';
 import type { ImageRequest, ProgressCallback } from './types';
 
@@ -68,7 +71,23 @@ export async function compose({ kind, files, settings, output, preview }: Compos
   }
   const plan = combineLayout(files.map(file => file.size), settings, preview ? 1600 : undefined);
   const frame = new ImageData(plan.width, plan.height);
-  for (const [index, box] of plan.items.entries()) placeRaster(frame, await render(index), box);
+  for (const [index, box] of plan.items.entries()) {
+    const source = await render(index);
+    if (settings.size === 'match') placeRaster(frame, source, box);
+    else if (settings.fit === 'fit') placeRaster(frame, source, contain(source, box.width, box.height, box.x, box.y));
+    else placeRaster(frame, renderGeometry(source, { orientation: 1, bounds: fillBounds(source, box) }, 'compact'), box);
+
+    const text = settings.labels && settings.captions[files[index].id]?.trim();
+    if (!text) continue;
+    const light = settings.style === 'Light pill';
+    const pill = settings.style !== 'Plain text with shadow';
+    const layer = { ...defaultTextLayer, text, weight: 700 as const, background: pill,
+      color: light ? '#171717' : '#ffffff', backgroundColor: light ? '#ffffff' : '#171717' };
+    const shape = await shapeText(layer);
+    const placement = labelLayout(box, shape.bounds, settings.position, pill);
+    await composeText(frame, frame, [{ ...layer, ...placement, shadow: !pill,
+      shadowBlur: Math.min(64, placement.size * .08), shadowX: 0, shadowY: placement.size * .04 }], shape);
+  }
   if (!settings.transparent) flatten(frame, settings.color);
   const format = preview || settings.transparent ? defaultConvertOptions : output;
   return { name: outputName('combined.png', format.format), blob: await encodeImage(frame, format) };

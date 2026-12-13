@@ -1,3 +1,4 @@
+import { useFileVisibility } from '../use-file-visibility';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { activeCommands, createEditStack, recordEdit, type EditStack } from '../../../lib/core/edit-stack';
 import { originalBaseName } from '../../../lib/core/file-name';
@@ -54,7 +55,9 @@ export function usePdfDocuments(mobile: boolean) {
   const sources = useRef(new Map<string, LocalSource>());
   const live = useRef(false);
   const canUnlock = useRef(true);
-  const selected = entries.find(entry => entry.id === selectedId) ?? entries[0];
+  const visibility = useFileVisibility(entries);
+  const { visible } = visibility;
+  const selected = visible.find(entry => entry.id === selectedId) ?? visible[0];
   const pending = entries.find(entry => entry.status === 'queued');
   const pendingId = pending?.id;
   const pendingKind = pending?.kind;
@@ -294,7 +297,7 @@ export function usePdfDocuments(mobile: boolean) {
   }
 
   return {
-    entries, selected, work, lockedFile, passwordError, unlocking, canRender, sources: sources.current,
+    entries, visibility, selected, work, lockedFile, passwordError, unlocking, canRender, sources: sources.current,
     addFiles, select, closePassword, unlock, remove, move, edit, checkpoint, checkpointUnlocked, addDocument, setEntry, render, size,
     prepareImage, metadata, estimate, mergeHistory, undoMerge, markExported,
   };
