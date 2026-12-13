@@ -660,6 +660,19 @@ test('makes animated GIF and WebP, a PNG frame and a ZIP of JPG frames', async (
   expect(Buffer.from(entries['bars-frame-0001.jpg']).equals(entries['bars-frame-0003.jpg'])).toBe(false);
 });
 
+test('hiding the active clip removes it from Merge and ZIP until selected', async ({ page }) => {
+  await openVideo(page, 'bars.webm', 'portrait.webm');
+  await toolTab(page, 'Merge').click();
+  const files = page.getByRole('list', { name: 'Added files' });
+  await files.getByRole('button', { name: 'Hide file' }).first().click();
+  await expect(files.getByRole('button', { name: /^portrait\.webm/ })).toHaveAttribute('aria-current', 'true');
+  await expect(videoAction(page, 'Merge videos')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Export ZIP' })).toBeDisabled();
+  await files.getByRole('button', { name: /^bars\.webm/ }).click();
+  await expect(videoAction(page, 'Merge videos')).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Export ZIP' })).toBeEnabled();
+});
+
 test('merges different clip dimensions in file order with a crossfade', async ({ page }) => {
   test.setTimeout(120_000);
   await openVideo(page, 'bars.webm', 'portrait.webm');

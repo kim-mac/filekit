@@ -31,7 +31,7 @@ export const toolCopy: Record<string, Copy> = {
     'Select Apply text, then save the image from Export.',
     'Can I use my own font?', 'Yes. Choose a TTF, OTF, WOFF, or WOFF2 font. The font and image stay on your device.'],
   'image/combine': ['combine-images', 'Combine Images', 'two or more images',
-    'Arrange the thumbnails in Files and choose Side by side, Stacked, or Grid.', 'Choose Export image to save the combined picture.',
+    'Arrange the thumbnails in Files. Choose Same size to compare two images side by side with labels, or choose Stacked or Grid.', 'Choose Export image to save the combined picture.',
     'How do I stitch images without a seam?', 'Set Gap to zero. Side by side matches the heights and Stacked matches the widths.'],
   'image/favicon': ['favicon-generator', 'Favicon Generator', 'a logo or image',
     'Adjust padding, background, and corner radius. Check the 16 px preview for legibility.', 'Export the ZIP and follow README.txt to install the icons.',

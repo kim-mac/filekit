@@ -1,5 +1,6 @@
 'use client';
 
+import { useFileVisibility } from '../use-file-visibility';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Archive, ArrowDownToLine, ImagePlus, PanelsTopLeft } from 'lucide-react';
 import { clipboardFiles } from '../../../lib/core/clipboard-files';
@@ -81,7 +82,9 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   const presets = socialPresets[platform];
   const tool = presets.find(item => item.id === selection.tool) ?? presets[0];
   const registry = socialTools[platform];
-  const selected = entries.find(entry => entry.id === selectedId) ?? entries[0];
+  const visibility = useFileVisibility(entries);
+  const { visible } = visibility;
+  const selected = visible.find(entry => entry.id === selectedId) ?? visible[0];
   const info = selected?.result?.info;
   const key = `${platform}/${tool.id}`;
   const defaultOptions = useMemo(() => defaultSocialOptions(tool), [tool]);
@@ -195,10 +198,10 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
 
   function updateOptions(next: SocialOptions, all = false) {
     if (!selected) return;
-    setEntries(list => list.map(entry => entry.id === selected.id || all
+    setEntries(list => list.map(entry => entry.id === selected.id || (all && !visibility.hidden.has(entry.id))
       ? { ...entry, options: { ...entry.options, [key]: next } } : entry));
     setDownload(undefined);
-    if (all) setAnnouncement(`Applied ${tool.name} to ${entries.length} images.`);
+    if (all) setAnnouncement(`Applied ${tool.name} to ${visible.length} images.`);
   }
 
   function cancelExport() {
@@ -238,9 +241,9 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
     }
   }
 
-  const ready = entries.filter(entry => entry.result);
+  const ready = visible.filter(entry => entry.result);
   const toolContext = { disabled: exporting || !info, update: updateOptions,
-    applyToAll: entries.length > 1 ? () => updateOptions(options, true) : undefined };
+    applyToAll: visible.length > 1 ? () => updateOptions(options, true) : undefined };
 
   return <WorkspaceShell embedded={embedded} title="Social" description="Format images for social platforms" icon={PanelsTopLeft}
     locked={exporting} onFiles={addFiles} picker={<input ref={picker} type="file" accept={inputFormats} multiple hidden aria-label="Social image files"
@@ -273,7 +276,7 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
       {tool.kind === 'grid' && previewUrl && <p className="section-note">Post in number order, starting at the bottom right.</p>}
     </ImageCanvasCard>
 
-    <FilesStrip layout="grid" tiles={entries.map(entry => {
+    <FilesStrip visibility={visibility} layout="grid" tiles={entries.map(entry => {
       const extension = entry.original.name.slice(originalBaseName(entry.original.name).length);
       return { id: entry.id, name: entry.baseName ? entry.baseName + extension : entry.original.name,
         baseName: entry.baseName ?? originalBaseName(entry.original.name), extension, thumbnail: entry.result?.thumbnail,

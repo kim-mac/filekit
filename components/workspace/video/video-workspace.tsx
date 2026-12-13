@@ -1,5 +1,6 @@
 'use client';
 
+import { useFileVisibility } from '../use-file-visibility';
 import { useIntakeFiles } from '../../file-intake';
 import { useOpenFiles } from '../../../lib/pwa/open-files';
 import type { LaunchProps } from '../../../lib/launch/workspace-launch';
@@ -115,7 +116,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
   const [preparingEdit, setPreparingEdit] = useState(false);
   const [applyingEdit, setApplyingEdit] = useState(false);
   const [toolEdit, setToolEdit] = useState<{ entry: ReadyEntry; next: EditStack; selection?: VideoRange; time: number; merge?: boolean }>();
-  const [selectedId, setSelectedId] = useState('');
+  const [requestedId, setSelectedId] = useState('');
   const [intakeProgress, setIntakeProgress] = useState<Progress>();
   const [previewProgress, setPreviewProgress] = useState<Progress>();
   const [exportProgress, setExportProgress] = useState<Progress>();
@@ -141,12 +142,15 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
   const [cropOrientation, setCropOrientation] = useState<Orientation>(1);
   const sidebars = useWorkspaceSidebars('video', theater);
 
-  const selected = entries.find(entry => entry.id === selectedId);
+  const visibility = useFileVisibility(entries);
+  const { visible } = visibility;
+  const selectedId = visibility.hidden.has(requestedId) ? visible[0]?.id ?? '' : requestedId;
+  const selected = visible.find(entry => entry.id === selectedId);
   const stack = selected?.stack;
   const info = selected?.info;
   const state = selected?.state;
   const source = useMemo(() => stack && info ? sourceOf(stack, info) : undefined, [info, stack]);
-  const ready = useMemo(() => entries.filter(isReady), [entries]);
+  const ready = useMemo(() => visible.filter(isReady), [visible]);
   const sources = useMemo(() => ready.map(entry => sourceOf(entry.stack, entry.info)), [ready]);
   const initialOptions = useMemo(() => Object.fromEntries(source?.commands
     .filter(command => videoTools.get(command.toolId).rememberOptions)
@@ -654,7 +658,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
       {editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
     </WorkspaceOptionsSidebar>
     <div className="workspace-files-row">
-      <FilesStrip layout="grid" tiles={entries.map(entry => {
+      <FilesStrip visibility={visibility} layout="grid" tiles={entries.map(entry => {
         const extension = entryExtension(entry);
         const edited = isReady(entry) && !videoPreviewUsesOriginal(entry.state, entry.info);
         const summary = isReady(entry) ? fileSummary(entry) : undefined;

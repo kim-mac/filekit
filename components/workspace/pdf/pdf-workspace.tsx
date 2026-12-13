@@ -1,5 +1,6 @@
 'use client';
 
+import { visibleFiles } from '../use-file-visibility';
 import { useIntakeFiles } from '../../file-intake';
 import { useOpenFiles } from '../../../lib/pwa/open-files';
 import type { LaunchProps } from '../../../lib/launch/workspace-launch';
@@ -87,7 +88,8 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
   const mobile = device === 'mobile';
   const { height, handle } = usePreviewHeight('filekit-pdf-preview-height', 560, 'Resize PDF preview', 'pdf-preview');
   const documents = usePdfDocuments(mobile);
-  const { entries, selected, work, sources } = documents;
+  const { entries, visibility, selected, work, sources } = documents;
+  const { visible } = visibility;
   useOpenFiles(entries.length > 0);
   const [exporter] = useState(() => new PdfWorkerClient());
   const [exporting, setExporting] = useState<{ id: string; progress: ToolProgress; origin: ExportOrigin; ocr: boolean }>();
@@ -124,11 +126,12 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
   const primaryBlob = primary ? sources.get(primary)?.blob : undefined;
   const protectedPdf = saved.protectedPdf;
   const encrypted = Boolean(protectedPdf || selected?.status === 'locked');
-  const openFiles = useMemo(() => entries.filter(entry => entry.status === 'ready').map(entry => {
+  const loadedFiles = useMemo(() => entries.filter(entry => entry.status === 'ready').map(entry => {
     const pages = documentPages(entry);
     return { id: entry.id, name: documentName(entry), image: pages.every(page => page.kind === 'image'),
       primary: documentPrimary(entry), pages, protected: Boolean(documentOptions(activeCommands(entry.stack)).protectedPdf) };
   }), [entries]);
+  const openFiles = useMemo(() => visibleFiles(loadedFiles, visibility.hidden), [loadedFiles, visibility.hidden]);
   const pages = openFiles.find(file => file.id === activeId)?.pages ?? emptyPages;
   const first = pages[0]?.id;
   const selectionHere = selection?.document === activeId ? selection : undefined;
@@ -152,7 +155,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
   const selectedIndex = openFiles.findIndex(file => file.id === activeId);
   const approx = estimates?.files === openFiles ? estimates.values : [];
   const originalBytes = selected?.stack.original.size || approx[selectedIndex] || 0;
-  const exportable = entries.filter(entry => entry.status === 'ready');
+  const exportable = visible.filter(entry => entry.status === 'ready');
   const fileEstimates = new Map(exportable.map((entry, index) => {
     const file = openFiles[index];
     const commands = activeCommands(entry.stack);
@@ -742,7 +745,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
         </div>
       </WorkspaceOptionsSidebar>
       <div className="workspace-files-row">
-        <FilesStrip listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"
+        <FilesStrip visibility={visibility} listRef={fileStrip} layout="grid" locked={locked} onAdd={() => picker.current?.click()} addText="Add file" addLabel="Add more PDFs or images"
           empty="Added PDFs and images appear here." externalTarget={dragTarget && openFiles.some(file => file.id === dragTarget && !file.image && !file.protected && file.id !== activeId) ? dragTarget : undefined}
           onMove={(id, index) => {
             documents.move(id, index);
@@ -750,7 +753,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
             if (index >= 0 && index < entries.length) setAnnouncement(`Moved file to position ${index + 1}.`);
           }}
           announcement={announcement} tiles={entries.map(entry => {
-            const file = openFiles.find(file => file.id === entry.id);
+            const file = loadedFiles.find(file => file.id === entry.id);
             const count = file?.pages.length ?? 0;
             const cover = file?.pages[0];
             const thumbnail = entry.stack.cursor === 0 ? entry.thumbnail : undefined;

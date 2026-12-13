@@ -163,13 +163,16 @@ test('YouTube Fill supports moving the crop and exports at 1280 × 720', async (
 
 test('size presets can apply framing to all files and keep a profile export square', async ({ page }) => {
   await page.goto('/social/?platform=x&tool=profile-photo');
-  await input(page).setInputFiles(await Promise.all(['one.png', 'two.png'].map(name => image(name, 160, 80, () => [240, 50, 70]))));
+  await input(page).setInputFiles(await Promise.all(['one.png', 'two.png', 'hidden.png'].map(name => image(name, 160, 80, () => [240, 50, 70]))));
   await expect(page.locator('.social-zone-circle')).toBeVisible();
+  await page.getByRole('button', { name: 'Hide file' }).nth(2).click();
   await page.getByRole('radio', { name: 'Fit', exact: true }).check();
   await chooseOption(page.getByLabel('Background', { exact: true }), 'solid');
   await page.getByRole('button', { name: 'Apply to all', exact: true }).click();
   const entries = unzipSync((await downloadResult(page, 'Export ZIP')).bytes);
   expect(Object.keys(entries)).toEqual(['one.png', 'two.png']);
+  await page.locator('.select-file').filter({ hasText: 'hidden.png' }).click();
+  await expect(page.getByRole('radio', { name: 'Fill', exact: true })).toBeChecked();
   for (const bytes of Object.values(entries)) {
     expect(await sharp(bytes).metadata()).toMatchObject({ width: 400, height: 400 });
     expect(await pixel(bytes, 0, 0)).toEqual([255, 255, 255]);

@@ -2,6 +2,10 @@ type ChangelogEntry = { date: string; changes: readonly string[] };
 
 // Use the merge date for each user-facing change.
 export const changelog: readonly ChangelogEntry[] = [
+  { date: '2026-12-12', changes: [
+    'Hide files to leave them out of merges, batch edits, and ZIP exports. Select a hidden file to show it again.',
+    'Compare images in Combine with equal-sized tiles and optional labels in the preview and export.',
+  ] },
   { date: '2026-12-11', changes: [
     'Added Social for resizing images for six platforms, splitting Instagram grids and carousels, and styling post screenshots.',
     'Combine images side by side, in a stack, or in a grid, create a favicon ZIP, and crop a photo to a transparent circle.',

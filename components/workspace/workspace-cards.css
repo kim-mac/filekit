@@ -98,6 +98,9 @@
 .editor-page .file-list[data-view] .file-tile { display: flex; flex-direction: column; }
 .editor-page .file-list[data-view] .file-row { flex: 1; padding: 0; border-radius: 12px; }
 .editor-page .file-list[data-view] .file-thumbnail[data-draggable] { touch-action: none; }
+.editor-page .file-row[data-hidden] { border-style: dashed; color: var(--muted); }
+.editor-page .file-row[data-hidden] .file-thumbnail { opacity: .5; }
+.editor-page .file-row[data-hidden] .file-name { color: var(--muted); }
 .editor-page .file-row[data-selected] {
   border-color: var(--accent); background: var(--accent-subtle);
 }
@@ -107,7 +110,7 @@
 .editor-page .file-list[data-view] .file-thumbnail img { object-fit: contain; }
 .editor-page .file-list[data-view="list"] .select-file {
   grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: auto auto auto;
-  column-gap: var(--space-3); padding: 10px 46px 10px 10px; min-height: 92px; align-content: center;
+  column-gap: var(--space-3); padding: 10px 96px 10px 10px; min-height: 92px; align-content: center;
 }
 .editor-page .file-list[data-view="list"] .file-thumbnail {
   grid-row: span 2; align-self: center; height: 44px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink);

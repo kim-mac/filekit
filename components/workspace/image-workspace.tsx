@@ -1,5 +1,6 @@
 'use client';
 
+import { useFileVisibility } from './use-file-visibility';
 import { useIntakeFiles } from '../file-intake';
 import { useOpenFiles } from '../../lib/pwa/open-files';
 import type { LaunchProps } from '../../lib/launch/workspace-launch';
@@ -194,26 +195,28 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const fileStrip = useRef<HTMLUListElement>(null);
   const copyNotice = useRef<HTMLDivElement>(null);
 
-  const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
+  const visibility = useFileVisibility(entries);
+  const { visible } = visibility;
+  const selected = visible.find((entry) => entry.id === selectedId) ?? visible[0];
   const selectedInfo = selected?.info;
   const activeId = selected?.id;
   const activeStack = selected?.stack;
-  const watermarkCount = entries.filter(entry => entry.status === 'ready').length;
+  const watermarkCount = visible.filter(entry => entry.status === 'ready').length;
   const activeEdits = useMemo(() => activeStack ? activeCommands(activeStack) : [], [activeStack]);
   const beautifyHistory = activeStack?.commands.some(command => command.toolId === 'beautify') ?? false;
   const liveBeautify = beautifyDraft ?? (beautifyHistory ? undefined : defaultBeautify);
   const mobile = isMobileDevice();
-  const completed = entries.filter((entry) => entry.status === 'ready');
-  const compressionFiles = useMemo<CompressionFile[]>(() => activeTool === 'compress' ? entries.flatMap(entry =>
+  const completed = visible.filter((entry) => entry.status === 'ready');
+  const compressionFiles = useMemo<CompressionFile[]>(() => activeTool === 'compress' ? visible.flatMap(entry =>
     entry.status === 'ready' && entry.info ? [{
       ...requestFor(entry), stack: entry.stack, format: entry.info.format, pixels: entry.info.width * entry.info.height,
       hasAlpha: entry.info.hasAlpha,
-    }] : []) : [], [activeTool, entries]);
+    }] : []) : [], [activeTool, visible]);
   if (ocrFiles.length !== completed.length ||
     completed.some(({ id, stack }, index) => ocrFiles[index].id !== id || ocrFiles[index].stack !== stack)) {
     setOcrFiles(completed.map(({ id, stack }) => ({ id, original: stack.original, commands: activeCommands(stack), stack })));
   }
-  const ocrPending = entries.some(entry => entry.status === 'pending');
+  const ocrPending = visible.some(entry => entry.status === 'pending');
   const selectionIndex = selected ? entries.indexOf(selected) : -1;
   const shownPreview = preview?.id === selected?.id ? preview : undefined;
   const previewIsCurrent = Boolean(shownPreview && shownPreview.stack === selected?.stack);
@@ -246,17 +249,17 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
   const comparisonUrl = comparingAdjustment && comparing ? previewUrl : originalComparisonUrl;
   const composition = useMemo<CompositionRequest | undefined>(() => {
     if (!kind || !selected?.info || selected.status !== 'ready') return;
-    const sources = kind === 'combine' ? entries : [selected];
+    const sources = kind === 'combine' ? visible : [selected];
     if (kind === 'combine' && (sources.length < 2 || sources.some(entry => entry.status !== 'ready'))) return;
     return { kind, settings, output: resolveOutput(selected.info.format, selected.output ?? selected.info.conversion),
       files: sources.map(entry => ({ ...requestFor(entry), previewBlob: entry.thumbnailStack === entry.stack ? entry.previewBlob : undefined,
         size: { width: entry.info!.width, height: entry.info!.height } })) };
-  }, [entries, kind, selected, settings]);
+  }, [visible, kind, selected, settings]);
   const layout = composition?.kind === 'combine' ? combineLayout(composition.files.map(file => file.size), settings) : undefined;
   const draft = useCompositionPreview(composition);
   const combinedUrl = useObjectUrl(layout ? draft?.blob : undefined);
   const compositionContext = kind && {
-    kind, settings, layout, icons: draft?.icons, error: draft?.error,
+    kind, settings, layout, ids: visible.map(entry => entry.id), hasHidden: visible.length < entries.length, icons: draft?.icons, error: draft?.error,
     change: kind === 'combine' ? setCombine : setFavicon,
   } as const;
   const previewSize = shownPreview?.result.info;
@@ -402,7 +405,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
         if (workBatch) {
           // The selected preview can still be canceled until it finishes. Commit the batch only after it succeeds.
           setEntries(current => current.map(entry => entry.id === workId ? { ...entry, ...update }
-            : entry.status === 'ready' ? { ...entry, stack: recordEdit(entry.stack, workBatch), exportError: undefined } : entry));
+            : entry.status === 'ready' && !visibility.hidden.has(entry.id) ? { ...entry, stack: recordEdit(entry.stack, workBatch), exportError: undefined } : entry));
           setCopyFeedback(undefined);
         } else updateEntry(workId, update);
         setApplying(previous => previous?.next === workStack ? undefined : previous);
@@ -425,7 +428,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
       window.clearTimeout(timer);
       if (started) client.stop();
     };
-  }, [client, shouldPreviewSelection, updateEntry, workApplyBase, workBatch, workId, workStack, workThumbnail, workThumbnailStack]);
+  }, [client, visibility.hidden, shouldPreviewSelection, updateEntry, workApplyBase, workBatch, workId, workStack, workThumbnail, workThumbnailStack]);
 
   const estimateEntry = jobsLocked || kind ? undefined : [selected, ...completed].find(entry =>
     entry?.status === 'ready' && entry.thumbnail && entry.thumbnailStack === entry.stack && !fileEstimate(entry));
@@ -693,7 +696,10 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
 
   function selectAdjacent(direction: number) {
     const next = entries[selectionIndex + direction];
-    if (next && !workspaceLocked) selectFile(next.id);
+    if (next && !workspaceLocked) {
+      if (visibility.hidden.has(next.id)) visibility.toggle(next.id);
+      selectFile(next.id);
+    }
   }
 
   function selectFile(id: string) {
@@ -878,13 +884,13 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
           {previewUrl && selected && selectedInfo && <div className="preview-footer">
             <div className="preview-facts">
               <p><span className="preview-dimensions">{formatDimensions(layout ?? selectedInfo)}</span>
-                {layout ? ' · ' + entries.length + ' images' : ' · ' + formatBytes(selected.stack.original.size)}</p>
+                {layout ? ' · ' + visible.length + ' images' : ' · ' + formatBytes(selected.stack.original.size)}</p>
               <ImageDetails info={selectedInfo} />
             </div>
           </div>}
         </ImageCanvasCard>
 
-        <FilesStrip layout="grid" listRef={fileStrip} locked={workspaceLocked} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file" empty="Added images appear here."
+        <FilesStrip visibility={visibility} layout="grid" listRef={fileStrip} locked={workspaceLocked} onAdd={() => picker.current?.click()} addLabel="Add more images" addText="Add file" empty="Added images appear here."
           onMove={moveFile} announcement={fileAnnouncement} tiles={entries.map(entry => {
                 const applying = toolBusy && entry.id === activeId;
                 const output = entryOutput(entry);
@@ -943,7 +949,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                   resumeDrawing, upscale: selectedInfo.upscale, disabled: toolsDisabled,
                   mobile, setBeautifyDraft: changeBeautifyDraft, beautifyHistory, prepareBeautifyImage,
                   backgroundSource: backgroundRevision ? backgroundSource : undefined,
-                  compressionFiles, compressionPending: entries.some(entry => entry.status === 'pending'),
+                  compressionFiles, compressionPending: visible.some(entry => entry.status === 'pending'),
                   ocrFiles, ocrPending, ocrState, setOcrState,
                   ocrSelection: { id: selected.id, name: fileName(selected) },
                   shapeText, textFonts, addTextFont, textRevision: selected.stack, markupKind,
@@ -1017,7 +1023,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                 </Button>
                 <Button className="export-zip" variant="outline"
                   disabledReason={!completed.length ? 'Add a file to export' : completed.length < 2 ? 'Add another image to export a ZIP.' : undefined}
-                  disabled={jobsLocked || Boolean(work) || entries.some(({ status }) => status === 'paused')}
+                  disabled={jobsLocked || Boolean(work) || visible.some(({ status }) => status === 'paused')}
                   onClick={() => startExport('zip', completed)}>
                   <Archive size={17} aria-hidden /> Export ZIP
                 </Button>

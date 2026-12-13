@@ -269,6 +269,17 @@ test('drags pages with a mouse or touch and copies pages between desktop files',
   await expect(tile).toContainText('2 pages');
 });
 
+test('merges only visible PDFs', async ({ page }) => {
+  await open(page, 'pdf/scan.pdf', 'pdf/mixed.pdf', 'pdf/flat-scan.pdf');
+  await files(page).getByRole('button', { name: 'Hide file' }).nth(1).click();
+  await expect(files(page).locator('[data-hidden]')).toContainText('4 pages');
+  await selectTool(page, 'Merge');
+  await page.getByRole('button', { name: 'Merge PDFs', exact: true }).click();
+  await expect(files(page).getByText('Merged PDF (2 files).pdf', { exact: true })).toBeVisible();
+  const output = await download(page, 'Export PDF');
+  expect((await PDFDocument.load(output.bytes)).getPageCount()).toBe(2);
+});
+
 test('merges in Files order and extracts a range', async ({ page }) => {
   await open(page, 'pdf/mixed.pdf', 'pdf/scan.pdf', 'transparent.png');
   const scan = files(page).getByRole('button', { name: /^scan\.pdf/ });

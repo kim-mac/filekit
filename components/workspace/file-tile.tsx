@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, Copy, Download, Ellipsis, Image, LoaderCircle, Pencil, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, Download, Ellipsis, Eye, EyeOff, Image, LoaderCircle, Pencil, X } from 'lucide-react';
 import { ScrollArea } from '../ui/scroll-area';
 import { DropdownMenu } from 'radix-ui';
 import { useId, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent, type ReactNode } from 'react';
@@ -34,6 +34,8 @@ export interface FileTileProps {
   canMoveRight: boolean;
   dragSource: boolean;
   dropTarget: boolean;
+  hidden: boolean;
+  onToggle: () => void;
   onSelect: () => void;
   onDownload: () => void;
   onCopy?: () => void;
@@ -50,7 +52,7 @@ export interface FileTileProps {
 export function FileTile({
   id, name, baseName, extension, thumbnail, thumbnailContent, preview, fallbackIcon: Icon = Image, selected, details, processing, error, disabled, ready,
   menuOnly, accent, exportProgress, exportDownload, onRetry, estimatedBytes, originalBytes, edited,
-  canMoveLeft, canMoveRight, dragSource, dropTarget, onSelect, onDownload, onCopy, copyLabel, onRemove, onRename, onMove, onDrag, onDragEnd,
+  canMoveLeft, canMoveRight, dragSource, dropTarget, hidden, onToggle, onSelect, onDownload, onCopy, copyLabel, onRemove, onRename, onMove, onDrag, onDragEnd,
 }: FileTileProps) {
   const url = useObjectUrl(thumbnail);
   const [draft, setDraft] = useState<string>();
@@ -99,7 +101,7 @@ export function FileTile({
 
   return (
     <li className="file-tile" data-file-id={id} data-drag-source={dragSource || undefined} data-drop-target={dropTarget || undefined}>
-      <div className="file-row" data-menu-open={menuOpen || undefined} data-menu-only={menuOnly || undefined} data-selected={selected || undefined}>
+      <div className="file-row" data-hidden={hidden || undefined} data-menu-open={menuOpen || undefined} data-menu-only={menuOnly || undefined} data-selected={selected || undefined}>
         {draft === undefined ? (
           <>
             <button type="button" className="select-file" aria-current={selected}
@@ -155,6 +157,10 @@ export function FileTile({
             </button>
             {originalSize && <span id={`${inputId}-original-size`} hidden>{originalSize}</span>}
             <div className="file-actions">
+              <Button type="button" size="icon-sm" variant="secondary" disabled={disabled} onClick={onToggle}
+                aria-label={hidden ? 'Show file' : 'Hide file'} title={hidden ? 'Show file' : 'Hide file'}>
+                {hidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+              </Button>
               {!menuOnly && <>
                 <Button aria-label={`Download ${name}`} title="Download with edits" type="button" size="icon-sm"
                   variant="secondary" disabled={disabled || !ready} onClick={onDownload}><Download aria-hidden /></Button>
