@@ -8,7 +8,7 @@ const updated: Readonly<Record<string, string>> = {
   '/images/': '2026-12-11',
   '/pdf/': '2026-12-10',
   '/audio/': '2026-12-10',
-  '/video/': '2026-12-10',
+  '/video/': '2026-12-13',
   '/social/': '2026-12-11',
   '/tools/': '2026-12-10',
   '/formats/': '2026-12-10',
@@ -27,7 +27,8 @@ const updated: Readonly<Record<string, string>> = {
   '/tools/jpg-to-text/': '2026-12-08',
   '/tools/add-text-to-image/': '2026-12-09',
   '/tools/circle-crop/': '2026-12-11',
-  '/tools/combine-images/': '2026-12-11',
+  '/tools/combine-images/': '2026-12-13',
+  '/tools/combine-videos/': '2026-12-13',
   '/tools/favicon-generator/': '2026-12-11',
   '/tools/watermark-image/': '2026-12-11',
   '/tools/meme-generator/': '2026-12-09',
@@ -44,7 +45,7 @@ const updated: Readonly<Record<string, string>> = {
     .map(({ slug }) => [toolHref(slug), '2026-12-10'])),
   ...Object.fromEntries(taskPages.filter(({ workspace }) => workspace.category === 'social')
     .map(({ slug }) => [toolHref(slug), '2026-12-11'])),
-  '/changelog/': '2026-12-11',
+  '/changelog/': '2026-12-13',
   '/tools/edit-pdf-without-uploading/': '2026-12-11',
   '/tools/offline-pdf-editor/': '2026-12-11',
 };

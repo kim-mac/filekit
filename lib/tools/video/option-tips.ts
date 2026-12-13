@@ -1,3 +1,18 @@
+export const combineTips = {
+  layout: ['Layout', 'Match heights side by side or widths when stacked. Choose Grid for three or four clips.'],
+  size: ['Size', 'Match one edge to keep the original proportions. Choose Same size for equal comparison tiles.'],
+  fit: ['Video fit', 'Fill crops the edges to cover the tile. Fit keeps the entire frame with space around it.'],
+  gap: ['Gap', 'Adds space between clips. Set it to zero to join the edges.'],
+  background: ['Background', 'Choose a color for gaps, space around fitted clips, and the empty grid cell.'],
+  labels: ['Labels', 'Add a caption to each visible clip for comparisons. Labels appear in the saved video.'],
+  caption: ['Label', 'Name this clip or version. Leave the field blank to omit its label.'],
+  position: ['Position', 'Places labels in the same spot on each clip. Choose an area away from important details.'],
+  style: ['Style', 'Choose a contrasting pill or use shadowed text to show more of the video.'],
+  length: ['Length', 'Shortest ends when the first clip finishes. Longest freezes shorter clips on their last frame.'],
+  offset: ['Start offset', 'Skip this many seconds from the start of the clip to line up the action.'],
+  audio: ['Audio', 'Choose a single soundtrack or mix all audible clips together. Leave No audio selected for a silent comparison.'],
+} as const;
+
 export const videoOptionTips = {
   theater: ['Theater', 'Hide both sidebars to give the player and timeline more room. Turn Theater off when you want to see the tools again.'],
   fullscreen: ['Fullscreen', 'Expand the player to the whole screen. Exit fullscreen to return to the timeline and editing tools.'],

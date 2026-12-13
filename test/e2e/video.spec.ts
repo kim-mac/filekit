@@ -919,3 +919,54 @@ test('benchmarks a sixty-second full-resolution 1080p transcode in Chromium', as
   expect(metrics.peakRawBytes).toBeGreaterThan(0);
   expect(metrics.peakRawBytes).toBeLessThan(1920 * 1080 * 4 * 10);
 });
+
+test('Combine deep link synchronizes labeled clips and exports shortest and longest MP4s', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium');
+  await page.goto('/tools/combine-videos/');
+  await expect(page).toHaveTitle('Combine Videos Side by Side – Free, No Signup | FileKit');
+  await page.getByRole('link', { name: 'Open Combine in Video' }).click();
+  await expect(toolTab(page, 'Combine')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Show at least 2 videos to combine')).toBeVisible();
+  await picker(page).setInputFiles(['bars.mp4', 'portrait.webm'].map(videoPath));
+  await expect(exportVideo(page)).toBeEnabled();
+  await page.getByRole('radio', { name: 'Same size' }).check();
+  await page.getByRole('checkbox', { name: 'Labels', exact: true }).check();
+  await page.getByPlaceholder('Label 1').fill('Before');
+  await page.getByPlaceholder('Label 2').fill('After');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+  await playhead(page).press('ArrowRight');
+  await playhead(page).press('ArrowRight');
+  await expect.poll(() => player(page).evaluateAll(nodes => nodes.map(node => (node as HTMLVideoElement).currentTime)
+    .filter(time => Math.abs(time - 2 / 12) < .075).length)).toBe(2);
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(() => player(page).evaluateAll(nodes => nodes.every(node =>
+    !(node as HTMLVideoElement).paused && (node as HTMLVideoElement).currentTime > .25))).toBe(true);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect.poll(() => player(page).evaluateAll(nodes => nodes.every(node => (node as HTMLVideoElement).paused))).toBe(true);
+  const short = await inspect((await download(page)).bytes);
+  expect(short).toMatchObject({ codec: 'avc', audio: null, width: 248, height: 180 });
+  expect(short.duration).toBeCloseTo(2, 1);
+  await page.getByRole('radio', { name: 'Longest' }).check();
+  await videoOption(page, 'Clip 1 start offset').fill('0.5');
+  await chooseOption(videoOption(page, 'Audio'), 'mix');
+  const long = await inspect((await download(page)).bytes);
+  expect(long).toMatchObject({ codec: 'avc', audio: 'aac', width: 248, height: 180 });
+  expect(long.duration).toBeCloseTo(5.5, 1);
+});
+
+test('Combine grid uses visible videos and falls back to two tiles after hiding', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium');
+  await page.goto('/video/?tool=combine');
+  await picker(page).setInputFiles(['bars.mp4', 'portrait.webm', 'bars.webm'].map(videoPath));
+  await expect(exportVideo(page)).toBeEnabled();
+  const grid = page.getByRole('radio', { name: 'Grid 2×2' });
+  await grid.check();
+  expect(await inspect((await download(page)).bytes)).toMatchObject({ width: 648, height: 408 });
+  const hide = page.getByRole('button', { name: 'Hide file' });
+  await hide.nth(1).click();
+  await expect(grid).toBeDisabled();
+  expect(await inspect((await download(page)).bytes)).toMatchObject({ width: 648, height: 180 });
+  await hide.first().click();
+  await expect(page.getByText('Show at least 2 videos to combine')).toBeVisible();
+  await expect(exportVideo(page)).toBeDisabled();
+});

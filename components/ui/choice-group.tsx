@@ -2,7 +2,7 @@ import { RadioGroup, RadioGroupItem } from './radio-group';
 
 interface ChoiceGroupProps<Value extends string> {
   label: string;
-  items: readonly { value: Value; label: string }[];
+  items: readonly { value: Value; label: string; disabled?: boolean }[];
   value: Value;
   onChange: (value: Value) => void;
   disabled?: boolean;
@@ -15,7 +15,7 @@ export function ChoiceGroup<Value extends string>({ label, items, value, onChang
       onValueChange={next => onChange(next as Value)}>
       {items.map(item => (
         <label key={item.value}>
-          <RadioGroupItem aria-label={item.label} value={item.value} />
+          <RadioGroupItem disabled={item.disabled} aria-label={item.label} value={item.value} />
           <span aria-hidden>{item.label}</span>
         </label>
       ))}

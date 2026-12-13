@@ -52,7 +52,13 @@ export type VideoImageJob =
 
 export type VideoJob = VideoImageJob | { kind: 'audio'; format: 'mp3' | 'm4a' | 'wav'; bitrate?: number };
 
+export interface CombineRequest {
+  sources: (VideoSource & { id: string })[];
+  options: import('./combine').CombineSettings;
+}
+
 export interface VideoExportRequest extends VideoSource {
+  combine?: CombineRequest;
   baseName: string;
   settings: VideoSettings;
   videoOnly?: boolean;

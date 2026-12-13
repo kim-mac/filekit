@@ -60,9 +60,9 @@ async function readerFor(segment: VideoSegment, report: (fraction: number) => vo
   }
 }
 
-export function videoAudio(state: VideoState, report: (fraction: number) => void): AudioStream | undefined {
+export function videoAudio(state: VideoState, report: (fraction: number) => void, duration = videoDuration(state)): AudioStream | undefined {
   if (!hasAudio(state)) return;
-  const frames = Math.round(videoDuration(state) * rate);
+  const frames = Math.round(duration * rate);
   return {
     frames, channels, sampleRate: rate,
     async *chunks() {

@@ -235,6 +235,12 @@
   },
   {
     "category": "video",
+    "id": "combine",
+    "name": "Combine",
+    "inExport": false
+  },
+  {
+    "category": "video",
     "id": "audio",
     "name": "Audio",
     "inExport": false

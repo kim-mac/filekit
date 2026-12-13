@@ -109,7 +109,8 @@ const tools = registryIndex.map(({ category: id, id: tool, name, inExport }): To
     : `${tool === 'beautify' ? 'Paste, drop, or select' : 'Drop or select'} ${input}.`;
   return {
     slug, task, workspace, steps: [intake, action, download], question: { question, answer },
-    keywords: tool === 'combine' ? 'combine images merge photos side by side stitch images'
+    keywords: slug === 'combine-videos' ? 'compare two videos side by side put videos side by side video side by side maker'
+      : tool === 'combine' ? 'combine images merge photos side by side stitch images'
       : tool === 'favicon' ? 'favicon generator png to ico'
       : slug === 'watermark-image' ? 'add watermark to photo watermark images in bulk logo text'
       : `${name} ${categoryLabel[category]}${slug === 'image-to-text' ? ' OCR' : ''}`,
