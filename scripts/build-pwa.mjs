@@ -30,8 +30,7 @@ for (const file of files) {
   const verified = /^(bg-models\/chunks\/|upscale-models\/chunks\/|face-models\/yunet\.onnx$)/.test(file) || file.endsWith('.traineddata');
   const revision = verified ? undefined : await digest(file);
   fingerprint.update(JSON.stringify([file, revision]));
-  const hash = /\.(?:[cm]?js|wasm)$/.test(file) || /^(?:bg-model-source|bg-runtime|upscale-models)\/.*\.json$/.test(file)
-    ? revision : undefined;
+  const hash = page ? undefined : revision;
   assets[path] = { hash, page, verified };
   if (versionedAssetPath(path, 'build') !== path) versionedFiles.push(file);
   const optionalCodec = /^workers\/(?:(?:libheif|lame|ffmpeg-decoder)\.mjs|ffmpeg-aac\.worker\.js)$/.test(file);

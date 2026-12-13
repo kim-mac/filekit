@@ -33,9 +33,21 @@ function worker(assets: Record<string, { hash?: string; page?: boolean }>, fetch
     },
     caches: { open: async () => cache, keys: async () => [] },
     console: { warn },
-    Response, URL, crypto: globalThis.crypto, fetch,
+    Response, URL, crypto: globalThis.crypto, fetch, AbortController, setTimeout, clearTimeout,
   });
-  return { handlers, saved, update, warn };
+  async function request(path: string, mode = 'same-origin') {
+    const tasks: Promise<unknown>[] = [];
+    let result!: Promise<Response>;
+    handlers.get('fetch')!({
+      request: { url: new URL(path, 'https://filekit.xyz').href, method: 'GET', mode },
+      respondWith: (promise: Promise<Response>) => { result = promise; },
+      waitUntil: (promise: Promise<unknown>) => tasks.push(promise),
+    });
+    const response = await result;
+    await Promise.all(tasks);
+    return response;
+  }
+  return { handlers, saved, update, warn, request };
 }
 
 test('installs with edge-modified HTML and keeps going after a missing asset or bad code hash', async () => {
@@ -59,6 +71,56 @@ test('installs with edge-modified HTML and keeps going after a missing asset or 
   expect(await saved.get('/good.js')?.text()).toBe('code');
   expect(saved.has('/bad.js')).toBe(false);
   expect(warn).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls.filter(([path]) => path === '/missing.js')).toHaveLength(2);
+  expect(fetch.mock.calls.filter(([path]) => path === '/bad.js')).toHaveLength(2);
+});
+
+test('accepts stale labels by hash and retries altered bytes without caching the fallback', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response('logo', { headers: { 'X-FileKit-Build': 'old' } }))
+    .mockResolvedValueOnce(new Response('altered'))
+    .mockResolvedValueOnce(new Response('network'));
+  const { request, saved } = worker({
+    '/brand/logo.png': { hash: sha256('logo') }, '/styles.css': { hash: sha256('styles') },
+  }, fetch);
+  expect(await (await request('/brand/logo.png')).text()).toBe('logo');
+  expect(saved.has('/brand/logo.png')).toBe(true);
+  expect(await (await request('/styles.css')).text()).toBe('network');
+  expect(saved.has('/styles.css')).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+test('navigation refreshes same-build HTML and detects newer HTML even with a stale header', async () => {
+  const headers = { 'X-FileKit-Build': version };
+  const newer = '<meta name="filekit-build" content="next">';
+  const fetch = vi.fn().mockResolvedValueOnce(new Response('fresh', { headers }))
+    .mockResolvedValueOnce(new Response(newer, { headers }))
+    .mockResolvedValueOnce(new Response('illustration'))
+    .mockRejectedValueOnce(new Error('offline'));
+  const { request, saved, update } = worker({ '/': { page: true } }, fetch);
+  saved.set('/', new Response('old'));
+  expect(await (await request('/', 'navigate')).text()).toBe('fresh');
+  expect(await (await request('/', 'navigate')).text()).toBe(newer);
+  expect(update).toHaveBeenCalledOnce();
+  expect(await (await request('/illustrations/new.svg')).text()).toBe('illustration');
+  expect(await (await request('/', 'navigate')).text()).toBe('fresh');
+});
+
+test('navigation aborts a slow network after three seconds and returns the offline page', async () => {
+  vi.useFakeTimers();
+  try {
+    const fetch = vi.fn((_path: string, options?: RequestInit) => new Promise<Response>((_, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    }));
+    const { request, saved } = worker({ '/': { page: true } }, fetch);
+    saved.set('/', new Response('offline'));
+    const response = request('/', 'navigate');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(await (await response).text()).toBe('offline');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('passes a different build’s worker URL to the network without serving the current cached worker', async () => {

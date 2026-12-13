@@ -153,7 +153,7 @@ const legacyWorker = `
   });
 `;
 
-async function deployments(baseURL: string, legacy = false) {
+async function deployments(baseURL: string, legacy = false, staleHeaders = false) {
   const version = (await fetch(new URL('/', baseURL))).headers.get('X-FileKit-Build')!;
   let redeployed = false;
   const server = createServer(async (request, response) => {
@@ -168,9 +168,10 @@ async function deployments(baseURL: string, legacy = false) {
         return;
       }
       const upstream = await fetch(new URL(request.url!.replace(`/_filekit/${oldVersion}/`, `/_filekit/${version}/`), baseURL));
+      const stale = staleHeaders && !request.url!.endsWith('/') && !request.url!.endsWith('.txt') && request.url !== '/sw.js';
       for (const header of ['content-type', 'cross-origin-opener-policy', 'cross-origin-embedder-policy', 'cross-origin-resource-policy', 'x-filekit-build']) {
         const value = upstream.headers.get(header);
-        if (value) response.setHeader(header, !redeployed && header === 'x-filekit-build' ? oldVersion : value);
+        if (value) response.setHeader(header, (!redeployed || stale) && header === 'x-filekit-build' ? oldVersion : value);
       }
       response.statusCode = upstream.status;
       if (request.url === '/sw.js' && !redeployed) {
@@ -200,6 +201,55 @@ async function deployments(baseURL: string, legacy = false) {
     },
   };
 }
+
+test('unchanged assets with stale build headers survive deployment and offline reloads', async ({ page, context, baseURL }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'One browser deployment check');
+  const server = await deployments(baseURL!, false, true);
+  const failures: string[] = [];
+  page.on('requestfailed', req => failures.push(req.url() + ' ' + req.failure()?.errorText));
+  page.on('response', res => { if (res.status() >= 400) failures.push(res.url() + ' ' + res.status()); });
+  const build = page.locator('meta[name="filekit-build"]');
+  async function checkPage() {
+    await expect(build).toHaveAttribute('content', server.version);
+    await expect(page.locator('.wordmark')).toHaveCSS('font-style', 'italic');
+    await expect.poll(() => page.locator('.wordmark-mark:visible').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
+  try {
+    await page.goto(server.origin + '/');
+    await waitForOffline(page);
+    await expect(build).toHaveAttribute('content', oldVersion);
+    await page.addInitScript(() => {
+      sessionStorage.setItem('deployLoads', String(Number(sessionStorage.getItem('deployLoads')) + 1));
+    });
+    server.deploy();
+    await page.reload({ waitUntil: 'commit' });
+    // The first document is served through A. Activation of B reloads it.
+    await expect(build).toHaveAttribute('content', server.version);
+    await page.waitForFunction(() => Number(sessionStorage.getItem('deployLoads')) >= 2, undefined, { timeout: 45_000 });
+    await page.waitForLoadState();
+    const activeVersion = await page.evaluate(() => new Promise(resolve => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = event => resolve(event.data.version);
+      navigator.serviceWorker.controller!.postMessage('filekit-offline-status', [channel.port2]);
+    }));
+    expect(activeVersion).toBe(server.version);
+    await waitForOffline(page);
+    for (const path of ['/', '/images/', '/pdf/', '/social/']) {
+      // Let category worker preloads finish before navigating away.
+      await page.goto(server.origin + path, { waitUntil: 'networkidle' });
+      await checkPage();
+    }
+    expect(failures).toEqual([]);
+    await context.setOffline(true);
+    for (const path of ['/', '/images/']) {
+      await page.goto(server.origin + path);
+      await page.reload();
+      await checkPage();
+    }
+  } finally {
+    await server.close();
+  }
+});
 
 test('upgrades a legacy controller once and runs Beautify with the new release’s worker and WASM', async ({ page, context, baseURL, browserName, isMobile }) => {
   test.skip(browserName !== 'chromium' || isMobile, 'Run deployment updates once in desktop Chromium.');
