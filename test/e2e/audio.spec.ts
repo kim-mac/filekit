@@ -228,8 +228,11 @@ test('renders file waveforms before selection and copies files for independent e
     })).toBe(true);
   }
   await toolTab(page, 'Trim & cut').click();
+  // The lazy Trim panel shifts Export when it finishes loading.
+  await expect(page.getByLabel('Start time', { exact: true })).toBeVisible();
   const sampleRate = page.getByRole('region', { name: 'Export', exact: true }).getByRole('combobox', { name: 'Sample rate' });
   await chooseOption(sampleRate, '44100');
+  await expect(sampleRate).toHaveAttribute('data-select-value', '44100');
   await waitForPlayback(page);
   await expect(page.getByRole('button', { name: 'Undo audio edit' })).toBeDisabled();
   await fileAction(page, 'speech.mp3', 'Copy file');
