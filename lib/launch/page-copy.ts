@@ -6,12 +6,15 @@ export type Comparison = {
   rows: [label: string, source: string, result: string][];
 };
 
+export type FormatGuide = {
+  settings: string[];
+  troubleshooting: (string | [before: string, slug: string, link: string, after: string])[];
+};
+
 export type FormatCopy = {
   intro: string;
   detail: string;
   reasons: [string, string, string?];
   comparison: [[string, string], [string, string], [string, string]];
   steps: Steps;
-  quality: string;
-  question: Question;
-};
+} & ({ quality: string; question: Question } | { guide: FormatGuide; faq: Question[] });

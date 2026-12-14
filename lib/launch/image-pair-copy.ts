@@ -2,7 +2,7 @@ import type { FormatCopy } from './page-copy';
 
 export const imagePairCopy: Record<string, FormatCopy> = {
   'heic-to-avif': {
-    intro: 'Turn an iPhone HEIC photo into a compact still AVIF for a website or modern photo gallery.',
+    intro: 'To convert an iPhone HEIC photo to AVIF, open the original in FileKit and leave AVIF selected. Start at 85% Quality, choose Export image and save the .avif. Check fine detail at the size you plan to publish. Your photo stays on your device during conversion.',
     detail: 'Prepare iPhone photos for a web gallery.',
     reasons: ['Publish photos in an image format supported by current major browsers.',
       'Tune AVIF quality for the size and detail you need in a gallery or product page.',
@@ -13,8 +13,27 @@ export const imagePairCopy: Record<string, FormatCopy> = {
     steps: ['Open the HEIC photo from your camera roll or local folder.',
       'In Export, keep AVIF and set Quality for the detail you want in the gallery.',
       'Select Export image and save the .avif file. Check it in the browser you target.'],
-    quality: 'The export re-encodes decoded pixels, so fine detail can change. A higher quality value generally retains more texture.',
-    question: { question: 'Will my Live Photo still move?', answer: 'The AVIF download is a still image. Keep your Live Photo and its companion video for motion.' },
+    guide: {
+      settings: [
+        'Start with Quality at 85% for a full-size photo. Inspect hair, leaves and lettering in the downloaded AVIF.',
+        'Try 65–75% for a small gallery thumbnail if you need fewer bytes. Compare it with the higher setting at display size.',
+        'Raise Quality to 90–95% for detailed fabric or foliage if the first export looks smeared.',
+        'Leave Keep metadata off for public photos. Keep the original HEIC for its camera information.',
+      ],
+      troubleshooting: [
+        'If the picker offers only a JPG, check how Photos shared the image. Save the unmodified HEIC locally and open that file.',
+        ['If your publishing system refuses AVIF, ', 'heic-to-jpg', 'make a JPG from the HEIC', ' for a compatible alternative.'],
+        ['If a full camera image is too heavy for a small page, ', 'resize-image', 'resize the photo', ' to the required pixel width before reducing Quality further.'],
+        'If a large HEIC exhausts memory on a phone, retry with one image on a computer. Decoding requires room for the uncompressed pixels.',
+      ],
+    },
+    faq: [
+      { question: 'Why convert HEIC to AVIF instead of JPG?', answer: 'AVIF can deliver similar visible detail with fewer bytes than JPG. Compare both exports from the same HEIC. JPG remains useful for older editors and submission forms that list only JPEG.' },
+      { question: 'Do browsers and Windows open AVIF files?', answer: 'Current Chrome, Edge, Firefox and Safari support AVIF. On Windows, support varies by viewer and installed codecs. Try opening the download in Edge if the default photo app cannot display it.' },
+      { question: 'Does an AVIF keep the motion from a Live Photo?', answer: 'FileKit converts the main still image. Keep the original photo and its companion video if you want Live Photo playback or a different key frame.' },
+      { question: 'Does 100% Quality make HEIC to AVIF lossless?', answer: 'FileKit re-encodes the decoded pixels. The top slider value does not guarantee an identical image or restore detail lost when the camera saved the HEIC.' },
+      { question: 'Will my location and camera details transfer?', answer: 'FileKit strips EXIF by default. Its metadata copying works between matching containers, so do not rely on a HEIC-to-AVIF export to archive the original tags.' },
+    ],
   },
   'jpg-to-tiff': {
     intro: 'Make a TIFF from a JPG when a print shop, scanning workflow, or desktop publishing app asks for TIFF.',

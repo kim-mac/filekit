@@ -1,11 +1,55 @@
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import sharp from 'sharp';
+import { taskPages, toolHref } from '../../lib/launch/catalog';
+import examples from '../../lib/launch/format-examples.json';
 import { chooseOption, downloadResult, fileRow, fixturePath, outputFormat, pick, toolTab, waitForFonts, waitForImage } from './helpers';
 
 function chip(page: Page, name: string) {
   return page.getByRole('tabpanel', { name: 'Convert', exact: true }).getByRole('button', { name, exact: true });
 }
+
+test('conversion guides publish settings and examples in the static HTML at both widths', async ({ browser, baseURL, page: editor }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'One static export covers both viewport sizes');
+  test.setTimeout(120_000);
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  try {
+    const references = ['mov-to-mp4', 'mp4-to-mp3', 'heic-to-jpg'];
+    for (const task of taskPages.filter(task => task.guide || references.includes(task.slug))) {
+      await page.goto(toolHref(task.slug));
+      await expect(page.locator('h1 + p')).toHaveText(task.answer);
+      if (task.guide) {
+        await expect(page.locator('#settings + ul li')).toHaveText(task.guide.settings);
+        await expect(page.locator('#troubleshooting + ul li')).toHaveCount(task.guide.troubleshooting.length);
+        await expect(page.locator('#questions ~ div h3')).toHaveText(task.faq.map(item => item.question));
+        const result = examples.results[task.slug as keyof typeof examples.results];
+        const example = page.locator('section[aria-labelledby="example"]');
+        await expect(example).toContainText('Measured on ' + examples.date);
+        await expect(example.getByRole('table')).toContainText(result.settings);
+        await expect(example).toContainText(result.outputBytes.toLocaleString('en-US') + ' bytes');
+      } else {
+        await expect(page.locator('#settings, #troubleshooting, #example')).toHaveCount(0);
+      }
+      await editor.goto(toolHref(task.slug));
+      await expect(editor.getByRole('tabpanel', { name: 'Convert' }).getByRole('button').first()).toBeVisible();
+      await waitForFonts(editor);
+      for (const width of [1440, 390]) {
+        await editor.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+        await expect.poll(() => editor.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        if (task.guide) {
+          const scroller = editor.locator('#example + .reference-table');
+          expect(await scroller.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        }
+        const filename = task.slug + (task.guide ? '-convert-' : '-reference-') + width + '.png';
+        const path = info.outputPath(filename);
+        await editor.screenshot({ path, fullPage: true, animations: 'disabled' });
+        await info.attach(filename, { path, contentType: 'image/png' });
+      }
+    }
+  } finally {
+    await page.close();
+  }
+});
 
 test('Convert and Export share image settings and save WebP pixels', async ({ page }) => {
   await page.goto('/images/');

@@ -15,9 +15,9 @@ export function LaunchArticle({ title, intro, children, astra = true }: { astra?
   return astra ? <div className="astra">{content}</div> : content;
 }
 
-export function ReferenceTable({ caption, children }: { caption: string; children: ReactNode }) {
+export function ReferenceTable({ caption, children, compact }: { caption: string; children: ReactNode; compact?: boolean }) {
   return <div className="reference-table" role="region" aria-label={caption} tabIndex={0}>
-    <table>
+    <table className={compact ? 'min-w-0!' : undefined}>
       <caption className="sr-only">{caption}</caption>
       {children}
     </table>

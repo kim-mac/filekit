@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-14",
+  "browser": "Microsoft Edge 159.0.4402.55",
+  "machine": "Windows 10.0.26300, Snapdragon(R) X Plus - X1P42100 - Qualcomm(R) Oryon(TM) CPU",
+  "results": {
+    "webm-to-mp4": {
+      "sample": "Moving bars and tone, 320 × 180",
+      "inputBytes": 162115,
+      "outputBytes": 154496,
+      "durationSeconds": 6.001,
+      "settings": "MP4 (H.264 + AAC), Original resolution, Balanced, metadata off",
+      "elapsedMs": 613
+    },
+    "webm-to-mp3": {
+      "sample": "Moving bars with Opus tone",
+      "inputBytes": 162115,
+      "outputBytes": 97152,
+      "durationSeconds": 6.001,
+      "settings": "MP3, 128 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
+      "elapsedMs": 437
+    },
+    "opus-to-mp3": {
+      "sample": "Ogg Opus voice clip",
+      "inputBytes": 65614,
+      "outputBytes": 40608,
+      "durationSeconds": 3.333,
+      "settings": "MP3, 96 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
+      "elapsedMs": 339
+    },
+    "mov-to-mp3": {
+      "sample": "QuickTime test with AAC tone",
+      "inputBytes": 164792,
+      "outputBytes": 97152,
+      "durationSeconds": 6.016,
+      "settings": "MP3, 128 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
+      "elapsedMs": 344
+    },
+    "mp3-to-ogg": {
+      "sample": "Spoken phrase with cover art",
+      "inputBytes": 54380,
+      "outputBytes": 27104,
+      "durationSeconds": 3.337,
+      "settings": "Opus (OGG), 64 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
+      "elapsedMs": 186
+    },
+    "mp3-to-m4a": {
+      "sample": "Tagged mono speech",
+      "inputBytes": 54380,
+      "outputBytes": 54938,
+      "durationSeconds": 3.337,
+      "settings": "AAC (M4A), 128 kbps, Source (48,000 Hz), mono, metadata off",
+      "elapsedMs": 271
+    },
+    "wav-to-ogg": {
+      "sample": "Left and right tones, 330 and 660 Hz",
+      "inputBytes": 384078,
+      "outputBytes": 48953,
+      "durationSeconds": 2,
+      "settings": "Opus (OGG), 192 kbps, Source (48,000 Hz), stereo, Variable bitrate off, metadata off",
+      "elapsedMs": 224
+    },
+    "aac-to-wav": {
+      "sample": "Standalone ADTS speech",
+      "inputBytes": 59397,
+      "outputBytes": 323628,
+      "durationSeconds": 3.371,
+      "settings": "WAV, Source (48,000 Hz), mono, metadata off",
+      "elapsedMs": 135
+    },
+    "mkv-to-mp3": {
+      "sample": "Matroska video with Opus tone",
+      "inputBytes": 20775,
+      "outputBytes": 49536,
+      "durationSeconds": 2.007,
+      "settings": "MP3, 192 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
+      "elapsedMs": 247
+    },
+    "heic-to-avif": {
+      "sample": "Four-color chart, 96 × 64",
+      "inputBytes": 606,
+      "outputBytes": 402,
+      "durationSeconds": null,
+      "settings": "AVIF, Quality 85%, metadata off",
+      "elapsedMs": 572
+    }
+  }
+}

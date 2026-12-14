@@ -1,8 +1,40 @@
 import type { FormatCopy } from './page-copy';
 
 export const videoPairCopy: Record<string, FormatCopy> = {
+  'webm-to-mp3': {
+    intro: 'Open a WebM recording in FileKit’s Audio workspace to save just the sound as MP3. Play the preview to check the microphone track, choose MP3 and a bitrate, then select Export audio. Your WebM stays on your device and you get a separate audio file.',
+    detail: 'Save the sound from a browser recording.',
+    reasons: ['Review a recorded meeting while away from your screen.', 'Give a transcription app the conversation without sharing the screen capture.'],
+    comparison: [['Usually Opus or Vorbis audio.', 'A new lossy recording of the primary track.'],
+      ['A screencast stores picture and sound together.', 'Duration and audio bitrate account for most of the bytes.'],
+      ['Common in browser recording tools.', 'Plays in audio apps and many standalone players.']],
+    steps: ['Save the complete .webm from the recording app and open it here.',
+      'Listen to a section where both the microphone and shared tab should be audible.',
+      'Keep MP3 selected, choose Export audio and play the saved .mp3.'],
+    guide: {
+      settings: [
+        'Choose 96 kbps and Mono for one speaker when you need a small file for transcription.',
+        'Try 128 kbps for meeting audio with several voices or occasional background noise.',
+        'Use 192 kbps and Source channels for a stereo presentation with music.',
+        'Leave Variable bitrate off if you need to predict the size from the recording length.',
+      ],
+      troubleshooting: [
+        'If FileKit reports no audio track, check the recorder’s microphone and tab audio settings. You will need a recording that includes sound.',
+        ['For a long pause before the speaker starts, ', 'trim-audio', 'trim the audio', ' before you make the MP3.'],
+        ['If the voice is faint but audible, ', 'adjust-audio-volume', 'adjust the volume', ' and check the loudest passage for distortion.'],
+        'If a large capture exhausts browser memory, close other tabs and retry on a laptop with the local WebM file.',
+      ],
+    },
+    faq: [
+      { question: 'How do I get just the audio from a WebM video?', answer: 'This page opens the primary soundtrack in Audio. Export audio writes that track as MP3 and leaves the screen images, webcam footage and captions behind.' },
+      { question: 'Can I convert an audio-only WebM from a browser recorder?', answer: 'Yes. A WebM containing only a decodable audio stream, such as Opus, works without any video frames.' },
+      { question: 'What MP3 bitrate should I use for a recorded meeting?', answer: 'Start at 128 kbps. At a constant rate that uses roughly 960,000 bytes per minute before headers and tags. Listen for clear consonants before going lower.' },
+      { question: 'Can I convert a long webinar on my phone?', answer: 'Available memory matters. On mobile, recordings over a minute use compact mono playback. Export still reads the original sound, so check the downloaded channels before judging stereo separation.' },
+      { question: 'Will the MP3 sound exactly like the WebM?', answer: 'Opus and Vorbis are already compressed. Encoding them as MP3 can add artifacts, especially around applause or music. Keep the recording if you need another version.' },
+    ],
+  },
   'mov-to-mp3': {
-    intro: 'Extract the sound from an iPhone MOV clip or QuickTime screen recording as an MP3 for listening or transcription.',
+    intro: 'To extract MP3 audio from a MOV, open the iPhone or QuickTime movie in FileKit and listen for the part you want. Keep MP3 selected, pick a bitrate and choose Export audio. The movie stays on your device while FileKit saves its primary soundtrack as a separate MP3.',
     detail: 'Extract audio from iPhone and QuickTime recordings.',
     reasons: ['Listen to a filmed interview without keeping the screen on.',
       'Send an audio-only copy of a private clip to an editor who needs only the dialogue.',
@@ -13,11 +45,30 @@ export const videoPairCopy: Record<string, FormatCopy> = {
     steps: ['Open the MOV recording in the Audio workspace below.',
       'Play the preview to confirm it has the dialogue you need and leave MP3 selected.',
       'Choose Export audio and save the resulting .mp3.'],
-    quality: 'MP3 is lossy. A higher audio bitrate can help preserve speech and music through the encode. The exported file contains audio only.',
-    question: { question: 'What if the QuickTime recording has no microphone track?', answer: 'FileKit needs a decodable audio track. A silent screen recording with no audio track cannot produce an MP3.' },
+    guide: {
+      settings: [
+        'Try 128 kbps for an interview recorded with the phone microphone.',
+        'Choose 192 kbps with Stereo for a two-channel performance where left and right carry different sounds.',
+        'Use 256 kbps for music with prominent cymbals if you hear extra distortion at a lower bitrate.',
+        'Choose Mono to mix two interview microphones together when one person is audible only on the left.',
+      ],
+      troubleshooting: [
+        'If a QuickTime screen recording has no audio track, record again with the intended microphone enabled. Raising the bitrate cannot supply missing sound.',
+        'If the MOV plays in Photos but FileKit cannot decode its audio, export a copy from your editor with AAC or PCM sound.',
+        ['If the interview starts with camera setup, ', 'trim-audio', 'cut the lead-in', ' at the waveform before encoding.'],
+        ['If your editor needs uncompressed dialogue, ', 'mov-to-wav', 'extract WAV from the MOV', ' to avoid an intermediate MP3 encode.'],
+      ],
+    },
+    faq: [
+      { question: 'How can I get sound from an iPhone video without the picture?', answer: 'Save the original MOV to Files and open that local copy here. Audio reads the primary sound track. Your MP3 contains no camera footage.' },
+      { question: 'Does MOV to MP3 keep the original AAC sound unchanged?', answer: 'No. FileKit decodes the camera audio and compresses it again as MP3. Keep the movie if you need the original track for editing.' },
+      { question: 'Which bitrate works for both talking and live music?', answer: 'Try 192 kbps and check a passage where the music gets loud. If the original microphone overloaded, the crackle will remain at any setting.' },
+      { question: 'Can I extract an entire lecture from a large MOV?', answer: 'Yes, when the browser has enough memory. Download the full movie from cloud storage first. For long lectures, use a desktop browser and process one movie at a time.' },
+      { question: 'Will the MP3 include a separate commentary track?', answer: 'FileKit reads one primary track. If the preview lacks the commentary, mix it with the main audio in the original project and export a new MOV.' },
+    ],
   },
   'mkv-to-mp3': {
-    intro: 'Pull the primary soundtrack from a Matroska MKV recording into an MP3 you can play without opening the video.',
+    intro: 'Open your MKV in FileKit and listen to the primary soundtrack to confirm the language. Choose MP3, set the bitrate and select Export audio. FileKit saves just that soundtrack as an MP3, without the video or subtitles. The Matroska file stays on your device throughout conversion.',
     detail: 'Extract the primary audio track from Matroska.',
     reasons: ['Make a listening copy of a recorded talk or concert stored in Matroska.',
       'Send a soundtrack for transcription without copying the movie frames.',
@@ -28,8 +79,27 @@ export const videoPairCopy: Record<string, FormatCopy> = {
     steps: ['Add the MKV from your local recording or media folder.',
       'Check the preview for the right language. Keep MP3 and set Mono or Stereo as needed.',
       'Export the primary track and save it as an .mp3.'],
-    quality: 'MP3 is lossy. Surround tracks may be reduced to stereo or mono, and the output omits video and subtitles.',
-    question: { question: 'Can I pick a different language track?', answer: 'The Audio workspace extracts the primary audio track. Confirm the language in the preview before export.' },
+    guide: {
+      settings: [
+        'Use 128 kbps for a lecture where clear dialogue matters more than background sound.',
+        'Choose 192 kbps and Stereo for a concert or movie with effects moving across the soundstage.',
+        'Try 256 kbps for a busy soundtrack if the quieter instruments break up at 192 kbps.',
+        'Use Mono for a single-channel transcription service. Check overlapping dialogue after mixing the channels.',
+      ],
+      troubleshooting: [
+        'If you hear the wrong language, make a local MKV copy with only the desired track in a Matroska editor, then reopen it here.',
+        'If FileKit reports an unsupported codec, use your source editor to supply a decodable soundtrack such as AAC or PCM. Renaming the MKV will leave the codec unchanged.',
+        ['If the dialogue is too quiet after mixing down, ', 'adjust-audio-volume', 'adjust the level', ' and listen for clipping during loud scenes.'],
+        ['If you needed the pictures as well, ', 'mkv-to-mp4', 'convert the MKV to MP4', ' for a video player.'],
+      ],
+    },
+    faq: [
+      { question: 'Can I choose which MKV audio track becomes the MP3?', answer: 'FileKit reads the primary audio track. There is no language selector here. Check a spoken scene because a player’s preferred track may differ from the one in the preview.' },
+      { question: 'What happens to 5.1 audio in an MKV?', answer: 'MP3 export supports up to two channels. FileKit mixes the center and surround channels into the stereo pair and leaves out the separate low-frequency effects channel.' },
+      { question: 'Can MP3 keep my subtitles or turn them into narration?', answer: 'No. Only recorded audio becomes part of the MP3. A silent movie with a subtitle track still needs an audio recording.' },
+      { question: 'How much room does a feature-length MP3 need?', answer: 'At a constant 192 kbps, an hour of audio takes about 86.4 MB before tags and headers. Available browser memory also affects whether a long export succeeds.' },
+      { question: 'Does extracting from MKV copy the sound without quality loss?', answer: 'FileKit decodes the track and makes a new lossy MP3. Keep the MKV if you need the original stream or other languages.' },
+    ],
   },
   'mp4-to-mp3': {
     intro: 'Save the soundtrack from a local MP4 lesson, interview, or camera clip as an MP3 for listening or transcription.',
@@ -62,7 +132,7 @@ export const videoPairCopy: Record<string, FormatCopy> = {
     question: { question: 'Will an iPhone HEVC clip always convert?', answer: 'The browser needs a decoder for the source and an encoder for any track it must re-encode. Support for a particular HEVC clip can vary across devices.' },
   },
   'webm-to-mp4': {
-    intro: 'Make an MP4 delivery copy of a WebM video such as a browser screen recording or a downloaded web clip.',
+    intro: 'To convert WebM to MP4, open your recording in FileKit and keep MP4 selected. Start with Original resolution and Balanced quality, then select Export video and save the MP4. Your WebM stays on your device while the browser converts the picture and sound.',
     detail: 'Turn a browser recording into an H.264 MP4.',
     reasons: ['Use a screen recording in an editor or slide app that expects MP4.',
       'Share a web clip with someone using a player that cannot open WebM.',
@@ -73,8 +143,27 @@ export const videoPairCopy: Record<string, FormatCopy> = {
     steps: ['Open the locally saved WebM video from the browser or recorder.',
       'Select MP4 (H.264 + AAC) and set Quality. Use High for small screen text if size allows.',
       'Choose Export video and check the saved .mp4 in the receiving app.'],
-    quality: 'Typical VP8 or VP9 footage needs a new lossy H.264 encode. Keep the WebM original if you need every available bit of detail.',
-    question: { question: 'Can an MP4 keep my WebM’s transparent backdrop?', answer: 'Standard H.264 video output does not preserve a WebM alpha channel. Keep the WebM for a transparent-video workflow.' },
+    guide: {
+      settings: [
+        'Choose MP4 (H.264 + AAC) for a presentation app or phone that cannot open WebM.',
+        'Original resolution with High helps keep small menu labels legible in a software demo.',
+        'Balanced is a starting point for webcam footage or a mix of slides and motion.',
+        'Try Small or reduce a large recording to 720p for a short preview. Check the smallest text before sending it.',
+      ],
+      troubleshooting: [
+        'If the browser cannot decode the WebM track, try another desktop browser with support for the source codec.',
+        ['If export stalls on a long capture, ', 'trim-video', 'trim the video', ' to the relevant segment and try a lower resolution.'],
+        ['If the download is still too large, ', 'compress-video', 'set a target video size', ' and check the result against your attachment limit.'],
+        'If the download ends in .webm, check the encoder notice. FileKit can fall back to WebM. Try MP4 at a smaller resolution or on another device.',
+      ],
+    },
+    faq: [
+      { question: 'Does converting WebM to MP4 lose quality?', answer: 'Usually, yes. Encoding VP8, VP9 or AV1 frames as H.264 can soften small lettering and moving edges. Keep the WebM for future edits.' },
+      { question: 'Why is my MP4 bigger than the WebM?', answer: 'A recorder can use very few bits for a nearly static screen. FileKit sets its video bitrate using resolution, frame rate and quality, so even a still slide can get a larger budget.' },
+      { question: 'Will the MP4 play on iPhone and Windows?', answer: 'H.264 with AAC works on many iPhones and Windows players. Check the actual export format and test a short clip on the intended device, especially for 4K footage.' },
+      { question: 'Will my screen recording keep its sound?', answer: 'A decodable soundtrack can be encoded as AAC. Play the preview before exporting. If you recorded only the screen, conversion cannot add the missing microphone audio.' },
+      { question: 'Can I keep a transparent WebM background?', answer: 'The H.264 export loses transparency. Keep the WebM if you plan to layer the clip over another video.' },
+    ],
   },
   'mkv-to-mp4': {
     intro: 'Turn a Matroska recording into an MP4 for a phone, TV, or software that has limited MKV support.',

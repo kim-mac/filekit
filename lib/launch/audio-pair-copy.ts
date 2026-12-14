@@ -1,8 +1,40 @@
 import type { FormatCopy } from './page-copy';
 
 export const audioPairCopy: Record<string, FormatCopy> = {
+  'wav-to-ogg': {
+    intro: 'To convert WAV to OGG in FileKit, add your WAV recording and select Opus (OGG). Choose a bitrate, keep the source channels for stereo material and click Export audio. The WAV stays on your device while FileKit resamples the audio as needed and saves an .ogg copy.',
+    detail: 'Encode a PCM recording as Ogg Opus.',
+    reasons: ['Reduce the space used by a library of uncompressed WAV effects.', 'Prepare dialogue clips for an app that decodes Opus in Ogg.'],
+    comparison: [['PCM keeps the recorded samples.', 'Opus uses lossy compression.'],
+      ['Each second of PCM has the same cost, even in silence.', 'The chosen bitrate largely controls the size.'],
+      ['Common in music and sound editors.', 'Requires a player with Ogg Opus support.']],
+    steps: ['Open the WAV mix and listen for the first and last sounds you want to keep.',
+      'Select Opus (OGG) and choose a bitrate for the material.',
+      'Choose Export audio and test the saved sound in your app.'],
+    guide: {
+      settings: [
+        'Use 64 kbps and Mono for short spoken prompts recorded with one microphone.',
+        'Try 128 kbps for a stereo sound effect. Listen for the attack of each hit and the tail of the reverb.',
+        'Choose 192 kbps for a dense stereo mix when you have room for a larger file.',
+        'Enable Variable bitrate for field recordings with long quiet stretches between events.',
+      ],
+      troubleshooting: [
+        'If a sound engine lists OGG but rejects your file, check for a Vorbis-only requirement. Supply a Vorbis encode from the original WAV in that case.',
+        ['For a click at the end of a one-shot effect, ', 'fade-audio', 'apply a short fade-out', ' before converting.'],
+        ['If the recording has seconds of empty space, ', 'trim-audio', 'trim the silence', ' and listen for a natural decay.'],
+        'If the browser runs out of memory on a long multichannel session, bounce a shorter stereo mix in your editor and open that WAV.',
+      ],
+    },
+    faq: [
+      { question: 'Is WAV to OGG a lossless conversion?', answer: 'No. Opus reduces the data needed for playback by discarding some detail. Keep the PCM WAV for editing or for making other versions later.' },
+      { question: 'Which OGG codec does a WAV become here?', answer: 'Opus (OGG) writes an Ogg container with Opus packets. FileKit has no Vorbis quality slider. Use Bitrate to control the tradeoff between size and sound.' },
+      { question: 'Do I have to convert 44.1 kHz WAV to 48 kHz first?', answer: 'FileKit handles that step during export. Its Opus encoder works at 48 kHz even if the WAV came from a 44.1 kHz session.' },
+      { question: 'Can a surround WAV stay in surround sound?', answer: 'FileKit’s Ogg output has at most two channels. For precise control over dialogue and effects, make your own stereo mix before conversion.' },
+      { question: 'Should I use Ogg or MP3 for game sounds?', answer: 'Start with the audio formats your engine can decode. If it supports both, compare a quiet loop and a sharp impact at your target size, including playback across the loop boundary.' },
+    ],
+  },
   'opus-to-mp3': {
-    intro: 'Save an Ogg Opus recording, including a WhatsApp voice note saved as .opus, as an MP3 that more players can open.',
+    intro: 'To turn an Opus voice note into an MP3, save the .opus file from your chat, open it in FileKit and choose MP3. Select Mono for a single voice and try 96 kbps. Choose Export audio to download the MP3. The voice note stays on your device.',
     detail: 'Works with WhatsApp voice notes saved as .opus.',
     reasons: ['Play a received voice note on a car stereo or an older MP3 player.',
       'Exchange a recording with a transcription tool or editor that accepts MP3.',
@@ -13,11 +45,30 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     steps: ['Save the voice note to your device, then open the .opus file here.',
       'Leave MP3 selected in Export. Try 128 kbps for speech or go higher for music.',
       'Choose Export audio and save the .mp3 where you can share or play it.'],
-    quality: 'The MP3 is a new lossy encode. The difference can be small for speech, but raising the bitrate cannot recover sound already lost from the Opus recording.',
-    question: { question: 'Can I use a WhatsApp voice note?', answer: 'Yes, when you have the audio saved locally as an Ogg Opus file. Open the file itself in the converter.' },
+    guide: {
+      settings: [
+        '64 kbps in Mono keeps a clear, close-mic message small. Check names and numbers by ear.',
+        '96 or 128 kbps gives speech more room when the speaker is outside or far from the microphone.',
+        'Use 192 kbps with Source channels for stereo Opus music you want to play in the car.',
+        'Keep the source sample rate unless the receiving device specifies one. Raising it cannot restore missing frequencies.',
+      ],
+      troubleshooting: [
+        'If the file will not open, download the actual audio attachment. A chat shortcut or an incomplete download contains no usable voice recording.',
+        ['If the saved attachment ends in .ogg, use ', 'ogg-to-mp3', 'OGG to MP3', ' with the original filename.'],
+        ['If a name goes by too quickly, ', 'change-audio-speed', 'slow down the speech', ' with pitch preservation before exporting.'],
+        'For an older player that skips or seeks poorly, try 128 kbps with Variable bitrate turned off.',
+      ],
+    },
+    faq: [
+      { question: 'What is the .opus file from my chat?', answer: 'It usually holds Opus audio in an Ogg container. WhatsApp voice notes can use .opus, while Telegram voice messages may arrive as .ogg with the same codec inside.' },
+      { question: 'Will MP3 sound worse than Opus?', answer: 'A second lossy encode can make “s” sounds harsher or blur background music. Compare the MP3 with the voice note using headphones before deleting either copy.' },
+      { question: 'Can I just rename a voice note to .mp3?', answer: 'Changing the extension leaves the Opus stream intact. An MP3-only player needs the audio decoded and encoded again as MP3.' },
+      { question: 'Why did a tiny voice message become a larger MP3?', answer: 'Opus can carry intelligible speech at a low bitrate. A higher MP3 rate spends more bytes per second even during the pauses between words.' },
+      { question: 'Does Stereo make a mono voice note clearer?', answer: 'No. FileKit duplicates the single channel for stereo output. Choose Mono to keep one copy of the voice.' },
+    ],
   },
   'mp3-to-ogg': {
-    intro: 'Convert an MP3 clip to Ogg Opus for a website, app, or sound library that accepts Opus in a .ogg file.',
+    intro: 'Open your MP3 in FileKit and select Opus (OGG) to make an .ogg audio file. Pick a bitrate for speech or music, then choose Export audio. Your MP3 stays on your device. Check that the app receiving the file supports Opus inside Ogg before converting a whole collection.',
     detail: 'Save Opus audio with an .ogg extension.',
     reasons: ['Supply a .ogg file to a receiver that explicitly supports Opus.',
       'Use variable bitrate for clips with both quiet and busy sections.',
@@ -28,11 +79,30 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     steps: ['Open the MP3 clip you plan to deliver.',
       'Keep Opus (OGG) in Export and consider Variable bitrate for a changing signal.',
       'Select Export audio and test the saved .ogg in the receiving app.'],
-    quality: 'Encoding MP3 to Opus is lossy-to-lossy conversion. Keep the MP3 as your closest copy of the source.',
-    question: { question: 'Does this create an Ogg Vorbis file?', answer: 'FileKit exports Opus inside Ogg. A player that only understands Vorbis needs a Vorbis encoder.' },
+    guide: {
+      settings: [
+        '64 kbps and Mono are a starting point for spoken instructions or a podcast with one microphone.',
+        'Try 96 or 128 kbps for a mix of narration, theme music and effects.',
+        'Select 192 kbps for a stereo song if you hear rough edges at lower rates.',
+        'Turn on Variable bitrate for music with quiet breaks and busy choruses. The final size can vary.',
+      ],
+      troubleshooting: [
+        'If a game editor rejects the .ogg, check whether it requires Vorbis. You will need a Vorbis encoder for that importer.',
+        ['If the app asks for the .opus extension, ', 'mp3-to-opus', 'export the MP3 as .opus', ' directly from the original.'],
+        ['If percussion sounds smeared and you have the master, ', 'wav-to-ogg', 'make the Ogg from WAV', ' to skip the MP3 compression step.'],
+        'If a low-rate MP3 gets bigger, choose a lower Opus bitrate and leave Keep metadata off to omit embedded artwork.',
+      ],
+    },
+    faq: [
+      { question: 'Is OGG better than MP3 for a website?', answer: 'Ogg Opus can deliver clear speech at a low bitrate. MP3 reaches more older players. Check playback in the browsers your visitors use before replacing a working MP3.' },
+      { question: 'Does FileKit convert MP3 to Ogg Vorbis or Opus?', answer: 'FileKit writes Opus. Ogg describes how the audio is packaged, so two files ending in .ogg can require different decoders.' },
+      { question: 'Can re-encoding an MP3 as Opus improve the recording?', answer: 'No. Both codecs discard information. Opus encodes what remains after MP3 decoding, including any distortion already present.' },
+      { question: 'Why does my 44.1 kHz MP3 come out at 48 kHz?', answer: 'FileKit prepares a 48,000 Hz signal for its Opus encoder. It resamples your MP3 automatically and keeps the playback speed.' },
+      { question: 'Will the Ogg file keep my MP3 tags?', answer: 'Metadata is off by default. Keep metadata asks FileKit to carry supported fields such as title and artist. Check what the destination player actually displays.' },
+    ],
   },
   'aac-to-wav': {
-    intro: 'Decode a standalone AAC recording into a WAV file for a waveform editor, speech app, or music project that expects PCM.',
+    intro: 'Open a standalone .aac recording in FileKit to convert it to a 16-bit PCM WAV. Select WAV, leave Sample rate and Channels on Source unless your editor requires different values, then click Export audio. Your browser decodes the recording on your device and saves a separate .wav file.',
     detail: 'Decode standalone AAC audio to 16-bit PCM.',
     reasons: ['Import the recording into editing software that accepts WAV and rejects raw ADTS AAC.',
       'Work from uncompressed samples when making several cuts or effects.',
@@ -43,8 +113,27 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     steps: ['Add the saved .aac recording.',
       'Select WAV in Export and leave Sample rate on Source unless your project specifies a rate.',
       'Save the .wav and import it into the editor or speech tool.'],
-    quality: 'WAV avoids a further lossy codec, but it cannot restore information the AAC encoder discarded. FileKit writes 16-bit PCM.',
-    question: { question: 'Is AAC the same thing as M4A?', answer: 'AAC is an audio codec. An M4A file is a container that can hold AAC, while a standalone .aac file commonly uses ADTS.' },
+    guide: {
+      settings: [
+        'Keep Sample rate on Source for a recording that already matches your editing session.',
+        'Select 48,000 Hz for a video project that requires 48 kHz sound, or 44,100 Hz for a music session at that rate.',
+        'Use Source channels to retain a stereo pair. Choose Mono for a speech tool that takes a single channel.',
+        'Leave Keep metadata off for a plain working copy without imported labels or artwork.',
+      ],
+      troubleshooting: [
+        ['If the recorder saved .m4a, open it with ', 'm4a-to-wav', 'M4A to WAV', ' instead of changing the extension.'],
+        'If the decoder reports damaged packets, copy the complete recording again. A partial stream may end in the middle of an AAC frame.',
+        ['If the full WAV exceeds your editor’s size limit, ', 'trim-audio', 'export a shorter section', ' or split the recording into takes.'],
+        'If an editor rejects the bit depth, confirm whether it requires 24-bit or floating-point PCM. FileKit writes 16-bit samples.',
+      ],
+    },
+    faq: [
+      { question: 'Why is WAV so much bigger than AAC?', answer: 'PCM stores each sample directly. At 48,000 samples per second, two channels and two bytes per sample, one minute takes 11,520,000 bytes plus headers. AAC compresses the same minute.' },
+      { question: 'Is decoding AAC to WAV lossless?', answer: 'There is no additional lossy audio codec, but conversion to 16-bit samples can round values. The WAV cannot recover detail discarded when the AAC was created.' },
+      { question: 'Why is there no bitrate control for WAV?', answer: 'For this PCM export, sample rate, channel count and the fixed 16-bit depth determine the data rate. A higher rate increases size even during silence.' },
+      { question: 'Will a higher sample rate make my AAC recording clearer?', answer: 'Resampling adds sample positions without recreating missing sound. Match the project rate to avoid another conversion when you import the WAV.' },
+      { question: 'What does ADTS mean on my AAC file?', answer: 'ADTS wraps successive AAC frames with headers so a decoder can read the stream. A recorder may save this directly as .aac without an MP4 container.' },
+    ],
   },
   'mp3-to-flac': {
     intro: 'Convert an MP3 to FLAC when an archive, music server, or delivery workflow expects a losslessly compressed file.',
@@ -62,7 +151,7 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     question: { question: 'Why did the file grow without sounding better?', answer: 'The FLAC compresses the decoded samples instead of discarding parts the way an MP3 encoder does. Those samples contain only what survived the original MP3.' },
   },
   'mp3-to-m4a': {
-    intro: 'Save MP3 audio as AAC in an M4A file for a publishing tool, Apple workflow, or app that requests MPEG-4 audio.',
+    intro: 'To make an M4A from an MP3, open the song or podcast in FileKit, choose AAC (M4A) and set the bitrate. Turn on Keep metadata if you want supported library tags. Select Export audio to save the .m4a. Your MP3 stays on your device.',
     detail: 'Write AAC inside an MPEG-4 audio file.',
     reasons: ['Meet a delivery specification that lists AAC in M4A.',
       'Use the clip in an Apple audio workflow that asks for .m4a.',
@@ -73,8 +162,27 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     steps: ['Select the MP3 from your library or downloads.',
       'Choose AAC (M4A) and set a bitrate appropriate for speech or stereo music.',
       'Export the .m4a and verify it in the app that requested it.'],
-    quality: 'The export decodes MP3 and encodes AAC. A higher bitrate can reduce additional artifacts, but it cannot undo the original loss.',
-    question: { question: 'Is the M4A export Apple Lossless?', answer: 'FileKit puts AAC audio in the M4A file. For a losslessly compressed export, choose FLAC.' },
+    guide: {
+      settings: [
+        'Try 128 kbps for a spoken audiobook chapter or a mono podcast.',
+        'Start with 192 kbps for stereo music. Try 256 kbps if a busy chorus sounds rough and size permits.',
+        'Keep Sample rate and Channels on Source to preserve the recording’s rate and layout when supported.',
+        'Enable Keep metadata for a music library. Leave it off for a copy without the original artwork and tags.',
+      ],
+      troubleshooting: [
+        'If an expected bitrate is missing, check the sample rate and channel count. FileKit limits AAC bitrate for lower rates and mono audio.',
+        'If the library shows a blank album, confirm the MP3 contains an album tag and export again with Keep metadata checked.',
+        ['If you need a smaller excerpt for a preview, ', 'trim-audio', 'trim the song', ' before the AAC encode.'],
+        ['If a player only accepts MP3 after you edited the M4A, ', 'm4a-to-mp3', 'export that M4A as MP3', '. Use the original MP3 when no edits are needed.'],
+      ],
+    },
+    faq: [
+      { question: 'Is M4A the same as MP4 audio or “mp4a”?', answer: 'M4A is a filename extension for audio in an MPEG-4 container. You may see “mp4a” in the codec information for an AAC track. Save this export with the .m4a extension.' },
+      { question: 'Will iTunes and Apple Music play the M4A?', answer: 'Both desktop apps support AAC in M4A. Import the downloaded file into your library. They also play MP3, so conversion is optional for ordinary listening.' },
+      { question: 'Does MP3 to M4A improve sound quality?', answer: 'No. AAC compresses the decoded MP3 again. Even a high bitrate cannot restore frequencies the original encoder removed.' },
+      { question: 'Is the resulting M4A Apple Lossless?', answer: 'An M4A can contain Apple Lossless (ALAC), but FileKit uses lossy AAC. Check the requested codec when delivering a master.' },
+      { question: 'Why is my M4A almost the same size as the MP3?', answer: 'At similar bitrates, the two tracks spend roughly the same number of bytes per second. Headers, artwork and encoder behavior account for smaller differences.' },
+    ],
   },
   'm4a-to-ogg': {
     intro: 'Convert a local M4A voice memo or music clip to Ogg Opus for a site or desktop app that accepts Opus in .ogg files.',
