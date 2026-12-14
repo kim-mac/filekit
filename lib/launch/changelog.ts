@@ -2,6 +2,9 @@ type ChangelogEntry = { date: string; changes: readonly string[] };
 
 // Use the merge date for each user-facing change.
 export const changelog: readonly ChangelogEntry[] = [
+  { date: '2026-12-14', changes: [
+    'Added recommended settings, measured exports, and troubleshooting to ten conversion guides, including WebM to MP4 and Opus to MP3.',
+  ] },
   { date: '2026-12-13', changes: [
     'Compare up to four videos side by side, stacked, or in a grid. Sync the clips, add labels, and save one MP4 with your choice of audio.',
   ] },

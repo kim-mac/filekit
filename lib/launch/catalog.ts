@@ -6,7 +6,7 @@ import { outputFormats, type OutputFormat } from '../tools/image/formats';
 import { conversionCopy, formatComparison } from './conversion-copy';
 import { formatFacts, type FormatId } from './format-facts';
 import { audioInputs, imageInputs, videoInputs } from './formats';
-import type { Comparison, Question, Steps } from './page-copy';
+import type { Comparison, FormatGuide, Question, Steps } from './page-copy';
 import registryIndex from './registry.generated.json';
 import { toolBenefits } from './tool-benefits';
 import { pdfEditVariants, toolCopy } from './tool-copy';
@@ -27,6 +27,7 @@ export type TaskPage = PageIdentity & {
   howTo: string;
   steps: Steps;
   faq: Question[];
+  guide?: FormatGuide;
   pair?: [FormatId, FormatId];
 };
 
@@ -60,7 +61,7 @@ function formatPage(from: FormatId, to: FormatId, workspace: WorkspaceLaunch): T
     title: `${name} Converter${titleSuffix}`,
     heading: `Convert ${name} — free, no signup`,
     description: `Convert ${name} free with no signup or uploads. ${copy.detail}`,
-    answer: copy.intro + ' ' + (copy.intro === formatFacts[from].about
+    answer: 'guide' in copy ? copy.intro : copy.intro + ' ' + (copy.intro === formatFacts[from].about
       ? `${action} for free in your browser, with no account or file uploads.` : privacy),
     why: `Why convert ${name}`,
     reasons: copy.reasons,
@@ -68,7 +69,8 @@ function formatPage(from: FormatId, to: FormatId, workspace: WorkspaceLaunch): T
     comparison: copy.comparison,
     howTo: `How to convert ${name}`,
     steps: copy.steps,
-    faq: faq(copy.quality, copy.question),
+    faq: 'faq' in copy ? copy.faq : faq(copy.quality, copy.question),
+    guide: 'guide' in copy ? copy.guide : undefined,
     pair,
   };
 }

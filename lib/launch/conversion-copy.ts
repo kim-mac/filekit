@@ -3,7 +3,7 @@ import { audioPairNotes } from './audio-pair-notes';
 import { formatFacts, type FormatId } from './format-facts';
 import { imagePairCopy } from './image-pair-copy';
 import { imagePairNotes } from './image-pair-notes';
-import type { Comparison, FormatCopy, Question, Steps } from './page-copy';
+import type { Comparison, FormatCopy, Steps } from './page-copy';
 import { videoPairCopy } from './video-pair-copy';
 
 export const handwrittenConversions = { ...imagePairCopy, ...audioPairCopy, ...videoPairCopy };
@@ -110,9 +110,7 @@ function audioCopy(from: FormatId, to: FormatId, extractsAudio: boolean) {
   };
 }
 
-export function conversionCopy(from: FormatId, to: FormatId, category: 'image' | 'audio' | 'video', extractsAudio = false): {
-  intro: string; detail: string; reasons: string[]; steps: Steps; quality: string; question: Question; comparison: Comparison;
-} {
+export function conversionCopy(from: FormatId, to: FormatId, category: 'image' | 'audio' | 'video', extractsAudio = false) {
   const a = formatFacts[from], b = formatFacts[to];
   const custom = handwrittenConversions[`${from}-to-${to}`];
   const standard = custom ?? (category === 'image' ? imageCopy(from, to) : audioCopy(from, to, extractsAudio));

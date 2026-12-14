@@ -12,6 +12,7 @@ import { knownPages, llmsText } from '../../lib/launch/discovery';
 import { audioInputs, fileCategory, formats, groupFiles, videoInputs } from '../../lib/launch/formats';
 import { absolute, categoryMetadata, homeMetadata } from '../../lib/launch/metadata';
 import { formatFacts } from '../../lib/launch/format-facts';
+import examples from '../../lib/launch/format-examples.json';
 import { featuredToolLinks, isConversion, relatedTools } from '../../lib/launch/tool-links';
 import { handwrittenConversions } from '../../lib/launch/conversion-copy';
 import { toolSchema } from '../../lib/launch/tool-schema';
@@ -52,7 +53,7 @@ describe('FileKit discovery metadata', () => {
     for (const [slug, date] of [
       ['image-to-text', '2026-12-08'], ['beautify-screenshot', '2026-12-08'],
       ['add-text-to-image', '2026-12-09'], ['adjust-image', '2026-12-10'],
-      ['mp3-to-opus', '2026-12-13'], ['opus-to-mp3', '2026-12-13'],
+      ['mp3-to-opus', '2026-12-13'], ['opus-to-mp3', '2026-12-14'],
     ]) {
       expect(entries.get(absolute(toolHref(slug))), slug).toBe(date);
     }
@@ -88,6 +89,11 @@ describe('FileKit discovery metadata', () => {
     }
   });
 });
+
+function guideText(guide: NonNullable<TaskPage['guide']>) {
+  return [...guide.settings, ...guide.troubleshooting.map(item =>
+    typeof item === 'string' ? item : item[0] + item[2] + item[3])];
+}
 
 describe('launch catalog', () => {
   it('publishes distinct pairs and preselects each media conversion in both editors', () => {
@@ -191,11 +197,78 @@ describe('launch catalog', () => {
       .toMatchObject({ category: 'audio', format: 'ogg', preserveMetadata: true });
   });
 
+  it('publishes distinct recommendations, answers and troubleshooting for the ten format guides', () => {
+    const slugs = ['webm-to-mp4', 'webm-to-mp3', 'opus-to-mp3', 'mov-to-mp3', 'mp3-to-ogg',
+      'mp3-to-m4a', 'wav-to-ogg', 'aac-to-wav', 'mkv-to-mp3', 'heic-to-avif'];
+    const guides = taskPages.filter(page => page.guide);
+    expect(guides.map(page => page.slug).sort()).toEqual(slugs.sort());
+    const answers = new Set<string>(), questions = new Set<string>();
+    for (const { slug, answer, guide, faq, steps, comparison, reasons } of guides) {
+      const words = answer.split(/\s+/).length;
+      expect(words, slug).toBeGreaterThanOrEqual(40);
+      expect(words, slug).toBeLessThanOrEqual(60);
+      expect(answer).toContain('your device');
+      const target = slug.split('-to-')[1].toUpperCase();
+      const download = target === 'AVIF' ? 'Export image' : target === 'MP4' ? 'Export video' : 'Export audio';
+      expect(answer, slug).toContain('Convert');
+      expect(answer, slug).toContain(target);
+      expect(steps[1], slug).toContain('Convert');
+      expect(steps[1], slug).toContain(target);
+      expect(steps.slice(0, 2).join(' '), slug).not.toContain('Export');
+      expect(steps[2], slug).toContain(download);
+      expect(answer.replace(download, ''), slug).not.toContain('Export');
+      expect(answers.has(answer), slug).toBe(false);
+      answers.add(answer);
+      expect(faq.length).toBeGreaterThanOrEqual(4);
+      expect(faq.length).toBeLessThanOrEqual(6);
+      for (const item of faq) {
+        expect(questions.has(item.question), item.question).toBe(false);
+        questions.add(item.question);
+        expect(item.answer.trim()).not.toBe('');
+      }
+      const { settings, troubleshooting } = guide!;
+      expect(settings.length).toBeGreaterThanOrEqual(2);
+      expect(troubleshooting.length).toBeGreaterThanOrEqual(3);
+      expect(troubleshooting.length).toBeLessThanOrEqual(5);
+      const links = troubleshooting.flatMap(item => typeof item === 'string' ? [] : [item[1]]);
+      expect(new Set(links).size).toBeGreaterThanOrEqual(2);
+      expect(links.length).toBeLessThanOrEqual(3);
+      for (const target of links) expect(knownPages).toContain(toolHref(target));
+      const count = [answer, ...reasons, ...comparison.rows.flat(), ...steps, ...guideText(guide!),
+        ...faq.flatMap(item => [item.question, item.answer])].join(' ').split(/\s+/).length;
+      expect(count, slug).toBeGreaterThanOrEqual(300);
+      expect(count, slug).toBeLessThanOrEqual(600);
+      expect(sitemap()).toContainEqual({ url: absolute(toolHref(slug)), lastModified: '2026-12-14' });
+    }
+  });
+
+  it('records a dated environment and real export measurements for each example', () => {
+    expect(examples.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(examples.browser).toMatch(/\d+\./);
+    expect(examples.machine.trim()).not.toBe('');
+    expect(Object.keys(examples.results).sort()).toEqual(taskPages.filter(page => page.guide).map(page => page.slug).sort());
+    for (const [slug, result] of Object.entries(examples.results)) {
+      expect(result.sample.trim()).not.toBe('');
+      expect(result.settings.trim()).not.toBe('');
+      for (const metric of [result.inputBytes, result.outputBytes, result.elapsedMs]) expect(metric).toBeGreaterThan(0);
+      if (slug === 'heic-to-avif') {
+        expect(result.durationSeconds).toBeNull();
+        expect(result.sample).toContain('4032 × 3024');
+      } else {
+        const video = /^(webm|mov|mkv)-/.test(slug);
+        expect(result.durationSeconds, slug).toBeCloseTo(video ? 30 : 60, 1);
+        if (video) expect(result.sample).toContain('1920 × 1080 at 30 fps');
+        if (!slug.endsWith('-mp4')) expect(result.settings).toMatch(/Source \((44,100|48,000) Hz\), stereo/);
+      }
+    }
+  });
+
   it('keeps body-text similarity below 40% for every pair of conversion pages', () => {
     function phrases(page: TaskPage, editorialOnly = false) {
       const body = [page.heading, page.answer, page.why, ...page.reasons, page.comparisonHeading,
         ...page.comparison.rows.flat(), page.howTo, ...page.steps,
-        ...(editorialOnly ? page.faq.slice(3) : page.faq).flatMap(item => [item.question, item.answer])];
+        ...(page.guide ? guideText(page.guide) : []),
+        ...(editorialOnly && !page.guide ? page.faq.slice(3) : page.faq).flatMap(item => [item.question, item.answer])];
       const words = body.join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
       return new Set(words.slice(4).map((_, index) => words.slice(index, index + 5).join(' ')));
     }

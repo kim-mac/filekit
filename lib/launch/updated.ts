@@ -44,7 +44,17 @@ const updated: Readonly<Record<string, string>> = {
     .map(({ slug }) => [toolHref(slug), '2026-12-13'])),
   ...Object.fromEntries(taskPages.filter(({ workspace }) => workspace.category === 'social')
     .map(({ slug }) => [toolHref(slug), '2026-12-13'])),
-  '/changelog/': '2026-12-13',
+  '/tools/webm-to-mp4/': '2026-12-14',
+  '/tools/webm-to-mp3/': '2026-12-14',
+  '/tools/opus-to-mp3/': '2026-12-14',
+  '/tools/mov-to-mp3/': '2026-12-14',
+  '/tools/mp3-to-ogg/': '2026-12-14',
+  '/tools/mp3-to-m4a/': '2026-12-14',
+  '/tools/wav-to-ogg/': '2026-12-14',
+  '/tools/aac-to-wav/': '2026-12-14',
+  '/tools/mkv-to-mp3/': '2026-12-14',
+  '/tools/heic-to-avif/': '2026-12-14',
+  '/changelog/': '2026-12-14',
   '/tools/edit-pdf-without-uploading/': '2026-12-11',
   '/tools/offline-pdf-editor/': '2026-12-11',
 };
