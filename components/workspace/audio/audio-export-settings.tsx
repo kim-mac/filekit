@@ -7,7 +7,8 @@ import { audioOptionTips } from '../../../lib/tools/audio/option-tips';
 import { DisabledOptions } from '../../ui/control-hint';
 import { Notice } from '../../ui/notice';
 
-export function AudioExportSettings({ value, onChange, info, timelineRate, timelineChannels, disabled, copyOriginal, copyAvailable }: {
+export function AudioExportSettings({ targets, value, onChange, info, timelineRate, timelineChannels, disabled, copyOriginal, copyAvailable }: {
+  targets?: React.ReactNode;
   value: AudioConvert;
   onChange: (value: AudioConvert) => void;
   info?: AudioInfo;
@@ -27,12 +28,12 @@ export function AudioExportSettings({ value, onChange, info, timelineRate, timel
   const variable = supportsVariableBitrate(format);
   return <DisabledOptions reason={!info ? 'Add a file to export' : disabled ? 'Wait for the current operation to finish.' : undefined}>
     <div className="audio-export-settings option-fields">
-      <AudioSelect tip={audioOptionTips.export.format} value={value.format} onChange={format => onChange({ ...value, format: format as AudioConvert['format'] })}>
+      {targets ?? <AudioSelect tip={audioOptionTips.export.format} value={value.format} onChange={format => onChange({ ...value, format: format as AudioConvert['format'] })}>
         {(!info || info.originalFormat) && <SelectOption value="original">
           Keep original format{info?.originalFormat && ` (${audioFormats[info.originalFormat]})`}
         </SelectOption>}
         {Object.entries(audioFormats).map(([id, label]) => <SelectOption key={id} value={id}>{label}</SelectOption>)}
-      </AudioSelect>
+      </AudioSelect>}
       {!lossless && <AudioSelect tip={copyAvailable ? audioOptionTips.export.oggBitrate : audioOptionTips.export.bitrate}
         value={copyOriginal ? 'source' : bitrate}
         onChange={bitrate => onChange(bitrate === 'source'
@@ -55,8 +56,8 @@ export function AudioExportSettings({ value, onChange, info, timelineRate, timel
       </AudioSelect>
       <AudioCheck tip={audioOptionTips.export.metadata} checked={value.keepMetadata}
         onChange={keepMetadata => onChange({ ...value, keepMetadata })} />
-      {copyOriginal && <Notice variant="info" announce={false}>This export copies the original Opus audio without re-encoding.</Notice>}
-      {!copyOriginal && (rate !== (value.sampleRate || timelineRate) || channels !== (value.channels || timelineChannels)) &&
+      {!targets && copyOriginal && <Notice variant="info" announce={false}>This export copies the original Opus audio without re-encoding.</Notice>}
+      {!targets && !copyOriginal && (rate !== (value.sampleRate || timelineRate) || channels !== (value.channels || timelineChannels)) &&
         <Notice variant="warning" announce={false}>This format exports at {rate.toLocaleString('en-US')} Hz with {channels} {channels === 1 ? 'channel' : 'channels'}.</Notice>}
     </div>
   </DisabledOptions>;

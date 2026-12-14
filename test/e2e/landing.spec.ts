@@ -34,7 +34,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
   await expect(images.getByRole('link', { name: 'Text', exact: true })).toBeVisible();
   await expect(images.locator('a[href="/images/?tool=markup"]')).toHaveCount(0);
   await expect(images.locator('a[href="/images/?tool=adjust"]')).toHaveCount(0);
-  await images.getByText('+4 more', { exact: true }).click();
+  await images.getByText('+3 more', { exact: true }).click();
 
   for (const { id, name, href } of categories) {
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
@@ -46,18 +46,14 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
       continue;
     }
     const tools = registries[id].list().filter(({ id: toolId }) => id !== 'image' || !['markup', 'adjust'].includes(toolId));
-    if (id === 'video') await card.getByText('+1 more', { exact: true }).click();
+    if (id === 'video') await card.getByText('+2 more', { exact: true }).click();
     for (const tool of tools) {
-      const name = id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
+      const name = tool.id === 'convert' ? 'Convert format' : id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
       const chip = card.getByRole('link', { name, exact: true });
       await expect(chip).toHaveAttribute('href', `${href}?tool=${tool.id}`);
       await expect(chip.locator('svg')).toHaveAttribute('aria-hidden', 'true');
     }
-    const hasExport = id === 'image' || id === 'audio';
-    if (hasExport) {
-      await expect(card.getByRole('link', { name: 'Convert format' })).toHaveAttribute('href', `${href}#export`);
-    }
-    await expect(card.locator('.tool-chip:visible')).toHaveCount(tools.length + Number(hasExport) + Number(id === 'audio'));
+    await expect(card.locator('.tool-chip:visible')).toHaveCount(tools.length + Number(id === 'audio'));
   }
 
   await less.click();
@@ -81,7 +77,7 @@ for (const { category, label, tabLabel, path, id, fallback } of [
     await page.goto('/');
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: category, exact: true }) });
     if (category === 'PDF') await card.getByText('+6 more', { exact: true }).click();
-    if (category === 'Video' && id === 'frames') await card.getByText('+1 more', { exact: true }).click();
+    if (category === 'Video' && id === 'frames') await card.getByText('+2 more', { exact: true }).click();
     await card.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(`${path}?tool=${id}`);
     const tool = page.getByRole('tab', { name: tabLabel ?? label, exact: true });
@@ -117,7 +113,7 @@ test('the drop card aligns to Audio and Video on desktop and spans the mobile co
   let hero = await box('.home-intake');
   const audio = await box('.category-card:nth-child(3)');
   const video = await box('.category-card:nth-child(4)');
-  const heading = await box('.home-intro h1');
+  const heading = await box('.home-wordmark');
   const values = await box('.home-values');
   expect(hero.x).toBeCloseTo(audio.x, 0);
   expect(hero.x + hero.width).toBeCloseTo(video.x + video.width, 0);
@@ -137,14 +133,13 @@ test('unknown tool links select the default tool', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'Organize' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('format conversion chips lead to the Export panel', async ({ page }) => {
-  for (const [category, path] of [['Images', '/images/'], ['Audio', '/audio/']]) {
+test('format conversion chips open the Convert tool', async ({ page }) => {
+  for (const [category, path] of [['Images', '/images/'], ['Audio', '/audio/'], ['Video', '/video/']]) {
     await page.goto('/');
     const card = page.locator('.category-card').filter({ has: page.getByRole('heading', { name: category, exact: true }) });
-    if (category === 'Images') await card.getByText(/^\+\d+ more$/).click();
     await card.getByRole('link', { name: 'Convert format' }).click();
-    await expect(page).toHaveURL(`${path}#export`);
-    await expect(page.getByRole('region', { name: 'Export' })).toBeInViewport();
+    await expect(page).toHaveURL(`${path}?tool=convert`);
+    await expect(page.getByRole('tab', { name: 'Convert', selected: true })).toBeVisible();
   }
 });
 
@@ -176,7 +171,7 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
       const more = (await imagesCard.locator('summary').boundingBox())!;
       expect(more.y, 'Images overflow shares the final chip row').toBeCloseTo(text.y, 0);
     }
-    await expect(page.getByRole('heading', { name: 'FileKit.' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('heading', { name: 'File tools that run on your device.', level: 1 })).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });
     const cardsOnPage = await page.locator('.category-card').all();
     expect(cardsOnPage).toHaveLength(5);

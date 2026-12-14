@@ -160,7 +160,7 @@ export function videoEstimate(state: VideoState, settings: VideoSettings) {
       (job.mode === 'interval' ? Math.ceil(videoDuration(state) / job.interval) : 1));
   }
   if (job?.kind === 'audio') {
-    return Math.round(videoDuration(state) * (job.format === 'wav' ? 192_000 : 24_000));
+    return Math.round(videoDuration(state) * (job.format === 'wav' ? 192_000 : (job.bitrate ?? 192) * 125));
   }
   if (canCopyVideo(state, settings)) {
     const { info } = state.segments[0];

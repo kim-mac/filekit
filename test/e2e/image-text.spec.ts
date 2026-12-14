@@ -83,7 +83,7 @@ test('edits layers, uses local fonts, and exports text through Beautify', async 
   await expect(page.getByRole('combobox', { name: 'Font' })).toHaveAttribute('data-select-value', 'oswald');
   await expect(artwork).not.toHaveAttribute('d', priorPath!);
   await expect(page.getByText('The selected font is unavailable.')).toHaveCount(0);
-  await page.getByLabel('Upload font', { exact: true }).setInputFiles('public/fonts/InterVariable.woff2');
+  await page.getByLabel('Add font', { exact: true }).setInputFiles('public/fonts/InterVariable.woff2');
   await expect(page.getByRole('combobox', { name: 'Font' })).toContainText('InterVariable');
   await page.getByRole('button', { name: 'Duplicate layer' }).click();
   await expect(page.getByRole('button', { name: 'Delete layer', exact: true })).toHaveCount(2);

@@ -272,7 +272,7 @@ test('links to canonical tool pages from the home, category, and directory pages
 test('selects the registered tool in each tool page workspace', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'One pass through the registered editor tools');
   test.setTimeout(120_000);
-  for (const tool of registry.filter(tool => !tool.inExport)) {
+  for (const tool of registry) {
     const task = taskPages.find(({ workspace }) => workspace.category === tool.category && workspace.tool === tool.id);
     expect(task, tool.name).toBeDefined();
     await page.goto(toolHref(task!.slug));

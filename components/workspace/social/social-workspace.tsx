@@ -245,7 +245,7 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
   const toolContext = { disabled: exporting || !info, update: updateOptions,
     applyToAll: visible.length > 1 ? () => updateOptions(options, true) : undefined };
 
-  return <WorkspaceShell embedded={embedded} title="Social" description="Format images for social platforms" icon={PanelsTopLeft}
+  return <WorkspaceShell embedded={embedded} title={embedded ? 'Social' : 'Social image tools'} description="Format images for social platforms" icon={PanelsTopLeft}
     locked={exporting} onFiles={addFiles} picker={<input ref={picker} type="file" accept={inputFormats} multiple hidden aria-label="Social image files"
       onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
     <ImageCanvasCard stageId={stageId} heightKey="filekit-social-canvas-height"

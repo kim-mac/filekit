@@ -52,6 +52,9 @@ import { useObjectUrl } from './use-object-url';
 import { WorkspaceShell } from './workspace-shell';
 import { InlineWorkspaceProgress, WorkspacePreviewStage } from './workspace-progress';
 import { PreviewToolbar, WorkspaceCard, WorkspaceTools } from './workspace-cards';
+import { imageOptionTips } from '../../lib/tools/image/option-tips';
+import { ConvertTargets } from './convert-targets';
+import { convertTarget, updateExport } from '../../lib/tools/convert';
 import { useToolSelection } from './use-tool-selection';
 
 interface Entry {
@@ -140,8 +143,10 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
   return { message, step, totalSteps: zip ? 4 : 3, tiles: update?.tiles, download: update?.download };
 }
 
-export function ImageWorkspace({ embedded, tool, format, compressionFormat, markupKind, shape }: LaunchProps<'image'> = {}) {
-  const [activeTool, setActiveTool, requested] = useToolSelection(imageTools, tool ?? 'resize');
+export function ImageWorkspace({ embedded, tool, format: initialFormat, compressionFormat, markupKind, shape }: LaunchProps<'image'> = {}) {
+  const [activeTool, setActiveTool, requested, to] = useToolSelection(imageTools, tool);
+  const targets = Object.keys(outputFormats) as (keyof typeof outputFormats)[];
+  const format = convertTarget(to, targets) ?? initialFormat;
   const circleLink = shape === 'circle' || (requested === 'crop' && new URLSearchParams(window.location.search).get('shape') === 'circle');
   const [combine, setCombine] = useState(defaults);
   const [favicon, setFavicon] = useState(defaults);
@@ -776,8 +781,27 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
     },
   };
 
+  const exportSettings = {
+    combined: kind === 'combine', info: exportInfo, stack: exportEntry?.stack,
+    value: exportEntry?.output ?? exportInfo?.conversion ?? (format ? { ...keepOriginalOptions, format } : keepOriginalOptions),
+    disabled: toolsDisabled,
+    onChange(output: ConvertOptions) {
+      if (!selected) return;
+      setEntries(current => updateExport(current, visibility.hidden, selected.id, activeTool === 'convert',
+        entry => ({ ...entry, output, exportError: undefined })));
+      setDownload(undefined);
+      setNotice('');
+      setExportError('');
+      setExportWarnings([]);
+    },
+  };
+  const convertPanel = forcedPng ? <p>PNG · Transparent background</p> :
+    <ImageExportSettings {...exportSettings} targets={<ConvertTargets tip={imageOptionTips.convert.format}
+      inputs={completed.flatMap(entry => entry.info ? [entry.info.format] : [])} formats={targets} limit={5}
+      value={exportSettings.value.format} onChange={format => exportSettings.onChange({ ...exportSettings.value, format })} />} />;
+
   return (
-    <WorkspaceShell embedded={embedded} title="Images" description="Edit, convert, and enhance images" icon={Image}
+    <WorkspaceShell embedded={embedded} title={embedded ? 'Images' : 'Private image tools'} description="Edit, convert, and enhance images" icon={Image}
       locked={workspaceLocked} onFiles={addFiles}
       picker={<input ref={picker} aria-label="Image files" type="file" multiple accept={inputFormats} hidden
         onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
@@ -934,14 +958,14 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
                 if (id === 'combine' || id === 'favicon' || id === imageOcrId || id === 'text' || id === 'markup' || id === 'watermark') setComparing(false);
               }}
               disabled={toolsDisabled} onBusyChange={setToolBusy} actionProgress={applyJob}
-              emptyContext={{ composition: compositionContext,
+              emptyContext={{ convertPanel, composition: compositionContext,
                 editKey, aiResults, releaseImageMemory: () => undefined, output: resolveOutput('png', keepOriginalOptions),
                 estimator, size: { width: 1, height: 1 }, previewTarget: null, setDraftSize,
                 renderDraft, preparePreview, disabled: true, ocrFiles, ocrPending, ocrState, setOcrState, markupKind,
               }}
               session={selected && selectedInfo && selectedOutput ? {
                 revision: selected.stack,
-                context: { composition: compositionContext,
+                context: { convertPanel, composition: compositionContext,
                   original: selected.stack.original, editKey, aiResults, releaseImageMemory: () => client.releaseFullPreview(),
                   output: selectedOutput, estimator,
                   size: selectedInfo, exportMaxEdge: selectedInfo.exportMaxEdge, previewUrl, previewBlob: shownPreview?.result.blob,
@@ -978,17 +1002,7 @@ export function ImageWorkspace({ embedded, tool, format, compressionFormat, mark
           <WorkspaceCard title="Export" area="export">
             <div className="export-content">
               {kind === 'favicon' ? <p>ZIP with ICO, PNG icons, manifest and setup instructions</p> :
-              forcedPng ? <p>PNG · Transparent background</p> : <ImageExportSettings combined={kind === 'combine'} info={exportInfo}
-                stack={exportEntry?.stack}
-                value={exportEntry?.output ?? exportInfo?.conversion ?? (format ? { ...keepOriginalOptions, format } : keepOriginalOptions)}
-                disabled={toolsDisabled} onChange={output => {
-                  if (!selected) return;
-                  updateEntry(selected.id, { output, exportError: undefined });
-                  setDownload(undefined);
-                  setNotice('');
-                  setExportError('');
-                  setExportWarnings([]);
-                }} />}
+              forcedPng ? <p>PNG · Transparent background</p> : <ImageExportSettings {...exportSettings} />}
               {!kind && exportEntry && exportInfo && exportOutput && <ExportSummary
                 detail={`${outputFormats[exportOutput.format].label} · ${exportOutput.format === 'ico'
                   ? formatIconDimensions(exportOutput.iconSizes ?? iconSizes) : formatDimensions(exportInfo)}`}

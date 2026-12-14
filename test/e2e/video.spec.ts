@@ -26,7 +26,7 @@ const rangeEnd = (page: Page) => page.getByRole('slider', { name: 'End of select
 
 async function openVideo(page: Page, ...files: string[]) {
   await page.goto('/video/');
-  await expect(page.getByRole('heading', { name: 'Video', level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Private video tools', level: 1, exact: true })).toBeVisible();
   await expect(picker(page)).toBeEnabled();
   if (files.length) {
     await picker(page).setInputFiles(files.map(videoPath));
@@ -221,7 +221,7 @@ test('opens the Video workspace from the home page', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('main').getByRole('link', { name: 'Video', exact: true }).click();
   await expect(page).toHaveURL(/\/video\/$/);
-  await expect(page.getByRole('heading', { name: 'Video', level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Private video tools', level: 1, exact: true })).toBeVisible();
   await expect(page.getByLabel('Video files')).toBeEnabled();
 });
 
@@ -797,7 +797,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const longName = 'a very long camera recording filename for the responsive video workspace check.webm';
     await picker(page).setInputFiles({ name: longName, mimeType: 'video/webm', buffer: await videoBytes('bars.webm') });
     await expect(exportVideo(page)).toBeEnabled({ timeout: processTimeout });
-    await expect(toolTab(page, 'Trim & cut')).toHaveAttribute('aria-selected', 'true');
+    await expect(toolTab(page, 'Convert')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('button:not(.option-tip-button) .lucide-info')).toHaveCount(0);
     await waitForFonts(page);
     for (const width of isMobile ? [360, original.width] : [360, 768, 1024, 1280, 1366, 1440]) {

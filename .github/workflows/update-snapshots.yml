@@ -18,7 +18,7 @@ env:
 
 jobs:
   generate:
-    name: Capture six Linux baselines
+    name: Capture Linux baselines
     if: >-
       github.event.label.name == 'update-snapshots' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -35,7 +35,13 @@ jobs:
         with:
           browser: chromium
       - run: npm run build
-      - run: npm run test:e2e -- --project=visual-chromium --update-snapshots=changed
+      - name: Refresh the selected screens
+        env:
+          WORKSPACES_ONLY: ${{ contains(github.event.pull_request.body, '[x] Refresh workspace baselines only') }}
+        run: |
+          filters=()
+          if [[ "$WORKSPACES_ONLY" == true ]]; then filters=(--grep @workspace); fi
+          npm run test:e2e -- --project=visual-chromium --update-snapshots=changed "${filters[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: visual-baselines
@@ -59,13 +65,13 @@ jobs:
         with:
           name: visual-baselines
           path: test/screenshots/desktop-chromium/
-      - name: Commit and push the six baselines
+      - name: Commit and push changed baselines
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           git add -- test/screenshots/desktop-chromium/{home,home-dark,workspace-empty,pdf-empty,audio-empty,video-empty}.png
           if git diff --cached --quiet; then
-            echo 'All six baselines are current.'
+            echo 'Selected baselines are current.'
             exit 0
           fi
           git -c user.name='github-actions[bot]' \

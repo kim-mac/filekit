@@ -61,8 +61,8 @@ test('pastes into Images, selects preview text, copies edits, and downloads TXT'
   if (capture) await page.setViewportSize({ width: 1440, height: 1120 });
   await clipboard(page);
   await page.goto('/images/');
-  await expect(page.getByRole('tab', { name: 'Resize', selected: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Resize', selected: true }).focus();
+  await expect(page.getByRole('tab', { name: 'Convert', selected: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Convert', selected: true }).focus();
   await sendFiles(page, 'paste', [screenshot], true);
   await expect(page.getByRole('tab', { name: 'Image to text', selected: true })).toBeVisible();
   await expect(textBox(page)).toHaveValue(/Office hours[\s\S]*Bring your confirmation code/, { timeout: 75_000 });

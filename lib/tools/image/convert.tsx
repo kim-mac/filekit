@@ -1,16 +1,19 @@
+import { convertDescription } from '../convert';
 import { Repeat2 } from 'lucide-react';
 import type { ToolDefinition } from '../../core/contracts';
 import type { ImageToolContext } from './context';
 import { iconSizes, keepOriginalOptions, outputFormats, type ConvertOptions, type IconSize, type ImageState, type OutputSelection } from './formats';
 
 // Older edit histories can still replay a conversion. New output settings are
-// passed directly to the encoder from the Export card.
+// passed directly to the encoder from Convert and Export.
 export const convertTool: ToolDefinition<ImageState, ConvertOptions, ImageState, ImageToolContext> = {
   id: 'convert',
   name: 'Convert',
+  description: convertDescription,
   category: 'image',
   icon: Repeat2,
-  OptionsPanel: () => null,
+  actionLabel: false,
+  OptionsPanel: ({ context }) => context.convertPanel,
   defaultOptions: keepOriginalOptions,
   parseOptions(value) {
     if (typeof value !== 'object' || value === null) throw new Error('Invalid conversion options.');

@@ -53,7 +53,7 @@ test('keyboard type-ahead and pointer hover share one select highlight', async (
   await page.keyboard.press('Enter');
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveText('GIF');
-  await expect(page.getByRole('heading', { name: 'Images', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Private image tools', exact: true })).toBeVisible();
   await trigger.press('ArrowDown');
   await expect(list).toBeVisible();
   await page.keyboard.press('Escape');

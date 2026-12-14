@@ -1,266 +1,227 @@
 [
   {
     "category": "image",
+    "id": "convert",
+    "name": "Convert"
+  },
+  {
+    "category": "image",
     "id": "resize",
-    "name": "Resize",
-    "inExport": false
+    "name": "Resize"
   },
   {
     "category": "image",
     "id": "crop",
-    "name": "Crop",
-    "inExport": false
+    "name": "Crop"
   },
   {
     "category": "image",
     "id": "adjust",
-    "name": "Adjust",
-    "inExport": false
+    "name": "Adjust"
   },
   {
     "category": "image",
     "id": "blur",
-    "name": "Blur",
-    "inExport": false
+    "name": "Blur"
   },
   {
     "category": "image",
     "id": "remove-background",
-    "name": "Remove background",
-    "inExport": false
+    "name": "Remove background"
   },
   {
     "category": "image",
     "id": "upscale",
-    "name": "Upscale",
-    "inExport": false
+    "name": "Upscale"
   },
   {
     "category": "image",
     "id": "compress",
-    "name": "Compress image",
-    "inExport": false
+    "name": "Compress image"
   },
   {
     "category": "image",
     "id": "image-to-text",
-    "name": "Image to text",
-    "inExport": false
+    "name": "Image to text"
   },
   {
     "category": "image",
     "id": "beautify",
-    "name": "Beautify",
-    "inExport": false
+    "name": "Beautify"
   },
   {
     "category": "image",
     "id": "text",
-    "name": "Text",
-    "inExport": false
+    "name": "Text"
   },
   {
     "category": "image",
     "id": "watermark",
-    "name": "Watermark",
-    "inExport": false
+    "name": "Watermark"
   },
   {
     "category": "image",
     "id": "combine",
-    "name": "Combine",
-    "inExport": false
+    "name": "Combine"
   },
   {
     "category": "image",
     "id": "favicon",
-    "name": "Favicon",
-    "inExport": false
+    "name": "Favicon"
   },
   {
     "category": "image",
     "id": "markup",
-    "name": "Markup",
-    "inExport": false
-  },
-  {
-    "category": "image",
-    "id": "convert",
-    "name": "Convert",
-    "inExport": true
+    "name": "Markup"
   },
   {
     "category": "pdf",
     "id": "organize",
-    "name": "Organize",
-    "inExport": false
+    "name": "Organize"
   },
   {
     "category": "pdf",
     "id": "edit",
-    "name": "Edit",
-    "inExport": false
+    "name": "Edit"
   },
   {
     "category": "pdf",
     "id": "merge",
-    "name": "Merge",
-    "inExport": false
+    "name": "Merge"
   },
   {
     "category": "pdf",
     "id": "split",
-    "name": "Split / extract",
-    "inExport": false
+    "name": "Split / extract"
   },
   {
     "category": "pdf",
     "id": "ocr",
-    "name": "OCR",
-    "inExport": false
+    "name": "OCR"
   },
   {
     "category": "pdf",
     "id": "pdf-convert",
-    "name": "Convert",
-    "inExport": false
+    "name": "Convert"
   },
   {
     "category": "pdf",
     "id": "images",
-    "name": "Images to PDF",
-    "inExport": false
+    "name": "Images to PDF"
   },
   {
     "category": "pdf",
     "id": "page-images",
-    "name": "PDF to images",
-    "inExport": false
+    "name": "PDF to images"
   },
   {
     "category": "pdf",
     "id": "protect",
-    "name": "Protect",
-    "inExport": false
+    "name": "Protect"
   },
   {
     "category": "pdf",
     "id": "unlock",
-    "name": "Unlock",
-    "inExport": false
+    "name": "Unlock"
   },
   {
     "category": "pdf",
     "id": "watermark",
-    "name": "Watermark",
-    "inExport": false
+    "name": "Watermark"
   },
   {
     "category": "pdf",
     "id": "metadata",
-    "name": "Metadata",
-    "inExport": false
+    "name": "Metadata"
   },
   {
     "category": "pdf",
     "id": "compress",
-    "name": "Compress",
-    "inExport": false
+    "name": "Compress"
   },
   {
     "category": "pdf",
     "id": "page-numbers",
-    "name": "Page numbers",
-    "inExport": false
-  },
-  {
-    "category": "audio",
-    "id": "trim",
-    "name": "Trim & cut",
-    "inExport": false
-  },
-  {
-    "category": "audio",
-    "id": "fade",
-    "name": "Fade",
-    "inExport": false
-  },
-  {
-    "category": "audio",
-    "id": "volume",
-    "name": "Volume",
-    "inExport": false
-  },
-  {
-    "category": "audio",
-    "id": "speed",
-    "name": "Speed & pitch",
-    "inExport": false
-  },
-  {
-    "category": "audio",
-    "id": "merge",
-    "name": "Merge",
-    "inExport": false
+    "name": "Page numbers"
   },
   {
     "category": "audio",
     "id": "convert",
-    "name": "Convert",
-    "inExport": true
+    "name": "Convert"
+  },
+  {
+    "category": "audio",
+    "id": "trim",
+    "name": "Trim & cut"
+  },
+  {
+    "category": "audio",
+    "id": "fade",
+    "name": "Fade"
+  },
+  {
+    "category": "audio",
+    "id": "volume",
+    "name": "Volume"
+  },
+  {
+    "category": "audio",
+    "id": "speed",
+    "name": "Speed & pitch"
+  },
+  {
+    "category": "audio",
+    "id": "merge",
+    "name": "Merge"
+  },
+  {
+    "category": "video",
+    "id": "convert",
+    "name": "Convert"
   },
   {
     "category": "video",
     "id": "trim",
-    "name": "Trim & cut",
-    "inExport": false
+    "name": "Trim & cut"
   },
   {
     "category": "video",
     "id": "crop",
-    "name": "Crop & rotate",
-    "inExport": false
+    "name": "Crop & rotate"
   },
   {
     "category": "video",
     "id": "speed",
-    "name": "Speed",
-    "inExport": false
+    "name": "Speed"
   },
   {
     "category": "video",
     "id": "merge",
-    "name": "Merge",
-    "inExport": false
+    "name": "Merge"
   },
   {
     "category": "video",
     "id": "combine",
-    "name": "Combine",
-    "inExport": false
+    "name": "Combine"
   },
   {
     "category": "video",
     "id": "audio",
-    "name": "Audio",
-    "inExport": false
+    "name": "Audio"
   },
   {
     "category": "video",
     "id": "resize",
-    "name": "Resize & compress",
-    "inExport": false
+    "name": "Resize & compress"
   },
   {
     "category": "video",
     "id": "animation",
-    "name": "Video to GIF/WebP",
-    "inExport": false
+    "name": "Video to GIF/WebP"
   },
   {
     "category": "video",
     "id": "frames",
-    "name": "Extract frames",
-    "inExport": false
+    "name": "Extract frames"
   }
 ]

@@ -18,6 +18,7 @@ import type { ImageState } from './formats';
 
 export const imageTools = new CategoryRegistry<ImageState, ImageToolContext>('image');
 
+imageTools.register(convertTool);
 imageTools.register(resizeTool);
 imageTools.register(cropTool);
 imageTools.register(adjustTool);
@@ -32,4 +33,3 @@ imageTools.register(watermarkTool);
 imageTools.register(combineTool);
 imageTools.register(faviconTool);
 imageTools.register(markupTool);
-imageTools.register(convertTool, { visible: false });

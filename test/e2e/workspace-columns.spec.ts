@@ -6,7 +6,7 @@ const preview = (page: Page) => page.getByRole('region', { name: 'Preview', exac
 
 for (const { category, picker, file, tool } of [
   { category: 'PDF', picker: 'PDF and image files', file: 'pdf/mixed.pdf', tool: 'Organize' },
-  { category: 'Video', picker: 'Video files', file: 'video/bars.webm', tool: 'Trim & cut' },
+  { category: 'Video', picker: 'Video files', file: 'video/bars.webm', tool: 'Convert' },
 ]) {
   for (const width of [1440, 1280]) {
     test(`${category} columns share a bounded row at ${width}px`, async ({ page }, info) => {
@@ -170,7 +170,7 @@ test('Video uses a tall desktop player, theater mode and player fullscreen', asy
   const groups = page.getByRole('tablist', { name: 'Video tools' }).locator('.tool-group');
   expect(await groups.locator(':scope > span').allTextContents()).toEqual(['Edit', 'Audio', 'Optimize', 'Export as']);
   const toolNames = await groups.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.getAttribute('aria-label')));
-  expect(toolNames).toEqual(['Trim & cut', 'Crop & rotate', 'Speed', 'Merge', 'Combine', 'Audio', 'Resize & compress', 'Video to GIF/WebP', 'Extract frames']);
+  expect(toolNames).toEqual(['Convert', 'Trim & cut', 'Crop & rotate', 'Speed', 'Merge', 'Combine', 'Audio', 'Resize & compress', 'Video to GIF/WebP', 'Extract frames']);
   await expect.poll(async () => (await player.boundingBox())!.height).toBeGreaterThanOrEqual(528);
   const width = (await player.boundingBox())!.width;
   const theater = button(page, 'Theater');

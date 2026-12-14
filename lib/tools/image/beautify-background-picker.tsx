@@ -121,7 +121,7 @@ function box(button: HTMLButtonElement) {
   return { x, y };
 }
 
-const uploadName = 'Upload image';
+const uploadName = 'Add image';
 const customName = 'Custom background image';
 
 export function BeautifyBackgroundPicker({ value, context, onChange, canvasSize }: {

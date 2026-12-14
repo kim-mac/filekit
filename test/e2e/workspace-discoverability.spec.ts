@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 
 const workspaces = [
   { category: 'images', exportName: 'Export image', exportOptions: ['Output format', 'Keep metadata'], tools: {
-    Resize: ['Preset', 'Units', 'Width', 'Height', 'Lock aspect ratio'], Crop: ['Shape', 'Crop ratio'],
+    Convert: ['Output format', 'Keep metadata'], Resize: ['Preset', 'Units', 'Width', 'Height', 'Lock aspect ratio'], Crop: ['Shape', 'Crop ratio'],
     Adjust: ['Filters', 'Strength', 'Brightness', 'Contrast', 'Highlights', 'Shadows', 'Saturation', 'Warmth', 'Tint', 'Sharpen', 'Vignette', 'Grain'],
     Blur: ['Region tool', 'Brush size', 'Effect', 'Strength', 'Invert selected regions'],
     'Remove background': ['Model', 'Background after removal'], Upscale: ['Scale', 'Image mode'],
@@ -11,7 +11,7 @@ const workspaces = [
       'Background', 'Window frame', 'Caption position', 'Export scale'],
     'Compress image': ['Compression mode', 'Quality preset', 'Output format', 'Max dimensions', 'Keep metadata'],
     'Image to text': ['Language', 'Area', 'Text layout'],
-    Text: ['Layer text', 'Style preset', 'Font', 'Upload font', 'Font size'],
+    Text: ['Layer text', 'Style preset', 'Font', 'Add font', 'Font size'],
     Watermark: ['Mode', 'Watermark text', 'Font', 'Color', 'Size', 'Opacity', 'Rotation', 'Outline', 'Layout', 'Position', 'Margin'],
     Combine: ['Layout', 'Gap', 'Background'],
     Favicon: ['Padding', 'Background', 'Corner radius'],
@@ -19,6 +19,7 @@ const workspaces = [
   } },
   { category: 'audio', exportName: 'Export audio',
     exportOptions: ['Output format', 'Sample rate', 'Channels', 'Keep metadata'], tools: {
+    Convert: ['Output format', 'Sample rate', 'Channels', 'Keep metadata'],
     'Trim & cut': ['Start time', 'End time', 'Snap to zero crossings'], Fade: ['Fade in (seconds)', 'Fade out (seconds)', 'Fade curve'],
     Volume: ['Volume adjustment', 'Gain (dB)'],
     'Speed & pitch': ['Speed (×)', 'Keep pitch'], Merge: ['Crossfade (seconds)'],
@@ -36,6 +37,7 @@ const workspaces = [
     'Page numbers': ['Position', 'Number format', 'Start number', 'Skip first page', 'Font', 'Size (pt)', 'Margin (pt)'],
   } },
   { category: 'video', exportName: 'Export video', exportOptions: ['Format', 'Resolution', 'Quality', 'Keep metadata'], tools: {
+    Convert: ['Format', 'Resolution', 'Quality', 'Keep metadata'],
     'Trim & cut': ['Trim action', 'Trim method', 'Cut segments'],
     'Crop & rotate': ['Crop shape', 'Left (%)', 'Top (%)', 'Width (%)', 'Height (%)', 'Rotate', 'Flip horizontally', 'Flip vertically'],
     Speed: ['Speed presets', 'Video speed', 'Keep audio pitch'], Merge: ['Crossfade (seconds)'],

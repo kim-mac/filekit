@@ -156,9 +156,9 @@ button, a, label, summary { touch-action: manipulation; }
 
 .home { padding: clamp(32px, 7svh, 80px) 0 var(--space-5); }
 .home-hero { display: grid; gap: var(--space-4); margin-bottom: clamp(20px, 4svh, 44px); }
-.home-intro h1 { font-size: clamp(58px, min(10vw, 13svh), 112px); font-weight: 790; line-height: .98; letter-spacing: -.085em; }
-.home-intro h1 span { color: var(--accent); }
-.home-intro p { margin-top: var(--space-3); color: var(--muted); font-size: clamp(17px, 2.3vw, 23px); }
+.home-intro .home-wordmark { font-size: clamp(58px, min(10vw, 13svh), 112px); font-weight: 790; line-height: .98; letter-spacing: -.085em; }
+.home-intro .home-wordmark span { color: var(--accent); }
+.home-intro h1 { margin-top: var(--space-3); color: var(--muted); font-size: clamp(17px, 2.3vw, 23px); }
 .home-values, .category-tools { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .home-values { margin-top: var(--space-3); gap: var(--space-2); }
 .home-values li, .tool-chip, .category-more summary {
@@ -193,7 +193,7 @@ button, a, label, summary { touch-action: manipulation; }
   .home-hero { margin-bottom: clamp(20px, calc(11svh - 56px), 64px); }
   .home-hero > * { grid-column: span 2; }
   .home-intro { display: flex; flex-direction: column; justify-content: space-between; }
-  .home-intro p { margin-top: clamp(16px, 3svh, 32px); }
+  .home-intro h1 { margin-top: clamp(16px, 3svh, 32px); }
   .home-values { margin-top: clamp(16px, 3svh, 32px); }
   .category-card[data-slot="card"] { padding: clamp(18px, 2.6svh, 28px) clamp(18px, 1.7vw, 26px); }
   .category-card h2 { margin-bottom: var(--space-3); }

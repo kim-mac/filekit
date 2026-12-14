@@ -51,7 +51,7 @@ test('reads original metadata locally and strips GPS on export in dark mode', as
   }
   await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
-  const keep = page.getByRole('checkbox', { name: 'Keep metadata' });
+  const keep = page.getByRole('region', { name: 'Export', exact: true }).getByRole('checkbox', { name: 'Keep metadata' });
   await expect(keep).not.toBeChecked();
   const estimate = page.getByRole('region', { name: 'Export' }).locator('.output-estimate strong');
   const { bytes } = await downloadResult(page, 'Export image');

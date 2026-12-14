@@ -389,7 +389,7 @@ test('requests only static same-origin assets when loading, unlocking and raster
   context.on('request', check);
   await context.route('**/*', route => check(route.request()) ? route.abort() : route.continue());
   await page.goto('/pdf/');
-  await expect(page.getByRole('heading', { name: 'PDF', level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Private PDF tools', level: 1, exact: true })).toBeVisible();
   expect([...urls].filter(url => /\/workers\/.*(?:qpdf\.wasm|\/ocr\/)/.test(url))).toEqual([]);
   const picker = page.getByLabel('PDF and image files');
   await expect(picker).toBeEnabled();

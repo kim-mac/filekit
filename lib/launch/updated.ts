@@ -4,15 +4,15 @@ export const SITE_FALLBACK_DATE = '2026-12-06';
 
 // Dates for existing pages come from merged PRs, including #35–39, #41–42, and #44.
 const updated: Readonly<Record<string, string>> = {
-  '/': '2026-12-10',
-  '/images/': '2026-12-11',
-  '/pdf/': '2026-12-10',
-  '/audio/': '2026-12-10',
+  '/': '2026-12-13',
+  '/images/': '2026-12-13',
+  '/pdf/': '2026-12-13',
+  '/audio/': '2026-12-13',
   '/video/': '2026-12-13',
-  '/social/': '2026-12-11',
-  '/tools/': '2026-12-10',
+  '/social/': '2026-12-13',
+  '/tools/': '2026-12-13',
   '/formats/': '2026-12-10',
-  '/about/': '2026-12-08',
+  '/about/': '2026-12-13',
   '/about/licenses/': '2026-12-08',
   '/privacy/': '2026-12-08',
   '/compare/': '2026-12-08',
@@ -40,11 +40,10 @@ const updated: Readonly<Record<string, string>> = {
   '/tools/adjust-image/': '2026-12-10',
   '/tools/photo-filters/': '2026-12-10',
   '/tools/black-and-white-photo/': '2026-12-10',
-  '/tools/convert-audio/': '2026-12-10',
-  ...Object.fromEntries(taskPages.filter(({ pair }) => pair?.includes('opus'))
-    .map(({ slug }) => [toolHref(slug), '2026-12-10'])),
+  ...Object.fromEntries(taskPages.filter(({ workspace }) => workspace.tool === 'convert')
+    .map(({ slug }) => [toolHref(slug), '2026-12-13'])),
   ...Object.fromEntries(taskPages.filter(({ workspace }) => workspace.category === 'social')
-    .map(({ slug }) => [toolHref(slug), '2026-12-11'])),
+    .map(({ slug }) => [toolHref(slug), '2026-12-13'])),
   '/changelog/': '2026-12-13',
   '/tools/edit-pdf-without-uploading/': '2026-12-11',
   '/tools/offline-pdf-editor/': '2026-12-11',

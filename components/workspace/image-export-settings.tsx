@@ -10,7 +10,8 @@ import { activeCommands, type EditStack } from '../../lib/core/edit-stack';
 import { imageOptionTips } from '../../lib/tools/image/option-tips';
 import type { ImageInfo } from '../../lib/workers/image/types';
 
-export function ImageExportSettings({ stack, value, info, onChange, disabled, combined, fixedSize }: {
+export function ImageExportSettings({ targets, stack, value, info, onChange, disabled, combined, fixedSize }: {
+  targets?: React.ReactNode;
   combined?: boolean;
   fixedSize?: boolean;
   stack?: EditStack;
@@ -33,7 +34,7 @@ export function ImageExportSettings({ stack, value, info, onChange, disabled, co
 
   return <DisabledOptions reason={!info ? 'Add a file to export' : disabled ? 'Wait for the current operation to finish.' : undefined}>
   <div className="export-settings">
-    <div className="setting-row format-row">
+    {targets ?? <div className="setting-row format-row">
       <OptionLabel htmlFor={formatId} tip={tips.format} />
       <Select id={formatId} value={value.format} disabled={disabled}
         onValueChange={selection => onChange({ ...value, format: selection as OutputSelection })}>
@@ -41,7 +42,7 @@ export function ImageExportSettings({ stack, value, info, onChange, disabled, co
         {Object.entries(outputFormats).filter(([id]) => !fixedSize || id !== 'ico')
           .map(([id, { label }]) => <SelectOption key={id} value={id}>{label}</SelectOption>)}
       </Select>
-    </div>
+    </div>}
     {outputFormats[format].lossy && <div className="quality-field">
       <div className="option-value-label">
         <OptionLabel tip={tips.quality} descriptionId={qualityDescriptionId} />
@@ -63,8 +64,8 @@ export function ImageExportSettings({ stack, value, info, onChange, disabled, co
           }}>{size} px</Toggle>)}
       </div>
     </fieldset>}
-    {value.format === 'original' && info?.format === 'heic' && <p className="section-note setting-row">HEIC input is exported as JPG.</p>}
-    {format === 'gif' && originalBytes === undefined && <p className="section-note setting-row">Exports one frame. Animated inputs use their first frame.</p>}
+    {!targets && value.format === 'original' && info?.format === 'heic' && <p className="section-note setting-row">HEIC input is exported as JPG.</p>}
+    {!targets && format === 'gif' && originalBytes === undefined && <p className="section-note setting-row">Exports one frame. Animated inputs use their first frame.</p>}
     {!combined && !fixedSize && <OptionCheckbox className="image-metadata-check" tip={tips.metadata} checked={value.keepMetadata === true} disabled={disabled}
       onChange={event => onChange({ ...value, keepMetadata: event.currentTarget.checked })} />}
   </div></DisabledOptions>;

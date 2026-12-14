@@ -27,6 +27,7 @@ export interface OcrFile extends ImageRequest {
 }
 
 export interface ImageToolContext {
+  convertPanel?: import('react').ReactNode;
   composition?: {
     kind: 'combine' | 'favicon';
     ids: string[];

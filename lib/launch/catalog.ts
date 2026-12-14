@@ -56,7 +56,7 @@ function formatPage(from: FormatId, to: FormatId, workspace: WorkspaceLaunch): T
   const copy = conversionCopy(from, to, workspace.category, extractsAudio);
   const action = extractsAudio ? `Extract its soundtrack as ${formatFacts[to].name}` : `Make a copy in ${formatFacts[to].name}`;
   return {
-    slug, task: `Convert ${name}`, workspace, keywords: name,
+    slug, task: `Convert ${name}`, workspace: { ...workspace, tool: 'convert' }, keywords: name,
     title: `${name} Converter${titleSuffix}`,
     heading: `Convert ${name} — free, no signup`,
     description: `Convert ${name} free with no signup or uploads. ${copy.detail}`,
@@ -73,10 +73,79 @@ function formatPage(from: FormatId, to: FormatId, workspace: WorkspaceLaunch): T
   };
 }
 
+const howToPhrases: Record<string, string> = {
+  'edit-pdf-without-uploading': 'edit a PDF without uploading it',
+  'offline-pdf-editor': 'edit a PDF offline',
+  'adjust-image': 'adjust an image',
+  'annotate-image': 'annotate an image',
+  'add-text-to-image': 'add text to an image',
+  'combine-images': 'combine images',
+  'favicon-generator': 'create a favicon',
+  'watermark-image': 'add a watermark to a photo',
+  'beautify-screenshot': 'beautify a screenshot',
+  'resize-image': 'resize an image',
+  'crop-image': 'crop an image',
+  'blur-image': 'blur part of an image',
+  'remove-background': 'remove an image background',
+  'upscale-image': 'upscale an image',
+  'compress-image': 'compress an image',
+  'image-to-text': 'extract text from an image',
+  'convert-image': 'convert an image',
+  'organize-pdf': 'organize PDF pages',
+  'merge-pdf': 'merge PDFs',
+  'split-pdf': 'split a PDF',
+  'images-to-pdf': 'convert images to PDF',
+  'pdf-to-images': 'convert PDF pages to images',
+  'edit-pdf': 'edit a PDF',
+  'watermark-pdf': 'watermark a PDF',
+  'number-pdf-pages': 'add page numbers to a PDF',
+  'compress-pdf': 'compress a PDF',
+  'protect-pdf': 'protect a PDF with a password',
+  'unlock-pdf': 'unlock a PDF',
+  'edit-pdf-metadata': 'edit PDF metadata',
+  'ocr-pdf': 'make a scanned PDF searchable',
+  'trim-audio': 'trim an audio file',
+  'fade-audio': 'fade audio in or out',
+  'adjust-audio-volume': 'adjust audio volume',
+  'change-audio-speed': 'change audio speed',
+  'merge-audio': 'merge audio files',
+  'convert-audio': 'convert an audio file',
+  'convert-video': 'convert a video',
+  'trim-video': 'trim a video',
+  'crop-video': 'crop or rotate a video',
+  'compress-video': 'compress a video',
+  'edit-video-audio': 'edit the audio in a video',
+  'change-video-speed': 'change video speed',
+  'video-to-gif': 'convert a video to GIF',
+  'extract-video-frames': 'extract frames from a video',
+  'combine-videos': 'combine videos side by side',
+  'merge-video': 'merge videos',
+  'social-media-image-resizer': 'resize an image for social media',
+  'instagram-grid-maker': 'split an image into an Instagram grid',
+  'instagram-carousel-splitter': 'split an image for an Instagram carousel',
+  'youtube-thumbnail-resizer': 'resize a YouTube thumbnail',
+  'post-screenshot-card': 'turn a post screenshot into a card',
+  'circle-crop': 'crop an image into a circle',
+  'rounded-corners': 'round image corners',
+  'screenshot-background': 'add a screenshot background',
+  'photo-filters': 'apply photo filters',
+  'black-and-white-photo': 'make a black-and-white photo',
+  'screenshot-to-text': 'extract text from a screenshot',
+  'meme-generator': 'make a meme',
+  'caption-image': 'caption an image',
+  'highlight-image': 'highlight part of an image',
+  'screenshot-arrow': 'add an arrow to a screenshot',
+  'video-to-webp': 'convert a video to animated WebP',
+  'compress-jpg': 'compress a JPG',
+  'compress-png': 'compress a PNG',
+};
+
 function toolPage(draft: ToolDraft): TaskPage {
   const { slug, task, pair } = draft;
   const [intro, detail, reason, original, result, size, use, quality] = toolBenefits[slug];
   const name = pair ? formatHeading(pair) : task;
+  const phrase = pair ? 'convert ' + name : howToPhrases[slug];
+  if (!phrase) throw Error('Missing how-to phrase for ' + slug);
   const columns: Comparison['columns'] = ['Original file', 'Result'];
   return {
     ...draft,
@@ -84,13 +153,13 @@ function toolPage(draft: ToolDraft): TaskPage {
     heading: `${pair ? 'Convert ' : ''}${name} — free, no signup`,
     description: `${task} for free with no signup or uploads. ${detail}`,
     answer: `${intro} ${privacy}`,
-    why: `Why ${pair ? 'convert ' + name : task[0].toLowerCase() + task.slice(1)}`,
+    why: 'Why ' + phrase,
     reasons: [reason, use],
     comparisonHeading: pair ? pair.map(id => formatFacts[id].name).join(' vs ') : 'Original vs edited file',
     comparison: pair ? formatComparison(...pair) : { columns, rows: [
       ['Contents', original, result], ['File size', 'Size of your source.', size], ['Use', 'Keep for reference or future edits.', use],
     ] },
-    howTo: pair ? `How to convert ${name}` : `How to ${task[0].toLowerCase() + task.slice(1)}`,
+    howTo: 'How to ' + phrase,
     faq: faq(quality, draft.question),
   };
 }
@@ -99,12 +168,15 @@ export function formatName(format: string) {
   return format === 'webp' ? 'WebP' : format === 'webm' ? 'WebM' : format.toUpperCase();
 }
 
-const tools = registryIndex.map(({ category: id, id: tool, name, inExport }): ToolDraft => {
+const tools = registryIndex.map(({ category: id, id: tool, name }): ToolDraft => {
   const category = id as Category;
   const [slug, task, input, action, download, question, answer] = toolCopy[`${category}/${tool}`];
   const workspace: WorkspaceLaunch = category === 'pdf'
     ? { category, tool, format: tool === 'pdf-convert' ? 'docx' : undefined }
-    : { category, tool: inExport ? undefined : tool };
+    : category === 'image' && tool === 'convert' ? { category, tool, format: 'jpeg' }
+    : category === 'audio' && tool === 'convert' ? { category, tool, format: 'mp3' }
+    : category === 'video' && tool === 'convert' ? { category, tool, format: 'mp4' }
+    : { category, tool };
   const intake = slug === 'image-to-text' ? 'Paste, drop, or select one or more images.'
     : `${tool === 'beautify' ? 'Paste, drop, or select' : 'Drop or select'} ${input}.`;
   return {
@@ -214,7 +286,7 @@ const imageConversions = imageInputs.flatMap(from => Object.entries(outputFormat
   .map(([format, { extension }]) => formatPage(from, extension, { category: 'image', format: format as OutputFormat })));
 
 const audioConversions = [...audioInputs, ...videoInputs].flatMap(from => (Object.keys(audioFormats) as AudioFormat[])
-  .filter(to => (to !== from || to === 'opus') && (to !== 'webm' || !videoInputs.some(input => input === from)))
+  .filter(to => to !== from && (to !== 'webm' || !videoInputs.some(input => input === from)))
   .map(to => formatPage(from, to, { category: 'audio', format: to, ...(from === 'opus' && to === 'ogg' ? { preserveMetadata: true } : {}) })));
 
 const videoConversions = videoInputs.filter(from => from !== 'mp4')
@@ -222,6 +294,12 @@ const videoConversions = videoInputs.filter(from => from !== 'mp4')
 
 export const taskPages = [...tools.map(toolPage), ...variants.map(toolPage), ...imageConversions, ...audioConversions, ...videoConversions];
 if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw new Error('Duplicate tool page slug');
+
+export function convertHref(workspace: WorkspaceLaunch) {
+  if (workspace.tool !== 'convert' || !('format' in workspace) || !workspace.format) return;
+  const href = categories.find(({ id }) => id === workspace.category)!.href;
+  return href + '?tool=convert&to=' + (workspace.format === 'jpeg' ? 'jpg' : workspace.format);
+}
 
 export function toolHref(slug: string) {
   return '/tools/' + slug + '/';

@@ -2,5 +2,5 @@ const short = 'Free, open-source file tools that run in your browser. Edit, conv
 
 export const siteDescription = {
   short,
-  long: short + ' Upload a file once and use every tool on it, with no re-uploading between tools.',
+  long: short + ' Open a file once and use every tool on it.',
 } as const;

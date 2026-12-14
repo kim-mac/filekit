@@ -11,6 +11,7 @@ test('Resize presets set sizes for common uses and can halve the original propor
   await openImageWorkspace(page);
   await pick(page, 'transparent.png');
   await waitForImage(page, 'transparent.png');
+  await toolTab(page, 'Resize').click();
   await expect(page.getByText(/pixel dimensions for social posts, upload limits/)).toBeVisible();
   const dimensions = page.getByLabel('Resulting dimensions', { exact: true });
   for (const [preset, size] of [
