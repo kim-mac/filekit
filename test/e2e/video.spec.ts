@@ -989,3 +989,27 @@ test('Combine grid uses visible videos and falls back to two tiles after hiding'
   await expect(page.getByText('Show at least 2 videos to combine')).toBeVisible();
   await expect(exportVideo(page)).toBeDisabled();
 });
+
+for (const fixture of ['screen', 'motion', 'target']) {
+  test('Balanced MP4 rate control · ' + fixture, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', '1080p Chromium encoder regression');
+    test.setTimeout(180_000);
+    await openVideo(page, fixture === 'screen' ? 'screen.webm' : 'motion.webm');
+    await chooseOption(exportPanel(page).getByLabel('Format', { exact: true }), 'mp4');
+    if (fixture === 'target') {
+      await toolTab(page, 'Resize & compress').click();
+      await videoOption(page, 'Target file size (MB)').fill('3');
+      await videoAction(page, 'Apply resize & compress').click();
+      await expect(undo(page)).toBeEnabled();
+    }
+    const { name, bytes } = await download(page, exportVideo(page), 150_000);
+    const metadata = await inspect(bytes);
+    console.log(fixture, name, bytes.length, metadata);
+    expect(name).toMatch(/\.mp4$/);
+    expect(metadata).toMatchObject({ codec: 'avc', width: 1920, height: 1080 });
+    expect(metadata.duration).toBeCloseTo(fixture === 'screen' ? 30 : 6, 0);
+    if (fixture === 'screen') expect(bytes.length).toBeLessThan(10_000_000);
+    if (fixture === 'motion') expect(bytes.length * 8 / metadata.duration).toBeGreaterThan(4_000_000);
+    if (fixture === 'target') expect(Math.abs(bytes.length - 3_000_000)).toBeLessThanOrEqual(300_000);
+  });
+}

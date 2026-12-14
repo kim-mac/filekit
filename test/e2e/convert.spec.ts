@@ -25,14 +25,9 @@ test('conversion guides publish settings and examples in the static HTML at both
         await expect(page.locator('#questions ~ div h3')).toHaveText(task.faq.map(item => item.question));
         const result = examples.results[task.slug as keyof typeof examples.results];
         const example = page.locator('section[aria-labelledby="example"]');
-        if (task.slug === 'webm-to-mp4') {
-          await expect(example).toHaveCount(0);
-          await expect(page.getByText('Why is my MP4 bigger than the WebM?')).toBeVisible();
-        } else {
-          await expect(example).toContainText('Measured on ' + examples.date);
-          await expect(example.getByRole('table')).toContainText(result.settings);
-          await expect(example).toContainText(result.outputBytes.toLocaleString('en-US') + ' bytes');
-        }
+        await expect(example).toContainText('Measured on ' + examples.date);
+        await expect(example.getByRole('table')).toContainText(result.settings);
+        await expect(example).toContainText(result.outputBytes.toLocaleString('en-US') + ' bytes');
       } else {
         await expect(page.locator('#settings, #troubleshooting, #example')).toHaveCount(0);
       }
@@ -43,7 +38,7 @@ test('conversion guides publish settings and examples in the static HTML at both
       for (const width of [1440, 390]) {
         await editor.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
         await expect.poll(() => editor.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-        if (task.guide && task.slug !== 'webm-to-mp4') {
+        if (task.guide) {
           const scroller = editor.locator('#example + .reference-table');
           expect(await scroller.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
         }

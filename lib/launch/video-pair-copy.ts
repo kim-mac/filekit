@@ -144,7 +144,6 @@ export const videoPairCopy: Record<string, FormatCopy> = {
       'In Convert, keep MP4 selected. Try Original resolution and High quality for small menu text.',
       'Choose Export video and check the picture and sound in the saved .mp4.'],
     guide: {
-      hideExample: true,
       settings: [
         'Keep MP4 (H.264 + AAC) for a presentation app or phone that cannot open WebM.',
         'Original resolution with High helps keep small menu labels legible in a software demo.',
@@ -160,7 +159,7 @@ export const videoPairCopy: Record<string, FormatCopy> = {
     },
     faq: [
       { question: 'Does converting WebM to MP4 lose quality?', answer: 'Usually, yes. Encoding VP8, VP9 or AV1 frames as H.264 can soften small lettering and moving edges. Keep the WebM for future edits.' },
-      { question: 'Why is my MP4 bigger than the WebM?', answer: 'A recorder can use very few bits for a nearly static screen. FileKit sets its video bitrate using resolution, frame rate and quality, so even a still slide can get a larger budget.' },
+      { question: 'Why is my MP4 bigger than the WebM?', answer: 'A recorder can use very few bits for a nearly static screen. FileKit adapts to the footage, but H.264 may need more bits than the original WebM to keep text and motion clear. Try Small or set a target size.' },
       { question: 'Will the MP4 play on iPhone and Windows?', answer: 'H.264 with AAC works on many iPhones and Windows players. Check the actual export format and test a short clip on the intended device, especially for 4K footage.' },
       { question: 'Will my screen recording keep its sound?', answer: 'A decodable soundtrack can be encoded as AAC. Play the preview before exporting. If you recorded only the screen, conversion cannot add the missing microphone audio.' },
       { question: 'Can I keep a transparent WebM background?', answer: 'The H.264 export loses transparency. Keep the WebM if you plan to layer the clip over another video.' },
