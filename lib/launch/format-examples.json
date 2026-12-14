@@ -4,84 +4,84 @@
   "machine": "Windows 10.0.26300, Snapdragon(R) X Plus - X1P42100 - Qualcomm(R) Oryon(TM) CPU",
   "results": {
     "webm-to-mp4": {
-      "sample": "Moving bars and tone, 320 × 180",
-      "inputBytes": 162115,
-      "outputBytes": 154496,
-      "durationSeconds": 6.001,
+      "sample": "Scrolling reports and moving pointer, 1920 × 1080 at 30 fps, stereo music",
+      "inputBytes": 1932286,
+      "outputBytes": 22411926,
+      "durationSeconds": 30,
       "settings": "MP4 (H.264 + AAC), Original resolution, Balanced, metadata off",
-      "elapsedMs": 613
+      "elapsedMs": 8127
     },
     "webm-to-mp3": {
-      "sample": "Moving bars with Opus tone",
-      "inputBytes": 162115,
-      "outputBytes": 97152,
-      "durationSeconds": 6.001,
-      "settings": "MP3, 128 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
-      "elapsedMs": 437
+      "sample": "Scrolling reports and moving pointer, 1920 × 1080 at 30 fps, stereo music",
+      "inputBytes": 1932286,
+      "outputBytes": 721152,
+      "durationSeconds": 30,
+      "settings": "MP3, 192 kbps, Source (48,000 Hz), stereo, Variable bitrate off, metadata off",
+      "elapsedMs": 1352
     },
     "opus-to-mp3": {
-      "sample": "Ogg Opus voice clip",
-      "inputBytes": 65614,
-      "outputBytes": 40608,
-      "durationSeconds": 3.333,
-      "settings": "MP3, 96 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
-      "elapsedMs": 339
+      "sample": "Stereo music with plucked notes, bass and percussion, 48 kHz",
+      "inputBytes": 995387,
+      "outputBytes": 1441152,
+      "durationSeconds": 60.014,
+      "settings": "MP3, 192 kbps, Source (48,000 Hz), stereo, Variable bitrate off, metadata off",
+      "elapsedMs": 2370
     },
     "mov-to-mp3": {
-      "sample": "QuickTime test with AAC tone",
-      "inputBytes": 164792,
-      "outputBytes": 97152,
-      "durationSeconds": 6.016,
-      "settings": "MP3, 128 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
-      "elapsedMs": 344
+      "sample": "Scrolling reports and moving pointer, 1920 × 1080 at 30 fps, stereo music",
+      "inputBytes": 3360964,
+      "outputBytes": 721152,
+      "durationSeconds": 30,
+      "settings": "MP3, 192 kbps, Source (48,000 Hz), stereo, Variable bitrate off, metadata off",
+      "elapsedMs": 1443
     },
     "mp3-to-ogg": {
-      "sample": "Spoken phrase with cover art",
-      "inputBytes": 54380,
-      "outputBytes": 27104,
-      "durationSeconds": 3.337,
-      "settings": "Opus (OGG), 64 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
-      "elapsedMs": 186
+      "sample": "Stereo music with plucked notes, bass and percussion, 48 kHz",
+      "inputBytes": 1441196,
+      "outputBytes": 969563,
+      "durationSeconds": 60.001,
+      "settings": "Opus (OGG), 128 kbps, Source (48,000 Hz), stereo, Variable bitrate off, metadata off",
+      "elapsedMs": 1534
     },
     "mp3-to-m4a": {
-      "sample": "Tagged mono speech",
-      "inputBytes": 54380,
-      "outputBytes": 54938,
-      "durationSeconds": 3.337,
-      "settings": "AAC (M4A), 128 kbps, Source (48,000 Hz), mono, metadata off",
-      "elapsedMs": 271
+      "sample": "Stereo music with plucked notes, bass and percussion, 48 kHz",
+      "inputBytes": 1441196,
+      "outputBytes": 1452959,
+      "durationSeconds": 60.001,
+      "settings": "AAC (M4A), 192 kbps, Source (48,000 Hz), stereo, metadata off",
+      "elapsedMs": 935
     },
     "wav-to-ogg": {
-      "sample": "Left and right tones, 330 and 660 Hz",
-      "inputBytes": 384078,
-      "outputBytes": 48953,
-      "durationSeconds": 2,
+      "sample": "Stereo music with plucked notes, bass and percussion, 48 kHz",
+      "inputBytes": 11520044,
+      "outputBytes": 1451370,
+      "durationSeconds": 60,
       "settings": "Opus (OGG), 192 kbps, Source (48,000 Hz), stereo, Variable bitrate off, metadata off",
-      "elapsedMs": 224
+      "elapsedMs": 1777
     },
     "aac-to-wav": {
-      "sample": "Standalone ADTS speech",
-      "inputBytes": 59397,
-      "outputBytes": 323628,
-      "durationSeconds": 3.371,
-      "settings": "WAV, Source (48,000 Hz), mono, metadata off",
-      "elapsedMs": 135
+      "sample": "Stereo music with plucked notes, bass and percussion, 48 kHz",
+      "inputBytes": 1228100,
+      "outputBytes": 11526188,
+      "durationSeconds": 60.032,
+      "settings": "WAV, Source (48,000 Hz), stereo, metadata off",
+      "elapsedMs": 482
     },
     "mkv-to-mp3": {
-      "sample": "Matroska video with Opus tone",
-      "inputBytes": 20775,
-      "outputBytes": 49536,
-      "durationSeconds": 2.007,
-      "settings": "MP3, 192 kbps, Source (48,000 Hz), mono, Variable bitrate off, metadata off",
-      "elapsedMs": 247
+      "sample": "Scrolling reports and moving pointer, 1920 × 1080 at 30 fps, stereo music",
+      "inputBytes": 1932401,
+      "outputBytes": 721728,
+      "durationSeconds": 30.007,
+      "settings": "MP3, 192 kbps, Source (48,000 Hz), stereo, Variable bitrate off, metadata off",
+      "elapsedMs": 1393
     },
     "heic-to-avif": {
-      "sample": "Four-color chart, 96 × 64",
-      "inputBytes": 606,
-      "outputBytes": 402,
+      "sample": "Mountain lake with clouds and reflections, 4032 × 3024",
+      "inputBytes": 4583728,
+      "outputBytes": 4087003,
       "durationSeconds": null,
       "settings": "AVIF, Quality 85%, metadata off",
-      "elapsedMs": 572
+      "elapsedMs": 10710
     }
   }
 }

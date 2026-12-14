@@ -208,6 +208,15 @@ describe('launch catalog', () => {
       expect(words, slug).toBeGreaterThanOrEqual(40);
       expect(words, slug).toBeLessThanOrEqual(60);
       expect(answer).toContain('your device');
+      const target = slug.split('-to-')[1].toUpperCase();
+      const download = target === 'AVIF' ? 'Export image' : target === 'MP4' ? 'Export video' : 'Export audio';
+      expect(answer, slug).toContain('Convert');
+      expect(answer, slug).toContain(target);
+      expect(steps[1], slug).toContain('Convert');
+      expect(steps[1], slug).toContain(target);
+      expect(steps.slice(0, 2).join(' '), slug).not.toContain('Export');
+      expect(steps[2], slug).toContain(download);
+      expect(answer.replace(download, ''), slug).not.toContain('Export');
       expect(answers.has(answer), slug).toBe(false);
       answers.add(answer);
       expect(faq.length).toBeGreaterThanOrEqual(4);
@@ -242,8 +251,15 @@ describe('launch catalog', () => {
       expect(result.sample.trim()).not.toBe('');
       expect(result.settings.trim()).not.toBe('');
       for (const metric of [result.inputBytes, result.outputBytes, result.elapsedMs]) expect(metric).toBeGreaterThan(0);
-      if (slug === 'heic-to-avif') expect(result.durationSeconds).toBeNull();
-      else expect(result.durationSeconds).toBeGreaterThan(0);
+      if (slug === 'heic-to-avif') {
+        expect(result.durationSeconds).toBeNull();
+        expect(result.sample).toContain('4032 × 3024');
+      } else {
+        const video = /^(webm|mov|mkv)-/.test(slug);
+        expect(result.durationSeconds, slug).toBeCloseTo(video ? 30 : 60, 1);
+        if (video) expect(result.sample).toContain('1920 × 1080 at 30 fps');
+        if (!slug.endsWith('-mp4')) expect(result.settings).toMatch(/Source \((44,100|48,000) Hz\), stereo/);
+      }
     }
   });
 

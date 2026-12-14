@@ -2,15 +2,15 @@ import type { FormatCopy } from './page-copy';
 
 export const audioPairCopy: Record<string, FormatCopy> = {
   'wav-to-ogg': {
-    intro: 'To convert WAV to OGG in FileKit, add your WAV recording and select Opus (OGG). Choose a bitrate, keep the source channels for stereo material and click Export audio. The WAV stays on your device while FileKit resamples the audio as needed and saves an .ogg copy.',
+    intro: 'Open the WAV recording in FileKit. Convert is already set to OGG (Opus). Choose a bitrate and keep Channels on Source for a stereo mix. Click Export audio to save the .ogg file. Your original WAV stays on your device throughout the conversion.',
     detail: 'Encode a PCM recording as Ogg Opus.',
     reasons: ['Reduce the space used by a library of uncompressed WAV effects.', 'Prepare dialogue clips for an app that decodes Opus in Ogg.'],
     comparison: [['PCM keeps the recorded samples.', 'Opus uses lossy compression.'],
       ['Each second of PCM has the same cost, even in silence.', 'The chosen bitrate largely controls the size.'],
       ['Common in music and sound editors.', 'Requires a player with Ogg Opus support.']],
-    steps: ['Open the WAV mix and listen for the first and last sounds you want to keep.',
-      'Select Opus (OGG) and choose a bitrate for the material.',
-      'Choose Export audio and test the saved sound in your app.'],
+    steps: ['Open the WAV mix in FileKit and listen for the start and end of the sound.',
+      'In Convert, leave OGG selected. Try 128 kbps for a stereo effect or 192 kbps for music.',
+      'Choose Export audio and test the .ogg in the app that will play it.'],
     guide: {
       settings: [
         'Use 64 kbps and Mono for short spoken prompts recorded with one microphone.',
@@ -34,7 +34,7 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     ],
   },
   'opus-to-mp3': {
-    intro: 'To turn an Opus voice note into an MP3, save the .opus file from your chat, open it in FileKit and choose MP3. Select Mono for a single voice and try 96 kbps. Choose Export audio to download the MP3. The voice note stays on your device.',
+    intro: 'To turn an Opus voice note into an MP3, save the .opus file from your chat and open it in FileKit. Convert already has MP3 selected. Try 96 kbps and Mono for a single voice, then click Export audio. The recording stays on your device.',
     detail: 'Works with WhatsApp voice notes saved as .opus.',
     reasons: ['Play a received voice note on a car stereo or an older MP3 player.',
       'Exchange a recording with a transcription tool or editor that accepts MP3.',
@@ -42,8 +42,8 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     comparison: [['Opus uses efficient lossy compression for speech and music.', 'MP3 applies a second lossy encode.'],
       ['Often very small for voice notes.', 'May be larger at common MP3 bitrates.'],
       ['Opens in Ogg Opus players such as VLC.', 'Plays on most phones, desktop apps, and car stereos.']],
-    steps: ['Save the voice note to your device, then open the .opus file here.',
-      'Leave MP3 selected in Export. Try 128 kbps for speech or go higher for music.',
+    steps: ['Save the voice note from your messaging app and open the .opus file in FileKit.',
+      'In Convert, keep MP3 selected. Try 96 kbps for speech or 192 kbps for stereo music.',
       'Choose Export audio and save the .mp3 where you can share or play it.'],
     guide: {
       settings: [
@@ -68,7 +68,7 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     ],
   },
   'mp3-to-ogg': {
-    intro: 'Open your MP3 in FileKit and select Opus (OGG) to make an .ogg audio file. Pick a bitrate for speech or music, then choose Export audio. Your MP3 stays on your device. Check that the app receiving the file supports Opus inside Ogg before converting a whole collection.',
+    intro: 'Open your MP3 in FileKit. Convert is already set to OGG (Opus). Pick a bitrate for speech or music, then choose Export audio to save the .ogg file. Your MP3 stays on your device. Check that your player supports Opus inside Ogg before converting a whole collection.',
     detail: 'Save Opus audio with an .ogg extension.',
     reasons: ['Supply a .ogg file to a receiver that explicitly supports Opus.',
       'Use variable bitrate for clips with both quiet and busy sections.',
@@ -76,8 +76,8 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     comparison: [['Lossy MPEG audio.', 'This converter uses lossy Opus inside Ogg.'],
       ['The source bitrate sets most of the space used.', 'A lower Opus bitrate can make a smaller listening copy.'],
       ['Widely usable in car stereos and legacy players.', 'Needs support for both Ogg and Opus.']],
-    steps: ['Open the MP3 clip you plan to deliver.',
-      'Keep Opus (OGG) in Export and consider Variable bitrate for a changing signal.',
+    steps: ['Open the MP3 song or podcast in FileKit.',
+      'Leave OGG selected in Convert. Pick a bitrate and consider Variable bitrate for music with quiet passages.',
       'Select Export audio and test the saved .ogg in the receiving app.'],
     guide: {
       settings: [
@@ -102,7 +102,7 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     ],
   },
   'aac-to-wav': {
-    intro: 'Open a standalone .aac recording in FileKit to convert it to a 16-bit PCM WAV. Select WAV, leave Sample rate and Channels on Source unless your editor requires different values, then click Export audio. Your browser decodes the recording on your device and saves a separate .wav file.',
+    intro: 'Open the standalone .aac recording in FileKit. Convert has WAV selected and will save 16-bit PCM audio. Leave Sample rate and Channels on Source unless your editor requires different values. Click Export audio to download the WAV. The AAC file stays on your device.',
     detail: 'Decode standalone AAC audio to 16-bit PCM.',
     reasons: ['Import the recording into editing software that accepts WAV and rejects raw ADTS AAC.',
       'Work from uncompressed samples when making several cuts or effects.',
@@ -110,9 +110,9 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     comparison: [['Lossy AAC, often carried in ADTS frames.', 'Uncompressed 16-bit PCM from the decoded signal.'],
       ['Small enough for streaming and portable recorders.', 'Larger, with size set by duration, sample rate, and channels.'],
       ['Requires a player that understands standalone AAC.', 'Widely usable in audio editors and music workstations.']],
-    steps: ['Add the saved .aac recording.',
-      'Select WAV in Export and leave Sample rate on Source unless your project specifies a rate.',
-      'Save the .wav and import it into the editor or speech tool.'],
+    steps: ['Add the .aac file from your recorder and check its playback in FileKit.',
+      'In Convert, keep WAV selected. Match Sample rate to your project or leave it on Source.',
+      'Click Export audio and import the saved .wav into your editor.'],
     guide: {
       settings: [
         'Keep Sample rate on Source for a recording that already matches your editing session.',
@@ -151,17 +151,17 @@ export const audioPairCopy: Record<string, FormatCopy> = {
     question: { question: 'Why did the file grow without sounding better?', answer: 'The FLAC compresses the decoded samples instead of discarding parts the way an MP3 encoder does. Those samples contain only what survived the original MP3.' },
   },
   'mp3-to-m4a': {
-    intro: 'To make an M4A from an MP3, open the song or podcast in FileKit, choose AAC (M4A) and set the bitrate. Turn on Keep metadata if you want supported library tags. Select Export audio to save the .m4a. Your MP3 stays on your device.',
+    intro: 'To make an M4A from an MP3, open the song or podcast in FileKit. Convert is already set to M4A (AAC). Pick a bitrate and enable Keep metadata if you want supported library tags. Select Export audio to save the .m4a. Your MP3 stays on your device.',
     detail: 'Write AAC inside an MPEG-4 audio file.',
     reasons: ['Meet a delivery specification that lists AAC in M4A.',
       'Use the clip in an Apple audio workflow that asks for .m4a.',
       'Choose whether to retain available title, artist, album, and cover art during export.'],
     comparison: [['Lossy MPEG Audio Layer III.', 'FileKit writes lossy AAC in an audio-only MP4 container.'],
-      ['Source bitrate determines size for a given duration.', 'Export bitrate has more effect on size than the .m4a extension.'],
+      ['Source bitrate determines size for a given duration.', 'The bitrate you set in Convert has more effect on size than the .m4a extension.'],
       ['Very broad playback on old and new devices.', 'Well supported by current phones and Apple media apps.']],
-    steps: ['Select the MP3 from your library or downloads.',
-      'Choose AAC (M4A) and set a bitrate appropriate for speech or stereo music.',
-      'Export the .m4a and verify it in the app that requested it.'],
+    steps: ['Open the MP3 from your music library or podcast downloads.',
+      'Keep M4A selected in Convert. Try 128 kbps for a spoken chapter or 192 kbps for stereo music.',
+      'Select Export audio and check the .m4a in your music library.'],
     guide: {
       settings: [
         'Try 128 kbps for a spoken audiobook chapter or a mono podcast.',

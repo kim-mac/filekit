@@ -19,6 +19,7 @@ test('conversion guides publish settings and examples in the static HTML at both
       await page.goto(toolHref(task.slug));
       await expect(page.locator('h1 + p')).toHaveText(task.answer);
       if (task.guide) {
+        await expect(page.locator('#how-it-works + ol li')).toHaveText(task.steps);
         await expect(page.locator('#settings + ul li')).toHaveText(task.guide.settings);
         await expect(page.locator('#troubleshooting + ul li')).toHaveCount(task.guide.troubleshooting.length);
         await expect(page.locator('#questions ~ div h3')).toHaveText(task.faq.map(item => item.question));
@@ -31,7 +32,8 @@ test('conversion guides publish settings and examples in the static HTML at both
         await expect(page.locator('#settings, #troubleshooting, #example')).toHaveCount(0);
       }
       await editor.goto(toolHref(task.slug));
-      await expect(editor.getByRole('tabpanel', { name: 'Convert' }).getByRole('button').first()).toBeVisible();
+      const target = task.slug.split('-to-')[1].toUpperCase();
+      await expect(chip(editor, target)).toHaveAttribute('aria-pressed', 'true');
       await waitForFonts(editor);
       for (const width of [1440, 390]) {
         await editor.setViewportSize({ width, height: width === 1440 ? 900 : 844 });

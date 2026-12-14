@@ -2,7 +2,7 @@ import type { FormatCopy } from './page-copy';
 
 export const imagePairCopy: Record<string, FormatCopy> = {
   'heic-to-avif': {
-    intro: 'To convert an iPhone HEIC photo to AVIF, open the original in FileKit and leave AVIF selected. Start at 85% Quality, choose Export image and save the .avif. Check fine detail at the size you plan to publish. Your photo stays on your device during conversion.',
+    intro: 'Open the original HEIC photo in FileKit. Convert already has AVIF selected. Start with Quality at 85%, then choose Export image to save the .avif file. Inspect fine detail at the size you plan to publish. Your HEIC photo stays on your device.',
     detail: 'Prepare iPhone photos for a web gallery.',
     reasons: ['Publish photos in an image format supported by current major browsers.',
       'Tune AVIF quality for the size and detail you need in a gallery or product page.',
@@ -10,9 +10,9 @@ export const imagePairCopy: Record<string, FormatCopy> = {
     comparison: [['The iPhone’s HEIC generally uses lossy HEVC.', 'FileKit writes AV1-compressed still pixels.'],
       ['Efficient for camera storage.', 'Often compact enough for a web page at a useful photo quality.'],
       ['Common in Apple Photos and HEIF-aware apps.', 'Useful on current websites when the browser supports AVIF.']],
-    steps: ['Open the HEIC photo from your camera roll or local folder.',
-      'In Export, keep AVIF and set Quality for the detail you want in the gallery.',
-      'Select Export image and save the .avif file. Check it in the browser you target.'],
+    steps: ['Open the original HEIC photo from your camera roll or local folder.',
+      'In Convert, leave AVIF selected and start with Quality at 85% for a full-size image.',
+      'Select Export image and check the saved .avif in the browser you plan to support.'],
     guide: {
       settings: [
         'Start with Quality at 85% for a full-size photo. Inspect hair, leaves and lettering in the downloaded AVIF.',
