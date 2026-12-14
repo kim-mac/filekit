@@ -14,7 +14,7 @@ test('the offline build precaches categories and core codecs, and leaves models 
       for (const path of [
         'index.html', 'images/index.html', 'pdf/index.html', 'audio/index.html', 'video/index.html', 'video/index.txt',
         ...social.flatMap(path => [path.slice(1) + 'index.html', path.slice(1) + 'index.txt']),
-        'manifest.webmanifest', '_next/static/chunks/entry.js', '_next/static/chunks/entry.js.map', '_next/static/media/embedpdf-test.wasm',
+        'favicon.ico', 'favicon.png', 'manifest.webmanifest', '_next/static/chunks/entry.js', '_next/static/chunks/entry.js.map', '_next/static/media/embedpdf-test.wasm',
         'brand/logo.png', 'fonts/body.woff2', '_next/static/chunks/styles.css', 'workers/data.json',
         'workers/pdf.worker.js', 'workers/render-ABC12345.js', 'workers/mozjpeg_dec-ABC12345.wasm', 'workers/magick.wasm',
         'bg-runtime/onnx/ort-wasm-simd-threaded.wasm', 'face-models/yunet.onnx',
@@ -22,7 +22,7 @@ test('the offline build precaches categories and core codecs, and leaves models 
       ]) {
         const target = join(output, path);
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, path.endsWith('.html') ? html : path);
+        writeFileSync(target, path.startsWith('favicon.') ? readFileSync(join('public', path)) : path.endsWith('.html') ? html : path);
       }
       execFileSync(process.execPath, ['scripts/build-pwa.mjs', output], { stdio: 'pipe', env: { ...process.env, CF_PAGES_COMMIT_SHA: 'a'.repeat(40) } });
       const build = JSON.parse(readFileSync(join(output, 'sw.js'), 'utf8').split('\n')[0].slice('const build = '.length, -1));
@@ -30,6 +30,11 @@ test('the offline build precaches categories and core codecs, and leaves models 
       expect(readFileSync(join(output, '_filekit', build.version, 'workers/pdf.worker.js'), 'utf8')).toBe('workers/pdf.worker.js');
       expect(existsSync(join(output, 'workers/pdf.worker.js'))).toBe(false);
       expect(existsSync(join(output, 'workers/pdf/ocr/abc/eng.traineddata'))).toBe(true);
+      for (const [root, brand] of [['favicon.ico', 'favicon.ico'], ['favicon.png', 'icon-192.png']]) {
+        expect(readFileSync(join(output, root))).toEqual(readFileSync(join('public/brand/light', brand)));
+        expect(build.assets['/' + root].hash).toMatch(/^[a-f0-9]{64}$/);
+        expect(build.precache).toContain('/' + root);
+      }
       return build;
     }
 

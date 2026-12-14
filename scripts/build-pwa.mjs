@@ -10,6 +10,7 @@ import { isShellPage } from './shell-pages.mjs';
 const output = resolve(process.argv[2] ?? 'out');
 const assets = Object.create(null);
 const precache = [];
+const rootAssets = ['manifest.webmanifest', 'favicon.ico', 'favicon.png'];
 const versionedFiles = [];
 const fingerprint = createHash('sha256');
 const files = (await readdir(output, { recursive: true, withFileTypes: true }))
@@ -25,7 +26,7 @@ for (const file of files) {
   const page = shellPage || publicPage;
   const discovery = /^(?:robots\.txt|sitemap\.xml|llms(?:-full)?\.txt|share\/[a-z0-9-]+\.png)$/.test(file);
   const staticFile = /^(_next\/static|brand|fonts|licenses|workers|bg-runtime|bg-model-source|bg-models|upscale-models|face-models)\//.test(file);
-  if (!page && !discovery && file !== 'manifest.webmanifest' && (!staticFile || file.endsWith('.map'))) continue;
+  if (!page && !discovery && !rootAssets.includes(file) && (!staticFile || file.endsWith('.map'))) continue;
   const path = `/${page ? file.replace(/index\.html$/, '') : file}`;
   const verified = /^(bg-models\/chunks\/|upscale-models\/chunks\/|face-models\/yunet\.onnx$)/.test(file) || file.endsWith('.traineddata');
   const revision = verified ? undefined : await digest(file);
@@ -40,7 +41,7 @@ for (const file of files) {
   const optionalFont = file.startsWith('fonts/image/');
   const shellFile = /^(_next\/static\/(?!flight\/)|_next\/static\/flight\/shell-|brand\/|fonts\/)/.test(file) &&
     !file.endsWith('.wasm') && !optionalFont;
-  if (shellPage || file === 'manifest.webmanifest' || shellFile || coreWorker) {
+  if (shellPage || rootAssets.includes(file) || shellFile || coreWorker) {
     precache.push(path);
   }
 }
@@ -102,7 +103,7 @@ async function digest(file) {
   return hash.digest('hex');
 }
 
-for (const path of ['/', '/images/', '/pdf/', '/audio/', '/video/', '/social/', '/manifest.webmanifest']) {
+for (const path of ['/', '/images/', '/pdf/', '/audio/', '/video/', '/social/', ...rootAssets.map(file => '/' + file)]) {
   if (!assets[path]) throw new Error(`Missing static app asset ${path}`);
 }
 const worker = await bundle({

@@ -3,6 +3,9 @@ import sharp from 'sharp';
 
 test('serves ICO and PNG favicons for both browser color schemes', async ({ page, request }) => {
   await page.goto('/');
+  for (const path of ['/favicon.ico', '/favicon.png']) {
+    expect((await request.get(path)).status()).toBe(200);
+  }
   const links = page.locator('head link[rel="icon"]');
   await expect(links.and(page.locator('link:not([media])[type="image/x-icon"]'))).toHaveCount(1);
   for (const mode of ['light', 'dark']) {
