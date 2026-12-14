@@ -5,7 +5,7 @@
   <img src="public/brand/light/icon-64.png" alt="FileKit logo" width="64" height="64">
 </picture>
 
-Free, open-source file tools that run in your browser. Edit, convert and compress images, PDFs, audio and video. No uploads, no signup, works offline. Upload a file once and use every tool on it, with no re-uploading between tools.
+Free, open-source file tools that run in your browser. Edit, convert and compress images, PDFs, audio and video. No uploads, no signup, works offline. Open a file once and use every tool on it.
 
 Open, drop, or paste a file on the home page, or use Ctrl/⌘ K to find a tool.
 

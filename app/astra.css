@@ -22,11 +22,11 @@
 .astra .privacy { color: var(--accent); background: var(--wash); }
 .astra .category-segments a { border-radius: 20px; }
 .astra .home { padding-top: clamp(28px, 5svh, 64px); padding-bottom: 36px; }
-.astra .home-intro h1 {
+.astra .home-intro .home-wordmark {
   font: bold italic clamp(78px, min(12vw, 16svh), 151px)/.96 var(--wordmark-font);
   letter-spacing: -.075em;
 }
-.astra .home-intro p {
+.astra .home-intro h1 {
   font-size: clamp(18px, 2vw, 30px);
   letter-spacing: -.04em;
   color: var(--ink);

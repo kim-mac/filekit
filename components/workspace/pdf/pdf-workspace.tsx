@@ -599,7 +599,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
   return (
     <div className="pdf-workspace editor-page astra" data-accent="green">
     {!embedded && <SiteHeader current="pdf" />}
-    <WorkspaceShell embedded={embedded} title="PDF" description="Organize, edit, convert, and secure PDFs" icon={FileText}
+    <WorkspaceShell embedded={embedded} title={embedded ? 'PDF' : 'Private PDF tools'} description="Organize, edit, convert, and secure PDFs" icon={FileText}
       columns={{ category: 'pdf', ...sidebars.layout, height }}
       locked={locked || !device} onFiles={documents.addFiles} picker={<input ref={picker} aria-label="PDF and image files" type="file"
         multiple accept={accepted} disabled={locked || !device} hidden onChange={event => {

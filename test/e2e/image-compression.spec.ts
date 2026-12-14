@@ -107,7 +107,7 @@ test('Max dimensions above the input preserve its dimensions and still produce a
   await tool.getByRole('spinbutton', { name: 'Maximum height' }).fill('200');
   await tool.getByRole('button', { name: 'Compress image', exact: true }).click();
   await expect(results(page)).toContainText(/WebP baseline.*→.*% saved/);
-  await expect(results(page)).toContainText('Larger than the original upload (158 B)');
+  await expect(results(page)).toContainText('Larger than the original file (158 B)');
   const output = await save(page, results(page).getByRole('link', { name: /Download/ }));
   expect(await sharp(output.bytes).metadata()).toMatchObject({ format: 'webp', width: 96, height: 64 });
   expect(output.bytes.length).toBeGreaterThan((await fixtureBytes(optimized)).length);

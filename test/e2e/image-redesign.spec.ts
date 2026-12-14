@@ -3,7 +3,8 @@ import sharp from 'sharp';
 import { chooseOption, downloadResult, expectContrast, expectZipEstimate, fileRow, fixtureBytes, imageFileAction, openImageWorkspace, pick, selectFormat, sha256, toolTab, waitForEstimates, waitForFonts, waitForImage } from './helpers';
 
 test('hides icon sizes and aligns empty Resize settings before intake', async ({ page }) => {
-  await openImageWorkspace(page);
+  await page.goto('/images/?tool=resize');
+  await expect(toolTab(page, 'Resize')).toHaveAttribute('aria-selected', 'true');
   for (const dimension of ['Width', 'Height']) {
     const field = page.getByRole('spinbutton', { name: dimension, exact: true });
     await expect(field).toHaveValue('');
@@ -64,6 +65,7 @@ test('resizes with locked and independent dimensions, presets, and history', asy
   await openImageWorkspace(page);
   await pick(page, 'transparent.png');
   await waitForImage(page, 'transparent.png');
+  await toolTab(page, 'Resize').click();
   const width = page.getByRole('spinbutton', { name: 'Width', exact: true });
   const height = page.getByRole('spinbutton', { name: 'Height', exact: true });
   const lock = page.getByRole('checkbox', { name: 'Lock aspect ratio' });
@@ -131,6 +133,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       .extract({ left: 115, top: 293, width: 681, height: 347 }).resize(761, 418, { fit: 'fill' }).png().toBuffer();
     await page.getByLabel('Image files').setInputFiles({ name: 'Benchmark comparison.png', mimeType: 'image/png', buffer: fixture });
     await waitForImage(page, 'Benchmark comparison.png');
+    await toolTab(page, 'Resize').click();
     await expect(page.getByRole('checkbox', { name: 'Lock aspect ratio' })).toBeChecked();
     expectContrast(await page.locator('.resize-lock input').evaluate(input => {
       const check = getComputedStyle(input);
@@ -165,7 +168,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await position('Files')).toBeLessThan(await position('Export'));
     }
     await selectFormat(page, 'JPG');
-    await page.getByRole('slider', { name: 'Quality' }).focus();
+    await page.getByRole('region', { name: 'Export', exact: true }).getByRole('slider', { name: 'Quality' }).focus();
     expectContrast(await page.evaluate(() => {
       const style = (selector: string, pseudo?: string) => getComputedStyle(document.querySelector(selector)!, pseudo);
       const primary = style('.export-buttons [data-variant="default"]');

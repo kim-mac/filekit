@@ -35,7 +35,7 @@ test.describe('desktop export smoke', () => {
   });
 
   test('home opens and links to all five workspaces', async ({ page }) => {
-    await openWorkspace(page, '/', 'FileKit.');
+    await openWorkspace(page, '/', 'File tools that run on your device.');
     for (const [path, name] of [['images', 'Images'], ['pdf', 'PDF'], ['audio', 'Audio'], ['video', 'Video'], ['social', 'Social']]) {
       const link = page.getByRole('link', { name, exact: true }).filter({
         has: page.getByRole('heading', { name, exact: true, level: 2 }),
@@ -45,7 +45,7 @@ test.describe('desktop export smoke', () => {
   });
 
   test('Images converts a JPEG to PNG', async ({ page }) => {
-    await openWorkspace(page, '/images/', 'Images');
+    await openWorkspace(page, '/images/', 'Private image tools');
     await pick(page, 'oriented.jpg');
     await waitForImage(page, 'oriented.jpg');
     await selectFormat(page, 'PNG');
@@ -57,7 +57,7 @@ test.describe('desktop export smoke', () => {
   });
 
   test('PDF exports a rotated page', async ({ page }) => {
-    await openWorkspace(page, '/pdf/', 'PDF');
+    await openWorkspace(page, '/pdf/', 'Private PDF tools');
     await page.getByLabel('PDF and image files').setInputFiles(fixturePath('pdf/mixed.pdf'));
     await button(page, 'Page 1').click();
     await button(page, 'Rotate right').click();
@@ -66,7 +66,7 @@ test.describe('desktop export smoke', () => {
   });
 
   test('Audio exports a one-second selection', async ({ page }) => {
-    await openWorkspace(page, '/audio/', 'Audio');
+    await openWorkspace(page, '/audio/', 'Private audio tools');
     await page.getByLabel('Audio and video files').setInputFiles(fixturePath('audio/tone.wav'));
     await expect(button(page, 'Export audio')).toBeEnabled({ timeout: 20_000 });
     await toolTab(page, 'Trim & cut').click();
@@ -77,7 +77,7 @@ test.describe('desktop export smoke', () => {
   });
 
   test('Video exports a two-second selection', async ({ page }) => {
-    await openWorkspace(page, '/video/', 'Video');
+    await openWorkspace(page, '/video/', 'Private video tools');
     await page.getByLabel('Video files').setInputFiles(fixturePath('video/bars.mp4'));
     await expect(button(page, 'Export video')).toBeEnabled({ timeout: 20_000 });
     await toolTab(page, 'Trim & cut').click();
@@ -112,7 +112,7 @@ test('static pages and same-origin assets support shared WASM memory', async ({ 
   for (const path of ['/', '/images/', '/about/licenses/']) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
-    if (path === '/') await expect(page.getByRole('heading', { name: 'FileKit', level: 1 })).toBeVisible();
+    if (path === '/') await expect(page.getByRole('heading', { name: 'File tools that run on your device.', level: 1 })).toBeVisible();
     expect(response?.headers()).toMatchObject({
       'cross-origin-opener-policy': 'same-origin',
       'cross-origin-embedder-policy': 'require-corp',

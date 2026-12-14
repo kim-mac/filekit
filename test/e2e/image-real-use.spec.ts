@@ -55,7 +55,7 @@ test('dependent image options appear after their controlling choice', async ({ p
   await expect(page.getByLabel('Background color', { exact: true })).toHaveCount(0);
   await expect(blur.locator('..').locator('..').getByRole('slider', { name: 'Background blur strength' })).toBeVisible();
   const format = page.getByRole('combobox', { name: 'Output format' });
-  const quality = page.getByRole('slider', { name: 'Quality' });
+  const quality = page.getByRole('region', { name: 'Export', exact: true }).getByRole('slider', { name: 'Quality' });
   const fill = page.getByLabel('Fill transparent areas with', { exact: true });
   const icons = page.getByRole('group', { name: 'Icon sizes' });
   await expect(quality).toHaveCount(0);

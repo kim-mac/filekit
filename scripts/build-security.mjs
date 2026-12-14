@@ -61,4 +61,8 @@ for (const rule of rules) {
     if (inherited) header.value = `${inherited.value}, ${header.value}`;
   }
 }
-await writeFile('.next/serve.json', JSON.stringify({ headers: [global, ...rules] }));
+const redirects = (await readFile('public/_redirects', 'utf8')).trim().split(/\r?\n/).map(line => {
+  const [source, destination, status] = line.split(/\s+/);
+  return { source: source.replace(/\/$/, ''), destination, type: Number(status) };
+});
+await writeFile('.next/serve.json', JSON.stringify({ headers: [global, ...rules], redirects }));

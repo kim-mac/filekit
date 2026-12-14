@@ -119,10 +119,13 @@ for (const file of versionedFiles) {
   await mkdir(dirname(target), { recursive: true });
   await rename(join(output, file), target);
 }
+// Production and test builds bundle different model assets, so their cache hashes differ.
+const commit = process.env.CF_PAGES_COMMIT_SHA;
+const revision = /^[a-f0-9]{40}$/.test(commit ?? '') ? ` data-commit="${commit}"` : '';
 await Promise.all(files.filter(file => file.endsWith('.html')).map(async file => {
   const target = join(output, file);
   const html = await readFile(target, 'utf8');
-  await writeFile(target, html.replace('<head>', `<head><meta name="filekit-build" content="${version}">`));
+  await writeFile(target, html.replace('<head>', `<head><meta name="filekit-build" content="${version}"${revision}>`));
 }));
 if (!process.argv[2]) {
   for (const target of [join(output, '_headers'), '.next/serve.json']) {

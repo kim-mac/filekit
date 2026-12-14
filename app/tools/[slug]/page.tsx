@@ -5,7 +5,7 @@ import { StructuredData } from '../../../components/structured-data';
 import { ToolContent } from '../../../components/tool-content';
 import { EmbeddedWorkspace } from '../../../components/workspace/embedded-workspace';
 import { categories } from '../../../lib/core/categories';
-import { taskPages, toolHref } from '../../../lib/launch/catalog';
+import { convertHref, taskPages, toolHref } from '../../../lib/launch/catalog';
 import { pageMetadata } from '../../../lib/launch/metadata';
 import { toolSchema } from '../../../lib/launch/tool-schema';
 import { socialHref } from '../../../lib/social/presets';
@@ -32,6 +32,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function ToolPage(props: Props) {
   const page = await getTask(props);
   const { heading, workspace, answer } = page;
+  const convert = convertHref(workspace);
   const category = categories.find(({ id }) => id === workspace.category)!;
 
   return <div className="astra">
@@ -41,6 +42,7 @@ export default async function ToolPage(props: Props) {
         <header className="launch-article tool-intro page-container">
           <h1>{heading}</h1>
           <p>{answer}</p>
+          {convert && <p><a href={convert}>Open Convert in {category.name}</a></p>}
           {page.slug === 'circle-crop' && <p><a href="/images/?tool=crop&shape=circle">Open Circle crop in Images</a></p>}
           {page.slug === 'combine-videos' && <p><a href="/video/?tool=combine">Open Combine in Video</a> · <a href="/tools/combine-images/">Combine Images</a></p>}
           {page.slug === 'combine-images' && <p><a href="/images/?tool=combine">Open Combine in Images</a> · <a href="/tools/combine-videos/">Combine Videos Side by Side</a></p>}

@@ -24,12 +24,11 @@ for (const { id, name, href } of categories) {
   const destinations: Destination[] = id === 'social' ? socialHomeTools.map(({ name, tool, platform }) => ({
     name, suffix: `?platform=${platform}&tool=${tool}`, tab: socialPresets[platform].find(preset => preset.id === tool)!.name,
   })) : registries[id].list().map(({ id: toolId, name }) => ({
-    name: id === 'image' && toolId === 'compress' ? 'Compress' : name,
+    name: toolId === 'convert' ? 'Convert format' : id === 'image' && toolId === 'compress' ? 'Compress' : name,
     suffix: `?tool=${toolId}`,
     tab: name,
     homeChip: id !== 'image' || !['markup', 'adjust'].includes(toolId),
   }));
-  if (id === 'image' || id === 'audio') destinations.push({ name: 'Convert format', suffix: '#export' });
 
   async function clickChip(page: Page, destination: Destination) {
     await page.goto('/');

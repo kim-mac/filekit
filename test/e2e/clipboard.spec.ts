@@ -56,7 +56,7 @@ test('copies edited full-resolution PNG pixels, supports the file action and sho
   const image = sharp(await readPng(page));
   expect(await image.metadata()).toMatchObject({ format: 'png', width: 1760, height: 2200, hasAlpha: true });
   expect((await image.extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer())[3]).toBe(128);
-  await expect(page.getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', '80');
+  await expect(page.getByRole('region', { name: 'Export', exact: true }).getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', '80');
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.preview-dimensions')).toHaveText('3000 × 2200 px');

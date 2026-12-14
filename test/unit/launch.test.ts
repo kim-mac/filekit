@@ -6,7 +6,7 @@ import { ToolContent } from '../../components/tool-content';
 import { StructuredData, siteSchema } from '../../components/structured-data';
 import registry from '../../lib/launch/registry.generated.json';
 import { registryIndex } from '../../lib/launch/registry-index';
-import { searchEntries, taskPages, toolHref, type TaskPage } from '../../lib/launch/catalog';
+import { convertHref, searchEntries, taskPages, toolHref, type TaskPage } from '../../lib/launch/catalog';
 import { changelog } from '../../lib/launch/changelog';
 import { knownPages, llmsText } from '../../lib/launch/discovery';
 import { audioInputs, fileCategory, formats, groupFiles, videoInputs } from '../../lib/launch/formats';
@@ -22,7 +22,7 @@ import About, { metadata as aboutMetadata } from '../../app/about/page';
 describe('FileKit discovery metadata', () => {
   it('uses the same FileKit description across the site and README', () => {
     const short = 'Free, open-source file tools that run in your browser. Edit, convert and compress images, PDFs, audio and video. No uploads, no signup, works offline.';
-    const long = short + ' Upload a file once and use every tool on it, with no re-uploading between tools.';
+    const long = short + ' Open a file once and use every tool on it.';
     expect(homeMetadata.description).toBe(short);
     expect(aboutMetadata.description).toBe(short);
     expect(About().props.intro).toBe(long);
@@ -52,7 +52,7 @@ describe('FileKit discovery metadata', () => {
     for (const [slug, date] of [
       ['image-to-text', '2026-12-08'], ['beautify-screenshot', '2026-12-08'],
       ['add-text-to-image', '2026-12-09'], ['adjust-image', '2026-12-10'],
-      ['mp3-to-opus', '2026-12-10'], ['opus-to-mp3', '2026-12-10'],
+      ['mp3-to-opus', '2026-12-13'], ['opus-to-mp3', '2026-12-13'],
     ]) {
       expect(entries.get(absolute(toolHref(slug))), slug).toBe(date);
     }
@@ -90,11 +90,35 @@ describe('FileKit discovery metadata', () => {
 });
 
 describe('launch catalog', () => {
+  it('publishes distinct pairs and preselects each media conversion in both editors', () => {
+    for (const { pair, slug, workspace } of taskPages) {
+      if (pair) expect(pair[0], slug).not.toBe(pair[1]);
+      if (!pair || workspace.category === 'pdf' || slug === 'jpg-to-text') continue;
+      expect(workspace.tool, slug).toBe('convert');
+      const path = workspace.category === 'image' ? '/images/' : '/' + workspace.category + '/';
+      expect(convertHref(workspace), slug).toBe(path + '?tool=convert&to=' + pair[1]);
+    }
+    for (const [slug, target] of [['convert-image', 'jpg'], ['convert-audio', 'mp3']]) {
+      expect(convertHref(taskPages.find(page => page.slug === slug)!.workspace)).toContain('?tool=convert&to=' + target);
+    }
+    for (const text of [knownPages.join(' '), llmsText(), llmsText(true), JSON.stringify(sitemap())]) {
+      expect(text).not.toContain('/tools/opus-to-opus/');
+    }
+  });
+
+  it('starts every how-to with a verb and capitalizes only brands and format names', () => {
+    const names = new Set(['YouTube', 'Instagram', 'PDFs', ...Object.values(formatFacts).map(fact => fact.name)]);
+    for (const { howTo, slug } of taskPages) {
+      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|highlight|make|merge|organize|protect|remove|resize|round|split|trim|turn|unlock|upscale|watermark) /);
+      for (const word of howTo.slice(7).match(/[A-Z][a-zA-Z0-9]*/g) ?? []) expect(names.has(word), howTo).toBe(true);
+    }
+  });
+
   it('stays in sync with the registered tools', () => {
     expect(registry).toEqual(registryIndex());
-    for (const { category, id, inExport } of registry) {
+    for (const { category, id } of registry) {
       expect(taskPages.some(({ workspace }) => workspace.category === category &&
-        workspace.tool === (inExport ? undefined : id))).toBe(true);
+        workspace.tool === id)).toBe(true);
     }
   });
 
@@ -160,6 +184,7 @@ describe('launch catalog', () => {
       expect(taskPages.find(page => page.slug === slug)?.steps).toEqual(handwrittenConversions[slug].steps);
     }
     for (const input of [...audioInputs, ...videoInputs]) {
+      if (input === 'opus') continue;
       expect(taskPages.find(page => page.slug === `${input}-to-opus`)?.workspace).toMatchObject({ category: 'audio', format: 'opus' });
     }
     expect(taskPages.find(page => page.slug === 'opus-to-ogg')?.workspace)

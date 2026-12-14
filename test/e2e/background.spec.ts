@@ -132,7 +132,7 @@ test('Lite removal cancels, retries, caches weights, and replays background, cro
   const after = Number(await measures.getAttribute('data-compressed-bytes'));
   expect(before).toBeGreaterThan(after);
   await expect(measures).toContainText(`${((before - after) / before * 100).toFixed(1)}% saved`);
-  await expect(compression.getByText(/Larger than the original upload .* because of the edits/)).toBeVisible();
+  await expect(compression.getByText(/Larger than the original file .* because of the edits/)).toBeVisible();
   const pendingCompression = page.waitForEvent('download');
   void pendingCompression.catch(() => {});
   await compression.getByRole('link', { name: 'Download portrait-wind.png' }).click();

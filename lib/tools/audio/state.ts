@@ -8,6 +8,7 @@ export interface AudioState {
 }
 
 export interface AudioToolContext {
+  convertPanel?: import('react').ReactNode;
   info?: AudioInfo;
   duration: number;
   timelineRate: number;

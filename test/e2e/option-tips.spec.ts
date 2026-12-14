@@ -11,9 +11,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await waitForImage(page, 'reference.webp');
     await selectFormat(page, 'JPG');
     await waitForEstimates(page);
-    const trigger = page.getByRole('button', { name: 'About Quality', exact: true });
+    const trigger = page.getByRole('region', { name: 'Export', exact: true }).getByRole('button', { name: 'About Quality', exact: true });
     const tip = page.getByRole('tooltip');
-    const slider = page.getByRole('slider', { name: 'Quality' });
+    const slider = page.getByRole('region', { name: 'Export', exact: true }).getByRole('slider', { name: 'Quality' });
     await trigger.scrollIntoViewIfNeeded();
     const position = () => slider.evaluate(node => {
       const { x, y, width, height } = node.getBoundingClientRect();

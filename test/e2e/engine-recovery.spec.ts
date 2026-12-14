@@ -60,6 +60,7 @@ test('a failed tool panel module can load when the user retries', async ({ conte
   await page.goto('/images/');
   await pick(page, 'transparent.png');
   await waitForImage(page, 'transparent.png');
+  await toolTab(page, 'Resize').click();
   await expect(page.getByRole('spinbutton', { name: 'Width', exact: true })).toHaveValue('96');
   let blockedPath: string | undefined;
   let failures = 0;

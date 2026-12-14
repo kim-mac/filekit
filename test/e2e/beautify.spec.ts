@@ -106,7 +106,7 @@ test('adds and replaces a custom background with the picker, drop, and paste', a
   await sendFiles(page, 'paste', ['oriented.png']);
   await waitForImage(page, 'oriented.png');
   const backdrop = async (color: string) => sharp({ create: { width: 80, height: 40, channels: 3, background: color } }).png().toBuffer();
-  const upload = page.getByRole('button', { name: 'Upload image', exact: true });
+  const upload = page.getByRole('button', { name: 'Add image', exact: true });
   const chooser = page.waitForEvent('filechooser');
   await upload.click();
   await (await chooser).setFiles({ name: 'background.png', mimeType: 'image/png', buffer: await backdrop('#d43362') });

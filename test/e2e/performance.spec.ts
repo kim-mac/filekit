@@ -65,7 +65,7 @@ test('times first and subsequent previews and full-resolution export for a 6000Ã
   const estimate = page.getByRole('region', { name: 'Export' }).locator('.output-estimate strong');
   for (const quality of [80, 75, 70]) {
     const start = timer.now();
-    await setSlider(page.getByRole('slider', { name: 'Quality' }), quality);
+    await setSlider(page.getByRole('region', { name: 'Export', exact: true }).getByRole('slider', { name: 'Quality' }), quality);
     await expect(estimate).toHaveText(/^â‰ˆ /, { timeout: exportTimeout });
     outputEstimateMs.push(Math.round(timer.now() - start));
     await expect(preview).toHaveAttribute('src', source!);

@@ -17,8 +17,9 @@ export default function HomePage() {
         <main>
           <div className="home-hero">
             <div className="home-intro">
-              <h1>FileKit<span>.</span></h1>
-              <p>{TAGLINE}</p>
+              <div className="home-wordmark" role="img" aria-label="FileKit">FileKit<span>.</span></div>
+              <h1>{TAGLINE}</h1>
+              <p className="mt-3">FileKit is a free, open-source collection of file tools for images, PDFs, audio, video and social images. Everything runs directly on your device: your files are never sent to a server and no account is needed. Once loaded, the tools keep working offline.</p>
               <ul className="home-values" role="list">
                 <li><UserX size={15} aria-hidden />No account</li>
                 <li><Code size={15} aria-hidden />Open source</li>

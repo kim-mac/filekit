@@ -88,7 +88,7 @@ test('starts and pauses audio with keyboard and pointer controls', async ({ page
 test('edits, compares, merges and exports recordings', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/audio/');
-  await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Private audio tools', level: 1 })).toBeVisible();
   await expect(page.getByText('Drop audio or video here')).toBeVisible();
   await pickAudio(page, 'tone.wav', 'stereo.wav');
   const toneCard = fileRow(page, 'tone.wav');
@@ -227,6 +227,7 @@ test('renders file waveforms before selection and copies files for independent e
       return pixels.some((alpha, index) => index % 4 === 3 && alpha > 0);
     })).toBe(true);
   }
+  await toolTab(page, 'Trim & cut').click();
   const sampleRate = page.getByRole('region', { name: 'Export', exact: true }).getByRole('combobox', { name: 'Sample rate' });
   await chooseOption(sampleRate, '44100');
   await waitForPlayback(page);
@@ -275,7 +276,7 @@ test('places Audio tools beside the panel at 1440 and above it at smaller widths
   for (const width of [1440, 1366, 1280, 1024]) {
     await page.setViewportSize({ width, height: 1080 });
     const tools = page.getByRole('tablist', { name: 'Available tools' });
-    const panel = page.getByRole('tabpanel', { name: 'Trim & cut' });
+    const panel = page.getByRole('tabpanel', { name: 'Convert' });
     await expect(tools).toHaveAttribute('aria-orientation', width >= 1366 ? 'vertical' : 'horizontal');
     const list = (await tools.boundingBox())!;
     const content = (await panel.boundingBox())!;
@@ -308,7 +309,7 @@ networkTest('extracts the primary track with same-origin read-only network traff
     await route.continue();
   });
   await page.goto('/audio/');
-  await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Private audio tools', level: 1 })).toBeVisible();
   await page.evaluate(bytes => {
     const files = new DataTransfer();
     files.items.add(new File([Uint8Array.from(bytes)], 'private-audio-fixture.mp4', { type: 'video/mp4' }));
@@ -401,7 +402,7 @@ test('plays an exported .opus file and copies it byte for byte to .ogg', async (
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Output format' })).toHaveText('Opus (OGG)');
-  await expect(page.getByRole('combobox', { name: 'Bitrate', exact: true })).toHaveText('Keep source bitrate');
+  await expect(page.getByRole('region', { name: 'Export', exact: true }).getByRole('combobox', { name: 'Bitrate', exact: true })).toHaveText('Keep source bitrate');
   await expect(page.getByText('This export copies the original Opus audio without re-encoding.')).toBeVisible();
   await expect(page.locator('.output-estimate')).toHaveAttribute('data-estimated-bytes', String(opus.bytes.length));
   const ogg = await exportFile(page, 'Export audio');
@@ -409,7 +410,7 @@ test('plays an exported .opus file and copies it byte for byte to .ogg', async (
   expect(ogg.bytes.equals(opus.bytes)).toBe(true);
   await expect(page.locator('html')).toHaveAttribute('data-audio-export-mime', 'audio/ogg');
 
-  await chooseOption(page.getByRole('combobox', { name: 'Bitrate', exact: true }), '192');
+  await chooseOption(page.getByRole('region', { name: 'Export', exact: true }).getByRole('combobox', { name: 'Bitrate', exact: true }), '192');
   await expect(page.getByText('This export copies the original Opus audio without re-encoding.')).toHaveCount(0);
   expect((await exportFile(page, 'Export audio')).bytes.equals(opus.bytes)).toBe(false);
 });
@@ -434,7 +435,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     for (let i = 0; i < 9; i++) await waveform.press('Shift+ArrowRight');
     await expect(page.getByRole('slider', { name: 'End of selection' })).toBeVisible();
     for (let i = 0; i < 4; i++) await waveform.press('ArrowLeft');
-    await page.getByRole('checkbox', { name: 'Keep metadata' }).check();
+    await page.getByRole('region', { name: 'Export', exact: true }).getByRole('checkbox', { name: 'Keep metadata' }).check();
     await page.getByRole('button', { name: 'Loop selection' }).click();
     if (info.project.name === 'android-chromium') {
       const regions = ['Preview', 'Tools', 'Files', 'Export'].map(name => page.getByRole('region', { name, exact: true }));

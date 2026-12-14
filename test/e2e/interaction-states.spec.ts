@@ -116,7 +116,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const format = page.getByRole('combobox', { name: 'Output format', exact: true });
     await highlight(format);
     await chooseOption(format, 'jpeg');
-    const metadata = page.getByRole('checkbox', { name: 'Keep metadata' });
+    const metadata = page.getByRole('region', { name: 'Export', exact: true }).getByRole('checkbox', { name: 'Keep metadata' });
     await noHoverBox(metadata);
     await noHoverBox(metadata, metadata.locator('..'));
     await page.getByRole('tab', { name: 'Crop', exact: true }).click();

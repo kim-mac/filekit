@@ -56,7 +56,7 @@ export const imageOptionTips = {
     content: ['Layer text', 'Changes the words on this layer. Use a new line to stack lines of text.'],
     preset: ['Style preset', 'Applies a set of font and effect settings. Choose Meme for outlined text or Caption bar for a solid backing.'],
     font: ['Font', 'Changes the shape of the letters. Use a bold display font for headlines or a simple font for small captions.'],
-    upload: ['Upload font', 'Opens a TTF, OTF, WOFF, or WOFF2 file on this device. The font stays available until you close or reload FileKit.'],
+    upload: ['Add font', 'Opens a TTF, OTF, WOFF, or WOFF2 file on this device. The font stays available until you close or reload FileKit.'],
     size: ['Font size', 'Sets the letter size in image pixels. Increase it when text is hard to read at the final display size.'],
     weight: ['Weight', 'Sets how thick the letters are. Choose Bold for a stronger headline.'],
     italic: ['Italic', 'Slants the letters. Turn it on to emphasize a short phrase.'],
@@ -92,7 +92,7 @@ export const imageOptionTips = {
     shadow: ['Shadow', 'Adds depth behind the image. Use Soft for a subtle lift or None for a flat look.'],
     opacity: ['Shadow opacity', 'Controls how dark the shadow looks. Lower it when the background is already dark.'],
     border: ['Inset border', 'Adds a thin line just inside the edge. Choose Light on a dark image or Dark on a light image.'],
-    background: ['Background', 'Choose what goes behind the image. Use From image for matching colors, Transparent for no backdrop, or Upload image to add a local picture.'],
+    background: ['Background', 'Choose what goes behind the image. Use From image for matching colors, Transparent for no backdrop, or Add image to add a local picture.'],
     first: ['First color', 'Sets the color at the start of the gradient. Use a color that contrasts with the screenshot’s edges.'],
     second: ['Second color', 'Sets the next gradient color. Pick a shade close to the first for a subtler blend.'],
     third: ['Third color', 'Sets the color at the end of a three-color gradient. Use it for an accent color.'],
@@ -127,6 +127,9 @@ export const imageOptionTips = {
     height: ['Maximum height', 'Limits the height in pixels. Leave it blank to constrain the width only.'],
     metadata: ['Keep metadata', 'Keeps details such as the camera, date, and location when the image stays in a compatible format without edits or resizing. Leave this off when sharing images privately.'],
     zoom: ['Comparison zoom', 'Fit shows the whole image. Use 100% to inspect individual pixels and scroll to see more of the image.'],
+  },
+  convert: {
+    format: ['Output format', 'Choose JPG for photos, PNG for transparency, or WebP for smaller files. More shows BMP, TIFF and ICO.'],
   },
   export: {
     format: ['Output format', 'Chooses the type of image file you save. Keep the original for everyday edits, use JPG for photos you want to share widely, or PNG when you need a transparent background.'],

@@ -138,3 +138,12 @@ test('passes a different build’s worker URL to the network without serving the
   expect(fetch).toHaveBeenCalledWith(target, expect.objectContaining({ mode: 'same-origin' }));
   expect(saved.has(target)).toBe(false);
 });
+
+test('convert links only fetch the static workspace document', async () => {
+  const fetch = vi.fn(async () => new Response('workspace', { headers: { 'X-FileKit-Build': version } }));
+  const { request } = worker({ '/images/': { page: true } }, fetch);
+  expect((await request('/images?tool=convert&to=jpg', 'navigate')).status).toBe(200);
+  expect(fetch).toHaveBeenCalledWith('/images/', expect.anything());
+  expect((await request('/images?tool=convert&to=private.jpg', 'navigate')).status).toBe(400);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

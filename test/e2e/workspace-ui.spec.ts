@@ -19,7 +19,7 @@ test('opens the picker from Preview and the add tile, and downloads a nonselecte
   for (const name of ['Resize', 'Crop', 'Blur', 'Remove background', 'Upscale']) {
     await expect(toolTab(page, name)).toBeEnabled();
   }
-  await expect(page.locator('.tool-empty-hint')).toHaveText('Add an image to use Resize.');
+  await expect(page.locator('.tool-empty-hint')).toHaveText('Add an image to use Convert.');
   const preview = page.getByRole('region', { name: 'Canvas' });
   const [first] = await Promise.all([
     page.waitForEvent('filechooser'), preview.getByRole('button', { name: /Drop images here/ }).click(),

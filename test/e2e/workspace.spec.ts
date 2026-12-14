@@ -61,15 +61,15 @@ for (const [label, format, extension] of [
     await openImageWorkspace(page);
     await pick(page, 'transparent.png');
     await waitForImage(page, 'transparent.png');
-    await expect(toolTab(page, 'Resize')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('checkbox', { name: 'Keep metadata' })).not.toBeChecked();
+    await expect(toolTab(page, 'Convert')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('region', { name: 'Export', exact: true }).getByRole('checkbox', { name: 'Keep metadata' })).not.toBeChecked();
     await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'original');
     await expect(outputFormat(page)).toHaveText('Keep original format (PNG)');
-    await expect(page.getByRole('slider', { name: 'Quality' })).toBeHidden();
+    await expect(page.getByRole('region', { name: 'Export', exact: true }).getByRole('slider', { name: 'Quality' })).toBeHidden();
 
     const quality = label === 'PNG' ? undefined : 60;
     await setImageOutput(page, label, quality, label === 'JPG' ? '#000000' : undefined);
-    if (quality) await expect(page.getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', String(quality));
+    if (quality) await expect(page.getByRole('region', { name: 'Export', exact: true }).getByRole('slider', { name: 'Quality' })).toHaveAttribute('aria-valuenow', String(quality));
     if (label === 'JPG') {
       await expect(page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true })).toHaveValue('#000000');
     }
@@ -99,8 +99,8 @@ test('undo and redo are per file and ZIP uses each active edit history', async (
   await openImageWorkspace(page);
   await pick(page, 'oriented.jpg', 'transparent.png', 'unsupported.txt');
   await waitForImage(page, 'oriented.jpg');
-  await setImageOutput(page, 'WebP', 92);
   await toolTab(page, 'Resize').click();
+  await setImageOutput(page, 'WebP', 92);
   await chooseOption(page.getByRole('combobox', { name: 'Preset', exact: true }), 'half');
   await page.getByRole('button', { name: 'Apply resize' }).click();
   await expect(page.locator('.preview-dimensions')).toHaveText('32 × 48 px');

@@ -24,9 +24,9 @@ test('the offline build precaches categories and core codecs, and leaves models 
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, path.endsWith('.html') ? html : path);
       }
-      execFileSync(process.execPath, ['scripts/build-pwa.mjs', output], { stdio: 'pipe' });
+      execFileSync(process.execPath, ['scripts/build-pwa.mjs', output], { stdio: 'pipe', env: { ...process.env, CF_PAGES_COMMIT_SHA: 'a'.repeat(40) } });
       const build = JSON.parse(readFileSync(join(output, 'sw.js'), 'utf8').split('\n')[0].slice('const build = '.length, -1));
-      expect(readFileSync(join(output, 'images/index.html'), 'utf8')).toContain(`<meta name="filekit-build" content="${build.version}">`);
+      expect(readFileSync(join(output, 'images/index.html'), 'utf8')).toContain(`<meta name="filekit-build" content="${build.version}" data-commit="${'a'.repeat(40)}">`);
       expect(readFileSync(join(output, '_filekit', build.version, 'workers/pdf.worker.js'), 'utf8')).toBe('workers/pdf.worker.js');
       expect(existsSync(join(output, 'workers/pdf.worker.js'))).toBe(false);
       expect(existsSync(join(output, 'workers/pdf/ocr/abc/eng.traineddata'))).toBe(true);

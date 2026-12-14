@@ -37,16 +37,12 @@ export function CategoryGrid() {
       })) : registries[id].list()
         .filter(({ id: toolId }) => id !== 'image' || !['markup', 'adjust'].includes(toolId))
         .map(({ id: toolId, name, icon }) => ({
-          id: toolId, name: id === 'image' && toolId === 'compress' ? 'Compress' : name, icon,
+          id: toolId, name: toolId === 'convert' ? 'Convert format' : id === 'image' && toolId === 'compress' ? 'Compress' : name, icon,
           href: `${href}?tool=${encodeURIComponent(toolId)}`,
         }));
-      if (id === 'image' || id === 'audio') {
-        const { icon } = registries[id].get('convert');
-        tools.push({ id: 'convert', name: 'Convert format', icon, href: `${href}#export` });
-      }
       if (id === 'audio') tools.push({ id: 'extract', name: 'Extract', icon: Music, href: `${href}?tool=extract` });
       // Show the Text chip within the existing Images chip limit.
-      const visibleToolCount = id === 'image' ? initialToolCount + 1 : initialToolCount;
+      const visibleToolCount = id === 'image' ? initialToolCount + 2 : initialToolCount;
       const remaining = tools.slice(visibleToolCount);
       const overflow = remaining.length > 0 && <details className="category-more">
         <summary><span className="category-more-label">+{remaining.length} more</span><span className="category-less-label">Show less</span></summary>

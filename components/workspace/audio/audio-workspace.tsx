@@ -25,6 +25,9 @@ import { FilesStrip } from '../files-strip';
 import { ExportDownload, ExportSummary } from '../export-feedback';
 import { insertMergedFile, useMergeHistory, type MergeOrigin } from '../merge-history';
 import { WorkspaceCard, WorkspaceTools } from '../workspace-cards';
+import { ConvertTargets } from '../convert-targets';
+import { audioOptionTips } from '../../../lib/tools/audio/option-tips';
+import { convertTarget, updateExport } from '../../../lib/tools/convert';
 import { useToolSelection } from '../use-tool-selection';
 import { WorkspaceShell } from '../workspace-shell';
 import { InlineWorkspaceProgress, workerProgress, WorkspacePreviewProgress } from '../workspace-progress';
@@ -101,8 +104,10 @@ function fileSummary(entry: Entry) {
   return { format, duration, rate, bytes: duration === undefined ? undefined : estimateAudioBytes(format, duration, rate, channels, bitrate), copied: false };
 }
 
-export function AudioWorkspace({ embedded, tool, format: launchFormat, preserveMetadata = false }: LaunchProps<'audio'> = {}) {
-  const [activeTool, setActiveTool, requested] = useToolSelection(audioTools, tool ?? 'trim');
+export function AudioWorkspace({ embedded, tool, format: initialFormat, preserveMetadata = false }: LaunchProps<'audio'> = {}) {
+  const [activeTool, setActiveTool, requested, to] = useToolSelection(audioTools, tool);
+  const targets = Object.keys(audioFormats) as (keyof typeof audioFormats)[];
+  const launchFormat = convertTarget(to, targets) ?? initialFormat;
   const picker = useRef<HTMLInputElement>(null);
   const emptyPicker = useRef<HTMLButtonElement>(null);
   const filesList = useRef<HTMLUListElement>(null);
@@ -493,7 +498,7 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat, preserveM
   function changeOutput(output: AudioConvert) {
     if (!selected?.info || filesLocked) return;
     clearOutput();
-    setEntries(previous => previous.map(item => item.id === selected.id ? { ...item, output } : item));
+    setEntries(previous => updateExport(previous, visibility.hidden, selected.id, activeTool === 'convert', item => ({ ...item, output })));
   }
 
   const previewWork = intakeProgress ?? (previewPending && !staged ? previewProgress : undefined);
@@ -507,7 +512,13 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat, preserveM
   const selectedSummary = selected && fileSummary(selected);
   const copyAvailable = info && canCopyOggOpus({ ...conversion, bitrate: defaultAudioConvert.bitrate, reencode: false }, info, Boolean(stack?.cursor));
 
-  return <WorkspaceShell embedded={embedded} title="Audio" description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked}
+  const exportSettings = { value: conversion, onChange: changeOutput, info, timelineRate, timelineChannels,
+    disabled: filesLocked, copyOriginal: selectedSummary?.copied, copyAvailable };
+  const convertPanel = <AudioExportSettings {...exportSettings} targets={<ConvertTargets tip={audioOptionTips.convert.format}
+    inputs={ready.flatMap(({ info }) => info ? [info.originalFormat ?? info.format] : [])} formats={targets} value={conversion.format}
+    onChange={format => changeOutput({ ...conversion, format })} />} />;
+
+  return <WorkspaceShell embedded={embedded} title={embedded ? 'Audio' : 'Private audio tools'} description="Edit, enhance, and convert audio files" icon={AudioLines} locked={filesLocked}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Audio and video files" type="file" accept={inputFormats} multiple hidden
       onChange={event => { void addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
@@ -578,20 +589,18 @@ export function AudioWorkspace({ embedded, tool, format: launchFormat, preserveM
     <aside className="workspace-sidebar">
         <WorkspaceTools registry={audioTools} selectedTool={activeTool} onToolChange={setActiveTool}
           disabled={toolsDisabled} actionProgress={applyJob} addFileHint="Add an audio or video file"
-          emptyContext={{ duration: 0, timelineRate: 48000, timelineChannels: 2, selection: [0, 0],
+          emptyContext={{ convertPanel, duration: 0, timelineRate: 48000, timelineChannels: 2, selection: [0, 0],
             onSelection: setSelection, otherSources: [], position: 0 }}
           feedback={editError && <Notice variant="error" onDismiss={() => setEditError('')}>{editError}</Notice>}
           session={selected && info ? {
-            context: { info, duration, timelineRate, timelineChannels, selection: range, onSelection: setSelection,
+            context: { convertPanel, info, duration, timelineRate, timelineChannels, selection: range, onSelection: setSelection,
               otherSources: ready.filter(entry => entry.id !== selectedId).map(sourceOf),
               position: ready.findIndex(entry => entry.id === selectedId) },
             initialOptions: {}, revision: selected.stack, onApply: apply,
           } : undefined} />
       <WorkspaceCard title="Export" area="export">
         <div className="option-fields">
-          <AudioExportSettings value={conversion} onChange={changeOutput} info={info}
-            timelineRate={timelineRate} timelineChannels={timelineChannels} disabled={filesLocked}
-            copyOriginal={selectedSummary?.copied} copyAvailable={copyAvailable} />
+          <AudioExportSettings {...exportSettings} />
           <ExportSummary detail={selectedSummary && `${audioFormats[selectedSummary.format]} · ${selectedSummary.rate.toLocaleString('en-US')} Hz`}
             bytes={selectedSummary?.bytes} exact={selectedSummary?.copied} files={ready.map(entry => fileSummary(entry)?.bytes)} />
           {exportJob && !exporting?.file ? <InlineWorkspaceProgress job={exportJob} /> : <div className="export-buttons">

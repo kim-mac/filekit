@@ -42,7 +42,7 @@ export async function imageFileAction(page: Page, name: string, action: string) 
 
 export async function openImageWorkspace(page: Page) {
   await page.goto('/images/');
-  await expect(page.getByRole('heading', { name: 'Images', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Private image tools', level: 1 })).toBeVisible();
 }
 
 export async function pick(page: Page, ...names: string[]) {
@@ -102,12 +102,12 @@ export async function setSlider(slider: Locator, value: number) {
 
 export async function setImageOutput(page: Page, format: string, quality?: number, fill?: string) {
   await selectFormat(page, format);
-  if (quality !== undefined) await setSlider(page.getByRole('slider', { name: 'Quality' }), quality);
+  if (quality !== undefined) await setSlider(page.getByRole('region', { name: 'Export', exact: true }).getByRole('slider', { name: 'Quality' }), quality);
   if (fill) await page.getByRole('region', { name: 'Export' }).getByLabel('Fill transparent areas with', { exact: true }).fill(fill);
   await expect(page.getByRole('button', { name: 'Export image' })).toBeEnabled();
 }
 
-export async function downloadResult(page: Page, action: 'Export image' | 'Export ZIP') {
+export async function downloadResult(page: Page, action: 'Export image' | 'Export audio' | 'Export ZIP') {
   const download = await downloadAfter(page, () => page.getByRole('button', { name: action }).click(),
     action === 'Export ZIP' ? 45_000 : 25_000);
   const path = await download.path();

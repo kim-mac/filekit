@@ -28,13 +28,14 @@ import { FilesStrip } from '../files-strip';
 import { ExportDownload, ExportSummary } from '../export-feedback';
 import { insertMergedFile, useMergeHistory, type MergeOrigin } from '../merge-history';
 import { ToolPanel } from '../tool-panel';
+import { convertTarget, updateExport } from '../../../lib/tools/convert';
 import { useToolSelection } from '../use-tool-selection';
 import { WorkspaceCard } from '../workspace-cards';
 import { WorkspaceShell } from '../workspace-shell';
 import { InlineWorkspaceProgress, workerProgress, WorkspacePreviewProgress } from '../workspace-progress';
 import { useWorkspaceSidebars, WorkspaceOptionsSidebar, WorkspaceToolSidebar } from '../workspace-sidebars';
 import { nativeFilmstrip } from './native-filmstrip';
-import { VideoExportSettingsFields } from './video-export-settings';
+import { VideoExportSettingsFields, videoTargets, audioJob, type AudioJob } from './video-export-settings';
 import { CombinePreview } from './combine-preview';
 import { buildCombineGraph, combineDefaults } from '../../../lib/video/combine';
 import { VideoPreview } from './video-preview';
@@ -42,7 +43,7 @@ import './video-workspace.css';
 
 const inputFormats = 'video/*,.mp4,.m4v,.mov,.webm,.mkv';
 const toolGroups = [
-  { label: 'Edit', ids: ['trim', 'crop', 'speed', 'merge', 'combine'] },
+  { label: 'Edit', ids: ['convert', 'trim', 'crop', 'speed', 'merge', 'combine'] },
   { label: 'Audio', ids: ['audio'] },
   { label: 'Optimize', ids: ['resize'] },
   { label: 'Export as', ids: ['animation', 'frames'] },
@@ -53,6 +54,7 @@ interface Entry {
   baseName: string;
   stack: EditStack;
   overrides: Partial<VideoExportSettings>;
+  audioJob?: AudioJob;
   info?: VideoInfo;
   state?: VideoState;
   thumbnail?: Blob | null;
@@ -81,12 +83,12 @@ function entryExtension(entry: Entry) {
   return dot > 0 ? name.slice(dot) : '';
 }
 
-function fileSummary({ info, state, overrides }: ReadyEntry) {
+function fileSummary({ info, state, overrides, audioJob }: ReadyEntry) {
   const settings = videoSettings(state, overrides);
   const format = settings.format === 'original' ? info.format : settings.format === 'av1' ? 'webm' : settings.format;
   return {
-    format: format === 'mp4' ? 'MP4' : 'WebM', ...videoDimensions(state, settings),
-    duration: videoDuration(state), bytes: videoEstimate({ ...state, job: undefined }, settings),
+    format: audioJob ? audioJob.format.toUpperCase() : format === 'mp4' ? 'MP4' : 'WebM', ...videoDimensions(state, settings),
+    duration: videoDuration(state), bytes: videoEstimate({ ...state, job: audioJob }, settings),
   };
 }
 
@@ -97,7 +99,7 @@ function videoError(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProps<'video'> = {}) {
+export function VideoWorkspace({ embedded, tool, format: initialFormat, animation }: LaunchProps<'video'> = {}) {
   const picker = useRef<HTMLInputElement>(null);
   const emptyPicker = useRef<HTMLButtonElement>(null);
   const filesList = useRef<HTMLUListElement>(null);
@@ -138,7 +140,8 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
   const [time, setTime] = useState(0);
   const [download, setDownload] = useState<VideoResult & { file?: string }>();
   const mergeHistory = useMergeHistory<ReadyEntry>(addMerged);
-  const [activeTool, setActiveTool] = useToolSelection(videoTools, tool ?? 'trim');
+  const [activeTool, setActiveTool, , to] = useToolSelection(videoTools, tool);
+  const format = convertTarget(to, videoTargets) ?? initialFormat;
   const [theater, setTheater] = useState(false);
   const [cropTarget, setCropTarget] = useState<HTMLDivElement | null>(null);
   const [cropOrientation, setCropOrientation] = useState<Orientation>(1);
@@ -353,7 +356,8 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
   const addFiles = useCallback((files: File[]) => {
     if (!files.length || filesLocked || editing.current || intakeId.current) return;
     const items: Entry[] = files.map(file => ({ id: crypto.randomUUID(), baseName: originalBaseName(file.name, 'video'),
-      stack: createEditStack(file), overrides: format ? { format } : {} }));
+      stack: createEditStack(file), audioJob: audioJob(format),
+      overrides: format === 'webm' || format === 'mp4' ? { format } : {} }));
     setEntries(previous => [...previous, ...items]);
     void inspectFiles(items);
   }, [filesLocked, format, inspectFiles]);
@@ -522,7 +526,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
   async function startExport(items: ReadyEntry[], zip = false, fromFile = false, job?: VideoJob) {
     if (!items.length || actionsLocked || editing.current) return;
     const requests: VideoExportRequest[] = items.map(entry => ({ ...sourceOf(entry.stack, entry.info), baseName: entry.baseName,
-      settings: videoSettings(entry.state, entry.overrides), videoOnly: true, job }));
+      settings: videoSettings(entry.state, entry.overrides), videoOnly: true, job: job ?? entry.audioJob }));
     const combined = combining && !fromFile && !zip && !job;
     if (combined) requests[0].combine = { sources: comparison, options };
     clearOutput();
@@ -550,9 +554,10 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
     }
   }
 
-  function changeSettings(changes: Partial<VideoExportSettings>) {
+  function changeSettings(changes: Partial<VideoExportSettings>, audioJob?: AudioJob) {
     clearOutput();
-    setEntries(previous => previous.map(entry => entry.id === selectedId ? { ...entry, overrides: { ...entry.overrides, ...changes } } : entry));
+    setEntries(previous => updateExport(previous, visibility.hidden, selectedId, activeTool === 'convert',
+      entry => ({ ...entry, audioJob, overrides: { ...entry.overrides, ...changes } })));
   }
 
   const canEdit = Boolean(selected && isReady(selected) && !actionsLocked);
@@ -586,9 +591,13 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
     </div>}
   </>;
   const summary = selected && isReady(selected) ? fileSummary(selected) : undefined;
-  const fastTrim = source?.commands.some(command => command.toolId === 'trim') && state && settings && canCopyVideo(state, settings);
+  const audio = selected ? selected.audioJob : audioJob(format);
+  const exportSettings = { info, state, settings: settings ?? { ...defaultVideoSettings,
+    ...(format === 'mp4' || format === 'webm' ? { format } : {}) }, audio, disabled: locked, onChange: changeSettings };
+  const convertPanel = <VideoExportSettingsFields {...exportSettings} inputs={ready.map(entry => entry.info.container)} />;
+  const fastTrim = !audio && source?.commands.some(command => command.toolId === 'trim') && state && settings && canCopyVideo(state, settings);
 
-  return <WorkspaceShell embedded={embedded} title="Video" description="Trim, compress, and convert videos" icon={Video} locked={filesLocked}
+  return <WorkspaceShell embedded={embedded} title={embedded ? 'Video' : 'Private video tools'} description="Trim, compress, and convert videos" icon={Video} locked={filesLocked}
     columns={{ category: 'video', ...sidebars.layout }}
     onFiles={files => void addFiles(files)}
     picker={<input ref={picker} aria-label="Video files" type="file" accept={inputFormats} multiple hidden
@@ -637,7 +646,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
     </WorkspaceCard>
     <WorkspaceOptionsSidebar sidebars={sidebars} icon={videoTools.get(activeTool).icon}>
       <ToolPanel registry={videoTools} disabled={!canEdit} onBusyChange={setPreparingEdit} addFileHint="Add a video"
-        emptyContext={{ state: { segments: [], fast: true }, selection: [0, 0], time: 0, sources: [] }}
+        emptyContext={{ convertPanel, state: { segments: [], fast: true }, selection: [0, 0], time: 0, sources: [] }}
         actionProgress={applyJob}
         navigation={{ container: sidebars.toolList, groups: toolGroups, label: 'Video tools', onActivate: sidebars.openOptions }}
         verticalLayout="(width >= 840px)" selectedTool={activeTool} onToolChange={id => {
@@ -647,7 +656,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
         defaults={animation ? { animation: { ...(videoTools.get('animation').defaultOptions as object), format: animation } } : undefined}
         session={selected && isReady(selected) && source ? {
           context: {
-            combine: { clips: ready, options, change: next => { clearOutput(); setOptions(next); } },
+            convertPanel, combine: { clips: ready, options, change: next => { clearOutput(); setOptions(next); } },
             state: selected.state, selection: range, time: Math.min(time, duration), sources, audioDuration,
             cropTarget, cropPreviewReady, setCropOrientation, revision: selected.stack,
             download: job => void startExport([selected], false, false, job),
@@ -681,7 +690,7 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
           onRetry: entry.error ? () => void inspectFiles([entry]) : undefined,
           ready: isReady(entry) && !actionsLocked,
           details: entry.error ? 'Unable to open' : summary
-            ? [summary.format, formatTime(summary.duration, 1), `${summary.width} × ${summary.height}`] : 'Reading video',
+            ? [summary.format, formatTime(summary.duration, 1), ...(entry.audioJob ? [] : [`${summary.width} × ${summary.height}`])] : 'Reading video',
           estimatedBytes: summary?.bytes, originalBytes: entry.merge ? undefined : entry.info?.size,
           edited: hasUnexportedEdits(entry.stack, entry.exported),
           exportProgress: fileExport === entry.id ? exportJob : undefined,
@@ -707,16 +716,15 @@ export function VideoWorkspace({ embedded, tool, format, animation }: LaunchProp
                 <ArrowDownToLine aria-hidden /> Export video
               </Button></div>}
           </> : <>
-          <VideoExportSettingsFields info={info} state={state} settings={settings ?? (format ? { ...defaultVideoSettings, format } : defaultVideoSettings)} disabled={locked}
-            onChange={changeSettings} />
-          <ExportSummary detail={summary && `${summary.format} · ${summary.width} × ${summary.height} px`}
+          <VideoExportSettingsFields {...exportSettings} />
+          <ExportSummary detail={summary && (audio ? summary.format + ' · ' + formatTime(summary.duration, 1) : `${summary.format} · ${summary.width} × ${summary.height} px`)}
             bytes={summary?.bytes} files={ready.map(entry => fileSummary(entry).bytes)} />
           {fastTrim && <Notice announce={false}>Fast trim may move cuts to nearby keyframes.</Notice>}
           {exportJob && !fileExport && !downloadTool ? <InlineWorkspaceProgress job={exportJob} /> :
           <div className="export-buttons">
             <Button disabled={!canEdit} disabledReason={!info ? 'Add a file to export' : undefined}
               onClick={() => { if (selected && isReady(selected)) void startExport([selected]); }}>
-              <ArrowDownToLine aria-hidden /> Export video
+              <ArrowDownToLine aria-hidden /> {audio ? 'Export audio' : 'Export video'}
             </Button>
             <Button variant="outline" disabled={actionsLocked}
               disabledReason={!ready.length ? 'Add a file to export' : ready.length < 2 ? 'Add another video to export a ZIP.' : undefined}

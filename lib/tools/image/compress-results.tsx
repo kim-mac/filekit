@@ -34,7 +34,7 @@ export function CompressionRow({ item, comparing, onCompare }: {
         {formatBytes(beforeBytes)} → {formatBytes(result.blob.size)} · {Math.abs(saved).toFixed(1)}% {saved < 0 ? 'larger' : 'saved'}
       </p>
       {baseline && result.blob.size > uploadBytes && <p className="section-note">
-        Larger than the original upload ({formatBytes(uploadBytes)}){baseline.edited ? ' because of the edits.' : '.'}
+        Larger than the original file ({formatBytes(uploadBytes)}){baseline.edited ? ' because of the edits.' : '.'}
       </p>}
       <p className="section-note">{formatDimensions(result)} · {format}</p>
       {url && <div className="compression-actions">

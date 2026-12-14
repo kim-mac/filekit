@@ -70,7 +70,7 @@ test('the theme menu and logo follow System and apply saved themes before hydrat
     await info.attach(`Navbar in ${mode} mode`, { path, contentType: 'image/png' });
   };
   await expect(page.locator('link[rel="preload"][as="font"][href="/fonts/wordmark.woff2"]')).toHaveCount(1);
-  const hero = page.locator('.home-intro h1');
+  const hero = page.locator('.home-wordmark');
   await expect(hero).toHaveCSS('font-style', 'italic');
   await expect(hero).toHaveCSS('font-family', 'Gelasio, serif');
   await expect(page.locator('.wordmark')).toHaveCSS('font-family', await hero.evaluate(el => getComputedStyle(el).fontFamily));

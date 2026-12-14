@@ -16,7 +16,8 @@ export const combineTips = {
 export const videoOptionTips = {
   theater: ['Theater', 'Hide both sidebars to give the player and timeline more room. Turn Theater off when you want to see the tools again.'],
   fullscreen: ['Fullscreen', 'Expand the player to the whole screen. Exit fullscreen to return to the timeline and editing tools.'],
-  format: ['Format', 'MP4 with H.264 and AAC is recommended for broad compatibility. Choose WebM with VP9 or AV1 and Opus when the receiving app supports it.'],
+  format: ['Format', 'Use MP4 for broad compatibility or WebM for the web. Choose MP3, M4A or WAV to save only the audio.'],
+  webmCodec: ['WebM codec', 'Choose VP9 for wider playback support or AV1 for more efficient compression on newer devices.'],
   resolution: ['Resolution', 'Limit the video dimensions while keeping its shape. Keep preserves the edited dimensions.'],
   quality: ['Quality', 'High keeps more detail and Small uses less space. Balanced works for most videos.'],
   metadata: ['Keep metadata', 'Keep supported tags such as title, dates, and location. Leave this off to keep personal details out of the export.'],

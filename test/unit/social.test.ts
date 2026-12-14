@@ -90,7 +90,7 @@ test('Social and its guides have unique metadata and appear in the sitemap and s
   const paths = ['/social/', ...pages.map(({ slug }) => toolHref(slug))];
   for (const path of paths) {
     expect(knownPages).toContain(path);
-    expect(sitemap().find(({ url }) => url === absolute(path))?.lastModified).toBe('2026-12-11');
+    expect(sitemap().find(({ url }) => url === absolute(path))?.lastModified).toBe('2026-12-13');
     expect(searchEntries.some(entry => entry.href === path)).toBe(true);
   }
   for (const field of ['title', 'description'] as const) {

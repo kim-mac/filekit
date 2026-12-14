@@ -1,3 +1,4 @@
+import { convertDescription } from '../convert';
 import { Repeat2 } from 'lucide-react';
 import { audioFormats, defaultAudioConvert } from '../../audio/settings';
 import type { AudioConvert } from '../../audio/types';
@@ -21,8 +22,9 @@ export function parseAudioConvert(value: unknown): AudioConvert {
 
 // Existing edit histories can still replay conversion commands.
 export const audioConvertTool: ToolDefinition<AudioState, AudioConvert, AudioState, AudioToolContext> = {
-  id: 'convert', name: 'Convert', category: 'audio', icon: Repeat2, defaultOptions: defaultAudioConvert,
+  id: 'convert', name: 'Convert', description: convertDescription, category: 'audio', icon: Repeat2, defaultOptions: defaultAudioConvert,
   parseOptions: parseAudioConvert,
   async apply(state, options) { return { ...state, convert: options }; },
-  OptionsPanel: () => null,
+  actionLabel: false,
+  OptionsPanel: ({ context }) => context.convertPanel,
 };

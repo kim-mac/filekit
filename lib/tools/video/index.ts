@@ -1,4 +1,5 @@
-import { AudioLines, Columns2, Combine, Crop, Film, Gauge, Images, Maximize, Scissors } from 'lucide-react';
+import { convertDescription } from '../convert';
+import { Repeat2, AudioLines, Columns2, Combine, Crop, Film, Gauge, Images, Maximize, Scissors } from 'lucide-react';
 import { lazyEngine } from '../../../components/ui/lazy-engine';
 import type { ToolDefinition, ToolProgress } from '../../core/contracts';
 import { CategoryRegistry } from '../../core/registry';
@@ -13,6 +14,7 @@ import type { ReactNode } from 'react';
 import type { VideoJob } from '../../video/types';
 
 export interface VideoToolContext {
+  convertPanel?: ReactNode;
   combine?: {
     clips: import('../../video/combine').CombineClip[];
     options: import('../../video/combine').CombineSettings;
@@ -196,6 +198,11 @@ const merge: VideoTool<MergeOptions> = {
   OptionsPanel: lazyEngine('Video', () => import('./panels').then(panels => ({ default: panels.MergePanel }))),
 };
 
+videoTools.register({
+  id: 'convert', category: 'video', name: 'Convert', description: convertDescription, icon: Repeat2, actionLabel: false,
+  defaultOptions: {}, parseOptions: record, async apply(state) { return state; },
+  OptionsPanel: ({ context }) => context.convertPanel,
+});
 videoTools.register(trim);
 videoTools.register(crop);
 videoTools.register(speed);

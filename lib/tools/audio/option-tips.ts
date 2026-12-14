@@ -1,6 +1,9 @@
 import type { OptionTipText } from '../../../components/ui/option-tip';
 
 export const audioOptionTips = {
+  convert: {
+    format: ['Output format', 'Choose MP3 for sharing, WAV for editing or FLAC for smaller lossless files. Use Opus for compact speech recordings.'],
+  },
   export: {
     format: ['Output format', 'Use MP3 for easy sharing, WAV for editing, or FLAC for lossless compression. Choose Opus (.opus) for compact speech or music when the receiving app supports Ogg Opus files.'],
     bitrate: ['Bitrate', 'Sets how much data is used per second of sound. Try 128 kbps for speech or 192–256 kbps for stereo music, and go lower if file size matters more.'],
