@@ -7,6 +7,7 @@ export type Comparison = {
 };
 
 export type FormatGuide = {
+  hideExample?: boolean;
   settings: string[];
   troubleshooting: (string | [before: string, slug: string, link: string, after: string])[];
 };

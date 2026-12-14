@@ -144,6 +144,7 @@ export const videoPairCopy: Record<string, FormatCopy> = {
       'In Convert, keep MP4 selected. Try Original resolution and High quality for small menu text.',
       'Choose Export video and check the picture and sound in the saved .mp4.'],
     guide: {
+      hideExample: true,
       settings: [
         'Keep MP4 (H.264 + AAC) for a presentation app or phone that cannot open WebM.',
         'Original resolution with High helps keep small menu labels legible in a software demo.',
