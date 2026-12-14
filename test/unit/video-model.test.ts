@@ -1,3 +1,4 @@
+import { rateControls } from '../../lib/workers/video/rate-control';
 import { describe, expect, it } from 'vitest';
 import type { EditCommand } from '../../lib/core/contracts';
 import { createVideoState, cropVideo, mergeVideo, replayVideo, speedVideo, trimVideo, videoBitrate, videoDimensions, videoDuration, videoEstimate } from '../../lib/video/model';
@@ -82,5 +83,33 @@ describe('non-destructive video edits', () => {
     const state = { ...createVideoState(source('one.mp4')), targetMB: 5 };
     expect(videoBitrate(state, settings)).toBeLessThan(5_000_000 * 8 / 12 - 128_000);
     expect(videoEstimate(state, settings)).toBeCloseTo(5_000_000, -4);
+  });
+});
+
+describe('video rate control', () => {
+  const state = createVideoState(source('screen.webm', [], { bitrate: 400_000 }));
+  it.each([
+    ['avc', 30, 23, 18], ['vp9', 156, 116, 84], ['av1', 148, 108, 80], ['hevc', 32, 25, 20],
+  ] as const)('maps %s presets to per-frame quantizers', (codec, small, balanced, high) => {
+    expect((['small', 'balanced', 'high'] as const).map(preset =>
+      rateControls(codec, preset, state, 6_000_000)[0])).toEqual([small, balanced, high].map(quantizer => ({ quantizer })));
+  });
+
+  it('falls back in order and caps the requested rate for busy input', () => {
+    const fallback = [{ bitrate: 1_000_000, bitrateMode: 'variable' }, { bitrate: 1_000_000, bitrateMode: 'constant' }];
+    expect(rateControls('avc', 'balanced', state, 6_000_000)).toEqual([{ quantizer: 23 }, ...fallback]);
+    expect(rateControls('vp8', 'balanced', state, 6_000_000)).toEqual(fallback);
+    const busy = createVideoState(source('busy.mp4'));
+    expect(rateControls('avc', 'balanced', busy, 6_000_000)[1].bitrate).toBe(6_000_000);
+  });
+
+  it('uses the audio-adjusted bitrate without a quantizer for explicit targets', () => {
+    const target = { ...state, targetMB: 3 };
+    const bitrate = videoBitrate(target, settings);
+    expect(bitrate).toBeGreaterThan(1_800_000);
+    expect(bitrate).toBeLessThan(2_000_000 - 128_000);
+    expect(rateControls('avc', 'balanced', target, bitrate)).toEqual([
+      { bitrate, bitrateMode: 'constant' }, { bitrate, bitrateMode: 'variable' },
+    ]);
   });
 });

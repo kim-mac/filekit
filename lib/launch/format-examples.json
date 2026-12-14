@@ -6,10 +6,10 @@
     "webm-to-mp4": {
       "sample": "Scrolling reports and moving pointer, 1920 × 1080 at 30 fps, stereo music",
       "inputBytes": 1932286,
-      "outputBytes": 22411926,
+      "outputBytes": 4589930,
       "durationSeconds": 30,
       "settings": "MP4 (H.264 + AAC), Original resolution, Balanced, metadata off",
-      "elapsedMs": 8127
+      "elapsedMs": 7843
     },
     "webm-to-mp3": {
       "sample": "Scrolling reports and moving pointer, 1920 × 1080 at 30 fps, stereo music",

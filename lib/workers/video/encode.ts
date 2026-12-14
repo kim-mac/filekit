@@ -1,10 +1,11 @@
-import { VideoSample, VideoSampleSource, canEncodeVideo, type VideoCodec } from 'mediabunny';
+import { Quality, VideoSample, VideoSampleSource, canEncodeVideo, type VideoCodec } from 'mediabunny';
 import { hasAudio, videoBitrate, videoDimensions, videoDuration, videoFrameRate, type VideoState } from '../../video/model';
 import type { VideoSettings } from '../../video/types';
 import { videoAudio, videoAudioEncoder } from './audio';
 import { framePixels, nativeFrameFits, sourceFrames, videoImageReader, videoInputs, type Dimensions, type FrameMemory } from './frames';
 import { openVideo } from './input';
 import { codecNames, keptMetadata, muxVideo, outputContainer, type RenderedVideo, type VideoContainer } from './mux';
+import { isEncoderFailure, supportedControls } from './rate-control';
 
 type Encoder = { codec: VideoCodec; container: VideoContainer };
 
@@ -37,13 +38,15 @@ async function addRaster(source: VideoSampleSource, pixels: ImageData, timestamp
 }
 
 async function encode(
-  state: VideoState, settings: VideoSettings, encoder: Encoder, size: Dimensions, fps: number, bitrate: number,
+  state: VideoState, settings: VideoSettings, encoder: Encoder, size: Dimensions, fps: number, quality: Quality,
   progress: (message: string, fraction: number) => void, memory: FrameMemory,
 ): Promise<RenderedVideo> {
   const duration = videoDuration(state);
   const inputs = videoInputs();
   const mux = muxVideo(encoder.container, duration);
-  const source = new VideoSampleSource({ codec: encoder.codec, bitrate, bitrateMode: settings.quality === 'high' && !state.targetMB ? 'variable' : 'constant',
+  const source = new VideoSampleSource({ codec: encoder.codec, quality,
+    // Hint the encoder without rounding variable frame timestamps in the muxer.
+    onEncoderConfig: config => { config.framerate = fps; },
     keyFrameInterval: 2, latencyMode: 'quality' });
   const stream = videoAudio(state, fraction => progress('Measuring audio loudness', fraction));
   const audio = stream && await videoAudioEncoder(encoder.container === 'mp4' ? 'aac' : 'opus', stream);
@@ -119,11 +122,6 @@ async function encode(
   }
 }
 
-function isEncoderFailure(error: unknown) {
-  return error instanceof Error && (['EncodingError', 'NotSupportedError', 'OperationError'].includes(error.name) ||
-    /encoder|encoding config|codec.*support/i.test(error.message));
-}
-
 export async function encodeVideo(
   state: VideoState, settings: VideoSettings, progress: (message: string, fraction: number) => void, memory: FrameMemory,
 ): Promise<RenderedVideo> {
@@ -135,38 +133,42 @@ export async function encodeVideo(
   const requested = choices[0];
   const bitrate = videoBitrate(state, settings);
   let failure: unknown;
+  // Mediabunny probes VideoEncoder.isConfigSupported and supplies codec-specific
+  // quantizers on every frame. Retry the same codec if configuration or encoding fails.
   for (const candidate of choices) {
-    if (!await canEncodeVideo(candidate.codec, { ...size, frameRate: fps, bitrate }).catch(() => false)) continue;
-    try {
-      let rendered = await encode(state, settings, candidate, size, fps, bitrate, progress, memory);
-      const notes: string[] = [];
-      if (candidate.codec !== requested.codec) notes.push(
-        `${codecNames[requested.codec]} encoding is unavailable with these settings. Used ${codecNames[candidate.codec]} in ${candidate.container.toUpperCase()}.`);
-      if (state.targetMB) {
-        const desired = state.targetMB * 1_000_000;
-        if (Math.abs(rendered.blob.size / desired - 1) > 0.1) {
-          const audioBytes = hasAudio(state) ? 16_000 * rendered.duration : 0;
-          const ratio = (desired - audioBytes) / Math.max(1, rendered.blob.size - audioBytes);
-          const retryBitrate = Math.max(30_000, Math.min(160_000_000, Math.round(bitrate * Math.max(0.2, Math.min(3, ratio)))));
-          if (Math.abs(retryBitrate / bitrate - 1) > 0.08 && await canEncodeVideo(candidate.codec, { ...size, frameRate: fps, bitrate: retryBitrate })) {
-            const adjusted = await encode(state, settings, candidate, size, fps, retryBitrate,
-              (message, fraction) => progress(`Adjusting target size · ${message}`, fraction), memory);
-            if (Math.abs(adjusted.blob.size - desired) < Math.abs(rendered.blob.size - desired)) rendered = adjusted;
-          }
-          if (rendered.blob.size > desired * 1.1) {
-            notes.push('The encoder could not stay below the target size. Try a lower resolution or another codec.');
-          } else if (rendered.blob.size < desired * 0.9) {
-            notes.push('The encoder produced a smaller file than requested. Try another codec to get closer to the target size.');
+    for await (const { quality, control, probe } of supportedControls(candidate.codec, settings.quality, state, bitrate, size, fps)) {
+      try {
+        let rendered = await encode(state, settings, candidate, size, fps, quality, progress, memory);
+        const notes: string[] = [];
+        if (candidate.codec !== requested.codec) notes.push(
+          `${codecNames[requested.codec]} encoding is unavailable with these settings. Used ${codecNames[candidate.codec]} in ${candidate.container.toUpperCase()}.`);
+        if (state.targetMB) {
+          const desired = state.targetMB * 1_000_000;
+          if (Math.abs(rendered.blob.size / desired - 1) > 0.1) {
+            const audioBytes = hasAudio(state) ? 16_000 * rendered.duration : 0;
+            const ratio = (desired - audioBytes) / Math.max(1, rendered.blob.size - audioBytes);
+            const retryBitrate = Math.max(30_000, Math.min(160_000_000, Math.round(bitrate * Math.max(0.2, Math.min(3, ratio)))));
+            const retry = new Quality({ ...control, bitrate: retryBitrate });
+            if (Math.abs(retryBitrate / bitrate - 1) > 0.08 && await canEncodeVideo(candidate.codec, { ...probe, quality: retry })) {
+              const adjusted = await encode(state, settings, candidate, size, fps, retry,
+                (message, fraction) => progress(`Adjusting target size · ${message}`, fraction), memory);
+              if (Math.abs(adjusted.blob.size - desired) < Math.abs(rendered.blob.size - desired)) rendered = adjusted;
+            }
+            if (rendered.blob.size > desired * 1.1) {
+              notes.push('The encoder could not stay below the target size. Try a lower resolution or another codec.');
+            } else if (rendered.blob.size < desired * 0.9) {
+              notes.push('The encoder produced a smaller file than requested. Try another codec to get closer to the target size.');
+            }
           }
         }
+        if (state.segments.some(segment => segment.speed < 0.5 || segment.speed > 2)) {
+          notes.push('Audio is muted in portions below 0.5× or above 2×.');
+        }
+        return { ...rendered, notice: notes.length ? notes.join(' ') : undefined };
+      } catch (error) {
+        if (!isEncoderFailure(error)) throw error;
+        failure = error;
       }
-      if (state.segments.some(segment => segment.speed < 0.5 || segment.speed > 2)) {
-        notes.push('Audio is muted in portions below 0.5× or above 2×.');
-      }
-      return { ...rendered, notice: notes.length ? notes.join(' ') : undefined };
-    } catch (error) {
-      if (!isEncoderFailure(error)) throw error;
-      failure = error;
     }
   }
   throw new Error('This browser has no usable video encoder for these dimensions. Try a smaller resolution, another browser, or Fast trim.', { cause: failure });

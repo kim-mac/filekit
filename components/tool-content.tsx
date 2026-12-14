@@ -56,7 +56,7 @@ export function ToolContent({ page }: { page: TaskPage }) {
         <h2 id="settings">Recommended settings</h2>
         <ul>{page.guide.settings.map(setting => <li key={setting}>{setting}</li>)}</ul>
       </section>
-      {!page.guide.hideExample && <MeasuredExample slug={page.slug} />}
+      <MeasuredExample slug={page.slug} />
       <section aria-labelledby="troubleshooting">
         <h2 id="troubleshooting">Troubleshooting</h2>
         <ul>{page.guide.troubleshooting.map(item => {
