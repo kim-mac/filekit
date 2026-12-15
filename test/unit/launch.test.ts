@@ -148,7 +148,8 @@ describe('launch catalog', () => {
     for (const { slug, title, heading, description } of taskPages) {
       expect(title.length, slug).toBeLessThanOrEqual(60);
       expect(title, slug).toMatch(slug === 'combine-images' ? / – Free \| FileKit$/ : / – Free, No Signup \| FileKit$/);
-      expect(heading, slug).toMatch(/ — free, no signup$/);
+      expect(heading, slug).toMatch(/( —|,) free, no signup$/);
+      expect(heading.match(/ [–—-] /g), slug).toHaveLength(1);
       expect(description.length, slug).toBeLessThanOrEqual(155);
       expect(description, slug).toMatch(/free.*no signup or uploads/i);
     }
