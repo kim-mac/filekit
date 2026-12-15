@@ -52,7 +52,7 @@ describe('FileKit discovery metadata', () => {
     for (const path of knownPages) expect(entries.get(absolute(path)), path).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     for (const [slug, date] of [
       ['image-to-text', '2026-12-08'], ['beautify-screenshot', '2026-12-08'],
-      ['add-text-to-image', '2026-12-09'], ['adjust-image', '2026-12-10'],
+      ['add-text-to-image', '2026-12-09'], ['adjust-image', '2026-12-15'],
       ['mp3-to-opus', '2026-12-13'], ['opus-to-mp3', '2026-12-14'],
     ]) {
       expect(entries.get(absolute(toolHref(slug))), slug).toBe(date);
@@ -113,9 +113,9 @@ describe('launch catalog', () => {
   });
 
   it('starts every how-to with a verb and capitalizes only brands and format names', () => {
-    const names = new Set(['YouTube', 'Instagram', 'PDFs', 'JFIF', 'JPEG', ...Object.values(formatFacts).map(fact => fact.name)]);
+    const names = new Set(['YouTube', 'Instagram', 'PDFs', 'JFIF', 'JPEG', 'SVG', ...Object.values(formatFacts).map(fact => fact.name)]);
     for (const { howTo, slug } of taskPages) {
-      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|fill|flatten|highlight|make|merge|organize|protect|remove|resize|rotate|round|sign|split|trim|turn|unlock|upscale|watermark) /);
+      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|fill|flatten|flip|highlight|invert|make|merge|organize|pixelate|protect|remove|resize|rotate|round|sign|split|trim|turn|unlock|upscale|watermark) /);
       for (const word of howTo.slice(7).match(/[A-Z][a-zA-Z0-9]*/g) ?? []) expect(names.has(word), howTo).toBe(true);
     }
   });

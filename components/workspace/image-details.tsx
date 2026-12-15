@@ -5,10 +5,10 @@ import { outputFormats } from '../../lib/tools/image/formats';
 import type { ImageInfo } from '../../lib/workers/image/types';
 import { Button } from '../ui/button';
 
-export function ImageDetails({ info }: { info: ImageInfo }) {
+export function ImageDetails({ info, svg }: { info: ImageInfo; svg?: boolean }) {
   const details = info.details;
   const data = [
-    ['Format', info.format === 'heic' ? 'HEIC' : outputFormats[info.format].label],
+    ['Format', svg ? 'SVG' : info.format === 'heic' ? 'HEIC' : outputFormats[info.format].label],
     ['Color mode', details?.colorMode ?? 'Unknown'],
     ['Bit depth', details?.bitDepth ? `${details.bitDepth} bit` : 'Unknown'],
     ['Transparency', (details?.transparent ?? info.hasAlpha) ? 'Yes' : 'No'],

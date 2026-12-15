@@ -1,3 +1,5 @@
+import { defaultConvertOptions } from '../tools/image/formats';
+import { encodeImage } from './image/codecs';
 import { compose } from './image/composition';
 import { expose, releaseProxy, transfer, type Remote } from 'comlink';
 import {
@@ -17,6 +19,7 @@ function withProgress<Request, Result, Update>(run: (request: Request, progress:
 }
 
 const api: ImageWorkerApi = {
+  encodeSvgPixels: frame => encodeImage(frame, defaultConvertOptions),
   renderSocial: withProgress(async (request, progress) => (await import('./image/social')).renderSocial(request, progress)),
   compose: withProgress(compose),
   retainPreview,

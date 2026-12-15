@@ -5,7 +5,8 @@ import type { Category } from '../core/contracts';
 import type { Platform } from '../social/presets';
 
 export type WorkspaceLaunch =
-  | { category: 'image'; acceptJfif?: boolean; shape?: 'circle'; tool?: string; format?: OutputFormat; compressionFormat?: 'jpeg' | 'png'; markupKind?: MarkupKind }
+  | { category: 'image'; acceptJfif?: boolean; shape?: 'circle'; tool?: string; format?: OutputFormat;
+      compressionFormat?: 'jpeg' | 'png'; markupKind?: MarkupKind; blurEffect?: 'pixelate'; adjustFilter?: 'Invert' }
   | { category: 'pdf'; editPreset?: 'signature' | 'forms' | 'flatten' | 'free-text' | 'highlight' | 'annotate'; tool?: string; format?: 'txt' | 'md' | 'docx' }
   | { category: 'audio'; tool?: string; format?: AudioFormat; preserveMetadata?: boolean }
   | { category: 'video'; tool?: string; format?: 'mp4' | 'webm'; animation?: 'gif' | 'webp' }

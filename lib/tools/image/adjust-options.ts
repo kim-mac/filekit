@@ -20,6 +20,7 @@ export const adjustmentPresets = {
   Vintage: { contrast: -18, saturation: -30, warmth: 24, shadows: 12, vignette: 24, grain: 26 },
   Fade: { contrast: -30, highlights: -12, shadows: 24, saturation: -18 },
   Drama: { contrast: 42, highlights: -28, shadows: -24, saturation: -12, sharpen: 20, vignette: 36 },
+  Invert: {},
 } satisfies Record<string, Partial<Record<Adjustment, number>>>;
 
 export type AdjustmentFilter = keyof typeof adjustmentPresets;
@@ -36,7 +37,7 @@ export function adjustmentMin(key: Adjustment | 'strength') {
 }
 
 export function hasAdjustments(options: AdjustOptions) {
-  return options.strength > 0 && adjustments.some(key => options[key] !== 0);
+  return options.strength > 0 && (options.filter === 'Invert' || adjustments.some(key => options[key] !== 0));
 }
 
 export function parseAdjust(input: unknown): AdjustOptions {

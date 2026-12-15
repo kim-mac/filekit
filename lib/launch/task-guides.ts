@@ -10,6 +10,120 @@ type Guide = Pick<TaskPage, 'slug' | 'task' | 'workspace' | 'answer' | 'reasons'
 
 export const taskGuides: Guide[] = [
   {
+    slug: 'rotate-image', task: 'Rotate Image', parent: 'crop-image', phrase: 'rotate an image',
+    workspace: { category: 'image', tool: 'crop' }, detail: 'Turn a sideways photo left or right by 90° or rotate it 180°.',
+    answer: 'Rotate an image in quarter turns with the controls in Crop. If the top of your photo points to the right, choose Rotate left once. Leave the crop box around the entire picture to keep every edge.',
+    reasons: ['Turn a sideways phone photo upright.', 'Correct an upside-down scan before sending it to a reader.'],
+    comparison: { columns: ['Quarter turn', 'Half turn'], rows: [
+      ['Angle', '90° left or right', '180°'], ['Controls', 'One click', 'Two clicks in the same direction'],
+      ['1200 × 800 photo', '800 × 1200', '1200 × 800'],
+    ] },
+    steps: ['Open a photo and check which way the top points.', 'Select Rotate left or Rotate right until the picture is upright.', 'Choose Apply crop, then Export image.'],
+    guide: {
+      settings: ['Keep Rectangle and the Free ratio to use the full frame.', 'Press R to turn right or Shift+R to turn left.'],
+      troubleshooting: ['If an edge disappears, check the crop handles before applying.', 'If the saved photo is still sideways, apply the turn before exporting.'],
+    },
+    faq: [
+      { question: 'Can I straighten a tilted horizon by a few degrees?', answer: 'These controls turn the image in 90° steps. They do not offer a custom angle.' },
+      { question: 'Will a quarter turn shrink the picture?', answer: 'The width and height trade places. The full frame keeps the same number of pixels.' },
+    ],
+  },
+  {
+    slug: 'flip-image', task: 'Flip Image', parent: 'crop-image', phrase: 'flip an image',
+    workspace: { category: 'image', tool: 'crop' }, detail: 'Mirror a selfie left to right or reflect a picture vertically.',
+    answer: 'Use the image flipper in Crop to mirror a selfie or make a reflection. Flip horizontal swaps left and right. Flip vertical swaps top and bottom.',
+    reasons: ['Make lettering on a mirrored shirt readable again.', 'Turn a subject toward the center of a layout.'],
+    comparison: { columns: ['Flip horizontal', 'Flip vertical'], rows: [
+      ['Left edge', 'Moves to the right', 'Stays on the left'], ['Top edge', 'Stays at the top', 'Moves to the bottom'],
+      ['Example', 'Mirror selfie', 'Reflection in water'],
+    ] },
+    steps: ['Add your image and leave the crop box at full size.', 'Choose Flip horizontal or Flip vertical and inspect the preview.', 'Select Apply crop, then Export image to save the reflection.'],
+    guide: {
+      settings: ['Use H for a horizontal flip or V for a vertical flip.', 'Keep the Free ratio to preserve the original proportions.'],
+      troubleshooting: ['If nothing seems to change, look for an asymmetric detail near a corner.', 'If the picture looks upside down, check whether both flips are active. Repeat one flip to cancel it.'],
+    },
+    faq: [
+      { question: 'Can I flip just one person in a group photo?', answer: 'The flip affects the entire picture. Crop around the person first if you want a separate portrait.' },
+      { question: 'Will a mirror image have the same dimensions?', answer: 'Yes. A flip alone leaves both pixel dimensions unchanged.' },
+    ],
+  },
+  {
+    slug: 'pixelate-image', task: 'Pixelate Image', parent: 'blur-image', phrase: 'pixelate an image',
+    workspace: { category: 'image', tool: 'blur', blurEffect: 'pixelate' }, detail: 'Turn a selected area or a whole photo into a mosaic of color blocks.',
+    answer: 'The image pixelator opens Blur with Pixelate selected. Brush over a detail or draw a rectangle around it. Increase Block size for a coarser mosaic.',
+    reasons: ['Make a mosaic portrait from a photo.', 'Reduce distracting detail in the background of a screenshot.'],
+    comparison: { columns: ['Pixelate', 'Gaussian blur'], rows: [
+      ['Texture', 'Square blocks', 'Smooth transitions'], ['Control', 'Block size', 'Strength'],
+      ['Useful for', 'A mosaic effect', 'Softening a background'],
+    ] },
+    steps: ['Open the image and leave Pixelate selected.', 'Brush over a region and adjust Block size.', 'Select Apply blur and then Export image.'],
+    guide: {
+      settings: ['Choose Rectangle for straight edges around a label.', 'For a full mosaic, turn on Invert selected regions before drawing anything.'],
+      troubleshooting: ['If the wrong area changes, check Invert selected regions.', 'If the pattern is too fine at viewing size, increase Block size and check again.'],
+    },
+    faq: [
+      { question: 'Is pixelation safe for confidential information?', answer: 'Details can remain recognizable or be inferred. Remove sensitive content completely before sharing.' },
+      { question: 'Can I keep the subject clear?', answer: 'Yes. Mark the subject and turn on Invert selected regions to pixelate everything outside it.' },
+    ],
+  },
+  {
+    slug: 'svg-to-png', task: 'SVG to PNG', parent: 'convert-image', phrase: 'turn SVG into PNG',
+    workspace: { category: 'image', tool: 'convert', format: 'png' }, detail: 'Save a transparent logo, icon or illustration as a PNG.',
+    answer: 'Turn SVG into PNG for an app that accepts bitmap images. Convert keeps clear areas transparent so a logo can sit on a colored slide without a white box.',
+    reasons: ['Place a transparent icon in a presentation.', 'Save a diagram with crisp lines for a form that requires PNG.'],
+    comparison: { columns: ['SVG', 'PNG'], rows: [
+      ['Drawing', 'Shapes and paths', 'Grid of pixels'], ['Enlargement', 'Vector shapes stay sharp', 'Edges may look soft'],
+      ['Transparency', 'Supported', 'Preserved'],
+    ] },
+    steps: ['Drop the SVG into Convert.', 'Keep PNG selected and check the pixel dimensions and clear areas.', 'Choose Export image and place the PNG over your intended background.'],
+    guide: {
+      settings: ['Set width and height in the source SVG before opening it for a larger rendering.', 'With no explicit size, FileKit uses the viewBox dimensions. With neither, it uses a 1024 × 1024 canvas.'],
+      troubleshooting: ['If a linked picture is missing, embed it in the SVG first. External images are not fetched.', 'If lettering looks different, convert the text to paths in your vector editor.'],
+    },
+    faq: [
+      { question: 'Why does my PNG have a white rectangle?', answer: 'A white shape drawn behind the artwork stays white. Remove that shape in the SVG to expose transparent pixels.' },
+      { question: 'Can I edit the paths in the PNG?', answer: 'No. Keep the SVG for future edits to the shapes and curves.' },
+    ],
+  },
+  {
+    slug: 'svg-to-jpg', task: 'SVG to JPG', parent: 'convert-image', phrase: 'convert SVG to JPG',
+    workspace: { category: 'image', tool: 'convert', format: 'jpeg' }, detail: 'Choose a solid background for transparent artwork and set JPG quality.',
+    answer: 'Convert SVG to JPG for a form that requires JPEG. Choose a background that contrasts with the artwork so a light logo stays visible.',
+    reasons: ['Give a product badge a consistent background across a catalog.', 'Make an illustration fit a JPG-only submission form.'],
+    comparison: { columns: ['White fill', 'Custom fill'], rows: [
+      ['Best for', 'Dark artwork on a white page', 'Light lettering on a colored banner'],
+      ['Clear areas', 'Become white', 'Take the selected color'], ['Soft edges', 'Blend into white', 'Blend into your chosen shade'],
+    ] },
+    steps: ['Open the SVG with JPG selected.', 'Use Fill transparent areas with to choose the backdrop, then set Quality.', 'Select Export image and inspect the edges in the saved JPG.'],
+    guide: {
+      settings: ['Start at 85% quality. Raise it if small lettering shows compression marks.', 'Match the fill to the final page color to hide the rectangular edge.'],
+      troubleshooting: ['If the fill control is absent, check whether the artwork already covers the canvas.', 'If the logo disappears, choose a darker or lighter background and export again.'],
+    },
+    faq: [
+      { question: 'Can I replace the fill after saving?', answer: 'The fill becomes part of the JPG. Reopen the SVG to make another version with a different color.' },
+      { question: 'Will the fill change the colors inside my design?', answer: 'Opaque shapes keep their colors before compression. Translucent shadows and soft edges blend with the fill.' },
+    ],
+  },
+  {
+    slug: 'invert-image', task: 'Invert Image', parent: 'adjust-image', phrase: 'invert image colors',
+    workspace: { category: 'image', tool: 'adjust', adjustFilter: 'Invert' }, detail: 'Reverse RGB colors and control the negative effect with Strength.',
+    answer: 'Invert image colors in Adjust. At full Strength, black becomes white, red becomes cyan and blue becomes yellow. Transparent areas stay clear.',
+    reasons: ['Turn dark line art on white paper into light lines on a dark field.', 'Create a color negative for a poster.'],
+    comparison: { columns: ['Original', 'Full inversion'], rows: [
+      ['Black', 'RGB 0, 0, 0', 'RGB 255, 255, 255'], ['Orange', 'RGB 255, 128, 0', 'RGB 0, 127, 255'],
+      ['Opacity', '40%', '40%'],
+    ] },
+    steps: ['Add a photo or illustration to Adjust.', 'Leave Invert selected and set Strength for the effect you want.', 'Choose Apply adjust, then Export image.'],
+    guide: {
+      settings: ['Use 100% for the exact opposite of each RGB value.', 'Choose PNG to preserve transparent parts of an icon.'],
+      troubleshooting: ['A gray preview at 50% is expected. Each color is halfway between its original value and its opposite.', 'If the result looks unchanged, check that Strength is above zero and apply the filter before exporting.'],
+    },
+    faq: [
+      { question: 'Does Invert change the opacity of a shadow?', answer: 'No. It reverses the color channels and leaves the alpha channel alone.' },
+      { question: 'Will this correct a scanned film negative?', answer: 'It reverses the colors, but a color film scan may still need correction for the orange film base.' },
+    ],
+  },
+  {
     slug: 'video-to-mp3', task: 'Video to MP3', parent: 'convert-audio', phrase: 'convert video to MP3',
     workspace: { category: 'audio', tool: 'convert', format: 'mp3' },
     detail: 'Save MP4, MOV, WebM or MKV soundtracks for listening.',

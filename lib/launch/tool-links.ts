@@ -15,7 +15,7 @@ export function featuredToolLinks(category: Category) {
   return featured[category].map(([label, slug]) => ({ label, href: toolHref(slug) }));
 }
 
-const generalConversions = new Set(['video-to-mp3', 'extract-audio-from-video', 'jfif-to-jpg', 'jpeg-to-jpg',
+const generalConversions = new Set(['video-to-mp3', 'extract-audio-from-video', 'jfif-to-jpg', 'jpeg-to-jpg', 'svg-to-png', 'svg-to-jpg',
   'jpg-to-pdf', 'png-to-pdf', 'heic-to-pdf', 'images-to-pdf', 'pdf-to-images', 'video-to-gif', 'video-to-webp']);
 const watermarkRelatedTools = new Set(['text', 'markup', 'beautify']);
 

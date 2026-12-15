@@ -174,6 +174,9 @@ test('capture the preset guides and their parent workspaces at both widths', asy
     const task = taskPages.find(entry => entry.slug === slug)!;
     await page.goto(toolHref(slug));
     await expect(page.getByRole('tab', { selected: true }).first()).toBeVisible();
+    if (task.workspace.category === 'image') {
+      await expect(page.getByRole('tabpanel').getByRole('button', { name: /^About / }).first()).toBeVisible();
+    }
     await waitForFonts(page);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
@@ -210,4 +213,108 @@ test('home and category headings fit at desktop and phone widths', async ({ page
       await info.attach(filename, { path: screenshot, contentType: 'image/png' });
     }
   }
+});
+
+for (const [slug, control] of [['rotate-image', 'Rotate right'], ['flip-image', 'Flip horizontal']]) {
+  test(slug + ' opens Crop with full-frame transforms ready', async ({ page }) => {
+    await page.goto(toolHref(slug));
+    await expect(toolTab(page, 'Crop')).toHaveAttribute('aria-selected', 'true');
+    await pick(page, 'transparent.png');
+    await expect(page.getByRole('group', { name: 'Crop box' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Free', exact: true })).toBeChecked();
+    await expect(page.getByRole('button', { name: control, exact: true })).toBeEnabled();
+  });
+}
+
+test('Pixelate is selected only on the pixelate guide', async ({ page }) => {
+  for (const [slug, effect] of [['pixelate-image', 'Pixelate'], ['blur-image', 'Gaussian blur']]) {
+    await page.goto(toolHref(slug));
+    await expect(toolTab(page, 'Blur')).toHaveAttribute('aria-selected', 'true');
+    await pick(page, 'transparent.png');
+    await expect(page.getByRole('group', { name: 'Blur editor' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: effect, exact: true })).toBeChecked();
+  }
+});
+
+function svgFile(attributes: string) {
+  return { name: 'mark.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" ' + attributes + '><rect width="8" height="8" fill="red"/></svg>') };
+}
+
+for (const [attributes, width, height] of [
+  ['width="96" height="48" viewBox="0 0 48 24"', 96, 48],
+  ['viewBox="0 0 128 64"', 128, 64],
+  ['', 1024, 1024],
+] as const) {
+  test('SVG to PNG preserves transparency at ' + width + ' × ' + height, async ({ page }) => {
+    await page.goto('/tools/svg-to-png/');
+    await expect(toolTab(page, 'Convert')).toHaveAttribute('aria-selected', 'true');
+    const picker = page.getByLabel('Image files');
+    await expect(picker).toHaveAttribute('accept', /\.svg/);
+    await picker.setInputFiles(svgFile(attributes));
+    await waitForImage(page, 'mark.svg');
+    await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'png');
+    await expect(page.getByText('SVG → PNG', { exact: true })).toBeVisible();
+    const { bytes, name } = await downloadResult(page, 'Export image');
+    expect(name).toBe('mark.png');
+    const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+    expect(info).toMatchObject({ width, height, channels: 4 });
+    expect([...data.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
+    expect(data.at(-1)).toBe(0);
+  });
+}
+
+test('SVG transparency survives WebP and AVIF export', async ({ page }) => {
+  await page.goto('/images/');
+  await page.getByLabel('Image files').setInputFiles(svgFile('width="64" height="64"'));
+  await waitForImage(page, 'mark.svg');
+  for (const format of ['WebP', 'AVIF']) {
+    await chip(page, format).click();
+    const { bytes, name } = await downloadResult(page, 'Export image');
+    expect(name).toBe('mark.' + format.toLowerCase());
+    const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+    expect(info.channels).toBe(4);
+    expect(data[3]).toBe(255);
+    expect(data.at(-1)).toBe(0);
+  }
+});
+
+test('SVG to JPG fills transparent pixels with the chosen background', async ({ page }) => {
+  await page.goto('/tools/svg-to-jpg/');
+  await expect(toolTab(page, 'Convert')).toHaveAttribute('aria-selected', 'true');
+  await page.getByLabel('Image files').setInputFiles(svgFile('width="64" height="64"'));
+  await waitForImage(page, 'mark.svg');
+  await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'jpeg');
+  await page.getByRole('tabpanel', { name: 'Convert' }).locator('input[type=color]').fill('#000000');
+  const { bytes, name } = await downloadResult(page, 'Export image');
+  expect(name).toBe('mark.jpg');
+  expect([...(await sharp(bytes).raw().toBuffer()).subarray(-3)]).toEqual([0, 0, 0]);
+});
+
+test('Images accepts a dropped SVG without executing scripts or fetching its resources', async ({ page }) => {
+  await page.goto('/images/?tool=crop');
+  await expect(toolTab(page, 'Crop')).toHaveAttribute('aria-selected', 'true');
+  const requests: string[] = [];
+  await page.route('**/external-image.png', route => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.locator('.workspace').evaluate(node => {
+    const transfer = new DataTransfer();
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32" onload="document.title=123">' +
+      '<image href="https://example.org/external-image.png" width="8" height="8"/><rect width="12" height="12"/></svg>';
+    transfer.items.add(new File([svg], 'drop.svg'));
+    node.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('group', { name: 'Crop box' })).toBeVisible();
+  await expect(page.locator('.preview-dimensions')).toHaveText('64 × 32 px');
+  await expect(page).not.toHaveTitle('123');
+  expect(requests).toEqual([]);
+  await expect(outputFormat(page)).toHaveAttribute('data-select-value', 'original');
+});
+
+test('broken SVG shows a file error', async ({ page }) => {
+  await page.goto('/images/');
+  await page.getByLabel('Image files').setInputFiles({ ...svgFile(''), buffer: Buffer.from('<svg>') });
+  await expect(page.getByText("This SVG couldn't be read.", { exact: false }).first()).toBeVisible();
 });
