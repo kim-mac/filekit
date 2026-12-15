@@ -28,7 +28,7 @@ import { pdfOptionTips } from '../../../lib/tools/pdf/option-tips';
 import { ExportDownload } from '../export-feedback';
 import { InlineWorkspaceProgress, WorkspacePreviewProgress, WorkspaceProgress } from '../workspace-progress';
 import { thumbnailsToken, type EditorProps } from './embed-editor';
-import { EditorToolBar, IconButton, type EditorPanel } from './embed-editor-toolbar';
+import { compactQuery, EditorToolBar, IconButton, type EditorPanel } from './embed-editor-toolbar';
 import { EditorProperties } from './embed-editor-properties';
 import { SignField, formFieldControls, signatureFieldsToken } from './embed-editor-form-fields';
 import { FormTypingLayer, formTextOverflow, isFormText, useEditorFormTyping, type FormTyping, type Placement } from './embed-editor-form-typing';
@@ -155,7 +155,7 @@ function StageScrollArea({ axis, token }: { axis: 'x' | 'y'; token?: StageTokenP
   </ScrollArea>;
 }
 
-export function EditorSession({ entry, pages, sources, initialPage, embedded, mobile, prepareImage, onCheckpoint, onDone, worker, source }: EditorProps & {
+export function EditorSession({ entry, pages, sources, initialPage, editPreset, embedded, mobile, prepareImage, onCheckpoint, onDone, worker, source }: EditorProps & {
   worker: PdfWorkerClient; source: Blob;
 }) {
   const documents = useDocuments();
@@ -181,10 +181,10 @@ export function EditorSession({ entry, pages, sources, initialPage, embedded, mo
   const searchState = useSearchState();
   const textSelection = useSelection();
   const [rail, setRail] = useState(!mobile);
-  const [panel, setPanel] = useState<EditorPanel>();
+  const [panel, setPanel] = useState<EditorPanel | undefined>(editPreset === 'signature' || editPreset === 'forms' ? editPreset : undefined);
   const [find, setFind] = useState(false);
   const [query, setQuery] = useState('');
-  const [flatten, setFlatten] = useState(false);
+  const [flatten, setFlatten] = useState(editPreset === 'flatten');
   const [editable, setEditable] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [status, setStatus] = useState<{ error?: boolean; text: string }>();
@@ -214,6 +214,16 @@ export function EditorSession({ entry, pages, sources, initialPage, embedded, mo
     if (initialPage > 0) stage.goToPage(initialPage, { behavior: 'instant' });
     return () => { alive.current = false; };
   }, [initialPage, stage]);
+
+  const [openAnnotate] = useState(() => editPreset === 'annotate' && !window.matchMedia(compactQuery).matches);
+  const presetApplied = useRef(false);
+  useEffect(() => {
+    if (presetApplied.current || openAnnotate) return;
+    if (editPreset === 'free-text' || editPreset === 'highlight' || editPreset === 'annotate') {
+      interaction.activateTool(editPreset === 'annotate' ? 'ink' : editPreset);
+    }
+    presetApplied.current = true;
+  }, [editPreset, interaction, openAnnotate]);
 
   function changed() {
     dirty.current = true;
@@ -594,7 +604,7 @@ export function EditorSession({ entry, pages, sources, initialPage, embedded, mo
         <IconButton label="Redo" icon={Redo2} disabled={Boolean(busy) || !canRedo} onClick={() => history.redo()} />
         </div>
       </div>
-      <EditorToolBar tool={activeTool} panel={panel} disabled={Boolean(busy) || !ready} find={find}
+      <EditorToolBar openAnnotate={openAnnotate} tool={activeTool} panel={panel} disabled={Boolean(busy) || !ready} find={find}
         activate={activate} search={openSearch} compactViewActions={compactViewActions} />
     </div>
     {find && <form className={styles.search} role="search" onSubmit={event => {

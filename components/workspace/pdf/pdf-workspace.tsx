@@ -82,7 +82,7 @@ interface ExportOptions {
   text?: PdfTextOperation;
 }
 
-export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}) {
+export function PdfWorkspace({ embedded, tool, format, editPreset }: LaunchProps<'pdf'> = {}) {
   const [device, setDevice] = useState<'desktop' | 'mobile'>();
   useEffect(() => setDevice(isMobileDevice() ? 'mobile' : 'desktop'), []);
   const mobile = device === 'mobile';
@@ -577,7 +577,7 @@ export function PdfWorkspace({ embedded, tool, format }: LaunchProps<'pdf'> = {}
   }
 
   if (editing && selected) {
-    return <FocusedPdfEditor embedded={embedded} entry={selected} pages={pages} initialPage={pageIndex} sources={sources}
+    return <FocusedPdfEditor editPreset={editPreset} embedded={embedded} entry={selected} pages={pages} initialPage={pageIndex} sources={sources}
       mobile={mobile} prepareImage={documents.prepareImage} onCheckpoint={(blob, forms) => {
         documents.checkpoint(selected, pages, blob, forms);
         clearOutput();

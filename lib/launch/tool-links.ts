@@ -54,8 +54,9 @@ export function relatedTools(page: TaskPage) {
     return 2 * Number(input === from) + 2 * Number(output === to) + Number(input === to) + Number(output === from);
   }
   const ranked = candidates.sort((a, b) => relevance(b) - relevance(a));
+  const editLimit = page.slug === 'edit-pdf' ? 2 + ranked.filter(other => other.parent === page.slug).length : 2;
   const edits = page.slug === 'watermark-image'
     ? ranked.filter(other => ['add-text-to-image', 'annotate-image'].includes(other.slug))
-    : ranked.filter(other => !isConversion(other)).slice(0, 2);
+    : ranked.filter(other => !isConversion(other)).slice(0, editLimit);
   return [...ranked.filter(isConversion).slice(0, 5), ...edits];
 }

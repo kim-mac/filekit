@@ -349,3 +349,36 @@ for (const [slug, tool, format] of [
     if (slug === 'jfif-to-jpg') await expect(page.getByLabel('Image files', { exact: true })).toHaveAttribute('accept', /\.jfif/);
   });
 }
+
+for (const [slug, tool] of [
+  ['sign-pdf', 'pointer'], ['fill-pdf', 'pointer'], ['flatten-pdf', 'pointer'],
+  ['add-text-to-pdf', 'free-text'], ['highlight-pdf', 'highlight'], ['annotate-pdf', 'pointer'],
+  ['edit-pdf', 'pointer'],
+] as const) {
+  test(slug + ' initializes the PDF editor', async ({ page, isMobile }) => {
+    await page.goto(toolHref(slug));
+    const input = page.getByLabel('PDF and image files');
+    await expect(input).toBeEnabled();
+    await input.setInputFiles(fixturePath('pdf/form-mixed.pdf'));
+    const pages = page.locator('[aria-label="PDF pages"]');
+    await expect(pages).toHaveAttribute('data-tool', slug === 'annotate-pdf' && isMobile ? 'ink' : tool, { timeout: 30_000 });
+    if (slug === 'annotate-pdf' && !isMobile) {
+      await expect(page.getByRole('menuitem', { name: 'Freehand draw' })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+    await expect(page.getByRole('button', { name: 'Export PDF', exact: true })).toBeEnabled();
+    if (slug === 'sign-pdf') await expect(page.getByLabel('Signature method', { exact: true })).toBeVisible();
+    if (slug === 'fill-pdf') {
+      await expect(page.getByRole('button', { name: 'Forms', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('textbox', { name: 'Applicant', exact: true })).toBeEditable();
+    }
+    if (slug === 'edit-pdf') {
+      await expect(page.getByRole('complementary', { name: 'Object and tool properties' })).toHaveCount(0);
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    }
+    if (slug === 'flatten-pdf' || slug === 'edit-pdf') {
+      await page.getByRole('button', { name: 'Export options' }).click();
+      await expect(page.getByLabel('Make fields non-editable', { exact: true })).toBeChecked({ checked: slug === 'flatten-pdf' });
+    }
+  });
+}
