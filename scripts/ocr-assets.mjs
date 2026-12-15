@@ -1,11 +1,10 @@
-import { createHash } from 'node:crypto';
+import { acquire, ocrPack } from './model-download.mjs';
 import { createRequire } from 'node:module';
 import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import models from './ocr-models.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
-const cache = resolve('.cache/ocr');
 const output = resolve('public/workers/pdf/ocr');
 const licenses = resolve('public/licenses/pdf');
 const tesseract = dirname(require.resolve('tesseract.js/package.json'));
@@ -16,28 +15,14 @@ const binaries = ['tesseract-core', 'tesseract-core-simd'].flatMap(name =>
   ['js', 'wasm'].map(extension => `${name}.${extension}`));
 export const ocrAssets = [worker, ...binaries.map(file => resolve(core, file))];
 
-const valid = (bytes, asset) => bytes?.length === asset.bytes &&
-  createHash('sha256').update(bytes).digest('hex') === asset.sha256;
-
 async function stageModel(repo, revision, code, asset) {
-  const filename = `${code}.traineddata`;
-  const cached = resolve(cache, revision, filename);
-  let bytes = await readFile(cached).catch(() => undefined);
-  if (!valid(bytes, asset)) {
-    const url = `https://raw.githubusercontent.com/tesseract-ocr/${repo}/${revision}/${filename}`;
-    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(60_000) });
-    if (!response.ok) throw new Error(`Could not stage OCR model ${repo}/${filename}: HTTP ${response.status}`);
-    bytes = Buffer.from(await response.arrayBuffer());
-    if (!valid(bytes, asset)) throw new Error(`Checksum mismatch for OCR model ${repo}/${filename}`);
-    await writeFile(cached, bytes);
-  }
-  await writeFile(resolve(output, revision, filename), bytes);
+  const cached = await acquire(ocrPack(repo, revision, code, asset));
+  await copyFile(cached, resolve(output, revision, code + '.traineddata'));
 }
 
 await mkdir(output, { recursive: true });
 await mkdir(licenses, { recursive: true });
 for (const { revision } of Object.values(models)) {
-  await mkdir(resolve(cache, revision), { recursive: true });
   await mkdir(resolve(output, revision), { recursive: true });
 }
 

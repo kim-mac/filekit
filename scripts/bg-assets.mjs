@@ -1,8 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
-import { createReadStream } from 'node:fs';
-import { copyFile, cp, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { acquire, background, digestFile, validated, chunkSize, models } from './model-download.mjs';
+import { copyFile, cp, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
@@ -10,19 +9,7 @@ const require = createRequire(import.meta.url);
 const transformers = createRequire(require.resolve('@huggingface/transformers'));
 const ortDist = dirname(transformers.resolve('onnxruntime-web/ort-wasm-simd-threaded.wasm'));
 const iosPackage = join(dirname(require.resolve('@bg0/browser')), 'vendor/ios');
-const work = '.cache/bg0-assets';
 const publicRoot = 'public';
-const chunkSize = 23 * 2 ** 20;
-// Metadata copied from the pinned upstream revisions and their Git LFS pointers.
-// Builds only need the two ONNX downloads from the Hub resolver.
-const models = {
-  lite: { repository: 'studioludens/birefnet-lite-512', revision: '4a3c40c36c94093cc1e724d9ea428b8fa4b57dc7',
-    bytes: 98_484_532, sha256: 'eff9216bb2f9d3f023d9c2b7196845a7485739ab1f231593633e4d2344ffc516',
-    config: { model_type: 'swin', 'transformers.js_config': { dtype: 'fp16' } } },
-  full: { repository: 'naddy24/birefnet-512-webgpu', revision: 'ca02a86c094927479e2be583abe87f8ea73fcfda',
-    bytes: 473_435_223, sha256: '6ea208a51de23aab41f42489e5764d1c9d70896fbef5f0a0666404dcd3c3b3d8',
-    config: { model_type: 'birefnet' } },
-};
 const preprocessorConfig = {
   do_normalize: true,
   do_rescale: true,
@@ -61,12 +48,6 @@ for (const tier of selected) {
   if (tier !== 'ios' && !Object.hasOwn(models, tier)) throw new Error(`Unknown model tier ${tier}`);
 }
 
-function curl(url, output) {
-  const flags = ['--fail', '--silent', '--show-error', '--location', '--retry', '3', '--connect-timeout', '15', '--max-time', '900'];
-  return execFileSync('curl', [...flags, ...(output ? ['--output', output] : []), url],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-}
-
 async function write(path, data) {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, data);
@@ -76,34 +57,6 @@ async function copy(source, target) {
   if (source.includes('node_modules') && !target.includes(join('public', 'licenses'))) copiedInputs.add(source);
   await mkdir(dirname(target), { recursive: true });
   await copyFile(source, target);
-}
-
-async function digestFile(file) {
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(file)) hash.update(chunk);
-  return hash.digest('hex');
-}
-
-async function validated(file, bytes, sha256) {
-  try { return (await stat(file)).size === bytes && await digestFile(file) === sha256; }
-  catch (error) { if (error.code === 'ENOENT') return false; throw error; }
-}
-
-async function acquire(url, filename, bytes, sha256) {
-  const supplied = process.env.FILEKIT_BG_ASSET_DIR;
-  const file = supplied ? join(supplied, filename) : join(work, 'downloads', filename);
-  if (await validated(file, bytes, sha256)) return file;
-  if (supplied) throw new Error(`${file} is missing or failed its pinned length/SHA-256 check`);
-  await mkdir(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.download`;
-  try {
-    curl(url, temp);
-    if (!await validated(temp, bytes, sha256)) throw new Error(`Unexpected bytes or SHA-256 for ${filename}`);
-    await rename(temp, file);
-  } finally {
-    await rm(temp, { force: true });
-  }
-  return file;
 }
 
 async function stageChunks(file, bytes, sha256, manifestPath) {
@@ -129,7 +82,7 @@ async function stageModel(tier) {
   const { repository, revision, bytes, sha256, config } = models[tier];
   const model = 'onnx/model_fp16.onnx';
   const dir = join(publicRoot, 'bg-model-source', repository, 'resolve', revision);
-  const file = await acquire(`https://huggingface.co/${repository}/resolve/${revision}/${model}`, `${tier}.onnx`, bytes, sha256);
+  const file = await acquire(background(tier));
   await write(join(dir, 'config.json'), JSON.stringify(config));
   await write(join(dir, 'preprocessor_config.json'), JSON.stringify(preprocessorConfig));
   await stageChunks(file, bytes, sha256, join(dir, `${model}.json`));
@@ -169,9 +122,10 @@ for (const tier of selected) {
     await stageModel(tier);
     continue;
   }
-  const name = 'int8-full-512.ort';
+  const name = models.ios.filename;
   const { bytes, sha256 } = iosManifest.files[name];
-  const source = await acquire(`https://bg0-mobile-preview.vercel.app/birefnet-test/assets/${name}`, name, bytes, sha256);
+  if (bytes !== models.ios.bytes || sha256 !== models.ios.sha256) throw new Error('iOS manifest disagrees with bg0');
+  const source = await acquire(background('ios'));
   await stageChunks(source, bytes, sha256, join(ios, `${name}.json`));
   console.log(`Staged bg0 iOS Lite, ${bytes} model bytes (${sha256})`);
 }
