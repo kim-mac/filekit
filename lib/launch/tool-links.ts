@@ -15,7 +15,8 @@ export function featuredToolLinks(category: Category) {
   return featured[category].map(([label, slug]) => ({ label, href: toolHref(slug) }));
 }
 
-const generalConversions = new Set(['images-to-pdf', 'pdf-to-images', 'video-to-gif', 'video-to-webp']);
+const generalConversions = new Set(['video-to-mp3', 'extract-audio-from-video', 'jfif-to-jpg', 'jpeg-to-jpg',
+  'jpg-to-pdf', 'png-to-pdf', 'heic-to-pdf', 'images-to-pdf', 'pdf-to-images', 'video-to-gif', 'video-to-webp']);
 const watermarkRelatedTools = new Set(['text', 'markup', 'beautify']);
 
 export function isConversion(page: TaskPage) {
@@ -23,11 +24,21 @@ export function isConversion(page: TaskPage) {
 }
 
 export function relatedTools(page: TaskPage) {
-  const candidates = taskPages.filter(other => other.slug !== page.slug && other.workspace.category === page.workspace.category);
-  if (page.workspace.category === 'social') return candidates;
+  const candidates = taskPages.filter(other => {
+    if (other.slug === page.slug) return false;
+    if (other.parent && !page.parent) return other.parent === page.slug ||
+      (other.parent === 'convert-audio' && page.slug === 'edit-video-audio');
+    return other.workspace.category === page.workspace.category;
+  });
+  if (page.workspace.category === 'social') {
+    const direct = (other: TaskPage) => Number(other.parent === page.slug || other.slug === page.parent);
+    return candidates.sort((a, b) => direct(b) - direct(a)).slice(0, 4);
+  }
   const [from, to] = page.pair ?? [];
   const featuredHrefs = featuredToolLinks(page.workspace.category).map(({ href }) => href);
   function relevance(other: TaskPage) {
+    if (other.parent === page.slug || other.slug === page.parent ||
+      (other.parent && (other.parent === page.parent || page.slug === 'edit-video-audio'))) return 6;
     if (page.workspace.category === 'image') {
       const related: Record<string, string[]> = {
         'crop-image': ['circle-crop', 'combine-images'],

@@ -1,5 +1,6 @@
 import { toolHref, type TaskPage } from '../lib/launch/catalog';
-import examples from '../lib/launch/format-examples.json';
+import taskExamples from '../lib/launch/task-examples.json';
+import formatExamples from '../lib/launch/format-examples.json';
 import { relatedTools } from '../lib/launch/tool-links';
 import { ReferenceTable } from './launch-article';
 import styles from './tool-content.module.css';
@@ -7,7 +8,9 @@ import styles from './tool-content.module.css';
 const benefits = ['Free', 'No signup', 'No upload', 'Works offline'] as const;
 
 function MeasuredExample({ slug }: { slug: string }) {
-  const result = examples.results[slug as keyof typeof examples.results];
+  const examples = slug in taskExamples.results ? taskExamples : formatExamples;
+  const result = taskExamples.results[slug as keyof typeof taskExamples.results] ??
+    formatExamples.results[slug as keyof typeof formatExamples.results];
   if (!result) return null;
   const { sample, durationSeconds, inputBytes, outputBytes, settings, elapsedMs } = result;
   return <section aria-labelledby="example">

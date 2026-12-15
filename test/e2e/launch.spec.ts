@@ -186,7 +186,7 @@ test('renders public reference pages without JavaScript', async ({ browser, base
     const page = await context.newPage();
     for (const [path, heading] of [
       ['/about/', 'About FileKit'], ['/formats/', 'Supported formats and limits'],
-      ['/privacy/', 'FileKit privacy'], ['/tools/compress-pdf/', 'Compress a PDF'],
+      ['/privacy/', 'FileKit privacy'], ['/tools/compress-pdf/', 'PDF Compressor – Reduce PDF Size'],
     ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
@@ -318,7 +318,7 @@ test.describe('with the offline app installed', () => {
     await expect(page).toHaveURL('/tools/compress-pdf/');
     await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Compress a PDF', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'PDF Compressor – Reduce PDF Size', level: 1 })).toBeVisible();
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('tab', { name: 'Compress', selected: true })).toBeVisible();
@@ -326,3 +326,19 @@ test.describe('with the offline app installed', () => {
     await expect(page.getByRole('heading', { name: 'This page is unavailable offline' })).toBeVisible();
   });
 });
+
+for (const [slug, tool, format] of [
+  ['video-to-mp3', 'Convert', 'MP3'], ['extract-audio-from-video', 'Convert', 'M4A'],
+  ['jpg-to-pdf', 'Images to PDF'], ['png-to-pdf', 'Images to PDF'], ['heic-to-pdf', 'Images to PDF'],
+  ['delete-pdf-pages', 'Organize'], ['rotate-pdf', 'Organize'], ['extract-pdf-pages', 'Split / extract'],
+  ['image-splitter', 'Split grid'], ['jfif-to-jpg', 'Convert', 'JPG'], ['jpeg-to-jpg', 'Convert', 'JPG'],
+] as const) {
+  test(slug + ' opens its preset', async ({ page }) => {
+    await page.goto(toolHref(slug));
+    await expect(page.getByRole('tab', { name: tool, selected: true, exact: true })).toBeVisible();
+    const panel = page.getByRole('tabpanel', { name: tool, exact: true });
+    if (format) await expect(panel.getByRole('button', { name: format, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    if (slug === 'extract-pdf-pages') await expect(panel.getByLabel('Split method', { exact: true })).toHaveAttribute('data-select-value', 'selected');
+    if (slug === 'jfif-to-jpg') await expect(page.getByLabel('Image files', { exact: true })).toHaveAttribute('accept', /\.jfif/);
+  });
+}

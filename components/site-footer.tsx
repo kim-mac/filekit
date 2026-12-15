@@ -1,4 +1,6 @@
-import { toolHref } from '../lib/launch/catalog';
+'use client';
+
+import { usePathname } from 'next/navigation';
 import { CONTACT_EMAIL, GITHUB_URL, SITE_NAME, SOCIAL_URL, TAGLINE } from '../lib/site-config';
 import styles from './site-footer.module.css';
 
@@ -13,7 +15,9 @@ const popular = [
   ['Trim video', 'trim-video'], ['Social image resizer', 'social-media-image-resizer'],
 ];
 
-export function SiteFooter() {
+export function SiteFooter({ related }: { related: Record<string, [string, string][]> }) {
+  const path = usePathname();
+  const links = [...popular, ...(related[path] ?? [])];
   return <footer className={`page-container ${styles.footer}`}>
     <div className={styles.content}>
       <div className={styles.brand}>
@@ -33,7 +37,7 @@ export function SiteFooter() {
         <div>
           <h2>Popular tools</h2>
           <ul role="list">
-            {popular.map(([label, slug]) => <li key={slug}><a href={toolHref(slug)}>{label}</a></li>)}
+            {links.map(([label, slug]) => <li key={slug}><a href={'/tools/' + slug + '/'}>{label}</a></li>)}
           </ul>
         </div>
         <div>

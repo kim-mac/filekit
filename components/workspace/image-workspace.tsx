@@ -143,7 +143,7 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
   return { message, step, totalSteps: zip ? 4 : 3, tiles: update?.tiles, download: update?.download };
 }
 
-export function ImageWorkspace({ embedded, tool, format: initialFormat, compressionFormat, markupKind, shape }: LaunchProps<'image'> = {}) {
+export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialFormat, compressionFormat, markupKind, shape }: LaunchProps<'image'> = {}) {
   const [activeTool, setActiveTool, requested, to] = useToolSelection(imageTools, tool);
   const targets = Object.keys(outputFormats) as (keyof typeof outputFormats)[];
   const format = convertTarget(to, targets) ?? initialFormat;
@@ -803,7 +803,7 @@ export function ImageWorkspace({ embedded, tool, format: initialFormat, compress
   return (
     <WorkspaceShell embedded={embedded} title={embedded ? 'Images' : 'Private image tools'} description="Edit, convert, and enhance images" icon={Image}
       locked={workspaceLocked} onFiles={addFiles}
-      picker={<input ref={picker} aria-label="Image files" type="file" multiple accept={inputFormats} hidden
+      picker={<input ref={picker} aria-label="Image files" type="file" multiple accept={acceptJfif ? '.jfif,' + inputFormats : inputFormats} hidden
         onChange={event => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />}>
         <ImageCanvasCard stageId={stageId}
           onClick={selected ? undefined : event => {

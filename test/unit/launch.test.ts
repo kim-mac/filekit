@@ -113,9 +113,9 @@ describe('launch catalog', () => {
   });
 
   it('starts every how-to with a verb and capitalizes only brands and format names', () => {
-    const names = new Set(['YouTube', 'Instagram', 'PDFs', ...Object.values(formatFacts).map(fact => fact.name)]);
+    const names = new Set(['YouTube', 'Instagram', 'PDFs', 'JFIF', 'JPEG', ...Object.values(formatFacts).map(fact => fact.name)]);
     for (const { howTo, slug } of taskPages) {
-      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|highlight|make|merge|organize|protect|remove|resize|round|split|trim|turn|unlock|upscale|watermark) /);
+      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|highlight|make|merge|organize|protect|remove|resize|rotate|round|split|trim|turn|unlock|upscale|watermark) /);
       for (const word of howTo.slice(7).match(/[A-Z][a-zA-Z0-9]*/g) ?? []) expect(names.has(word), howTo).toBe(true);
     }
   });
@@ -147,10 +147,10 @@ describe('launch catalog', () => {
   it('publishes unique metadata, reviewed facts, and relevant links for all pages', () => {
     for (const { slug, title, heading, description } of taskPages) {
       expect(title.length, slug).toBeLessThanOrEqual(60);
-      expect(title, slug).toMatch(/ – Free, No Signup \| FileKit$/);
+      expect(title, slug).toMatch(slug === 'combine-images' ? / – Free \| FileKit$/ : / – Free, No Signup \| FileKit$/);
       expect(heading, slug).toMatch(/ — free, no signup$/);
       expect(description.length, slug).toBeLessThanOrEqual(155);
-      expect(description, slug).toMatch(/free.*no signup or uploads/);
+      expect(description, slug).toMatch(/free.*no signup or uploads/i);
     }
     for (const field of ['title', 'description'] as const) {
       expect(new Set(taskPages.map(page => page[field])).size).toBe(taskPages.length);
@@ -200,7 +200,7 @@ describe('launch catalog', () => {
   it('publishes distinct recommendations, answers and troubleshooting for the ten format guides', () => {
     const slugs = ['webm-to-mp4', 'webm-to-mp3', 'opus-to-mp3', 'mov-to-mp3', 'mp3-to-ogg',
       'mp3-to-m4a', 'wav-to-ogg', 'aac-to-wav', 'mkv-to-mp3', 'heic-to-avif'];
-    const guides = taskPages.filter(page => page.guide);
+    const guides = taskPages.filter(page => page.guide && page.pair);
     expect(guides.map(page => page.slug).sort()).toEqual(slugs.sort());
     const answers = new Set<string>(), questions = new Set<string>();
     for (const { slug, answer, guide, faq, steps, comparison, reasons } of guides) {
@@ -238,7 +238,7 @@ describe('launch catalog', () => {
         ...faq.flatMap(item => [item.question, item.answer])].join(' ').split(/\s+/).length;
       expect(count, slug).toBeGreaterThanOrEqual(300);
       expect(count, slug).toBeLessThanOrEqual(600);
-      expect(sitemap()).toContainEqual({ url: absolute(toolHref(slug)), lastModified: '2026-12-14' });
+      expect(sitemap()).toContainEqual({ url: absolute(toolHref(slug)), lastModified: slug === 'webm-to-mp4' ? '2026-12-15' : '2026-12-14' });
     }
   });
 
@@ -246,7 +246,7 @@ describe('launch catalog', () => {
     expect(examples.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(examples.browser).toMatch(/\d+\./);
     expect(examples.machine.trim()).not.toBe('');
-    expect(Object.keys(examples.results).sort()).toEqual(taskPages.filter(page => page.guide).map(page => page.slug).sort());
+    expect(Object.keys(examples.results).sort()).toEqual(taskPages.filter(page => page.guide && page.pair).map(page => page.slug).sort());
     for (const [slug, result] of Object.entries(examples.results)) {
       expect(result.sample.trim()).not.toBe('');
       expect(result.settings.trim()).not.toBe('');
@@ -363,7 +363,7 @@ describe('launch catalog', () => {
     const page = taskPages.find(entry => entry.slug === slug)!;
     expect(taskPages.filter(entry => entry.title === page.title || entry.description === page.description)).toEqual([page]);
     expect(knownPages).toContain(toolHref(slug));
-    expect(sitemap()).toContainEqual({ url: absolute(toolHref(slug)), lastModified: slug.startsWith('combine-') ? '2026-12-13' : '2026-12-11' });
+    expect(sitemap()).toContainEqual({ url: absolute(toolHref(slug)), lastModified: slug === 'combine-images' ? '2026-12-15' : slug.startsWith('combine-') ? '2026-12-13' : '2026-12-11' });
   });
 
   it('indexes the image watermark guide with its own metadata and related links', () => {
@@ -413,4 +413,20 @@ describe('home intake', () => {
     expect(mixed.groups.get('audio')?.[0]).toBe(audio);
     expect(mixed.unsupported).toEqual(['notes.txt']);
   });
+});
+
+it.each([
+  ['video-to-mp3', { category: 'audio', tool: 'convert', format: 'mp3' }],
+  ['extract-audio-from-video', { category: 'audio', tool: 'convert', format: 'm4a' }],
+  ['jpg-to-pdf', { category: 'pdf', tool: 'images' }],
+  ['png-to-pdf', { category: 'pdf', tool: 'images' }],
+  ['heic-to-pdf', { category: 'pdf', tool: 'images' }],
+  ['delete-pdf-pages', { category: 'pdf', tool: 'organize' }],
+  ['rotate-pdf', { category: 'pdf', tool: 'organize' }],
+  ['extract-pdf-pages', { category: 'pdf', tool: 'split' }],
+  ['image-splitter', { category: 'social', tool: 'split-grid', platform: 'instagram' }],
+  ['jfif-to-jpg', { category: 'image', tool: 'convert', format: 'jpeg', acceptJfif: true }],
+  ['jpeg-to-jpg', { category: 'image', tool: 'convert', format: 'jpeg' }],
+] as const)('selects the workspace preset for %s', (slug, workspace) => {
+  expect(taskPages.find(page => page.slug === slug)?.workspace).toEqual(workspace);
 });

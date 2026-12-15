@@ -15,7 +15,7 @@ test('conversion guides publish settings and examples in the static HTML at both
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
   try {
     const references = ['mov-to-mp4', 'mp4-to-mp3', 'heic-to-jpg'];
-    for (const task of taskPages.filter(task => task.guide || references.includes(task.slug))) {
+    for (const task of taskPages.filter(task => (task.guide && task.pair) || references.includes(task.slug))) {
       await page.goto(toolHref(task.slug));
       await expect(page.locator('h1 + p')).toHaveText(task.answer);
       if (task.guide) {
@@ -166,13 +166,33 @@ for (const [category, picker, file, to, reference] of [
   });
 }
 
+test('capture the preset guides and their parent workspaces at both widths', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop Chromium checks both viewport sizes');
+  test.setTimeout(180_000);
+  const slugs = new Set(taskPages.flatMap(task => task.parent ? [task.slug, task.parent] : []));
+  for (const slug of slugs) {
+    const task = taskPages.find(entry => entry.slug === slug)!;
+    await page.goto(toolHref(slug));
+    await expect(page.getByRole('tab', { selected: true }).first()).toBeVisible();
+    await waitForFonts(page);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      const filename = slug + (task.parent ? '-convert-' : '-reference-') + width + '.png';
+      const path = info.outputPath(filename);
+      await page.screenshot({ path, animations: 'disabled' });
+      await info.attach(filename, { path, contentType: 'image/png' });
+    }
+  }
+});
+
 test('home and category headings fit at desktop and phone widths', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Desktop Chromium checks both viewport sizes');
   test.setTimeout(90_000);
   for (const [path, heading] of [
     ['/', 'File tools that run on your device.'], ['/images/', 'Private image tools'], ['/pdf/', 'Private PDF tools'],
     ['/audio/', 'Private audio tools'], ['/video/', 'Private video tools'], ['/social/', 'Social image tools'],
-    ['/tools/heic-to-jpg/', 'Convert HEIC to JPG — free, no signup'], ['/tools/webm-to-mp4/', 'Convert WebM to MP4 — free, no signup'],
+    ['/tools/heic-to-jpg/', 'Convert HEIC to JPG — free, no signup'], ['/tools/webm-to-mp4/', 'WebM to MP4 Converter — free, no signup'],
   ]) {
     await page.goto(path);
     await expect(page.locator('h1')).toHaveText(heading);

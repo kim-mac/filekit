@@ -86,14 +86,14 @@ test('platform choice persists, deep links take priority, and storage errors fal
 
 test('Social and its guides have unique metadata and appear in the sitemap and search', () => {
   const pages = taskPages.filter(({ workspace }) => workspace.category === 'social');
-  expect(pages).toHaveLength(5);
+  expect(pages).toHaveLength(6);
   const paths = ['/social/', ...pages.map(({ slug }) => toolHref(slug))];
   for (const path of paths) {
     expect(knownPages).toContain(path);
-    expect(sitemap().find(({ url }) => url === absolute(path))?.lastModified).toBe('2026-12-13');
+    expect(sitemap().find(({ url }) => url === absolute(path))?.lastModified).toBe(['/social/', '/tools/instagram-grid-maker/', '/tools/image-splitter/'].includes(path) ? '2026-12-15' : '2026-12-13');
     expect(searchEntries.some(entry => entry.href === path)).toBe(true);
   }
   for (const field of ['title', 'description'] as const) {
-    expect(new Set([categoryMetadata.social[field], ...pages.map(page => page[field])]).size).toBe(6);
+    expect(new Set([categoryMetadata.social[field], ...pages.map(page => page[field])]).size).toBe(7);
   }
 });
