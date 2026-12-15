@@ -34,6 +34,12 @@ jobs:
       - uses: ./.github/actions/setup-browser
         with:
           browser: chromium
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .cache/bg0-assets/
+            .cache/ocr/
+          key: filekit-test-models-${{ hashFiles('scripts/model-manifest.json', 'scripts/ocr-models.json') }}
       - run: npm run build
       - name: Refresh the selected screens
         env:

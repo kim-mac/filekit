@@ -42,7 +42,11 @@ The npm registry exposed `@bg0/browser@0.1.1` during integration. That release o
 
 The changes are applied by [patch-package](../patches) during `npm ci`. Dependency installation skips the optional native ONNX Runtime package downloads because FileKit uses the browser runtime. [Notices, licenses, and checkpoint provenance](../THIRD_PARTY_NOTICES.md).
 
-Cloudflare Pages runs `npm run build` with its standard `CF_PAGES=1` setting. The build acquires trusted inputs and emits static assets under the FileKit origin. FileKit pins the desktop configs and Git LFS checksums from the upstream revisions in `scripts/bg-assets.mjs`, so builds fetch only the ONNX weights from the Hub resolver. The iOS model is checked against its pinned upstream manifest. The chunk manifest records SHA-256 and length for each chunk under 24 MiB. The browser checks cached and freshly read chunks, evicts corrupt entries, and retries from the same origin. The iOS acquisition URL is upstream's pinned-by-checksum review asset source. To stage previously archived inputs without the upstream hosts, set `FILEKIT_BG_ASSET_DIR` to a directory containing `lite.onnx`, `full.onnx`, and `int8-full-512.ort`.
+Cloudflare Pages runs `npm run build` with `CF_PAGES=1`. The build checks local files against `scripts/model-manifest.json` and `scripts/ocr-models.json`. On a cache miss it tries the repository’s `models-v1` GitHub Release first. Background models can also be reconstructed from FileKit’s deployed SHA-addressed chunks, with commit-pinned Hugging Face exports as the last fallback for desktop. OCR falls back to the pinned Tesseract commits. A downloaded length or SHA-256 mismatch stops the build. The iOS pin must also match the vendored bg0 manifest. The browser continues to verify same-origin chunks of up to 23 MiB.
+
+After approval, run `node scripts/publish-model-release.mjs` from a clean checkout of the latest merged `main` commit to create the release with all verified inputs, licenses and manifests. The script fetches `origin/main` and requires HEAD to match it. Use a new tag when changing model bytes.
+
+To stage previously archived inputs without the upstream hosts, set `FILEKIT_BG_ASSET_DIR` to a directory containing `lite.onnx`, `full.onnx`, and `int8-full-512.ort`.
 
 ## CI
 
