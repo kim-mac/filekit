@@ -50,12 +50,13 @@ function retryAfter(value) {
   return /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now() || 0;
 }
 
-async function download(url, temp, append, signal, wait) {
+async function download(url, temp, append, wait) {
   const offset = append ? (await stat(temp)).size : 0;
   for (let attempt = 0; ; attempt++) {
     let delay = 1000 * 2 ** attempt;
     let permanent = false;
     try {
+      const signal = AbortSignal.timeout(10 * 60_000);
       const response = await fetch(url, { signal });
       if (!response.ok) {
         permanent = response.status < 500 && ![408, 429].includes(response.status);
@@ -66,9 +67,9 @@ async function download(url, temp, append, signal, wait) {
       await pipeline(response.body, createWriteStream(temp, { flags: append ? 'a' : 'w' }), { signal });
       return;
     } catch (error) {
-      if (permanent || attempt === 4 || signal.aborted) throw error;
+      if (permanent || attempt === 4) throw error;
       if (append) await truncate(temp, offset);
-      await wait(Math.min(delay, 180_000), undefined, { signal });
+      await wait(Math.min(delay, 180_000));
     }
   }
 }
@@ -84,9 +85,8 @@ export async function acquire(asset, { wait = sleep, publishing = false } = {}) 
   const temp = file + '.' + randomUUID() + '.download';
   try {
     for (const urls of sources.slice(publishing ? 1 : 0)) {
-      const signal = AbortSignal.timeout(180_000);
       try {
-        for (const [i, url] of urls.entries()) await download(url, temp, i > 0, signal, wait);
+        for (const [i, url] of urls.entries()) await download(url, temp, i > 0, wait);
       } catch (error) {
         console.warn(`${filename} from ${new URL(urls[0]).host}: ${error.message}`);
         continue;

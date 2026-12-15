@@ -4,7 +4,16 @@ import { join } from 'node:path';
 import { acquire, background, models, ocrPack, repository, tag } from './model-download.mjs';
 import ocr from './ocr-models.json' with { type: 'json' };
 
-const target = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+git('fetch', 'origin', 'refs/heads/main:refs/remotes/origin/main');
+const target = git('rev-parse', 'HEAD');
+if (target !== git('rev-parse', 'refs/remotes/origin/main')) {
+  throw new Error('Refusing to publish models. HEAD must match the latest origin/main.');
+}
+if (git('status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none')) {
+  throw new Error('Refusing to publish models. The working tree must be clean, including untracked files.');
+}
+
 const assets = [
   ...Object.keys(models).map(background),
   ...Object.values(ocr).flatMap(({ repo, revision, assets }) =>
