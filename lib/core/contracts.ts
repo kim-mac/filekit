@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 
-export type Category = 'image' | 'pdf' | 'audio' | 'video' | 'social';
+export type Category = 'image' | 'pdf' | 'audio' | 'video' | 'social' | 'data';
 
 export interface EditCommand {
   readonly toolId: string;

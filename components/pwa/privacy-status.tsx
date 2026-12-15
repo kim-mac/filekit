@@ -4,7 +4,7 @@ import { ScrollArea } from '../ui/scroll-area';
 import { Download, ShieldCheck } from 'lucide-react';
 import { Dialog, Popover } from 'radix-ui';
 import { useState } from 'react';
-import { categories } from '../../lib/core/categories';
+import { workspaceCategories as categories } from '../../lib/core/categories';
 import { Button } from '../ui/button';
 import { useOfflineApp } from './offline-app';
 
@@ -13,6 +13,7 @@ const offlineTools = {
   pdf: 'Organize, edit, and export PDFs',
   audio: 'Trim, edit, and export audio',
   video: 'Trim, edit, and export video',
+  data: 'Clean, convert, merge and split CSV, Excel and JSON files',
   social: 'Resize social images, split grids and carousels, and style post screenshots',
 };
 

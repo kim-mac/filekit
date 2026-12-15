@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { expect, test } from 'vitest';
 
 test('the offline build precaches categories and core codecs, and leaves models and optional codecs lazy', () => {
-  const social = ['/social/', '/tools/social-media-image-resizer/', '/tools/instagram-grid-maker/',
+  const extraShellPages = ['/data/', '/social/', '/tools/social-media-image-resizer/', '/tools/instagram-grid-maker/',
     '/tools/instagram-carousel-splitter/', '/tools/youtube-thumbnail-resizer/', '/tools/post-screenshot-card/'];
   const temp = mkdtempSync(join(tmpdir(), 'filekit-export-'));
   try {
@@ -13,7 +13,7 @@ test('the offline build precaches categories and core codecs, and leaves models 
       const output = join(temp, id);
       for (const path of [
         'index.html', 'images/index.html', 'pdf/index.html', 'audio/index.html', 'video/index.html', 'video/index.txt',
-        ...social.flatMap(path => [path.slice(1) + 'index.html', path.slice(1) + 'index.txt']),
+        ...extraShellPages.flatMap(path => [path.slice(1) + 'index.html', path.slice(1) + 'index.txt']),
         'favicon.ico', 'favicon.png', 'manifest.webmanifest', '_next/static/chunks/entry.js', '_next/static/chunks/entry.js.map', '_next/static/media/embedpdf-test.wasm',
         'brand/logo.png', 'fonts/body.woff2', '_next/static/chunks/styles.css', 'workers/data.json',
         'workers/pdf.worker.js', 'workers/render-ABC12345.js', 'workers/mozjpeg_dec-ABC12345.wasm', 'workers/magick.wasm',
@@ -44,7 +44,7 @@ test('the offline build precaches categories and core codecs, and leaves models 
     }
     expect(build.precache).toEqual(expect.arrayContaining([
       '/', '/images/', '/pdf/', '/audio/', '/video/', '/video/index.txt',
-      ...social.flatMap(path => [path, path + 'index.txt']),
+      ...extraShellPages.flatMap(path => [path, path + 'index.txt']),
       '/workers/pdf.worker.js', '/workers/render-ABC12345.js', '/workers/mozjpeg_dec-ABC12345.wasm',
     ]));
     expect(build.precache).not.toContain('/workers/magick.wasm');

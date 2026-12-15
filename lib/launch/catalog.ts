@@ -1,7 +1,7 @@
 import { audioFormats } from '../audio/settings';
 import type { AudioFormat } from '../audio/types';
 import { categories } from '../core/categories';
-import type { Category } from '../core/contracts';
+import type { CatalogCategory as Category } from '../core/categories';
 import { outputFormats, type OutputFormat } from '../tools/image/formats';
 import { conversionCopy, formatComparison } from './conversion-copy';
 import { formatFacts, type FormatId } from './format-facts';

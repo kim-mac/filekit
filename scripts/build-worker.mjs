@@ -3,6 +3,13 @@ import { createRequire } from 'node:module';
 import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
+import { createHash } from 'node:crypto';
+
+const sheetJS = await readFile('vendor/xlsx-0.20.3.tgz');
+if (createHash('sha256').update(sheetJS).digest('hex') !== '8dc73fc3b00203e72d176e85b50938627c7b086e607c682e8d3c22c02bb99fe8') {
+  throw Error('SheetJS archive checksum mismatch');
+}
+
 const require = createRequire(import.meta.url);
 const transformers = createRequire(require.resolve('@huggingface/transformers'));
 const onnxWasm = dirname(transformers.resolve('onnxruntime-web/ort-wasm-simd-threaded.wasm'));
@@ -30,6 +37,7 @@ const aacWorker = resolve(dirname(require.resolve('@mediabunny/aac-encoder')), '
 const target = ['es2022', 'safari16.4'];
 const workerBuild = await build({
   entryPoints: {
+    'data.worker': 'lib/workers/data.worker.ts',
     'image.worker': 'lib/workers/image.worker.ts',
     'size-estimate.worker': 'lib/workers/image/size-estimate.worker.ts',
     'background.worker': 'lib/workers/bg0/background.worker.ts',
@@ -168,7 +176,7 @@ function dependencies(path, seen) {
     if (!item.external && item.kind === 'import-statement') dependencies(item.path, seen);
   }
 }
-const coreEngines = Object.fromEntries(['image', 'pdf', 'audio', 'video'].map(category => {
+const coreEngines = Object.fromEntries(['image', 'pdf', 'audio', 'video', 'data'].map(category => {
   const paths = new Set();
   dependencies(`${outdir}/${category}.worker.js`, paths);
   if (category === 'pdf') {

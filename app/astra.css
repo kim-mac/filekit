@@ -67,6 +67,7 @@
   --cover: #ade6c7;
   padding: 14px;
 }
+.astra .category-card:nth-child(6) { grid-column: 1; }
 .astra .category-card:nth-child(2), .astra .reference-directory[data-category="pdf"] { --cover: #ffbba8; }
 .astra .category-card:nth-child(3), .astra .reference-directory[data-category="audio"], .astra.audio-page { --cover: #cfc3fa; }
 .astra .category-card:nth-child(4), .astra .reference-directory[data-category="video"], .astra.video-page { --cover: #ffdb83; }

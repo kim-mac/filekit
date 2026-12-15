@@ -1,4 +1,4 @@
-import type { Category } from '../core/contracts';
+import type { CatalogCategory as Category } from '../core/categories';
 import { outputFormats } from '../tools/image/formats';
 import { audioFormats, oggOpusMime } from '../audio/settings';
 

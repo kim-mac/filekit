@@ -1,4 +1,4 @@
-import type { Category } from '../core/contracts';
+import type { CatalogCategory as Category } from '../core/categories';
 import { taskPages, toolHref, type TaskPage } from './catalog';
 
 const featured = {

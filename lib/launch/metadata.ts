@@ -21,6 +21,7 @@ export function pageMetadata(path: string, title: string, description: string, i
 export const homeMetadata = pageMetadata('/', 'FileKit – Free Online File Tools, No Signup, No Uploads', siteDescription.short);
 
 export const categoryMetadata = {
+  data: pageMetadata('/data/', 'CSV, Excel and JSON Tools | FileKit', 'Clean, convert and combine CSV, Excel and JSON. Files never leave your device.'),
   image: pageMetadata('/images/', 'Image Tools – Free, No Signup | FileKit',
     'Resize, crop, compress, upscale, convert, and remove backgrounds from images. Files never leave your device.', 'images'),
   pdf: pageMetadata('/pdf/', 'PDF Tools – Free, No Signup | FileKit',
