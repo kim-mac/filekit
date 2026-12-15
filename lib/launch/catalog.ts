@@ -8,6 +8,7 @@ import { formatFacts, type FormatId } from './format-facts';
 import { audioInputs, imageInputs, videoInputs } from './formats';
 import type { Comparison, FormatGuide, Question, Steps } from './page-copy';
 import registryIndex from './registry.generated.json';
+import { taskGuides } from './task-guides';
 import { toolBenefits } from './tool-benefits';
 import { pdfEditVariants, toolCopy } from './tool-copy';
 import type { SearchEntry, WorkspaceLaunch } from './workspace-launch';
@@ -16,6 +17,7 @@ type PageIdentity = { slug: string; task: string; workspace: WorkspaceLaunch; ke
 type ToolDraft = PageIdentity & { steps: Steps; question: Question; pair?: [FormatId, FormatId]; title?: string };
 
 export type TaskPage = PageIdentity & {
+  parent?: string;
   title: string;
   heading: string;
   description: string;
@@ -294,7 +296,42 @@ const audioConversions = [...audioInputs, ...videoInputs].flatMap(from => (Objec
 const videoConversions = videoInputs.filter(from => from !== 'mp4')
   .map(from => formatPage(from, 'mp4', { category: 'video', format: 'mp4' }));
 
-export const taskPages = [...tools.map(toolPage), ...variants.map(toolPage), ...imageConversions, ...audioConversions, ...videoConversions];
+const guides = taskGuides.map(({ task, phrase, detail, faq, comparison, ...draft }): TaskPage => ({
+  ...draft, task, keywords: phrase, comparison, comparisonHeading: comparison.columns.join(' vs '),
+  title: task + titleSuffix, heading: task + ' — free, no signup',
+  description: task + ' – ' + detail + ' Free with no signup or uploads. Works offline.',
+  why: 'Why ' + phrase, howTo: 'How to ' + phrase, faq: [...standardFaq, ...faq],
+}));
+
+const retitles: Record<string, [lead: string, summary: string, answer: string]> = {
+  'merge-pdf': ['Merge PDF Files', 'Join documents in the order you choose.',
+    'Merge PDF files into one document for printing or sharing. Add the files, arrange them in reading order and save the combined PDF on your device.'],
+  'compress-pdf': ['PDF Compressor – Reduce PDF Size', 'Shrink scans for email or a file limit.',
+    'PDF Compressor reduces PDF size by shrinking embedded images. Make a scan, report, or attachment smaller with Balanced, then check fine print before trying stronger compression.'],
+  'compress-video': ['MP4 Compressor – Compress Video', 'Adjust resolution or aim for a target file size.',
+    'MP4 Compressor lets you compress video for an attachment or a size limit. Choose a smaller resolution or target size, then check movement and captions in the saved copy.'],
+  'trim-audio': ['Audio Trimmer – MP3 Cutter', 'Cut out a pause or keep a single clip.',
+    'Audio Trimmer lets you cut an MP3 by marking a range on the waveform. Keep the selected clip or remove a pause in the middle, then export a new audio file.'],
+  'merge-audio': ['Audio Joiner – Merge MP3 Files', 'Combine clips in order with an optional crossfade.',
+    'Audio Joiner merges MP3 files into one recording. Put the clips in playback order, listen to the transitions and add a crossfade if you want the tracks to overlap.'],
+  'combine-images': ['Merge Images – Combine Two Images', 'Place photos side by side or in a grid.',
+    'Merge images into a single picture for a before-and-after comparison. Combine two images side by side, stack them vertically or arrange a larger set in a grid.'],
+  'webm-to-mp4': ['WebM to MP4 Converter', 'Turn a WebM recording into H.264 video with AAC sound.',
+    'WebM to MP4 Converter saves a screen recording as an MP4 with H.264 video and AAC sound. Open the WebM on your device, check that Convert shows MP4 and start with Original resolution and Balanced quality. Choose Export video to download your copy.'],
+};
+
+function retitle(page: TaskPage): TaskPage {
+  const copy = retitles[page.slug];
+  if (!copy) return page;
+  const [lead, summary, answer] = copy;
+  const title = lead + titleSuffix;
+  return { ...page, title: title.length > 60 ? lead + ' – Free | FileKit' : title,
+    heading: lead + ' — free, no signup', answer,
+    description: lead + '. ' + summary + ' Free with no signup or uploads. Works offline.' };
+}
+
+export const taskPages = [...tools.map(toolPage), ...variants.map(toolPage), ...imageConversions, ...audioConversions,
+  ...videoConversions, ...guides].map(retitle);
 if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw new Error('Duplicate tool page slug');
 
 export function convertHref(workspace: WorkspaceLaunch) {

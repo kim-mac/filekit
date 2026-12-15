@@ -1,0 +1,236 @@
+import type { TaskPage } from './catalog';
+
+type Guide = Pick<TaskPage, 'slug' | 'task' | 'workspace' | 'answer' | 'reasons' | 'steps' | 'faq'> & {
+  parent: string;
+  phrase: string;
+  detail: string;
+  comparison: TaskPage['comparison'];
+  guide: NonNullable<TaskPage['guide']>;
+};
+
+export const taskGuides: Guide[] = [
+  {
+    slug: 'video-to-mp3', task: 'Video to MP3', parent: 'convert-audio', phrase: 'convert video to MP3',
+    workspace: { category: 'audio', tool: 'convert', format: 'mp3' },
+    detail: 'Save MP4, MOV, WebM or MKV soundtracks for listening.',
+    answer: 'Video to MP3 turns a lecture, performance or interview into a file you can play on an MP3 player. Open an MP4, MOV, WebM or MKV and listen to the preview. Convert has MP3 selected. Choose Export audio to save the soundtrack on your device.',
+    reasons: ['Listen to a recorded class with the screen off.', 'Make a copy for a car stereo that only reads MP3 files.'],
+    comparison: { columns: ['Video', 'MP3'], rows: [
+      ['Playback', 'Picture and sound', 'Sound only'], ['Tracks', 'May include several languages', 'One primary soundtrack'],
+      ['Size', 'Includes every video frame', 'Depends on playing time and bitrate'],
+    ] },
+    steps: ['Drop a video into the audio workspace.', 'Keep MP3 selected in Convert and choose a bitrate.', 'Click Export audio and play the saved MP3.'],
+    guide: {
+      settings: ['Try 128 kbps for speech. A one-hour talk takes about 58 MB at that rate.', 'Start at 192 kbps for music. Listen to cymbals and quiet passages before choosing a lower rate.'],
+      troubleshooting: ['If the waveform is silent, check that the original recording captured microphone or system sound.',
+        'If the wrong speaker comes through, check which language is on the primary track.',
+        ['For an AAC listening copy, use ', 'convert-audio', 'Convert audio', ' with M4A selected.']],
+    },
+    faq: [
+      { question: 'Can the MP3 be bigger than the video?', answer: 'Yes. A low-bitrate screen recording or a nearly still picture may take fewer bytes per second than your chosen MP3 rate.' },
+      { question: 'Can I save just the chorus?', answer: 'Use Trim to keep the section you want, then return to Convert and export the MP3.' },
+    ],
+  },
+  {
+    slug: 'extract-audio-from-video', task: 'Audio Extractor', parent: 'convert-audio', phrase: 'extract audio from video',
+    workspace: { category: 'audio', tool: 'convert', format: 'm4a' },
+    detail: 'Extract audio from video as an M4A file for editing or transcription.',
+    answer: 'Audio Extractor saves the primary soundtrack from a video as a separate M4A file. Check the dialogue in the preview before sending a recording to a transcriber or adding a voice-over to another project. FileKit encodes the sound again as AAC and keeps the video on your device.',
+    reasons: ['Give a collaborator the narration without sharing the screen recording.', 'Reuse a voice-over while cutting a new sequence of pictures.'],
+    comparison: { columns: ['Original track', 'M4A export'], rows: [
+      ['Container', 'Part of the video file', 'Standalone audio file'], ['Encoding', 'Depends on the recorder', 'AAC encoded from decoded audio'],
+      ['Timing', 'Follows the video timeline', 'Full soundtrack unless you trim it'],
+    ] },
+    steps: ['Select the clip containing the sound you need.', 'In Convert, leave M4A selected and check the first and last spoken words.', 'Choose Export audio to download the M4A.'],
+    guide: {
+      settings: ['Keep the source sample rate for audio you plan to put back into a video.', 'Leave the channel count at Source to retain separate left and right microphones in a stereo recording.'],
+      troubleshooting: ['If you hear background music over dialogue, check the source mix. Extraction keeps sounds mixed together.',
+        'If a video opens without usable sound, try a copy from the recorder with a supported audio codec.',
+        ['If your player cannot open M4A, open ', 'convert-audio', 'Convert audio', ' and choose MP3.']],
+    },
+    faq: [
+      { question: 'Does extraction copy the original audio stream?', answer: 'No. Even an AAC source goes through another encode. Keep the video if you need its exact compressed stream.' },
+      { question: 'Can I avoid another lossy encode?', answer: 'Choose WAV in Convert for decoded samples you can edit. WAV needs more space and cannot restore detail already lost in the recording.' },
+    ],
+  },
+  {
+    slug: 'jpg-to-pdf', task: 'JPG to PDF', parent: 'images-to-pdf', phrase: 'convert JPG to PDF',
+    workspace: { category: 'pdf', tool: 'images' }, detail: 'Arrange photos or receipts in one printable document.',
+    answer: 'JPG to PDF puts each photo on its own page. Add the receipts from a trip, arrange them in date order and choose a paper size. Apply the image layout and export one PDF on your device.',
+    reasons: ['Submit a stack of photographed receipts as one attachment.', 'Print differently sized photos on matching sheets.'],
+    comparison: { columns: ['JPG photos', 'PDF packet'], rows: [
+      ['Order', 'Depends on folder sorting', 'Fixed page sequence'], ['Paper', 'Individual photo dimensions', 'Fit image, A4 or Letter'],
+      ['Sharing', 'One attachment per photo', 'One document'],
+    ] },
+    steps: ['Select the JPG or JPEG photos together.', 'Arrange the files in reading order and choose a paper size in Images to PDF.', 'Select Apply image layout, review the pages and choose Export PDF.'],
+    guide: {
+      settings: ['Use Letter or A4 for a packet that will go through a printer.', 'Choose Fit image to let each page follow the shape of its photo.'],
+      troubleshooting: ['For clipped edges on paper, add a margin and apply the layout again.', 'If the dates run backwards, reorder the photos before creating the document.',
+        ['To correct one sideways receipt, ', 'organize-pdf', 'rotate the PDF page', ' before saving.']],
+    },
+    faq: [
+      { question: 'Can I combine portrait and landscape photos?', answer: 'Yes. Use Auto orientation and check the preview of each page.' },
+      { question: 'Will the text in my receipts be searchable?', answer: 'A photo is still an image on the page. Run OCR if you need to search for a merchant or amount.' },
+    ],
+  },
+  {
+    slug: 'png-to-pdf', task: 'PNG to PDF', parent: 'images-to-pdf', phrase: 'convert PNG to PDF',
+    workspace: { category: 'pdf', tool: 'images' }, detail: 'Turn screenshots and diagrams into PDF pages.',
+    answer: 'PNG to PDF turns screenshots, charts and diagrams into a document you can scroll through in order. Use Fit image for a tall capture or a wide diagram. Check small labels in the preview before saving your PDF locally.',
+    reasons: ['Show the steps of a software issue in sequence.', 'Keep a wide diagram on a single page without splitting it across sheets.'],
+    comparison: { columns: ['PNG', 'PDF'], rows: [
+      ['Canvas', 'Pixel dimensions', 'Page dimensions and margins'], ['Reading order', 'Separate captures', 'Numbered pages'],
+      ['Text', 'Pixels in the screenshot', 'Still part of the picture'],
+    ] },
+    steps: ['Add your PNG captures in sequence.', 'In Images to PDF, pick Fit image or a standard sheet and select Apply image layout.', 'Inspect the smallest lettering and click Export PDF.'],
+    guide: {
+      settings: ['Choose Fit image for screenshots with unusual proportions.', 'For handouts, try landscape orientation on a wide chart and leave room for notes in the margins.'],
+      troubleshooting: ['If labels look fuzzy, start with the full screenshot instead of a messaging app thumbnail.',
+        'Check light artwork against the page background before printing a transparent PNG.',
+        ['To leave a private screenshot out of the final packet, ', 'organize-pdf', 'remove its page', '.']],
+    },
+    faq: [
+      { question: 'Will my diagram turn into vector artwork?', answer: 'No. The PDF holds the raster image. Zooming in far enough will reveal the original pixels.' },
+      { question: 'Can I put several screenshots in one PDF?', answer: 'Yes. Add the files together and use New PDF from open images to give each capture its own page.' },
+    ],
+  },
+  {
+    slug: 'heic-to-pdf', task: 'HEIC to PDF', parent: 'images-to-pdf', phrase: 'convert HEIC to PDF',
+    workspace: { category: 'pdf', tool: 'images' }, detail: 'Save iPhone photos as PDF pages without a separate JPG conversion.',
+    answer: 'HEIC to PDF opens a phone photo directly in Images to PDF. Choose the page shape, check the orientation and save a document that a recipient can read in a PDF viewer. The original HEIC stays on your device.',
+    reasons: ['Send a photographed form to someone whose computer cannot open HEIC.', 'Skip making an intermediate JPEG for every photo in a set.'],
+    comparison: { columns: ['HEIC photo', 'PDF page'], rows: [
+      ['Viewer', 'Needs HEIC decoding', 'Opens in a PDF reader'], ['Content', 'Camera image', 'Still picture on a page'],
+      ['Layout', 'Camera framing', 'Chosen sheet and margins'],
+    ] },
+    steps: ['Choose the original HEIC files from your device.', 'Review each photo in Images to PDF, set the orientation and apply the image layout.', 'Choose Export PDF and save the document.'],
+    guide: {
+      settings: ['Start with Auto orientation for upright phone photos.', 'For a photographed form, use the same paper size as the form and check all four corners.'],
+      troubleshooting: ['If the file is unavailable, save the full photo to local storage first.', 'On a phone with limited memory, try fewer photos at a time.',
+        ['If you also need an ordinary image attachment, ', 'heic-to-jpg', 'save a JPG copy', ' from the original.']],
+    },
+    faq: [
+      { question: 'Does the reader need an iPhone?', answer: 'No. Send the exported PDF. The reader only needs a PDF viewer.' },
+      { question: 'Does the PDF include Live Photo motion?', answer: 'The page shows a still image. Keep the original photo and video if you need motion or sound.' },
+    ],
+  },
+  {
+    slug: 'delete-pdf-pages', task: 'Delete Pages from PDF', parent: 'organize-pdf', phrase: 'remove pages from a PDF',
+    workspace: { category: 'pdf', tool: 'organize' }, detail: 'Remove pages from PDF files, including blanks and duplicate scans.',
+    answer: 'Delete pages from PDF files by selecting unwanted pages in Organize and choosing Delete. Check the pages on either side of each gap, then export a shorter copy. The original document stays on your device.',
+    reasons: ['Clear blank backs left by a double-sided scanner.', 'Remove a duplicate sheet without scanning the whole document again.'],
+    comparison: { columns: ['Before deletion', 'Saved PDF'], rows: [
+      ['Selection', 'Choose pages to discard', 'Only remaining pages appear'], ['Order', 'Original sequence', 'Gaps close automatically'],
+      ['Printed numbers', 'Part of the page artwork', 'Numbers on retained sheets stay the same'],
+    ] },
+    steps: ['Open your PDF and find the unwanted thumbnails.', 'Select the pages to discard and press Delete in Organize.', 'Check the page count and select Export PDF.'],
+    guide: {
+      settings: ['Use the thumbnail grid to spot blank or repeated pages.', 'Zoom in on faint scans before deciding a sheet is empty.'],
+      troubleshooting: ['Use Undo if you delete a page by mistake.', 'Keep at least one page in the document.',
+        ['If it is easier to mark the pages you want to keep, ', 'split-pdf', 'extract those pages', ' into a new document.']],
+    },
+    faq: [
+      { question: 'Can I remove the cover only?', answer: 'Select just the first page. After deletion the next sheet becomes the first page of the exported file.' },
+      { question: 'Will the file shrink by the same percentage as the page count?', answer: 'Usually the savings vary. A page of text may use very little space, and multiple pages can share the same fonts or pictures.' },
+    ],
+  },
+  {
+    slug: 'rotate-pdf', task: 'Rotate PDF', parent: 'organize-pdf', phrase: 'rotate PDF pages',
+    workspace: { category: 'pdf', tool: 'organize' }, detail: 'Turn sideways scans and save the corrected orientation.',
+    answer: 'Rotate PDF pages in quarter turns and save the new orientation in the exported document. Select a sideways scan in Organize, turn it left or right and check the text at the top. Leave correctly oriented pages alone.',
+    reasons: ['Correct a sheet that went through the scanner sideways.', 'Make a landscape insert readable alongside portrait pages.'],
+    comparison: { columns: ['Viewer rotation', 'Organize and export'], rows: [
+      ['Effect', 'Changes the current view', 'Writes page rotation into a PDF'], ['Scope', 'Depends on the viewer', 'Selected pages'],
+      ['Sharing', 'The recipient may need to turn the view', 'The saved copy opens with the correction'],
+    ] },
+    steps: ['Open the PDF and select the pages facing the wrong way.', 'Choose Rotate left or Rotate right in Organize.', 'Verify the thumbnails and click Export PDF.'],
+    guide: {
+      settings: ['For an upside-down sheet, turn it twice in the same direction.', 'Group pages that need the same correction and handle other orientations separately.'],
+      troubleshooting: ['If the change disappears when reopening, check that you opened the exported copy.', 'A quarter turn cannot straighten a slightly tilted scan.',
+        ['To discard an extra sheet while correcting the orientation, ', 'organize-pdf', 'delete the page', ' in Organize.']],
+    },
+    faq: [
+      { question: 'Will rotation move my pages?', answer: 'The page stays in the same position. Only the direction it faces changes.' },
+      { question: 'Can I turn a single landscape table?', answer: 'Yes. Select its thumbnail alone and turn it until the column headings read across the top.' },
+    ],
+  },
+  {
+    slug: 'extract-pdf-pages', task: 'Extract Pages from PDF', parent: 'split-pdf', phrase: 'extract pages from a PDF',
+    workspace: { category: 'pdf', tool: 'split' }, detail: 'Save selected pages or ranges together as a separate PDF.',
+    answer: 'Extract pages from PDF documents to share just a chapter, an invoice or a signed sheet. Split / extract opens with Extract selected pages ready. Mark the pages you want to keep and save them together in a separate PDF on your device.',
+    reasons: ['Hand out one chapter without distributing the full manual.', 'Collect the signature sheets from a longer agreement.'],
+    comparison: { columns: ['Extract selected pages', 'One PDF per page'], rows: [
+      ['Selection', 'Only the marked sheets', 'Every sheet'], ['Download', 'One PDF', 'ZIP archive'],
+      ['Best for', 'A continuous excerpt', 'Filing each sheet separately'],
+    ] },
+    steps: ['Open a PDF and select the thumbnail of each page you need.', 'Leave Split method on Extract selected pages.', 'Choose Export split or extract and open the downloaded excerpt.'],
+    guide: {
+      settings: ['Use the default selection for a few isolated pages.', 'For longer sections, choose Extract ranges into one PDF and enter a list such as 2-4, 7.'],
+      troubleshooting: ['Check the thumbnail positions if the printed numbers start after a cover.', 'If you get a ZIP, switch back to an extraction method that makes one document.',
+        ['For the opposite selection, ', 'organize-pdf', 'remove unwanted pages', ' and keep the rest.']],
+    },
+    faq: [
+      { question: 'Does extraction remove pages from the source?', answer: 'No. You get a separate download and can return to the complete document to make another excerpt.' },
+      { question: 'How do I save only page three?', answer: 'Click the third thumbnail, confirm it is the only selection and export with Extract selected pages.' },
+    ],
+  },
+  {
+    slug: 'image-splitter', task: 'Image Splitter', parent: 'instagram-grid-maker', phrase: 'split an image into tiles',
+    workspace: { category: 'social', platform: 'instagram', tool: 'split-grid' }, detail: 'Cut one picture into 3, 6 or 9 numbered tiles in a ZIP.',
+    answer: 'Image Splitter cuts one picture into three columns and up to three rows. Choose portrait or square tiles, line up your subject with the grid and export a ZIP. The numbers show the posting order for an Instagram profile.',
+    reasons: ['Spread a panorama across a single row of posts.', 'Check where a face or a headline crosses a seam before publishing.'],
+    comparison: { columns: ['One row', 'Three rows'], rows: [
+      ['Layout', '3 × 1', '3 × 3'], ['Files', 'Three tiles', 'Nine tiles'], ['Best fit', 'Wide banner', 'Poster or large portrait'],
+    ] },
+    steps: ['Add the picture to Split grid.', 'Choose a grid layout and tile size, then inspect the numbered preview.', 'Select Export ZIP and unpack the numbered images.'],
+    guide: {
+      settings: ['Use Square for equal tile sides or Portrait for 1080 × 1350 px pieces.', 'Choose Fit to keep the full picture in view or Fill to cover the grid.'],
+      troubleshooting: ['If a letter crosses a cut, adjust the framing before exporting.', 'For a profile grid, start with tile 1 at the bottom right.',
+        ['For a picture people swipe through, use the ', 'instagram-carousel-splitter', 'carousel splitter', ' instead.']],
+    },
+    faq: [
+      { question: 'Can I split an image in half?', answer: 'Split grid always makes three columns. Choose one, two or three rows for three, six or nine pieces.' },
+      { question: 'Why is the first piece on the right?', answer: 'New posts appear ahead of earlier posts. Posting in filename order builds the image from the bottom right up to the top left.' },
+    ],
+  },
+  {
+    slug: 'jfif-to-jpg', task: 'JFIF to JPG', parent: 'convert-image', phrase: 'convert JFIF to JPG',
+    workspace: { category: 'image', tool: 'convert', format: 'jpeg', acceptJfif: true }, detail: 'Re-save a .jfif image with a .jpg filename and adjustable quality.',
+    answer: 'JFIF to JPG opens a .jfif picture and saves a fresh JPEG with the .jpg extension. Use it when a form filters out .jfif files or when you want to change the quality. The original stays on your device.',
+    reasons: ['Prepare a downloaded picture for a file picker that lists only .jpg files.', 'Remove embedded photo metadata when saving a new copy.'],
+    comparison: { columns: ['JFIF input', 'JPG output'], rows: [
+      ['Filename', 'Usually ends in .jfif', 'Ends in .jpg'], ['Image data', 'JPEG in a JFIF file', 'Newly encoded JPEG'],
+      ['Quality', 'Set by the source', 'Controlled by the Quality slider'],
+    ] },
+    steps: ['Drop a .jfif file or select it in the image picker.', 'Check that Convert shows JPG and adjust Quality if needed.', 'Choose Export image and look for the .jpg download.'],
+    guide: {
+      settings: ['Start at 85% for an ordinary photo. Inspect fine edges before lowering it.', 'Keep metadata off to leave camera tags out of the new file.'],
+      troubleshooting: ['If the picker hides the file, drag it into the workspace.', 'If decoding fails, check that the download is a complete picture.',
+        ['For a file that already ends in .jpeg, use ', 'convert-image', 'Convert image', ' to adjust quality or just rename the extension to .jpg.']],
+    },
+    faq: [
+      { question: 'What does JFIF mean?', answer: 'JPEG File Interchange Format describes a way to store JPEG image data. Some programs save these pictures with a .jfif extension.' },
+      { question: 'Does a JPG filename guarantee a smaller picture?', answer: 'No. The detail in the image and the chosen compression quality determine how many bytes the new file needs.' },
+    ],
+  },
+  {
+    slug: 'jpeg-to-jpg', task: 'JPEG to JPG', parent: 'convert-image', phrase: 'convert JPEG to JPG',
+    workspace: { category: 'image', tool: 'convert', format: 'jpeg' }, detail: 'JPEG and JPG are the same format. Save a .jpg copy and optionally set quality.',
+    answer: 'JPEG to JPG re-saves your photo with a .jpg extension. JPEG and JPG are the same image format. If you only need a different filename, rename a copy on your device to preserve every byte. Use Convert when you also want to adjust quality or remove metadata.',
+    reasons: ['Make a .jpg copy with a smaller file size for a form.', 'Choose whether camera information travels with the exported photo.'],
+    comparison: { columns: ['Rename a copy', 'Export JPG'], rows: [
+      ['Pixels', 'Original encoded data', 'Decoded and encoded again'], ['Size', 'Unchanged', 'Varies with quality'],
+      ['Metadata', 'All original tags remain', 'Removed by default'],
+    ] },
+    steps: ['Open your .jpeg photo.', 'Keep JPG selected in Convert and optionally change Quality.', 'Click Export image and check the .jpg copy at full size.'],
+    guide: {
+      settings: ['Try the default of 85% first. Raise it if you see blocky edges around small details.', 'Always work from the original JPEG when testing a second quality setting.'],
+      troubleshooting: ['If the export is larger, the original may already have stronger compression.', 'Saving at maximum quality cannot bring back detail lost in an earlier save.',
+        ['For a stricter attachment limit, try the ', 'compress-jpg', 'JPG compressor', '.']],
+    },
+    faq: [
+      { question: 'Is a .jpeg photo higher quality than a .jpg photo?', answer: 'The extension tells you nothing about quality. Both names can refer to identical bytes.' },
+      { question: 'Will the dimensions change?', answer: 'A plain format export keeps the displayed dimensions. Applying a crop or resize first changes the output dimensions.' },
+    ],
+  },
+];

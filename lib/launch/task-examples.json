@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-15",
+  "browser": "Microsoft Edge 159.0.4402.55",
+  "machine": "Windows 10.0.26300, Snapdragon(R) X Plus - X1P42100 - Qualcomm(R) Oryon(TM) CPU",
+  "results": {
+    "video-to-mp3": {
+      "sample": "MP4, 128 × 72 gray video with a 440 Hz tone",
+      "inputBytes": 20813,
+      "outputBytes": 49536,
+      "durationSeconds": 2,
+      "settings": "MP3, 192 kbps, 48 kHz mono",
+      "elapsedMs": 356
+    },
+    "extract-audio-from-video": {
+      "sample": "WebM, 128 × 72 video with an Opus tone",
+      "inputBytes": 20696,
+      "outputBytes": 49253,
+      "durationSeconds": 2,
+      "settings": "M4A (AAC), 192 kbps, 48 kHz mono",
+      "elapsedMs": 196
+    },
+    "jpg-to-pdf": {
+      "sample": "JPG test chart with location tags, 96 × 64",
+      "inputBytes": 1211,
+      "outputBytes": 1157,
+      "durationSeconds": null,
+      "settings": "Fit image, Auto orientation, one page",
+      "elapsedMs": 518
+    },
+    "png-to-pdf": {
+      "sample": "PNG screenshot with text, 840 × 450",
+      "inputBytes": 28619,
+      "outputBytes": 24877,
+      "durationSeconds": null,
+      "settings": "Fit image, Auto orientation, one page",
+      "elapsedMs": 414
+    },
+    "heic-to-pdf": {
+      "sample": "HEIC color chart, 96 × 64",
+      "inputBytes": 606,
+      "outputBytes": 958,
+      "durationSeconds": null,
+      "settings": "Fit image, Auto orientation, one page",
+      "elapsedMs": 391
+    },
+    "delete-pdf-pages": {
+      "sample": "Four-page PDF with mixed page sizes",
+      "inputBytes": 2169,
+      "outputBytes": 988,
+      "durationSeconds": null,
+      "settings": "Delete page 1, export three pages",
+      "elapsedMs": 201
+    },
+    "rotate-pdf": {
+      "sample": "Four-page PDF with a portrait first sheet",
+      "inputBytes": 2169,
+      "outputBytes": 1220,
+      "durationSeconds": null,
+      "settings": "Rotate page 1 right by 90°, export all four pages",
+      "elapsedMs": 200
+    },
+    "extract-pdf-pages": {
+      "sample": "Four-page PDF with a 300 × 400 pt first page",
+      "inputBytes": 2169,
+      "outputBytes": 769,
+      "durationSeconds": null,
+      "settings": "Extract selected pages, page 1 only",
+      "elapsedMs": 270
+    },
+    "image-splitter": {
+      "sample": "Transparent PNG, 96 × 64",
+      "inputBytes": 659,
+      "outputBytes": 395774,
+      "durationSeconds": null,
+      "settings": "3 × 1 grid, three 1080 × 1350 portrait PNGs and a README in a ZIP",
+      "elapsedMs": 1204
+    },
+    "jfif-to-jpg": {
+      "sample": "JFIF test chart with orientation tag, 96 × 64",
+      "inputBytes": 968,
+      "outputBytes": 436,
+      "durationSeconds": null,
+      "settings": "JPG, Quality 85%, metadata off, 64 × 96 after orientation",
+      "elapsedMs": 265
+    },
+    "jpeg-to-jpg": {
+      "sample": "24-megapixel JPEG, 6000 × 4000",
+      "inputBytes": 438744,
+      "outputBytes": 438720,
+      "durationSeconds": null,
+      "settings": "JPG, Quality 85%, metadata off, original dimensions",
+      "elapsedMs": 935
+    }
+  }
+}

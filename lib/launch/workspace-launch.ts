@@ -5,7 +5,7 @@ import type { Category } from '../core/contracts';
 import type { Platform } from '../social/presets';
 
 export type WorkspaceLaunch =
-  | { category: 'image'; shape?: 'circle'; tool?: string; format?: OutputFormat; compressionFormat?: 'jpeg' | 'png'; markupKind?: MarkupKind }
+  | { category: 'image'; acceptJfif?: boolean; shape?: 'circle'; tool?: string; format?: OutputFormat; compressionFormat?: 'jpeg' | 'png'; markupKind?: MarkupKind }
   | { category: 'pdf'; tool?: string; format?: 'txt' | 'md' | 'docx' }
   | { category: 'audio'; tool?: string; format?: AudioFormat; preserveMetadata?: boolean }
   | { category: 'video'; tool?: string; format?: 'mp4' | 'webm'; animation?: 'gif' | 'webp' }
