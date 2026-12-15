@@ -265,6 +265,13 @@ test('links to canonical tool pages from the home, category, and directory pages
   expect(html[paths.indexOf('/pdf/')]).toContain('href="/tools/compress-pdf/"');
   for (const task of taskPages) {
     expect(html[paths.indexOf('/tools/')]).toContain(`href="${toolHref(task.slug)}"`);
+    if (task.parent) {
+      const link = `href="${toolHref(task.slug)}"`;
+      for (const [index, path] of paths.entries()) {
+        if (path !== '/tools/') expect(html[index], path).not.toContain(link);
+      }
+      expect(await (await request.get(toolHref(task.parent))).text(), task.parent).toContain(link);
+    }
     if (task.pair) expect(html[paths.indexOf('/formats/')]).toContain(`href="${toolHref(task.slug)}"`);
   }
 });

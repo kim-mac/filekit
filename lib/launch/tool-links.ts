@@ -26,8 +26,7 @@ export function isConversion(page: TaskPage) {
 export function relatedTools(page: TaskPage) {
   const candidates = taskPages.filter(other => {
     if (other.slug === page.slug) return false;
-    if (other.parent && !page.parent) return other.parent === page.slug ||
-      (other.parent === 'convert-audio' && page.slug === 'edit-video-audio');
+    if (other.parent) return other.parent === page.slug;
     return other.workspace.category === page.workspace.category;
   });
   if (page.workspace.category === 'social') {
@@ -37,8 +36,7 @@ export function relatedTools(page: TaskPage) {
   const [from, to] = page.pair ?? [];
   const featuredHrefs = featuredToolLinks(page.workspace.category).map(({ href }) => href);
   function relevance(other: TaskPage) {
-    if (other.parent === page.slug || other.slug === page.parent ||
-      (other.parent && (other.parent === page.parent || page.slug === 'edit-video-audio'))) return 6;
+    if (other.parent === page.slug || other.slug === page.parent) return 6;
     if (page.workspace.category === 'image') {
       const related: Record<string, string[]> = {
         'crop-image': ['circle-crop', 'combine-images'],

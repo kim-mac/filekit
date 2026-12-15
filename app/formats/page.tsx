@@ -27,7 +27,7 @@ export default function Formats() {
     {categories.map(({ id, name, href }) => {
       const input: readonly string[] = formats[id].input;
       const output: readonly string[] = formats[id].output;
-      const conversions = taskPages.filter(page => page.workspace.category === id && isConversion(page));
+      const conversions = taskPages.filter(page => page.workspace.category === id && !page.parent && isConversion(page));
       return <section key={id}>
         <h2><a href={href}>{name}</a></h2>
         <ReferenceTable caption={`${name} input and export formats`}>

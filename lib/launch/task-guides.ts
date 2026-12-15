@@ -24,7 +24,7 @@ export const taskGuides: Guide[] = [
       settings: ['Try 128 kbps for speech. A one-hour talk takes about 58 MB at that rate.', 'Start at 192 kbps for music. Listen to cymbals and quiet passages before choosing a lower rate.'],
       troubleshooting: ['If the waveform is silent, check that the original recording captured microphone or system sound.',
         'If the wrong speaker comes through, check which language is on the primary track.',
-        ['For an AAC listening copy, use the ', 'extract-audio-from-video', 'audio extractor', ' with M4A selected.']],
+        ['For an AAC listening copy, use ', 'convert-audio', 'Convert audio', ' with M4A selected.']],
     },
     faq: [
       { question: 'Can the MP3 be bigger than the video?', answer: 'Yes. A low-bitrate screen recording or a nearly still picture may take fewer bytes per second than your chosen MP3 rate.' },
@@ -46,7 +46,7 @@ export const taskGuides: Guide[] = [
       settings: ['Keep the source sample rate for audio you plan to put back into a video.', 'Leave the channel count at Source to retain separate left and right microphones in a stereo recording.'],
       troubleshooting: ['If you hear background music over dialogue, check the source mix. Extraction keeps sounds mixed together.',
         'If a video opens without usable sound, try a copy from the recorder with a supported audio codec.',
-        ['If your player cannot open M4A, try ', 'video-to-mp3', 'Video to MP3', '.']],
+        ['If your player cannot open M4A, open ', 'convert-audio', 'Convert audio', ' and choose MP3.']],
     },
     faq: [
       { question: 'Does extraction copy the original audio stream?', answer: 'No. Even an AAC source goes through another encode. Keep the video if you need its exact compressed stream.' },
@@ -66,7 +66,7 @@ export const taskGuides: Guide[] = [
     guide: {
       settings: ['Use Letter or A4 for a packet that will go through a printer.', 'Choose Fit image to let each page follow the shape of its photo.'],
       troubleshooting: ['For clipped edges on paper, add a margin and apply the layout again.', 'If the dates run backwards, reorder the photos before creating the document.',
-        ['To correct one sideways receipt, ', 'rotate-pdf', 'rotate the PDF page', ' before saving.']],
+        ['To correct one sideways receipt, ', 'organize-pdf', 'rotate the PDF page', ' before saving.']],
     },
     faq: [
       { question: 'Can I combine portrait and landscape photos?', answer: 'Yes. Use Auto orientation and check the preview of each page.' },
@@ -87,7 +87,7 @@ export const taskGuides: Guide[] = [
       settings: ['Choose Fit image for screenshots with unusual proportions.', 'For handouts, try landscape orientation on a wide chart and leave room for notes in the margins.'],
       troubleshooting: ['If labels look fuzzy, start with the full screenshot instead of a messaging app thumbnail.',
         'Check light artwork against the page background before printing a transparent PNG.',
-        ['To leave a private screenshot out of the final packet, ', 'delete-pdf-pages', 'remove its page', '.']],
+        ['To leave a private screenshot out of the final packet, ', 'organize-pdf', 'remove its page', '.']],
     },
     faq: [
       { question: 'Will my diagram turn into vector artwork?', answer: 'No. The PDF holds the raster image. Zooming in far enough will reveal the original pixels.' },
@@ -127,7 +127,7 @@ export const taskGuides: Guide[] = [
     guide: {
       settings: ['Use the thumbnail grid to spot blank or repeated pages.', 'Zoom in on faint scans before deciding a sheet is empty.'],
       troubleshooting: ['Use Undo if you delete a page by mistake.', 'Keep at least one page in the document.',
-        ['If it is easier to mark the pages you want to keep, ', 'extract-pdf-pages', 'extract those pages', ' into a new document.']],
+        ['If it is easier to mark the pages you want to keep, ', 'split-pdf', 'extract those pages', ' into a new document.']],
     },
     faq: [
       { question: 'Can I remove the cover only?', answer: 'Select just the first page. After deletion the next sheet becomes the first page of the exported file.' },
@@ -147,7 +147,7 @@ export const taskGuides: Guide[] = [
     guide: {
       settings: ['For an upside-down sheet, turn it twice in the same direction.', 'Group pages that need the same correction and handle other orientations separately.'],
       troubleshooting: ['If the change disappears when reopening, check that you opened the exported copy.', 'A quarter turn cannot straighten a slightly tilted scan.',
-        ['To discard an extra sheet while correcting the orientation, ', 'delete-pdf-pages', 'delete the page', ' in Organize.']],
+        ['To discard an extra sheet while correcting the orientation, ', 'organize-pdf', 'delete the page', ' in Organize.']],
     },
     faq: [
       { question: 'Will rotation move my pages?', answer: 'The page stays in the same position. Only the direction it faces changes.' },
@@ -167,7 +167,7 @@ export const taskGuides: Guide[] = [
     guide: {
       settings: ['Use the default selection for a few isolated pages.', 'For longer sections, choose Extract ranges into one PDF and enter a list such as 2-4, 7.'],
       troubleshooting: ['Check the thumbnail positions if the printed numbers start after a cover.', 'If you get a ZIP, switch back to an extraction method that makes one document.',
-        ['For the opposite selection, ', 'delete-pdf-pages', 'remove unwanted pages', ' and keep the rest.']],
+        ['For the opposite selection, ', 'organize-pdf', 'remove unwanted pages', ' and keep the rest.']],
     },
     faq: [
       { question: 'Does extraction remove pages from the source?', answer: 'No. You get a separate download and can return to the complete document to make another excerpt.' },
@@ -206,7 +206,7 @@ export const taskGuides: Guide[] = [
     guide: {
       settings: ['Start at 85% for an ordinary photo. Inspect fine edges before lowering it.', 'Keep metadata off to leave camera tags out of the new file.'],
       troubleshooting: ['If the picker hides the file, drag it into the workspace.', 'If decoding fails, check that the download is a complete picture.',
-        ['For a file that already ends in .jpeg, see ', 'jpeg-to-jpg', 'JPEG to JPG', ' for the difference between renaming and saving again.']],
+        ['For a file that already ends in .jpeg, use ', 'convert-image', 'Convert image', ' to adjust quality or just rename the extension to .jpg.']],
     },
     faq: [
       { question: 'What does JFIF mean?', answer: 'JPEG File Interchange Format describes a way to store JPEG image data. Some programs save these pictures with a .jfif extension.' },

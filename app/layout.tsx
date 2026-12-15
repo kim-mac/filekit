@@ -8,8 +8,6 @@ import { CommandPalette } from '../components/command-palette';
 import { FileIntake } from '../components/file-intake';
 import { SiteFooter } from '../components/site-footer';
 import { StructuredData, siteSchema } from '../components/structured-data';
-import { categories } from '../lib/core/categories';
-import { taskGuides } from '../lib/launch/task-guides';
 import { searchEntries } from '../lib/launch/catalog';
 import { homeMetadata } from '../lib/launch/metadata';
 import { SITE_URL } from '../lib/site-config';
@@ -40,10 +38,6 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#126c3c' };
 
-const related = Object.fromEntries(categories.map(({ id, href }) => [href, taskGuides
-  .filter(({ workspace }) => workspace.category === id || (id === 'video' && workspace.category === 'audio'))
-  .map(({ task, slug }): [string, string] => [task, slug])]));
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   preload('/fonts/wordmark.woff2', { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
@@ -53,7 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <TouchFeedback />
         <StructuredData nodes={siteSchema} />
         <OfflineApp><FileIntake><CommandPalette entries={searchEntries}>{children}</CommandPalette></FileIntake></OfflineApp>
-        <SiteFooter related={related} />
+        <SiteFooter />
       </body>
     </html>
   );
