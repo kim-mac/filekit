@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { adjustmentPresets, defaultAdjust, parseAdjust, presetAdjust } from '../../lib/tools/image/adjust-options';
+import { adjustmentFilters, defaultAdjust, parseAdjust, presetAdjust } from '../../lib/tools/image/adjust-options';
 import { adjustRaster } from '../../lib/workers/image/adjust';
 
 function pixels(...values: number[]) {
@@ -46,13 +46,30 @@ it('uses the same seeded grain at matching normalized pixel centers', () => {
 });
 
 it('provides distinct presets and blends their adjusted pixels with the current image', () => {
-  expect(Object.keys(adjustmentPresets)).toEqual(['Original', 'Vivid', 'Warm', 'Cool', 'B&W', 'Vintage', 'Fade', 'Drama']);
-  expect(new Set(Object.values(adjustmentPresets).map(values => JSON.stringify(values))).size).toBe(8);
+  expect(adjustmentFilters).toEqual(['Original', 'Vivid', 'Warm', 'Cool', 'B&W', 'Vintage', 'Fade', 'Drama', 'Invert']);
+  expect(new Set(adjustmentFilters.map(filter =>
+    JSON.stringify(adjustRaster(pixels(20, 80, 170, 255), presetAdjust(filter)).data))).size).toBe(9);
   expect(presetAdjust('Original')).toEqual(defaultAdjust);
   const bw = presetAdjust('B&W');
   expect(bw).toMatchObject({ saturation: -100, strength: 100 });
   expect([...adjustRaster(pixels(100, 120, 140, 180), bw).data]).toEqual([117, 117, 117, 180]);
   expect([...adjustRaster(pixels(100, 120, 140, 180), { ...bw, strength: 50 }).data]).toEqual([109, 119, 129, 180]);
+});
+
+it.each([
+  [0, [20, 80, 170, 127]],
+  [25, [74, 104, 149, 127]],
+  [50, [128, 128, 128, 127]],
+  [100, [235, 175, 85, 127]],
+] as const)('blends Invert at %i percent in preview and in place', (strength, expected) => {
+  const frame = pixels(20, 80, 170, 127);
+  const options = parseAdjust({ ...presetAdjust('Invert'), strength });
+  expect([...adjustRaster(frame, options, pixels(0, 0, 0, 0)).data]).toEqual(expected);
+  expect([...adjustRaster(frame, options).data]).toEqual(expected);
+});
+
+it('inverts hidden RGB without making transparent pixels visible', () => {
+  expect([...adjustRaster(pixels(255, 10, 25, 0), presetAdjust('Invert')).data]).toEqual([0, 245, 230, 0]);
 });
 
 it('parses history values and bounds every slider', () => {

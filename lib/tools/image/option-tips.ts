@@ -20,7 +20,7 @@ export const imageOptionTips = {
     batch: ['Apply to all images', 'Applies the same watermark to every loaded image. Clear it to edit only the selected image.'],
   },
   adjust: {
-    filter: ['Filters', 'A filter sets several adjustments at once. Choose Original for a clean starting point or choose a look and fine-tune it below.'],
+    filter: ['Filters', 'Choose Original for a clean starting point or a filter to change the look. Invert reverses colors while keeping transparency.'],
     strength: ['Strength', 'Blends the adjustments with the image as it was when you opened Adjust. Lower it for a subtler effect.'],
     brightness: ['Brightness', 'Lightens or darkens the whole image. Raise it when the image looks too dark overall.'],
     contrast: ['Contrast', 'Changes the difference between light and dark areas. Lower it for a softer look or raise it for more separation.'],

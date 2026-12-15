@@ -3,6 +3,54 @@
   "browser": "Microsoft Edge 159.0.4402.55",
   "machine": "Windows 10.0.26300, Snapdragon(R) X Plus - X1P42100 - Qualcomm(R) Oryon(TM) CPU",
   "results": {
+    "rotate-image": {
+      "sample": "480 × 288 RGB gradient PNG",
+      "inputBytes": 212675,
+      "outputBytes": 1364,
+      "durationSeconds": null,
+      "settings": "Rotate right once, full frame, 288 × 480 PNG",
+      "elapsedMs": 121
+    },
+    "flip-image": {
+      "sample": "528 × 288 RGB gradient PNG",
+      "inputBytes": 213264,
+      "outputBytes": 950,
+      "durationSeconds": null,
+      "settings": "Flip horizontal, full frame, PNG",
+      "elapsedMs": 111
+    },
+    "pixelate-image": {
+      "sample": "576 × 288 RGB gradient PNG",
+      "inputBytes": 213331,
+      "outputBytes": 1555,
+      "durationSeconds": null,
+      "settings": "Pixelate, Block size 24, Invert selected regions on with no regions, PNG",
+      "elapsedMs": 130
+    },
+    "invert-image": {
+      "sample": "624 × 288 RGB gradient PNG",
+      "inputBytes": 213981,
+      "outputBytes": 1124,
+      "durationSeconds": null,
+      "settings": "Invert at 100% Strength, PNG",
+      "elapsedMs": 141
+    },
+    "svg-to-png": {
+      "sample": "SVG badge with a circle and a rectangle, 672 × 288 viewBox",
+      "inputBytes": 165,
+      "outputBytes": 12336,
+      "durationSeconds": null,
+      "settings": "PNG, transparent corners, 672 × 288 pixels",
+      "elapsedMs": 23
+    },
+    "svg-to-jpg": {
+      "sample": "Two-color SVG badge, 720 × 288 viewBox",
+      "inputBytes": 165,
+      "outputBytes": 6006,
+      "durationSeconds": null,
+      "settings": "JPG at 85% quality with a #ffcc33 background",
+      "elapsedMs": 87
+    },
     "video-to-mp3": {
       "sample": "MP4, 128 × 72 gray video with a 440 Hz tone",
       "inputBytes": 20813,

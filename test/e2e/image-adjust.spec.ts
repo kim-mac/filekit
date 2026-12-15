@@ -84,3 +84,26 @@ test('previews, resets, compares, and replays Adjust between Crop and Beautify',
   const center = (348 * 696 + 348) * 3;
   expect([...(await pixels(chained.bytes)).subarray(center, center + 3)]).toEqual([114, 114, 114]);
 });
+
+test('Invert thumbnail, live preview and applied export agree', async ({ page }) => {
+  await page.goto('/tools/adjust-image/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(button('Original')).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/tools/invert-image/');
+  await expect(toolTab(page, 'Adjust')).toHaveAttribute('aria-selected', 'true');
+  const buffer = await sharp({ create: { width: 96, height: 64, channels: 3, background: '#1450aa' } }).png().toBuffer();
+  await page.getByLabel('Image files').setInputFiles({ name: 'color.png', mimeType: 'image/png', buffer });
+  await waitForImage(page, 'color.png');
+  await expect(button('Invert')).toHaveAttribute('aria-pressed', 'true');
+  const pixel = (canvas: HTMLCanvasElement) => [...canvas.getContext('2d')!.getImageData(1, 1, 1, 1).data];
+  const live = page.locator('.adjust-live-preview[data-rendered]');
+  const inverted = await live.evaluate(pixel);
+  expect(inverted).toEqual([235, 175, 85, 255]);
+  expect(await button('Invert').locator('canvas').evaluate(pixel)).toEqual(inverted);
+  await button('Apply adjust').click();
+  await expect(button('Undo')).toBeEnabled();
+  await expect(button('Original')).toHaveAttribute('aria-pressed', 'true');
+  await expect(live).toHaveCount(0);
+  const { bytes } = await downloadResult(page, 'Export image');
+  expect([...(await sharp(bytes).ensureAlpha().raw().toBuffer()).subarray(0, 4)]).toEqual(inverted);
+});

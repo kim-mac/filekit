@@ -1,5 +1,9 @@
 'use client';
 
+import { transfer } from 'comlink';
+import { rasterizeSvg, isSvg } from '../../lib/tools/image/svg-input';
+import { defaultBlur } from '../../lib/tools/image/blur-options';
+import { presetAdjust } from '../../lib/tools/image/adjust-options';
 import { useFileVisibility } from './use-file-visibility';
 import { useIntakeFiles } from '../file-intake';
 import { useOpenFiles } from '../../lib/pwa/open-files';
@@ -60,6 +64,7 @@ import { useToolSelection } from './use-tool-selection';
 interface Entry {
   readonly id: string;
   readonly stack: EditStack;
+  readonly svg?: File;
   readonly baseName?: string;
   readonly status: 'pending' | 'ready' | 'paused' | 'error';
   readonly info?: ImageInfo;
@@ -95,7 +100,7 @@ type CopyFeedback = { id: string } & (
 const clipboardImageType = 'image/png';
 const largeClipboardImagePixels = 40_000_000;
 const textInputTypes = ['text', 'search', 'email', 'url', 'tel', 'password', 'number'];
-const inputFormats = '.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,.bmp,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,image/bmp,image/x-ms-bmp';
+const inputFormats = '.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,.bmp,.svg,image/svg+xml,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,image/bmp,image/x-ms-bmp';
 
 function requestFor({ id, stack, baseName, output }: Entry) {
   return { id, original: stack.original, commands: activeCommands(stack), baseName, output: activeCommands(stack).some(isCircle) ? defaultConvertOptions : output };
@@ -126,7 +131,7 @@ function fileExtension(entry: Entry) {
 }
 
 function fileName(entry: Entry) {
-  return entry.baseName ? entry.baseName + fileExtension(entry) : entry.stack.original.name;
+  return entry.baseName ? entry.baseName + fileExtension(entry) : (entry.svg ?? entry.stack.original).name;
 }
 
 function previewJob(upscale: boolean, update?: ImageProgress): ToolProgress {
@@ -143,7 +148,7 @@ function exportJobProgress(zip: boolean, update?: ImageProgress): ToolProgress {
   return { message, step, totalSteps: zip ? 4 : 3, tiles: update?.tiles, download: update?.download };
 }
 
-export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialFormat, compressionFormat, markupKind, shape }: LaunchProps<'image'> = {}) {
+export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialFormat, compressionFormat, markupKind, shape, blurEffect, adjustFilter }: LaunchProps<'image'> = {}) {
   const [activeTool, setActiveTool, requested, to] = useToolSelection(imageTools, tool);
   const targets = Object.keys(outputFormats) as (keyof typeof outputFormats)[];
   const format = convertTarget(to, targets) ?? initialFormat;
@@ -398,6 +403,23 @@ export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialForm
     setPreviewProgress(undefined);
     let started = false;
     const render = () => {
+      if (isSvg(workStack.original)) {
+        const svg = workStack.original;
+        void rasterizeSvg(svg).then(async frame => {
+          if (!pending) return;
+          started = true;
+          const png = await client.run(worker => worker.encodeSvgPixels(transfer(frame, [frame.data.buffer])), () => {});
+          const file = new File([png], originalBaseName(svg.name) + '.png', { type: 'image/png' });
+          if (!pending) return;
+          pending = false;
+          updateEntry(workId, { stack: createEditStack(file), svg });
+        }).catch(error => {
+          if (!pending) return;
+          pending = false;
+          updateEntry(workId, { status: 'error', error: processingMessage(error) });
+        });
+        return;
+      }
       started = true;
       void client.run((worker, progress) => worker.renderPreview(request, progress), progress => {
         if (pending) setPreviewProgress(progress);
@@ -797,7 +819,7 @@ export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialForm
   };
   const convertPanel = forcedPng ? <p>PNG · Transparent background</p> :
     <ImageExportSettings {...exportSettings} targets={<ConvertTargets tip={imageOptionTips.convert.format}
-      inputs={completed.flatMap(entry => entry.info ? [entry.info.format] : [])} formats={targets} limit={5}
+      inputs={completed.flatMap(entry => entry.info ? [entry.svg ? 'svg' : entry.info.format] : [])} formats={targets} limit={5}
       value={exportSettings.value.format} onChange={format => exportSettings.onChange({ ...exportSettings.value, format })} />} />;
 
   return (
@@ -908,8 +930,8 @@ export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialForm
           {previewUrl && selected && selectedInfo && <div className="preview-footer">
             <div className="preview-facts">
               <p><span className="preview-dimensions">{formatDimensions(layout ?? selectedInfo)}</span>
-                {layout ? ' · ' + visible.length + ' images' : ' · ' + formatBytes(selected.stack.original.size)}</p>
-              <ImageDetails info={selectedInfo} />
+                {layout ? ' · ' + visible.length + ' images' : ' · ' + formatBytes((selected.svg ?? selected.stack.original).size)}</p>
+              <ImageDetails info={selectedInfo} svg={Boolean(selected.svg)} />
             </div>
           </div>}
         </ImageCanvasCard>
@@ -935,7 +957,7 @@ export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialForm
                   id: entry.id, name: fileName(entry), thumbnail: entry.thumbnail, menuOnly: true, accent: 'green' as const,
                   baseName: entry.baseName ?? originalBaseName(entry.stack.original.name), extension: fileExtension(entry),
                   selected: entry.id === selected?.id, processing, details,
-                  estimatedBytes: fileEstimate(entry)?.bytes ?? undefined, originalBytes: entry.stack.original.size,
+                  estimatedBytes: fileEstimate(entry)?.bytes ?? undefined, originalBytes: (entry.svg ?? entry.stack.original).size,
                   edited: hasUnexportedEdits(entry.stack, entry.exported),
                   error: entry.error || entry.exportError, ready: entry.status === 'ready', disabled: workspaceLocked,
                   onRetry: entry.error ? () => updateEntry(entry.id, { status: 'pending', error: undefined })
@@ -951,7 +973,9 @@ export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialForm
 
         <aside className="workspace-sidebar" aria-label="Editing and export">
             <WorkspaceTools registry={imageTools} selectedTool={activeTool} onToolChange={setActiveTool} resettableTool="adjust"
-              defaults={{ ...(circleLink ? { crop: circleCrop(selectedInfo ?? { width: 1, height: 1 }) } : {}), watermark: watermark.options,
+              defaults={{ ...(blurEffect ? { blur: { ...defaultBlur, effect: blurEffect } } : {}),
+                ...(adjustFilter && !activeStack?.commands.length ? { adjust: presetAdjust(adjustFilter) } : {}),
+                ...(circleLink ? { crop: circleCrop(selectedInfo ?? { width: 1, height: 1 }) } : {}), watermark: watermark.options,
                 ...(compressionFormat ? { compress: { ...defaultCompression, format: compressionFormat } } : {}) }}
               onToolActivate={id => {
                 if (id === 'blur' || id === 'crop' || id === imageOcrId || id === 'text' || id === 'markup' || id === 'watermark') resumeDrawing();

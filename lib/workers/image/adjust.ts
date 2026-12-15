@@ -57,7 +57,7 @@ export function adjustRaster(source: ImageData, options: AdjustOptions, target =
       const i = (y * width + x) * 4;
       const red = data[i], green = data[i + 1], blue = data[i + 2], alpha = data[i + 3];
       output[i + 3] = alpha;
-      if (!alpha) {
+      if (!alpha && options.filter !== 'Invert') {
         output[i] = red;
         output[i + 1] = green;
         output[i + 2] = blue;
@@ -70,6 +70,11 @@ export function adjustRaster(source: ImageData, options: AdjustOptions, target =
         r = sharpenChannel(i, 0, left, right, top, bottom);
         g = sharpenChannel(i, 1, left, right, top, bottom);
         b = sharpenChannel(i, 2, left, right, top, bottom);
+      }
+      if (options.filter === 'Invert') {
+        r = 255 - r;
+        g = 255 - g;
+        b = 255 - b;
       }
       const gray = luma(r, g, b);
       const lightness = clamp(gray) / 255;
