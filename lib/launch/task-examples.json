@@ -90,6 +90,54 @@
       "durationSeconds": null,
       "settings": "JPG, Quality 85%, metadata off, original dimensions",
       "elapsedMs": 935
+    },
+    "sign-pdf": {
+      "sample": "Four-page PDF with selectable text and links",
+      "inputBytes": 2169,
+      "outputBytes": 9168,
+      "durationSeconds": null,
+      "settings": "Typed “Avery Reed” on page 1, saved as a signature stamp with editable annotations",
+      "elapsedMs": 82
+    },
+    "fill-pdf": {
+      "sample": "Two-page application with text fields, choices and a signature field",
+      "inputBytes": 8128,
+      "outputBytes": 11772,
+      "durationSeconds": null,
+      "settings": "Entered “Avery Reed” in Applicant and checked Volunteer. Both fields stayed interactive.",
+      "elapsedMs": 73
+    },
+    "flatten-pdf": {
+      "sample": "Two-page application with text fields, choices and a signature field",
+      "inputBytes": 8128,
+      "outputBytes": 4042,
+      "durationSeconds": null,
+      "settings": "Make fields non-editable on. “Avery Reed” became page text and the form controls were removed.",
+      "elapsedMs": 240
+    },
+    "add-text-to-pdf": {
+      "sample": "Four-page PDF with selectable text and links",
+      "inputBytes": 2169,
+      "outputBytes": 7976,
+      "durationSeconds": null,
+      "settings": "One editable text box reading “Review copy” on page 1",
+      "elapsedMs": 109
+    },
+    "highlight-pdf": {
+      "sample": "Four-page PDF with selectable text and links",
+      "inputBytes": 2169,
+      "outputBytes": 4201,
+      "durationSeconds": null,
+      "settings": "One editable highlight across “First page”",
+      "elapsedMs": 86
+    },
+    "annotate-pdf": {
+      "sample": "Four-page PDF with selectable text and links",
+      "inputBytes": 2169,
+      "outputBytes": 4374,
+      "durationSeconds": null,
+      "settings": "One editable freehand check mark on page 1",
+      "elapsedMs": 96
     }
   }
 }

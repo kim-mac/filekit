@@ -15,6 +15,7 @@ import { createPdfEditorEngine } from '../../../lib/tools/pdf/embed-engine';
 import { type PageRef } from '../../../lib/tools/pdf/pages';
 import { PdfWorkerClient } from '../../../lib/workers/pdf/client';
 import type { PdfWorkerApi } from '../../../lib/workers/pdf/types';
+import type { LaunchProps } from '../../../lib/launch/workspace-launch';
 import type { ToolProgress } from '../../../lib/core/contracts';
 import { engineFailure } from '../../../lib/core/processing-error';
 import { Button } from '../../ui/button';
@@ -66,6 +67,7 @@ export interface EditorProps {
   entry: PdfEntry;
   pages: readonly PageRef[];
   initialPage: number;
+  editPreset?: LaunchProps<'pdf'>['editPreset'];
   embedded?: boolean;
   sources: ReadonlyMap<string, { blob: Blob; pages: number }>;
   mobile: boolean;

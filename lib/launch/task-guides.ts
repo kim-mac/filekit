@@ -233,4 +233,124 @@ export const taskGuides: Guide[] = [
       { question: 'Will the dimensions change?', answer: 'A plain format export keeps the displayed dimensions. Applying a crop or resize first changes the output dimensions.' },
     ],
   },
+  {
+    slug: 'sign-pdf', task: 'Sign PDF', parent: 'edit-pdf', phrase: 'sign a PDF',
+    workspace: { category: 'pdf', tool: 'edit', editPreset: 'signature' }, detail: 'Draw, type or place an image of your signature.',
+    answer: 'Sign a PDF by drawing your name, typing it in a script font or choosing a signature image. Place the mark on the signature line and export a copy. This PDF signature is a visual mark. It does not use a digital certificate.',
+    reasons: ['Return a permission slip without printing and scanning it.', 'Save a frequently used signature in this browser on your device.'],
+    comparison: { columns: ['Visual signature', 'Certificate-based digital signature'], rows: [
+      ['Appearance', 'A visible mark on the page', 'May include a visible mark'],
+      ['Verification', 'No cryptographic proof of identity', 'Uses a certificate and signing key'],
+      ['When to use', 'The recipient accepts a visual mark', 'The recipient requires certificate verification'],
+    ] },
+    steps: ['Open the PDF and find the signature line.', 'In Signature, choose Draw, Type or Choose image. Select Use signature, then click or tap the line.', 'Check the size and position of the mark and select Export PDF.'],
+    guide: {
+      settings: ['Draw with a finger or stylus for a handwritten mark. Choose Type to try a script font.', 'Use an image with a transparent background to keep the line visible.'],
+      troubleshooting: ['If the mark covers nearby text, select it and resize it.', 'Saved signatures stay in this browser profile on this device only. Clearing site data can remove them.'],
+    },
+    faq: [
+      { question: 'Is this a certificate-based digital signature?', answer: 'No. FileKit places a visual signature on the page. If the recipient needs a certificate or a tamper check, use their required signing process.' },
+      { question: 'Do I have to save my signature?', answer: 'No. Choose Use signature for a single placement. Avoid Save signature on a shared device.' },
+    ],
+  },
+  {
+    slug: 'fill-pdf', task: 'Fill PDF', parent: 'edit-pdf', phrase: 'fill a PDF form',
+    workspace: { category: 'pdf', tool: 'edit', editPreset: 'forms' }, detail: 'Use a private PDF form filler for interactive fields and scans.',
+    answer: 'Your tax, medical and job forms stay on your device. This PDF form filler opens Forms so you can enter answers in real fields. For a flat or scanned form, choose Type on form and place text on the printed lines.',
+    reasons: ['Fill in personal details without sending a copy to a server.', 'Complete a scanned application even if the printed boxes do not respond to a click.'],
+    comparison: { columns: ['Fillable form', 'Flat or scanned form'], rows: [
+      ['Where to type', 'Inside an existing field', 'On top of the page'],
+      ['Choices', 'Select a checkbox or radio button', 'Place a checkmark over a printed box'],
+      ['Saved result', 'Field values can remain editable', 'Placed text follows annotation export settings'],
+    ] },
+    steps: ['Open the form and check the field count in Forms.', 'Select a field to enter an answer, or choose Type on form and tap a blank line.', 'Review each page, select Export PDF and reopen the copy to check your answers.'],
+    guide: {
+      settings: ['Leave Make fields non-editable off when someone else needs to finish the form.', 'On a scan, zoom in before placing a short answer in a narrow box.'],
+      troubleshooting: ['If a printed line does not accept typing, switch to Type on form.', 'For an unsupported XFA form, ask the sender for a standard fillable PDF if they need electronic field values.'],
+    },
+    faq: [
+      { question: 'Can I fill a PDF without creating an account?', answer: 'Yes. Open the file directly and save the completed copy to your device. FileKit does not submit it to the recipient.' },
+      { question: 'Does typing on a scan create fillable fields?', answer: 'No. The text sits over the scan. Use a form with real fields if the recipient needs to collect answers automatically.' },
+    ],
+  },
+  {
+    slug: 'flatten-pdf', task: 'Flatten PDF', parent: 'edit-pdf', phrase: 'flatten a PDF',
+    workspace: { category: 'pdf', tool: 'edit', editPreset: 'flatten' }, detail: 'Fix form answers and annotations in place for sharing or printing.',
+    answer: 'Flatten a PDF to make filled answers and supported annotations part of the page. The exported copy shows the marks without live form controls or movable notes. Keep the original if you may need to revise the answers.',
+    reasons: ['Send a completed form that the recipient can read without clicking into fields.', 'Prepare a print copy with review marks fixed in position.'],
+    comparison: { columns: ['Editable PDF', 'Flattened copy'], rows: [
+      ['Form answers', 'Can be changed in fields', 'Appear as page content'],
+      ['Annotations', 'Can be selected separately', 'Become part of the page'],
+      ['Best for', 'Another round of edits', 'A finished copy for delivery'],
+    ] },
+    steps: ['Open the completed PDF and review the answers.', 'In Export options, leave Make fields non-editable checked and Keep annotations editable off.', 'Select Export PDF. Reopen the copy and check that the answers are visible and the fields no longer accept input.'],
+    guide: {
+      settings: ['Finish entering answers before exporting. Empty fields will also lose their controls.', 'Leave Keep annotations editable off to include supported highlights and drawings in the page.'],
+      troubleshooting: ['Make fields non-editable appears only when the editor finds form fields.', 'If a value is missing, return to the original, check the field and export again.'],
+    },
+    faq: [
+      { question: 'Can I undo flattening after closing the file?', answer: 'The flattened copy no longer contains the original interactive controls. Save a separate working copy before you export.' },
+      { question: 'Does flattening prevent all changes to the PDF?', answer: 'No. A PDF editor can still change page content. Flattening also does not securely remove sensitive information.' },
+    ],
+  },
+  {
+    slug: 'add-text-to-pdf', task: 'Add Text to PDF', parent: 'edit-pdf', phrase: 'add text to a PDF',
+    workspace: { category: 'pdf', tool: 'edit', editPreset: 'free-text' }, detail: 'Place a name, date or label anywhere on a page.',
+    answer: 'Add text to a PDF by clicking the page with Text selected and typing in a new box. Place a date on a scan, label a diagram or add a short note in the margin. The original words stay in place.',
+    reasons: ['Label an image or drawing without changing the artwork.', 'Add a reference number in the same document you received.'],
+    comparison: { columns: ['New text box', 'Existing page text'], rows: [
+      ['Location', 'Choose a spot on the page', 'Already laid out in the source'],
+      ['Style', 'Choose the size and color', 'Original styling stays in place'],
+      ['Spacing', 'Move the box to fit', 'Paragraphs do not reflow around it'],
+    ] },
+    steps: ['Open your PDF with Text selected.', 'Click or tap a blank area, type your words and adjust the box to fit.', 'Check the text at reading size and select Export PDF.'],
+    guide: {
+      settings: ['Use a dark color on light paper and match nearby lettering in size.', 'Choose Keep annotations editable in Export options if you want to move the box again later.'],
+      troubleshooting: ['If a label overlaps a line, move the box or reduce the font size.', 'To replace words in a paragraph, edit the source document. Covering words with a box leaves the underlying text intact.'],
+    },
+    faq: [
+      { question: 'Can I add text to a scanned PDF?', answer: 'Yes. You can place a new text box over the image without recognizing the printed words first.' },
+      { question: 'Can I change a sentence that is already on the page?', answer: 'The Text tool adds a separate box. It cannot rewrite the original paragraph.' },
+    ],
+  },
+  {
+    slug: 'highlight-pdf', task: 'Highlight PDF', parent: 'edit-pdf', phrase: 'highlight PDF text',
+    workspace: { category: 'pdf', tool: 'edit', editPreset: 'highlight' }, detail: 'Mark selectable words and passages for review.',
+    answer: 'Highlight PDF text by dragging across the words you want to mark. Highlight follows the selected text, so you can call out a deadline or a clause while keeping the words readable underneath.',
+    reasons: ['Pick out the dates and amounts in a long agreement.', 'Mark key sentences in a reading assignment for a second pass.'],
+    comparison: { columns: ['Text highlight', 'Freehand mark'], rows: [
+      ['Target', 'Selectable words', 'Any area of the page'],
+      ['Movement', 'Follows the text selection', 'Follows your pointer'],
+      ['Best for', 'A sentence or phrase', 'An image or handwritten passage'],
+    ] },
+    steps: ['Open a PDF containing selectable text.', 'With Highlight active, drag from the first word to the last and release.', 'Review the marked passage and select Export PDF.'],
+    guide: {
+      settings: ['Mark one short passage at a time in a multi-column article.', 'Turn on Keep annotations editable to let a reviewer select the highlight later.'],
+      troubleshooting: ['If the drag selects nothing, the page may be a scan. Use Freehand draw to underline the image instead.', 'If the mark crosses columns, undo it and select shorter runs of text.'],
+    },
+    faq: [
+      { question: 'Will my highlights appear in the downloaded file?', answer: 'Yes. The default export puts the color on the page. You can also keep highlights as editable annotations in Export options.' },
+      { question: 'Can a highlight hide confidential words?', answer: 'No. The words remain visible and selectable. Use redaction when information must be removed.' },
+    ],
+  },
+  {
+    slug: 'annotate-pdf', task: 'Annotate PDF', parent: 'edit-pdf', phrase: 'annotate a PDF',
+    workspace: { category: 'pdf', tool: 'edit', editPreset: 'annotate' }, detail: 'Add handwritten marks, shapes, arrows and text comments.',
+    answer: 'Annotate a PDF with a freehand sketch, an arrow pointing to a detail or a text comment in the margin. Mark up diagrams, scanned pages and drafts even when there are no words to select.',
+    reasons: ['Circle a measurement on a plan and write the correction nearby.', 'Point to a specific part of a photograph when giving feedback.'],
+    comparison: { columns: ['Drawing or shape', 'Text comment'], rows: [
+      ['Purpose', 'Show where to look', 'Explain what to change'],
+      ['Tool', 'Freehand draw, Rectangle or Arrow', 'Text'],
+      ['Placement', 'Around or beside the detail', 'In a clear margin'],
+    ] },
+    steps: ['Open the PDF and choose Freehand draw from Annotate. On compact screens it starts selected.', 'Draw on the page, choose Shapes for an arrow or use Text to add a comment.', 'Choose whether to keep annotations editable in Export options, then select Export PDF.'],
+    guide: {
+      settings: ['Use a thin stroke to keep small diagram labels legible.', 'Keep annotations editable for another review round. Leave that option off for a fixed print copy.'],
+      troubleshooting: ['Switch to Select to move an object without drawing another stroke.', 'On compact screens, open More to find arrows and other shapes.'],
+    },
+    faq: [
+      { question: 'Can I comment on a scanned diagram?', answer: 'Yes. Draw directly over the image or place a text box beside it. Neither action requires selectable text.' },
+      { question: 'Are comments threaded conversations?', answer: 'Comments are visible text boxes on the page. There are no reply threads or notifications.' },
+    ],
+  },
 ];

@@ -115,7 +115,7 @@ describe('launch catalog', () => {
   it('starts every how-to with a verb and capitalizes only brands and format names', () => {
     const names = new Set(['YouTube', 'Instagram', 'PDFs', 'JFIF', 'JPEG', ...Object.values(formatFacts).map(fact => fact.name)]);
     for (const { howTo, slug } of taskPages) {
-      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|highlight|make|merge|organize|protect|remove|resize|rotate|round|split|trim|turn|unlock|upscale|watermark) /);
+      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|fill|flatten|highlight|make|merge|organize|protect|remove|resize|rotate|round|sign|split|trim|turn|unlock|upscale|watermark) /);
       for (const word of howTo.slice(7).match(/[A-Z][a-zA-Z0-9]*/g) ?? []) expect(names.has(word), howTo).toBe(true);
     }
   });
@@ -148,7 +148,8 @@ describe('launch catalog', () => {
     for (const { slug, title, heading, description } of taskPages) {
       expect(title.length, slug).toBeLessThanOrEqual(60);
       expect(title, slug).toMatch(slug === 'combine-images' ? / – Free \| FileKit$/ : / – Free, No Signup \| FileKit$/);
-      expect(heading, slug).toMatch(/ — free, no signup$/);
+      expect(heading, slug).toMatch(/( —|,) free, no signup$/);
+      expect(heading.match(/ [–—-] /g), slug).toHaveLength(1);
       expect(description.length, slug).toBeLessThanOrEqual(155);
       expect(description, slug).toMatch(/free.*no signup or uploads/i);
     }
@@ -171,7 +172,7 @@ describe('launch catalog', () => {
       expect(conversions, page.slug).toBeGreaterThanOrEqual(page.workspace.category === 'social' ? 0 : 4);
       expect(conversions, page.slug).toBeLessThanOrEqual(6);
       expect(links.length - conversions, page.slug).toBeGreaterThanOrEqual(1);
-      expect(links.length - conversions, page.slug).toBeLessThanOrEqual(page.workspace.category === 'social' ? 4 : 2);
+      expect(links.length - conversions, page.slug).toBeLessThanOrEqual(page.slug === 'edit-pdf' ? 8 : page.workspace.category === 'social' ? 4 : 2);
       for (const link of links) {
         expect(link.slug).not.toBe(page.slug);
         expect(indexed.has(toolHref(link.slug)), link.slug).toBe(true);

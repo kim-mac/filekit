@@ -45,15 +45,15 @@ const inserts: Choice[] = [
   { id: 'pointer', panel: 'check', label: 'Checkmark stamp', icon: Check }, { id: 'pointer', panel: 'cross', label: 'X stamp', icon: X },
   { id: 'pointer', panel: 'date', label: 'Date stamp', icon: Stamp },
 ];
-const compactQuery = '(max-width: 839px), (pointer: coarse)';
+export const compactQuery = '(max-width: 839px), (pointer: coarse)';
 function subscribeToCompactView(update: () => void) {
   const query = window.matchMedia(compactQuery);
   query.addEventListener('change', update);
   return () => query.removeEventListener('change', update);
 }
 
-function ToolGroup({ label, choices, tool, panel, disabled, activate }: {
-  label: string; choices: Choice[]; tool: string; panel?: Panel; disabled: boolean;
+function ToolGroup({ label, choices, defaultOpen, tool, panel, disabled, activate }: {
+  label: string; choices: Choice[]; defaultOpen?: boolean; tool: string; panel?: Panel; disabled: boolean;
   activate: (id: string, panel?: Panel) => void;
 }) {
   const [last, setLast] = useState(choices[0]);
@@ -61,7 +61,7 @@ function ToolGroup({ label, choices, tool, panel, disabled, activate }: {
   return <div className={styles.toolGroup} data-active={Boolean(selected)}>
     <IconButton label={label} showLabel icon={last.icon} className={styles.groupPrimary} aria-description={`${last.label}, last used`}
       disabled={disabled} aria-pressed={Boolean(selected)} onClick={() => activate(last.id, last.panel)} />
-    <DropdownMenu.Root>
+    <DropdownMenu.Root defaultOpen={defaultOpen}>
       <DropdownMenu.Trigger asChild>
         <Button type="button" variant="ghost" size="sm" className={styles.toolMenu} aria-label={`${label} tools`} disabled={disabled}>
           <ChevronDown aria-hidden />
@@ -82,8 +82,8 @@ function ToolGroup({ label, choices, tool, panel, disabled, activate }: {
   </div>;
 }
 
-export function EditorToolBar({ tool, panel, disabled, find, activate, search, compactViewActions }: {
-  tool: string; panel?: Panel; disabled: boolean; find: boolean;
+export function EditorToolBar({ tool, panel, openAnnotate, disabled, find, activate, search, compactViewActions }: {
+  tool: string; panel?: Panel; openAnnotate?: boolean; disabled: boolean; find: boolean;
   activate: (id: string, panel?: Panel) => void;
   search: () => void;
   compactViewActions: readonly { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }[];
@@ -100,7 +100,7 @@ export function EditorToolBar({ tool, panel, disabled, find, activate, search, c
     <span className={styles.divider} />
     <IconButton label="Text" showLabel icon={Type} aria-keyshortcuts="T" disabled={disabled}
       aria-pressed={tool === 'free-text'} onClick={() => activate('free-text')} />
-    <ToolGroup label="Annotate" choices={annotate} {...shared} />
+    <ToolGroup label="Annotate" defaultOpen={openAnnotate} choices={annotate} {...shared} />
     <ToolGroup label="Shapes" choices={shapes} {...shared} />
     <ToolGroup label="Insert" choices={inserts} {...shared} />
     <IconButton label="Redact" showLabel icon={Ban} disabled={disabled} className={styles.overflowTool}

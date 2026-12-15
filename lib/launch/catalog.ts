@@ -34,6 +34,10 @@ export type TaskPage = PageIdentity & {
 };
 
 const categoryLabel = { image: 'image', pdf: 'PDF', audio: 'audio', video: 'video', social: 'social media image' };
+function taskHeading(title: string) {
+  return title + (/ [–—-] /.test(title) ? ', ' : ' — ') + 'free, no signup';
+}
+
 const titleSuffix = ' – Free, No Signup | FileKit';
 const privacy = 'It’s free to use in your browser, with no account and no file uploads.';
 const standardFaq: Question[] = [
@@ -61,7 +65,7 @@ function formatPage(from: FormatId, to: FormatId, workspace: WorkspaceLaunch): T
   return {
     slug, task: `Convert ${name}`, workspace: { ...workspace, tool: 'convert' }, keywords: name,
     title: `${name} Converter${titleSuffix}`,
-    heading: `Convert ${name} — free, no signup`,
+    heading: taskHeading(`Convert ${name}`),
     description: `Convert ${name} free with no signup or uploads. ${copy.detail}`,
     answer: 'guide' in copy ? copy.intro : copy.intro + ' ' + (copy.intro === formatFacts[from].about
       ? `${action} for free in your browser, with no account or file uploads.` : privacy),
@@ -154,7 +158,7 @@ function toolPage(draft: ToolDraft): TaskPage {
   return {
     ...draft,
     title: `${draft.title ?? (pair ? name + ' Converter' : name)}${titleSuffix}`,
-    heading: `${pair ? 'Convert ' : ''}${name} — free, no signup`,
+    heading: taskHeading(pair ? 'Convert ' + name : name),
     description: `${task} for free with no signup or uploads. ${detail}`,
     answer: `${intro} ${privacy}`,
     why: 'Why ' + phrase,
@@ -298,7 +302,7 @@ const videoConversions = videoInputs.filter(from => from !== 'mp4')
 
 const guides = taskGuides.map(({ task, phrase, detail, faq, comparison, ...draft }): TaskPage => ({
   ...draft, task, keywords: phrase, comparison, comparisonHeading: comparison.columns.join(' vs '),
-  title: task + titleSuffix, heading: task + ' — free, no signup',
+  title: task + titleSuffix, heading: taskHeading(task),
   description: task + ' – ' + detail + ' Free with no signup or uploads. Works offline.',
   why: 'Why ' + phrase, howTo: 'How to ' + phrase, faq: [...standardFaq, ...faq],
 }));
@@ -326,7 +330,7 @@ function retitle(page: TaskPage): TaskPage {
   const [lead, summary, answer] = copy;
   const title = lead + titleSuffix;
   return { ...page, title: title.length > 60 ? lead + ' – Free | FileKit' : title,
-    heading: lead + ' — free, no signup', answer,
+    heading: taskHeading(lead), answer,
     description: lead + '. ' + summary + ' Free with no signup or uploads. Works offline.' };
 }
 
