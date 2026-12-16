@@ -1098,6 +1098,9 @@ for (const format of ['MP4', 'WebM']) {
       video.playsInline = true;
       video.src = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
       try {
+        // Keep the player visible for the first frame draw as well as playback.
+        video.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647';
+        document.body.append(video);
         await new Promise<void>((resolve, reject) => {
           video.onloadeddata = () => { video.currentTime = 0.05; };
           video.onseeked = () => resolve();
@@ -1108,9 +1111,6 @@ for (const format of ['MP4', 'WebM']) {
         context.drawImage(video, 0, 0);
         const background = [...context.getImageData(3, 3, 1, 1).data];
         const square = [...context.getImageData(25, 45, 1, 1).data];
-        // Keep muted playback in the viewport even on a tall workspace page.
-        video.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647';
-        document.body.append(video);
         const ended = new Promise<void>((resolve, reject) => {
           video.onended = () => resolve();
           video.onerror = () => reject(video.error);
@@ -1123,6 +1123,7 @@ for (const format of ['MP4', 'WebM']) {
       }
     }, { bytes: [...bytes], type: avc ? 'video/mp4' : 'video/webm' });
     expect(playback.duration).toBeCloseTo(.7, 2);
+    console.log(format, 'GIF first frame RGBA', playback.background, playback.square);
     expect(Math.min(...playback.background)).toBeGreaterThan(235);
     expect(playback.square[1]).toBeLessThan(50);
     if (avc) {
