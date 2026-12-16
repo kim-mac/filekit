@@ -1014,41 +1014,17 @@ for (const fixture of ['screen', 'motion', 'target']) {
   });
 }
 
-test.beforeEach(async ({ page }, info) => {
-  if (!info.title.includes('animated GIF to')) return;
-  page.on('pageerror', error => console.log('GIF page error', error.message));
-  page.on('console', msg => {
-    if (msg.type() === 'error' || msg.text().startsWith('GIF ')) console.log('GIF console', msg.text());
-  });
-  page.on('response', response => {
-    if (/squoosh_gif/.test(response.url())) console.log('GIF wasm', response.status());
-  });
-  await page.addInitScript(() => {
-    window.Worker = class extends Worker {
-      constructor(url: string | URL, options?: WorkerOptions) {
-        super(url, options);
-        if (!String(url).includes('video.worker.js')) return;
-        this.addEventListener('error', e => console.log('GIF error', e.message));
-        this.addEventListener('message', ({ data }) => {
-          console.log('GIF worker', JSON.stringify(data, (key, value) =>
-            ['waveform', 'frameTimes', 'filmstrip'].includes(key) ? value?.length : value).slice(0, 500));
-        });
-      }
-    };
-    let last = "";
-    new MutationObserver(() => {
-      const progress = document.querySelector('[aria-label="Preview progress"]');
-      const status = progress?.parentElement?.textContent?.slice(0, 150);
-      if (status && status !== last) console.log('GIF progress', last = status);
-    }).observe(document, { childList: true, subtree: true, characterData: true });
-  });
-});
-
 test('converts animated GIFs through the WASM decoder without ImageDecoder', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium');
   await page.route('**/workers/video.worker.js', async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: 'delete globalThis.ImageDecoder;\n' + await response.text() });
+    // Simulate WebKit stalling when the worker decodes the encoded preview for thumbnails.
+    const overrides = `
+      delete globalThis.ImageDecoder;
+      VideoDecoder.prototype.decode = () => {};
+      VideoDecoder.prototype.flush = () => new Promise(() => {});
+    `;
+    await route.fulfill({ response, body: overrides + await response.text() });
   });
   await page.goto('/tools/gif-to-mp4/');
   await expect(picker(page)).toBeEnabled();
@@ -1057,9 +1033,13 @@ test('converts animated GIFs through the WASM decoder without ImageDecoder', asy
   pixels.fill(0, 0, width * height * 4);
   const buffer = await sharp(pixels, { raw: { width, height: height * 2, channels: 4, pageHeight: height } })
     .gif({ delay: [200, 300], loop: 0 }).toBuffer();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByText('Drop videos here').click();
+  const input = await chooser;
   const wasm = page.waitForResponse(/\/squoosh_gif_bg.*\.wasm$/);
-  await picker(page).setInputFiles({ name: 'fallback.gif', mimeType: 'image/gif', buffer });
+  await input.setFiles({ name: 'fallback.gif', mimeType: 'image/gif', buffer });
   expect((await wasm).ok()).toBe(true);
+  await expect(page.locator('[data-video-filmstrip] img').first()).toBeVisible({ timeout: 10000 });
   for (const format of ['MP4', 'WebM']) {
     await videoAction(page, format).click();
     const { bytes, name } = await download(page);

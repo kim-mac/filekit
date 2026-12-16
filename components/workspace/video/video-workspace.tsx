@@ -228,7 +228,8 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
       const data = await previewWorker.run((remote, report) => remote.preview(request, report), update => {
         if (active) setPreviewProgress(update);
       });
-      if (!active || request.info.decodable || data.filmstrip.length || (!data.playback && request.commands.length)) return data;
+      const gifPlayback = request.info.codec === 'gif' && data.playback;
+      if (!active || (request.info.decodable && !gifPlayback) || data.filmstrip.length || (!data.playback && request.commands.length)) return data;
       const duration = data.duration ?? request.info.duration;
       setPreviewProgress({ message: 'Building the filmstrip', step: 1, totalSteps: 1 });
       const frames = await nativeFilmstrip(data.playback ?? request.file, duration, 8, controller.signal);

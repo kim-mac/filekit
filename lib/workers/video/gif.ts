@@ -47,7 +47,6 @@ async function readGif(file: File) {
 
 export async function inspectGif(file: File): Promise<VideoInfo> {
   const { width, height, duration, delays } = await readGif(file);
-  globalThis.postMessage({ gif: 'inspect', decoder: typeof ImageDecoder, supportsGif: typeof ImageDecoder !== 'undefined' && await ImageDecoder.isTypeSupported('image/gif'), encoder: typeof VideoEncoder });
   if (typeof VideoEncoder === 'undefined') throw Error('This browser cannot encode GIFs as video. Try a current desktop browser with WebCodecs.');
   return {
     container: 'GIF', codec: 'gif', format: 'mp4', width, height, duration, rotation: 0,
@@ -60,7 +59,6 @@ export async function inspectGif(file: File): Promise<VideoInfo> {
 // Flatten only the composited result, never an intermediate GIF rectangle.
 export async function* gifFrames(file: File, memory: FrameMemory) {
   const { bytes, width, height, delays } = await readGif(file);
-  globalThis.postMessage({ gif: 'frames', decoder: typeof ImageDecoder });
   let decoder: ImageDecoder | undefined;
   let index = 0;
   let ticks = 0;
@@ -91,11 +89,9 @@ export async function* gifFrames(file: File, memory: FrameMemory) {
     decoder?.close();
   }
   if (index === delays.length) return;
-  globalThis.postMessage({ gif: 'fallback' });
   const { decodeAnimated } = await import('@discourse/gif/decode.js');
   const frames = await decodeAnimated(bytes.buffer).catch(() => { throw Error(invalid); });
   try {
-    globalThis.postMessage({ gif: 'decoded', count: frames.length });
     if (frames.length !== delays.length) throw Error(invalid);
     memory(width * height * 4 * frames.length);
     while (index < frames.length) yield timed(frames[index].imageData);
@@ -108,7 +104,6 @@ export async function* gifSamples(segment: VideoSegment, memory: FrameMemory) {
   for await (const { image, timestamp, duration } of gifFrames(segment.file, memory)) {
     if (timestamp >= segment.end) break;
     if (timestamp + duration <= segment.start) continue;
-    globalThis.postMessage({ gif: 'sample', timestamp });
     yield new VideoSample(image.data, {
       codedWidth: image.width, codedHeight: image.height, timestamp, duration, format: 'RGBA',
       colorSpace: { primaries: 'bt709', transfer: 'iec61966-2-1', matrix: 'rgb', fullRange: true },

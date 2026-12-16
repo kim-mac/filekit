@@ -90,7 +90,11 @@ export async function preview(source: VideoSource, report: VideoProgress): Promi
   const onWaveform = (fraction: number) => report({ message: 'Reading the audio waveform', step: 3, totalSteps: 3, fraction });
   onFilmstrip(0);
   try {
-    thumbnails = await filmstrip(previewFile, playback ? duration : source.info.duration, playback ? 0 : source.info.start ?? 0, onFilmstrip);
+    // WebKit can stall decoding the first frame of a freshly encoded GIF preview.
+    // Let the workspace capture these thumbnails with its time-limited video element.
+    if (!gif) {
+      thumbnails = await filmstrip(previewFile, playback ? duration : source.info.duration, playback ? 0 : source.info.start ?? 0, onFilmstrip);
+    }
   } catch {
     notice ??= 'The filmstrip is unavailable for this file.';
   }
