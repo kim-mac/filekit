@@ -105,6 +105,10 @@
   .astra .privacy-long { display: none; }
   .astra .privacy { width: 44px; }
 }
+@media (1000px <= width < 1100px) {
+  .astra .site-header[data-accent] .privacy-long { display: none; }
+  .astra .site-header[data-accent] .privacy { width: 44px; }
+}
 @media (width < 560px) {
   .astra .site-header { padding-block: 3px 7px; }
   .astra .tool-chip { padding-inline: 6px; }

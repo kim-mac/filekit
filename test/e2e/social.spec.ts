@@ -22,14 +22,15 @@ test('home adds Social below Images and navigation filters tools by platform', a
   await page.goto('/');
   await waitForFonts(page);
   const cards = page.locator('.category-card');
-  await expect(cards.getByRole('heading')).toHaveText(['Images', 'PDF', 'Audio', 'Video', 'Social']);
+  const categories = ['Images', 'PDF', 'Audio', 'Video', 'Social', 'Data'];
+  await expect(cards.getByRole('heading')).toHaveText(categories);
   const images = (await cards.nth(0).boundingBox())!;
   const social = (await cards.nth(4).boundingBox())!;
   expect(social.x).toBeCloseTo(images.x, 1);
   expect(social.y).toBeGreaterThan(images.y + images.height);
   await cards.nth(3).getByRole('link', { name: 'Video', exact: true }).click();
   const nav = page.getByRole('navigation', { name: 'Tool categories' });
-  await expect(nav.locator('.category-segments a')).toHaveText(['Images', 'PDF', 'Audio', 'Video', 'Social']);
+  await expect(nav.locator('.category-segments a')).toHaveText(categories);
   await nav.getByRole('link', { name: 'Social', exact: true }).click();
   await expect(page).toHaveURL('/social/');
   const platforms = platformTabs(page);

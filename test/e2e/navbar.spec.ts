@@ -177,6 +177,17 @@ test('scrolls the floating navbar out of view with the workspace', async ({ page
   expect((await preview.boundingBox())!.y + scrollY).toBeCloseTo(initialPreview.y, 0);
 });
 
+test('six categories fit across the workspace header breakpoints', async ({ page }) => {
+  await openImageWorkspace(page);
+  await waitForFonts(page);
+  const header = page.getByRole('banner');
+  for (const width of [840, 959, 960, 1000, 1024, 1099, 1100]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(header.locator(width < 960 ? '.category-dropdown' : '.category-segments')).toBeVisible();
+    expect(await header.evaluate(el => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(1);
+  }
+});
+
 test('the desktop switcher marks Images and links every category', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Inline navigation is desktop-only');
   await openImageWorkspace(page);
