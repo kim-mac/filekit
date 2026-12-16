@@ -1014,6 +1014,49 @@ for (const fixture of ['screen', 'motion', 'target']) {
   });
 }
 
+test('converts animated GIFs through the WASM decoder without ImageDecoder', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium');
+  await page.route('**/workers/video.worker.js', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: 'delete globalThis.ImageDecoder;\n' + await response.text() });
+  });
+  await page.goto('/tools/gif-to-mp4/');
+  await page.evaluate(() => {
+    const create = URL.createObjectURL;
+    const gifs = new Set<string>();
+    URL.createObjectURL = blob => {
+      const url = create(blob);
+      if (blob instanceof Blob && blob.type === 'image/gif') gifs.add(url);
+      return url;
+    };
+    document.addEventListener('loadstart', event => {
+      if (event.target instanceof HTMLVideoElement && gifs.has(event.target.src)) {
+        document.body.dataset.loadedGifAsVideo = 'true';
+      }
+    }, true);
+  });
+  await expect(picker(page)).toBeEnabled();
+  const width = 161, height = 91;
+  const pixels = Buffer.alloc(width * height * 4 * 2, 255);
+  pixels.fill(0, 0, width * height * 4);
+  const buffer = await sharp(pixels, { raw: { width, height: height * 2, channels: 4, pageHeight: height } })
+    .gif({ delay: [200, 300], loop: 0 }).toBuffer();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByText('Drop videos here').click();
+  const input = await chooser;
+  const wasm = page.waitForResponse(/\/squoosh_gif_bg.*\.wasm$/);
+  await input.setFiles({ name: 'fallback.gif', mimeType: 'image/gif', buffer });
+  expect((await wasm).ok()).toBe(true);
+  await expect(page.locator('[data-video-filmstrip] img').first()).toBeVisible({ timeout: 10000 });
+  expect(await page.locator('body').getAttribute('data-loaded-gif-as-video')).toBeNull();
+  for (const format of ['MP4', 'WebM']) {
+    await videoAction(page, format).click();
+    const { bytes, name } = await download(page);
+    expect(name).toBe('fallback.' + format.toLowerCase());
+    expect((await inspect(bytes)).duration).toBeCloseTo(.5, 2);
+  }
+});
+
 for (const format of ['MP4', 'WebM']) {
   test(`animated GIF to ${format} keeps frame delays, white background and silent playback`, async ({ page }) => {
     await page.goto('/tools/gif-to-mp4/');
@@ -1052,25 +1095,37 @@ for (const format of ['MP4', 'WebM']) {
     const playback = await page.evaluate(async ({ bytes, type }) => {
       const video = document.createElement('video');
       video.muted = true;
+      video.playsInline = true;
       video.src = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
       try {
+        // Keep the player visible for the first frame draw as well as playback.
+        video.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647';
+        document.body.append(video);
         await new Promise<void>((resolve, reject) => {
-          video.onloadeddata = () => { video.currentTime = 0.05; };
-          video.onseeked = () => resolve();
+          video.requestVideoFrameCallback(() => resolve());
           video.onerror = () => reject(video.error);
         });
+        // Sample the first decoded frame before a WebM seek can advance the square.
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d')!;
         context.drawImage(video, 0, 0);
         const background = [...context.getImageData(3, 3, 1, 1).data];
         const square = [...context.getImageData(25, 45, 1, 1).data];
-        await video.play();
         await new Promise<void>((resolve, reject) => {
+          video.onseeked = () => resolve();
+          video.onerror = () => reject(video.error);
+          video.currentTime = 0.05;
+        });
+        const ended = new Promise<void>((resolve, reject) => {
           video.onended = () => resolve();
           video.onerror = () => reject(video.error);
         });
+        await Promise.all([ended, video.play()]);
         return { duration: video.duration, background, square };
-      } finally { URL.revokeObjectURL(video.src); }
+      } finally {
+        video.remove();
+        URL.revokeObjectURL(video.src);
+      }
     }, { bytes: [...bytes], type: avc ? 'video/mp4' : 'video/webm' });
     expect(playback.duration).toBeCloseTo(.7, 2);
     expect(Math.min(...playback.background)).toBeGreaterThan(235);

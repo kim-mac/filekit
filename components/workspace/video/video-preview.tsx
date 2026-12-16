@@ -78,7 +78,8 @@ export function VideoPreview({ file, info, original, edited, changed, revision, 
   const fitted = useMemo(() => ({ start: 0, length }), [length]);
   const view = viewport?.duration === length ? viewport.view : fitted;
   const setView = useCallback((next: AudioTimeline) => setViewport({ duration: length, view: next }), [length]);
-  const url = useObjectUrl(media);
+  // Loading the raw animation in <video> can stall WebKit before playback is ready.
+  const url = useObjectUrl(info.codec === 'gif' ? current?.playback : media);
   const poster = useObjectUrl(current?.filmstrip[0] ?? info.thumbnail);
   const unavailable = disabled || !url || (error?.url === url && error?.fatal === true);
   const currentTime = limit(showOriginal ? comparison.time : time, 0, length);
