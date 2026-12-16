@@ -1018,14 +1018,23 @@ test('converts animated GIFs through the WASM decoder without ImageDecoder', asy
   test.skip(info.project.name !== 'desktop-chromium');
   await page.route('**/workers/video.worker.js', async route => {
     const response = await route.fetch();
-    // Stall worker readback of the encoded preview, including metadata-only reads.
-    const overrides = `
-      delete globalThis.ImageDecoder;
-      Blob.prototype.stream = () => new ReadableStream();
-    `;
-    await route.fulfill({ response, body: overrides + await response.text() });
+    await route.fulfill({ response, body: 'delete globalThis.ImageDecoder;\n' + await response.text() });
   });
   await page.goto('/tools/gif-to-mp4/');
+  await page.evaluate(() => {
+    const create = URL.createObjectURL;
+    const gifs = new Set<string>();
+    URL.createObjectURL = blob => {
+      const url = create(blob);
+      if (blob instanceof Blob && blob.type === 'image/gif') gifs.add(url);
+      return url;
+    };
+    document.addEventListener('loadstart', event => {
+      if (event.target instanceof HTMLVideoElement && gifs.has(event.target.src)) {
+        document.body.dataset.loadedGifAsVideo = 'true';
+      }
+    }, true);
+  });
   await expect(picker(page)).toBeEnabled();
   const width = 161, height = 91;
   const pixels = Buffer.alloc(width * height * 4 * 2, 255);
@@ -1039,6 +1048,7 @@ test('converts animated GIFs through the WASM decoder without ImageDecoder', asy
   await input.setFiles({ name: 'fallback.gif', mimeType: 'image/gif', buffer });
   expect((await wasm).ok()).toBe(true);
   await expect(page.locator('[data-video-filmstrip] img').first()).toBeVisible({ timeout: 10000 });
+  expect(await page.locator('body').getAttribute('data-loaded-gif-as-video')).toBeNull();
   for (const format of ['MP4', 'WebM']) {
     await videoAction(page, format).click();
     const { bytes, name } = await download(page);

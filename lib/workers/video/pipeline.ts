@@ -74,11 +74,6 @@ export async function preview(source: VideoSource, report: VideoProgress): Promi
         playback = rendered.blob;
         duration = rendered.duration;
         notice = copy && (state.snapped || copy.duration !== videoDuration(state)) ? copy.notice : rendered.notice;
-        // Avoid reopening a worker-created video Blob in WebKit, even for packet
-        // metadata. The encoder already knows the variable frame timestamps.
-        if (gif && !hasAudio(state)) {
-          return { filmstrip: [], waveform: new Float32Array(), playback, duration, notice, frameTimes: rendered.frameTimes };
-        }
       }
     } catch (error) {
       if (gif) throw error;
@@ -95,10 +90,7 @@ export async function preview(source: VideoSource, report: VideoProgress): Promi
   const onWaveform = (fraction: number) => report({ message: 'Reading the audio waveform', step: 3, totalSteps: 3, fraction });
   onFilmstrip(0);
   try {
-    // GIF previews with replacement audio still need a waveform.
-    if (!gif) {
-      thumbnails = await filmstrip(previewFile, playback ? duration : source.info.duration, playback ? 0 : source.info.start ?? 0, onFilmstrip);
-    }
+    thumbnails = await filmstrip(previewFile, playback ? duration : source.info.duration, playback ? 0 : source.info.start ?? 0, onFilmstrip);
   } catch {
     notice ??= 'The filmstrip is unavailable for this file.';
   }
