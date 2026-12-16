@@ -44,6 +44,8 @@ async function encode(
   state: VideoState, settings: VideoSettings, encoder: Encoder, size: Dimensions, fps: number, quality: Quality,
   progress: (message: string, fraction: number) => void, memory: FrameMemory,
 ): Promise<RenderedVideo> {
+  const trace = (step: string) => { if (state.segments[0].info.codec === 'gif') globalThis.postMessage({ gif: step, encoder, size, fps }); };
+  trace('start');
   const duration = videoDuration(state);
   const inputs = videoInputs();
   const mux = muxVideo(encoder.container, duration);
@@ -99,6 +101,7 @@ async function encode(
             const available = (sample.timestamp + (sample.duration || 1 / fps) - Math.max(start, sample.timestamp)) / segment.speed;
             const length = Math.min(remaining, available);
             if (length <= 0.000001) continue;
+            trace('adding');
             if (nativeFrameFits(sample, segment, size)) {
               memory(sample.visibleRect.width * sample.visibleRect.height * 4);
               sample.setTimestamp(time);
@@ -107,6 +110,7 @@ async function encode(
             } else {
               await addRaster(source, await framePixels(sample, segment, size, memory, gif ? 'stretch' : 'contain'), time, length);
             }
+            trace('added');
             previous = time;
             await update(time);
           } finally {
@@ -116,13 +120,16 @@ async function encode(
       }
     }
     if (!written) throw new Error('No video frames were available in the selected range.');
+    trace('closing');
     source.close();
     await audio?.until(Infinity);
     audio?.source.close();
     await mux.output.finalize();
+    trace('finalized');
     progress('Writing video', 1);
     return { blob: mux.blob(), duration, ...encoder };
   } catch (error) {
+    trace(String(error));
     await mux.output.cancel();
     throw error;
   } finally {
