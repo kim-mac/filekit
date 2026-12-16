@@ -8,6 +8,33 @@ import sharp from 'sharp';
 import { chooseOption, expectDownloadName, expectZipEstimate, fixtureBytes, fixturePath, isStaticWorkerAsset, needsManualSave, savedLink, toolTab, waitForFonts } from './helpers';
 
 const processTimeout = 45_000;
+test.beforeEach(async ({ page, browserName }, testInfo) => {
+  if (browserName !== 'webkit' || !testInfo.title.startsWith('animated GIF to ')) return;
+  page.on('console', message => {
+    if (message.text().startsWith('gif-media')) console.log(message.text());
+  });
+  await page.addInitScript(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!;
+    let index = 0;
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      ...setter,
+      set(this: HTMLVideoElement, url: string) {
+        const id = ++index;
+        const log = (event: string) => console.log('gif-media', id, event, this.isConnected, this.preload,
+          this.readyState, this.networkState, this.currentTime, this.duration, this.paused, this.ended);
+        for (const name of ['loadedmetadata', 'loadeddata', 'seeking', 'seeked', 'playing', 'pause', 'ended', 'error', 'waiting', 'suspend']) {
+          this.addEventListener(name, () => log(name));
+        }
+        setter.set!.call(this, url);
+        log('src');
+        setTimeout(() => {
+          if (!this.src || this.ended || this.isConnected) return;
+          log('after 5s');
+        }, 5000);
+      },
+    });
+  });
+});
 const videoPath = (name: string) => fixturePath(`video/${name}`);
 const videoBytes = (name: string) => fixtureBytes(`video/${name}`);
 const picker = (page: Page) => page.getByLabel('Video files', { exact: true });
