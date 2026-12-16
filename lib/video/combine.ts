@@ -1,5 +1,5 @@
 import { labelLayout, combineLayout, contain, defaults, fillBounds } from '../tools/image/composition';
-import { hasAudio, videoDimensions, videoDuration, videoFrameRate, videoSettings, type VideoState } from './model';
+import { evenDimensions, hasAudio, videoDimensions, videoDuration, videoFrameRate, videoSettings, type VideoState } from './model';
 
 export const combineDefaults = {
   ...defaults, transparent: false, color: '#000000',
@@ -20,8 +20,7 @@ export function buildCombineGraph(inputs: CombineClip[], options: CombineSetting
     width: Math.max(...sizes.map(s => s.width)), height: Math.max(...sizes.map(s => s.height)),
   };
   const plan = combineLayout(cell ? sizes.map(() => cell) : sizes, { ...options, layout }, 1080);
-  const width = plan.width + plan.width % 2;
-  const height = plan.height + plan.height % 2;
+  const { width, height } = evenDimensions(plan);
   // Move only outer edges so AVC rounding never creates a new gap or Fit bar.
   function alignEdges(item: typeof plan.items[number]) {
     return {

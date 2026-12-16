@@ -56,7 +56,8 @@ async function peaks(stream: AudioStream | undefined, progress: (fraction: numbe
 
 export async function preview(source: VideoSource, report: VideoProgress): Promise<VideoPreview> {
   const state = source.commands.length ? await replayVideo(source) : createVideoState(source);
-  const changed = !videoPreviewUsesOriginal(state, source.info);
+  const gif = source.info.codec === 'gif';
+  const changed = gif || !videoPreviewUsesOriginal(state, source.info);
   const needsRemux = /quicktime|matroska/i.test(source.info.container);
   let playback: Blob | undefined;
   let notice: string | undefined;
@@ -74,7 +75,8 @@ export async function preview(source: VideoSource, report: VideoProgress): Promi
         duration = rendered.duration;
         notice = copy && (state.snapped || copy.duration !== videoDuration(state)) ? copy.notice : rendered.notice;
       }
-    } catch {
+    } catch (error) {
+      if (gif) throw error;
       notice = 'Edited playback is unavailable on this device. Export still uses the original video and all edits.';
     }
   }

@@ -24,6 +24,7 @@ export function VideoExportSettingsFields({ inputs, audio, info, state, settings
   disabled: boolean;
   onChange: (changes: Partial<VideoExportSettings>, audio?: AudioJob) => void;
 }) {
+  const gif = info?.codec === 'gif';
   const target = audio?.format ?? settings.format;
   function changeFormat(format: string) {
     const job = audioJob(format, audio?.bitrate);
@@ -33,14 +34,14 @@ export function VideoExportSettingsFields({ inputs, audio, info, state, settings
   return <DisabledOptions reason={!state ? 'Add a file to export' : disabled ? 'Wait for the current operation to finish.' : undefined}>
   <div className="export-settings">
     <div className="video-setting-block">
-      {inputs ? <ConvertTargets tip={tips.format} inputs={inputs} formats={videoTargets}
+      {inputs ? <ConvertTargets tip={tips.format} inputs={inputs} formats={gif ? ['mp4', 'webm'] : videoTargets}
         value={target === 'av1' ? 'webm' : target} onChange={changeFormat} /> :
       <VideoSelect tip={tips.format} value={target} disabled={disabled} onChange={changeFormat}>
-        <SelectOption value="original">Keep original{info && ` (${info.format.toUpperCase()})`}</SelectOption>
-        <SelectOption value="mp4">MP4 (H.264 + AAC)</SelectOption>
-        <SelectOption value="webm">WebM (VP9 + Opus)</SelectOption>
-        <SelectOption value="av1">WebM (AV1 + Opus)</SelectOption>
-        {audioTargets.map(format => <SelectOption key={format} value={format}>{format.toUpperCase()} (audio only)</SelectOption>)}
+        {!gif && <SelectOption value="original">Keep original{info && ` (${info.format.toUpperCase()})`}</SelectOption>}
+        <SelectOption value="mp4">MP4 (H.264{!gif && ' + AAC'})</SelectOption>
+        <SelectOption value="webm">WebM (VP9{!gif && ' + Opus'})</SelectOption>
+        {!gif && <SelectOption value="av1">WebM (AV1 + Opus)</SelectOption>}
+        {!gif && audioTargets.map(format => <SelectOption key={format} value={format}>{format.toUpperCase()} (audio only)</SelectOption>)}
       </VideoSelect>}
       {audio ? audio.format !== 'wav' && <VideoSelect tip={tips.extractQuality} value={audio.bitrate ?? 192} disabled={disabled}
         onChange={bitrate => onChange({}, { ...audio, bitrate: Number(bitrate) })}>
@@ -63,7 +64,7 @@ export function VideoExportSettingsFields({ inputs, audio, info, state, settings
         </VideoSelect>}
       </>}
     </div>
-    {!audio && <OptionCheckbox className="image-metadata-check" tip={tips.metadata} disabled={disabled} checked={settings.keepMetadata}
+    {!audio && !gif && <OptionCheckbox className="image-metadata-check" tip={tips.metadata} disabled={disabled} checked={settings.keepMetadata}
       onChange={event => onChange({ keepMetadata: event.currentTarget.checked })} />}
   </div></DisabledOptions>;
 }

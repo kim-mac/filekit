@@ -10,6 +10,27 @@ type Guide = Pick<TaskPage, 'slug' | 'task' | 'workspace' | 'answer' | 'reasons'
 
 export const taskGuides: Guide[] = [
   {
+    slug: 'gif-to-mp4', task: 'GIF to MP4 Converter', parent: 'convert-video', phrase: 'convert GIF to MP4',
+    workspace: { category: 'video', tool: 'convert', format: 'mp4' },
+    detail: 'Save an animated GIF as a smaller, silent H.264 video in your browser.',
+    answer: 'Convert GIF to MP4 to share an animation where a video file is required. FileKit keeps the pauses between frames and turns transparent areas white. Your GIF stays on this device.',
+    reasons: ['H.264 reuses parts of a scene across frames. In the four-second example below, the MP4 was 71% smaller.', 'Use a video player to pause or seek through a tutorial.'],
+    comparison: { columns: ['Animated GIF', 'MP4'], rows: [
+      ['Timing', 'Delay per frame', 'Same pauses in one pass'], ['Transparent pixels', 'Show the page behind them', 'White background'],
+      ['Playback', 'Can repeat forever', 'Player controls looping'],
+    ] },
+    steps: ['Drop an animated GIF into the Video workspace.', 'Leave MP4 selected in Convert and check the preview.', 'Choose Export video and save the silent clip.'],
+    guide: {
+      settings: ['Keep the original resolution for small lettering. H.264 rounds odd dimensions up to the next even pixel.', 'Choose WebM for a site that requests VP9.'],
+      troubleshooting: ['For a large GIF, reduce the dimensions or frame count first. The limit is 48 million pixels across all frames, 16 million per frame and 4,000 frames.', 'If your browser cannot encode H.264, try a current desktop browser.'],
+    },
+    faq: [
+      { question: 'Will the MP4 loop like my GIF?', answer: 'The file contains one playthrough without an audio track. Most players and sites can loop short MP4s. Turn on repeat if playback stops.' },
+      { question: 'What happens to transparent areas?', answer: 'H.264 MP4 has no alpha channel. FileKit fills transparent areas with white after combining each frame with the previous one.' },
+      { question: 'Why do very short frames last longer?', answer: 'Like common browsers, FileKit shows frames with a delay of 0 or 10 milliseconds for 100 milliseconds.' },
+    ],
+  },
+  {
     slug: 'rotate-image', task: 'Rotate Image', parent: 'crop-image', phrase: 'rotate an image',
     workspace: { category: 'image', tool: 'crop' }, detail: 'Turn a sideways photo left or right by 90° or rotate it 180°.',
     answer: 'Rotate an image in quarter turns with the controls in Crop. If the top of your photo points to the right, choose Rotate left once. Leave the crop box around the entire picture to keep every edge.',

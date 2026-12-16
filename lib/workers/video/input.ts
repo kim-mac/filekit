@@ -107,6 +107,10 @@ export async function stepVideoFrame(file: Blob, time: number, direction: -1 | 1
 
 export async function inspect(file: File, report: VideoProgress): Promise<VideoInfo> {
   report({ message: 'Reading video tracks', step: 1, totalSteps: 2 });
+  if (file.type === 'image/gif' || /\.gif$/i.test(file.name)) {
+    const { inspectGif } = await import('./gif');
+    return inspectGif(file);
+  }
   const { input, track } = await openVideo(file);
   try {
     const [

@@ -78,7 +78,7 @@ const containerOverhead = 1.025;
 
 export function createVideoState({ file, info }: VideoSource): VideoState {
   return {
-    fast: true,
+    fast: info.codec !== 'gif',
     segments: [{
       file, info, at: 0, start: 0, end: info.duration, speed: 1, keepPitch: true,
       muted: false, gain: 100, normalize: false, transforms: [], width: info.width, height: info.height, fades: [],
@@ -103,11 +103,16 @@ export function videoSettings(state: VideoState, overrides: Partial<VideoSetting
   return { ...defaultVideoSettings, ...state.resize, ...overrides };
 }
 
+export function evenDimensions({ width, height }: { width: number; height: number }) {
+  return { width: width + width % 2, height: height + height % 2 };
+}
+
 export function videoDimensions(state: VideoState, settings: VideoSettings) {
   const { width, height } = state.segments[0];
   const limit = settings.resolution ? settings.resolution * (width >= height ? 16 / 9 : 1) : Infinity;
   const scale = Math.min(1, settings.resolution ? settings.resolution / Math.min(width, height) : 1, limit / Math.max(width, height));
-  return { width: Math.max(2, Math.round(width * scale)), height: Math.max(2, Math.round(height * scale)) };
+  const size = { width: Math.max(2, Math.round(width * scale)), height: Math.max(2, Math.round(height * scale)) };
+  return state.segments[0].info.codec === 'gif' && ['original', 'mp4'].includes(settings.format) ? evenDimensions(size) : size;
 }
 
 export function videoFrameRate(state: VideoState) {
@@ -116,7 +121,7 @@ export function videoFrameRate(state: VideoState) {
 
 export function videoPreviewUsesOriginal(state: VideoState, info: VideoInfo) {
   const size = videoDimensions(state, videoSettings(state));
-  return !state.normalizedFps && size.width === info.width && size.height === info.height &&
+  return !state.normalizedFps && (info.codec === 'gif' || size.width === info.width && size.height === info.height) &&
     state.segments.length === 1 && state.segments.every(segment =>
       segment.start === 0 && segment.end === info.duration && segment.speed === 1 && !segment.transforms.length &&
       !segment.muted && segment.gain === 100 && !segment.normalize && !segment.replacement);
