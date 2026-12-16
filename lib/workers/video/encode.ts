@@ -17,6 +17,9 @@ function candidates(state: VideoState, settings: VideoSettings): Encoder[] {
   const av1 = { codec: 'av1', container: 'webm' } as const;
   const vp8 = { codec: 'vp8', container: 'webm' } as const;
   const hevc = { codec: 'hevc', container: 'mp4' } as const;
+  if (original.codec === 'gif' && settings.format !== 'original') {
+    return container === 'mp4' ? [avc] : [vp9, av1, vp8];
+  }
   const sameCodec = settings.format === 'original' && ([avc, hevc, vp9, av1, vp8] as Encoder[]).find(choice =>
     choice.container === container && choice.codec === original.codec);
   const order = container === 'mp4' ? [avc, vp9, hevc, av1, vp8] :
@@ -52,11 +55,15 @@ async function encode(
   const audio = stream && await videoAudioEncoder(encoder.container === 'mp4' ? 'aac' : 'opus', stream);
   mux.output.addVideoTrack(source);
   if (audio) mux.output.addAudioTrack(audio.source);
-  const first = await openVideo(state.segments[0].file);
-  try {
-    mux.output.setMetadataTags(await keptMetadata(first.input, settings.keepMetadata));
-  } finally {
-    first.input.dispose();
+  if (state.segments[0].info.codec === 'gif') {
+    mux.output.setMetadataTags({ creationTime: null });
+  } else {
+    const first = await openVideo(state.segments[0].file);
+    try {
+      mux.output.setMetadataTags(await keptMetadata(first.input, settings.keepMetadata));
+    } finally {
+      first.input.dispose();
+    }
   }
   let last = -1;
   let written = 0;
@@ -79,9 +86,11 @@ async function encode(
       }
     } else {
       for (const segment of state.segments) {
-        const track = await inputs.trackFor(segment);
+        const gif = segment.info.codec === 'gif';
+        const frames = gif ? (await import('./gif')).gifSamples(segment, memory)
+          : sourceFrames(segment, await inputs.trackFor(segment));
         let previous = -Infinity;
-        for await (const sample of sourceFrames(segment, track)) {
+        for await (const sample of frames) {
           try {
             const start = (segment.info.start ?? 0) + segment.start;
             const time = segment.at + Math.max(0, sample.timestamp - start) / segment.speed;
@@ -96,7 +105,7 @@ async function encode(
               sample.setDuration(length);
               await source.add(sample);
             } else {
-              await addRaster(source, await framePixels(sample, segment, size, memory), time, length);
+              await addRaster(source, await framePixels(sample, segment, size, memory, gif ? 'stretch' : 'contain'), time, length);
             }
             previous = time;
             await update(time);
@@ -161,7 +170,7 @@ export async function encodeVideo(
             }
           }
         }
-        if (state.segments.some(segment => segment.speed < 0.5 || segment.speed > 2)) {
+        if (state.segments.some(segment => segment.info.audio && (segment.speed < 0.5 || segment.speed > 2))) {
           notes.push('Audio is muted in portions below 0.5× or above 2×.');
         }
         return { ...rendered, notice: notes.length ? notes.join(' ') : undefined };
@@ -170,6 +179,9 @@ export async function encodeVideo(
         failure = error;
       }
     }
+  }
+  if (state.segments[0].info.codec === 'gif') {
+    throw new Error('This browser cannot encode this animation at the selected size. Try a lower resolution, another format or a different browser.', { cause: failure });
   }
   throw new Error('This browser has no usable video encoder for these dimensions. Try a smaller resolution, another browser, or Fast trim.', { cause: failure });
 }

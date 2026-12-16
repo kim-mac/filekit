@@ -3,6 +3,14 @@
   "browser": "Microsoft Edge 159.0.4402.55",
   "machine": "Windows 10.0.26300, Snapdragon(R) X Plus - X1P42100 - Qualcomm(R) Oryon(TM) CPU",
   "results": {
+    "gif-to-mp4": {
+      "sample": "480 × 270 animated GIF, moving test pattern at 15 fps",
+      "inputBytes": 645168,
+      "outputBytes": 190231,
+      "durationSeconds": 4,
+      "settings": "MP4 (H.264), original resolution, balanced quality",
+      "elapsedMs": 495
+    },
     "rotate-image": {
       "sample": "480 × 288 RGB gradient PNG",
       "inputBytes": 212675,

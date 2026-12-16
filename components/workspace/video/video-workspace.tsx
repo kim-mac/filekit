@@ -41,7 +41,7 @@ import { buildCombineGraph, combineDefaults } from '../../../lib/video/combine';
 import { VideoPreview } from './video-preview';
 import './video-workspace.css';
 
-const inputFormats = 'video/*,.mp4,.m4v,.mov,.webm,.mkv';
+const inputFormats = 'video/*,.mp4,.m4v,.mov,.webm,.mkv,image/gif,.gif';
 const toolGroups = [
   { label: 'Edit', ids: ['convert', 'trim', 'crop', 'speed', 'merge', 'combine'] },
   { label: 'Audio', ids: ['audio'] },
@@ -140,7 +140,7 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
   const [time, setTime] = useState(0);
   const [download, setDownload] = useState<VideoResult & { file?: string }>();
   const mergeHistory = useMergeHistory<ReadyEntry>(addMerged);
-  const [activeTool, setActiveTool, , to] = useToolSelection(videoTools, tool);
+  const [requestedTool, setActiveTool, , to] = useToolSelection(videoTools, tool);
   const format = convertTarget(to, videoTargets) ?? initialFormat;
   const [theater, setTheater] = useState(false);
   const [cropTarget, setCropTarget] = useState<HTMLDivElement | null>(null);
@@ -156,6 +156,10 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
   const state = selected?.state;
   const source = useMemo(() => stack && info ? sourceOf(stack, info) : undefined, [info, stack]);
   const ready = useMemo(() => visible.filter(isReady), [visible]);
+  const hasGif = ready.some(entry => entry.info.codec === 'gif');
+  const allowedTools = info?.codec === 'gif' ? ['convert', 'trim', 'speed'] :
+    hasGif ? videoTools.list().map(tool => tool.id).filter(id => id !== 'merge' && id !== 'combine') : undefined;
+  const activeTool = allowedTools && !allowedTools.includes(requestedTool) ? 'convert' : requestedTool;
   const sources = useMemo(() => ready.map(entry => sourceOf(entry.stack, entry.info)), [ready]);
   const [options, setOptions] = useState(combineDefaults);
   const combining = activeTool === 'combine';
@@ -245,7 +249,7 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
         const thumbnail = original.filmstrip[0];
         // The timeline filmstrip is letterboxed to 16:9. Use the thumbnail worker
         // for the actual edited aspect ratio when the track can be decoded there.
-        const editedThumbnail = !source.info.decodable && edited !== original && edited.playback ? edited.filmstrip[0] : undefined;
+        const editedThumbnail = (!source.info.decodable || source.info.codec === 'gif') && edited !== original && edited.playback ? edited.filmstrip[0] : undefined;
         if (thumbnail || editedThumbnail) setEntries(previous => previous.map(entry =>
           entry.id === selectedId && entry.stack === stack ? {
             ...entry, thumbnail: entry.thumbnail ?? thumbnail,
@@ -271,7 +275,7 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
   }, [locked, previewFailure, previewWorker, retry, selectedId, source, stack, state]);
 
   const editedThumbnailEntry = locked || previewPending ? undefined : ready.find(entry =>
-    entry.info.decodable && !videoPreviewUsesOriginal(entry.state, entry.info) && entry.editedThumbnail?.stack !== entry.stack);
+    entry.info.codec !== 'gif' && entry.info.decodable && !videoPreviewUsesOriginal(entry.state, entry.info) && entry.editedThumbnail?.stack !== entry.stack);
   useEffect(() => {
     if (!editedThumbnailEntry) return;
     const { id, stack, info } = editedThumbnailEntry;
@@ -337,7 +341,10 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
           if (!active()) return;
           const next = createVideoState({ file, info: original, commands: [] });
           firstReady ??= item.id;
-          setEntries(previous => previous.map(entry => entry.id === item.id ? { ...entry, info: original, state: next } : entry));
+          setEntries(previous => previous.map(entry => entry.id === item.id ? {
+            ...entry, info: original, state: next,
+            ...(original.codec === 'gif' && !entry.overrides.format ? { audioJob: undefined, overrides: { format: 'mp4' as const } } : {}),
+          } : entry));
         } catch (error) {
           if (!active()) return;
           setEntries(previous => previous.map(entry => entry.id === item.id
@@ -557,7 +564,7 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
   function changeSettings(changes: Partial<VideoExportSettings>, audioJob?: AudioJob) {
     clearOutput();
     setEntries(previous => updateExport(previous, visibility.hidden, selectedId, activeTool === 'convert',
-      entry => ({ ...entry, audioJob, overrides: { ...entry.overrides, ...changes } })));
+      entry => entry.info?.codec === 'gif' && audioJob ? entry : ({ ...entry, audioJob, overrides: { ...entry.overrides, ...changes } })));
   }
 
   const canEdit = Boolean(selected && isReady(selected) && !actionsLocked);
@@ -613,7 +620,7 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
         <button ref={emptyPicker} type="button" className="empty-state empty-picker" onClick={() => picker.current?.click()}>
           <span className="empty-icon"><FileUp size={30} aria-hidden /></span>
           <strong>Drop videos here</strong><span><b>Choose files</b> or paste from the clipboard</span>
-          <small>MP4, MOV, WebM, MKV</small>
+          <small>MP4, MOV, WebM, MKV, GIF</small>
         </button>
       </div>}
       {selected?.error && <p className="section-note">Preview unavailable.</p>}
@@ -645,7 +652,7 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
       {info && current && isMobileDevice() && <p className="section-note">Compact preview on this device.</p>}
     </WorkspaceCard>
     <WorkspaceOptionsSidebar sidebars={sidebars} icon={videoTools.get(activeTool).icon}>
-      <ToolPanel registry={videoTools} disabled={!canEdit} onBusyChange={setPreparingEdit} addFileHint="Add a video"
+      <ToolPanel registry={videoTools} allowedTools={allowedTools} disabled={!canEdit} onBusyChange={setPreparingEdit} addFileHint="Add a video"
         emptyContext={{ convertPanel, state: { segments: [], fast: true }, selection: [0, 0], time: 0, sources: [] }}
         actionProgress={applyJob}
         navigation={{ container: sidebars.toolList, groups: toolGroups, label: 'Video tools', onActivate: sidebars.openOptions }}
