@@ -1102,15 +1102,20 @@ for (const format of ['MP4', 'WebM']) {
         video.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647';
         document.body.append(video);
         await new Promise<void>((resolve, reject) => {
-          video.onloadeddata = () => { video.currentTime = 0.05; };
-          video.onseeked = () => resolve();
+          video.requestVideoFrameCallback(() => resolve());
           video.onerror = () => reject(video.error);
         });
+        // Sample the first decoded frame before a WebM seek can advance the square.
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d')!;
         context.drawImage(video, 0, 0);
         const background = [...context.getImageData(3, 3, 1, 1).data];
         const square = [...context.getImageData(25, 45, 1, 1).data];
+        await new Promise<void>((resolve, reject) => {
+          video.onseeked = () => resolve();
+          video.onerror = () => reject(video.error);
+          video.currentTime = 0.05;
+        });
         const ended = new Promise<void>((resolve, reject) => {
           video.onended = () => resolve();
           video.onerror = () => reject(video.error);
@@ -1123,7 +1128,6 @@ for (const format of ['MP4', 'WebM']) {
       }
     }, { bytes: [...bytes], type: avc ? 'video/mp4' : 'video/webm' });
     expect(playback.duration).toBeCloseTo(.7, 2);
-    console.log(format, 'GIF first frame RGBA', playback.background, playback.square);
     expect(Math.min(...playback.background)).toBeGreaterThan(235);
     expect(playback.square[1]).toBeLessThan(50);
     if (avc) {
