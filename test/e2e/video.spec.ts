@@ -1095,6 +1095,7 @@ for (const format of ['MP4', 'WebM']) {
     const playback = await page.evaluate(async ({ bytes, type }) => {
       const video = document.createElement('video');
       video.muted = true;
+      video.playsInline = true;
       video.src = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
       try {
         await new Promise<void>((resolve, reject) => {
@@ -1107,14 +1108,14 @@ for (const format of ['MP4', 'WebM']) {
         context.drawImage(video, 0, 0);
         const background = [...context.getImageData(3, 3, 1, 1).data];
         const square = [...context.getImageData(25, 45, 1, 1).data];
-        // WebKit can fire playing without advancing a detached video.
-        video.playsInline = true;
+        // Keep muted playback in the viewport even on a tall workspace page.
+        video.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647';
         document.body.append(video);
-        await video.play();
-        await new Promise<void>((resolve, reject) => {
+        const ended = new Promise<void>((resolve, reject) => {
           video.onended = () => resolve();
           video.onerror = () => reject(video.error);
         });
+        await Promise.all([ended, video.play()]);
         return { duration: video.duration, background, square };
       } finally {
         video.remove();
