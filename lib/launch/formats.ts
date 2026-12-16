@@ -13,7 +13,7 @@ export const formats = {
     detail: 'Images can become PDF pages. PDF page images are limited to 64 MP on desktop and 16 MP on mobile. OCR needs a language pack on first use.' },
   audio: { input: [...audioInputs, ...videoInputs], output: Object.keys(audioFormats),
     detail: 'Audio can read a video’s primary audio track. Export uses AAC in M4A and Opus in Ogg (.opus or .ogg) or WebM. File size and duration depend on browser memory.' },
-  video: { input: videoInputs, output: [...videoOutputs, 'gif', 'webp (animated)', 'png', 'jpg', 'mp3', 'm4a', 'wav'],
+  video: { input: [...videoInputs, 'gif'], output: [...videoOutputs, 'gif', 'webp (animated)', 'png', 'jpg', 'mp3', 'm4a', 'wav'],
     detail: 'Codec availability varies by browser. GIF, animated WebP, still frames, and audio tracks are exported from their tool panels.' },
   social: { input: [...imageInputs, 'bmp'], output: ['jpg', 'png', 'webp', 'avif', 'gif', 'bmp', 'tiff'],
     detail: 'Social exports at the chosen platform size. Instagram grids and carousels download as ZIP archives. All tiles keep their full dimensions on mobile.' },

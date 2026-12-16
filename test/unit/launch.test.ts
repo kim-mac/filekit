@@ -431,3 +431,11 @@ it.each([
 ] as const)('selects the workspace preset for %s', (slug, workspace) => {
   expect(taskPages.find(page => page.slug === slug)?.workspace).toEqual(workspace);
 });
+
+it('lists GIF to MP4 in the sitemap and links it only from Convert video among tools', () => {
+  const slug = 'gif-to-mp4';
+  expect(knownPages).toContain(toolHref(slug));
+  expect(sitemap().map(entry => entry.url)).toContain(absolute(toolHref(slug)));
+  expect(taskPages.filter(page => relatedTools(page).some(link => link.slug === slug))
+    .map(page => page.slug)).toEqual(['convert-video']);
+});

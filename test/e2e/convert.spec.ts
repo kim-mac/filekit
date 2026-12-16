@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import sharp from 'sharp';
 import { taskPages, toolHref } from '../../lib/launch/catalog';
+import taskExamples from '../../lib/launch/task-examples.json';
 import examples from '../../lib/launch/format-examples.json';
 import { chooseOption, downloadResult, fileRow, fixturePath, outputFormat, pick, toolTab, waitForFonts, waitForImage } from './helpers';
 
@@ -15,7 +16,7 @@ test('conversion guides publish settings and examples in the static HTML at both
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
   try {
     const references = ['mov-to-mp4', 'mp4-to-mp3', 'heic-to-jpg'];
-    for (const task of taskPages.filter(task => (task.guide && task.pair) || references.includes(task.slug))) {
+    for (const task of taskPages.filter(task => (task.guide && (task.pair || task.slug === 'gif-to-mp4')) || references.includes(task.slug))) {
       await page.goto(toolHref(task.slug));
       await expect(page.locator('h1 + p')).toHaveText(task.answer);
       if (task.guide) {
@@ -23,9 +24,10 @@ test('conversion guides publish settings and examples in the static HTML at both
         await expect(page.locator('#settings + ul li')).toHaveText(task.guide.settings);
         await expect(page.locator('#troubleshooting + ul li')).toHaveCount(task.guide.troubleshooting.length);
         await expect(page.locator('#questions ~ div h3')).toHaveText(task.faq.map(item => item.question));
-        const result = examples.results[task.slug as keyof typeof examples.results];
+        const measurements = task.slug === 'gif-to-mp4' ? taskExamples : examples;
+        const result = task.slug === 'gif-to-mp4' ? taskExamples.results['gif-to-mp4'] : examples.results[task.slug as keyof typeof examples.results];
         const example = page.locator('section[aria-labelledby="example"]');
-        await expect(example).toContainText('Measured on ' + examples.date);
+        await expect(example).toContainText('Measured on ' + measurements.date);
         await expect(example.getByRole('table')).toContainText(result.settings);
         await expect(example).toContainText(result.outputBytes.toLocaleString('en-US') + ' bytes');
       } else {

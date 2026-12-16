@@ -9,16 +9,16 @@ function ascii(bytes: Uint8Array, offset: number, length: number) {
   return String.fromCharCode(...bytes.subarray(offset, offset + length));
 }
 
-function gifSubBlocksEnd(bytes: Uint8Array, offset: number) {
+export function gifSubBlocksEnd(bytes: Uint8Array, offset: number) {
   while (offset < bytes.length) {
     const length = bytes[offset++];
     if (!length) return offset;
     offset += length;
   }
-  throw new Error('The GIF encoder returned an incomplete frame.');
+  throw new Error('The GIF contains an incomplete frame.');
 }
 
-function gifPaletteLength(packed: number) {
+export function gifPaletteLength(packed: number) {
   return 3 * (2 << (packed & 7));
 }
 

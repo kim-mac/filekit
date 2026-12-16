@@ -1013,3 +1013,74 @@ for (const fixture of ['screen', 'motion', 'target']) {
     if (fixture === 'target') expect(Math.abs(bytes.length - 3_000_000)).toBeLessThanOrEqual(300_000);
   });
 }
+
+for (const format of ['MP4', 'WebM']) {
+  test(`animated GIF to ${format} keeps frame delays, white background and silent playback`, async ({ page }) => {
+    await page.goto('/tools/gif-to-mp4/');
+    const mp4 = videoAction(page, 'MP4');
+    await expect(mp4).toHaveAttribute('aria-pressed', 'true');
+    await expect(picker(page)).toHaveAttribute('accept', /image\/gif/);
+    const avc = format === 'MP4';
+    test.skip(!await canRenderVideo(page, avc ? 'avc1.42001f' : 'vp09.00.10.08', 162, 92), 'Codec unavailable');
+    const width = 161, height = 91;
+    const pixels = Buffer.alloc(width * height * 4 * 4);
+    for (let i = 0; i < 4; i++) {
+      for (let y = 20; y < 70; y++) {
+        const start = ((i * height + y) * width + 10 + i * 30) * 4;
+        pixels.fill(Buffer.from([255, 0, 0, 255]), start, start + 30 * 4);
+      }
+    }
+    const buffer = await sharp(pixels, { raw: { width, height: height * 4, channels: 4, pageHeight: height } })
+      .gif({ delay: [0, 10, 200, 300], loop: 0 }).toBuffer();
+    if (avc) await picker(page).setInputFiles({ name: 'dots.gif', mimeType: 'image/gif', buffer });
+    else {
+      const dataTransfer = await page.evaluateHandle(bytes => {
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(bytes)], 'dots.gif', { type: 'image/gif' }));
+        return data;
+      }, [...buffer]);
+      await page.getByText('Drop videos here').dispatchEvent('drop', { dataTransfer });
+      await videoAction(page, 'WebM').click();
+    }
+    await expect(exportVideo(page)).toBeEnabled({ timeout: processTimeout });
+    const { bytes, name } = await download(page);
+    expect(name).toBe('dots.' + format.toLowerCase());
+    const result = await inspect(bytes);
+    expect(result).toMatchObject({ audio: null, width: avc ? 162 : 161, height: avc ? 92 : 91 });
+    expect(result.duration).toBeCloseTo(.7, 2);
+    if (avc) expect(result.codec).toBe('avc');
+    const playback = await page.evaluate(async ({ bytes, type }) => {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.src = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
+      try {
+        await new Promise<void>((resolve, reject) => {
+          video.onloadeddata = () => { video.currentTime = 0.05; };
+          video.onseeked = () => resolve();
+          video.onerror = () => reject(video.error);
+        });
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d')!;
+        context.drawImage(video, 0, 0);
+        const background = [...context.getImageData(3, 3, 1, 1).data];
+        const square = [...context.getImageData(25, 45, 1, 1).data];
+        await video.play();
+        await new Promise<void>((resolve, reject) => {
+          video.onended = () => resolve();
+          video.onerror = () => reject(video.error);
+        });
+        return { duration: video.duration, background, square };
+      } finally { URL.revokeObjectURL(video.src); }
+    }, { bytes: [...bytes], type: avc ? 'video/mp4' : 'video/webm' });
+    expect(playback.duration).toBeCloseTo(.7, 2);
+    expect(Math.min(...playback.background)).toBeGreaterThan(235);
+    expect(playback.square[1]).toBeLessThan(50);
+    if (avc) {
+      await toolTab(page, 'Speed').click();
+      await videoOption(page, 'Video speed').fill('2');
+      await videoAction(page, 'Apply speed').click();
+      await expect(undo(page)).toBeEnabled();
+      expect((await inspect((await download(page)).bytes)).duration).toBeCloseTo(.35, 2);
+    }
+  });
+}
