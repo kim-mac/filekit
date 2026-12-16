@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { categories } from '../../lib/core/categories';
+import { workspaceCategories as categories } from '../../lib/core/categories';
 import { socialHref, socialHomeTools } from '../../lib/social/presets';
 import { audioTools } from '../../lib/tools/audio';
 import { imageTools } from '../../lib/tools/image';
@@ -7,7 +7,8 @@ import { pdfTools } from '../../lib/tools/pdf';
 import { videoTools } from '../../lib/tools/video';
 import { waitForFonts } from './helpers';
 
-const registries = { image: imageTools, pdf: pdfTools, audio: audioTools, video: videoTools };
+import { dataTools } from '../../lib/tools/data';
+const registries = { data: dataTools, image: imageTools, pdf: pdfTools, audio: audioTools, video: videoTools };
 
 test('the shared navbar links to GitHub from every page', async ({ page }) => {
   for (const path of ['/', ...categories.map(({ href }) => href), '/about/licenses/']) {
@@ -48,7 +49,7 @@ test('the homepage lists registered tools and expands the remaining PDF tools', 
     const tools = registries[id].list().filter(({ id: toolId }) => id !== 'image' || !['markup', 'adjust'].includes(toolId));
     if (id === 'video') await card.getByText('+2 more', { exact: true }).click();
     for (const tool of tools) {
-      const name = tool.id === 'convert' ? 'Convert format' : id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
+      const name = tool.id === 'convert' && id !== 'data' ? 'Convert format' : id === 'image' && tool.id === 'compress' ? 'Compress' : tool.name;
       const chip = card.getByRole('link', { name, exact: true });
       await expect(chip).toHaveAttribute('href', `${href}?tool=${tool.id}`);
       await expect(chip.locator('svg')).toHaveAttribute('aria-hidden', 'true');
@@ -174,7 +175,7 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864
     await expect(page.getByRole('heading', { name: 'File tools that run on your device.', level: 1 })).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-values')).toBeInViewport({ ratio: 1 });
     const cardsOnPage = await page.locator('.category-card').all();
-    expect(cardsOnPage).toHaveLength(5);
+    expect(cardsOnPage).toHaveLength(6);
     for (const card of cardsOnPage.slice(0, 4)) await expect(card).toBeInViewport({ ratio: 1 });
     const footer = page.getByRole('contentinfo');
 

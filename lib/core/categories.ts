@@ -11,3 +11,6 @@ export const categories = [
   name: string;
   href: string;
 }[];
+
+export type CatalogCategory = (typeof categories)[number]['id'];
+export const workspaceCategories = [...categories, { id: 'data', name: 'Data', href: '/data/' }] as const;

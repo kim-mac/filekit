@@ -551,7 +551,7 @@ button, a, label, summary { touch-action: manipulation; }
 .job-status { font-size: var(--text-helper); color: var(--muted); overflow-wrap: anywhere; }
 .job-status:empty { display: none; }
 
-@media (width < 840px) {
+@media (width < 960px) {
   .category-segments { display: none; }
   .category-dropdown { display: block; }
   .category-dropdown [data-slot="button"] { min-height: 44px; }

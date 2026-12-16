@@ -179,6 +179,15 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
+      - name: Attach Data and Images comparison screenshots
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: data-screenshots-${{ matrix.shard }}
+          path: test-results/data-*/*.png
+          if-no-files-found: ignore
+          overwrite: true
+
   e2e-affected:
     name: e2e-affected
     needs: [affected-shards]

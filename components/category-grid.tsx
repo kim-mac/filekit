@@ -2,9 +2,10 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, AudioLines, FileText, Image, Music, PanelsTopLeft, Video } from 'lucide-react';
-import { categories } from '../lib/core/categories';
+import { ArrowUpRight, AudioLines, FileText, Image, Music, PanelsTopLeft, Table2, Video } from 'lucide-react';
+import { workspaceCategories as categories } from '../lib/core/categories';
 import type { ToolDefinition } from '../lib/core/contracts';
+import { dataTools } from '../lib/tools/data';
 import { audioTools } from '../lib/tools/audio';
 import { imageTools } from '../lib/tools/image';
 import { pdfTools } from '../lib/tools/pdf';
@@ -13,8 +14,8 @@ import { socialHref, socialHomeTools } from '../lib/social/presets';
 import { socialTools } from '../lib/tools/social';
 import { Card } from './ui/card';
 
-const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video, social: PanelsTopLeft };
-const registries = { image: imageTools, pdf: pdfTools, audio: audioTools, video: videoTools };
+const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video, social: PanelsTopLeft, data: Table2 };
+const registries = { data: dataTools, image: imageTools, pdf: pdfTools, audio: audioTools, video: videoTools };
 const initialToolCount = 8;
 
 type ToolChip = Pick<ToolDefinition<unknown, unknown, unknown>, 'id' | 'name' | 'icon'> & { href: string };
@@ -37,7 +38,7 @@ export function CategoryGrid() {
       })) : registries[id].list()
         .filter(({ id: toolId }) => id !== 'image' || !['markup', 'adjust'].includes(toolId))
         .map(({ id: toolId, name, icon }) => ({
-          id: toolId, name: toolId === 'convert' ? 'Convert format' : id === 'image' && toolId === 'compress' ? 'Compress' : name, icon,
+          id: toolId, name: toolId === 'convert' && id !== 'data' ? 'Convert format' : id === 'image' && toolId === 'compress' ? 'Compress' : name, icon,
           href: `${href}?tool=${encodeURIComponent(toolId)}`,
         }));
       if (id === 'audio') tools.push({ id: 'extract', name: 'Extract', icon: Music, href: `${href}?tool=extract` });

@@ -4,7 +4,8 @@ export const SITE_FALLBACK_DATE = '2026-12-06';
 
 // Dates for existing pages come from merged PRs, including #35–39, #41–42, and #44.
 const updated: Readonly<Record<string, string>> = {
-  '/': '2026-12-13',
+  '/': '2026-12-15',
+  '/data/': '2026-12-15',
   '/images/': '2026-12-13',
   '/pdf/': '2026-12-13',
   '/audio/': '2026-12-13',

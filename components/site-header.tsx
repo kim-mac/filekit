@@ -5,10 +5,10 @@ import { useFileIntake } from './file-intake';
 import { ScrollArea } from './ui/scroll-area';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AudioLines, ChevronDown, FileText, Image, PanelsTopLeft, Video } from 'lucide-react';
+import { AudioLines, ChevronDown, FileText, Image, PanelsTopLeft, Table2, Video } from 'lucide-react';
 import { useEffect } from 'react';
 import { DropdownMenu } from 'radix-ui';
-import { categories } from '../lib/core/categories';
+import { workspaceCategories as categories } from '../lib/core/categories';
 import type { Category } from '../lib/core/contracts';
 import { GITHUB_URL } from '../lib/site-config';
 import { preloadCategoryEngine } from '../lib/workers/preload-category-engine';
@@ -18,7 +18,7 @@ import { Button } from './ui/button';
 import { ControlHint } from './ui/control-hint';
 import { TooltipProvider } from './ui/tooltip';
 
-const categoryIcons = { image: Image, pdf: FileText, audio: AudioLines, video: Video, social: PanelsTopLeft } satisfies Record<Category, typeof Image>;
+const categoryIcons = { image: Image, pdf: FileText, audio: AudioLines, video: Video, social: PanelsTopLeft, data: Table2 } satisfies Record<Category, typeof Image>;
 
 function CategoryIcon({ id }: { id: Category }) {
   const Icon = categoryIcons[id];

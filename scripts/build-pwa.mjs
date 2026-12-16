@@ -103,7 +103,7 @@ async function digest(file) {
   return hash.digest('hex');
 }
 
-for (const path of ['/', '/images/', '/pdf/', '/audio/', '/video/', '/social/', ...rootAssets.map(file => '/' + file)]) {
+for (const path of ['/', '/images/', '/pdf/', '/audio/', '/video/', '/social/', '/data/', ...rootAssets.map(file => '/' + file)]) {
   if (!assets[path]) throw new Error(`Missing static app asset ${path}`);
 }
 const worker = await bundle({

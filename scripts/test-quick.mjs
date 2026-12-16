@@ -7,7 +7,7 @@ import { affectedSpecs, areas, gitPaths, specPath } from './e2e-affected.mjs';
 const require = createRequire(import.meta.url);
 const requested = process.argv.slice(2);
 if (requested.some(area => !Object.hasOwn(areas, area))) {
-  console.error('Usage: npm run test:quick -- [audio] [image] [pdf] [video] [social] [pages]');
+  console.error('Usage: npm run test:quick -- [audio] [image] [pdf] [video] [social] [data] [pages]');
   process.exit(1);
 }
 

@@ -202,6 +202,7 @@ Package names match the client and worker build reports. The table also includes
 | `core-js` | MIT | [License](/licenses/browser/core-js-LICENSE.txt) · [Source](https://github.com/zloirock/core-js/tree/v3.38.1) |
 | `docx` | MIT | [License](/licenses/pdf/docx-MIT.txt) · [Source](https://www.npmjs.com/package/docx/v/9.16.2) |
 | `exifreader` | MPL-2.0 | [License](/licenses/browser/exifreader-LICENSE.txt) · [Source](https://www.npmjs.com/package/exifreader/v/4.55.1) |
+| `xlsx` | Apache-2.0 | [License](/licenses/browser/xlsx-LICENSE.txt) · [Source](https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) |
 | `fflate` | MIT | [License](/licenses/browser/fflate-LICENSE.txt) · [Source](https://www.npmjs.com/package/fflate/v/0.8.3) |
 | `get-nonce` | MIT | [License](/licenses/browser/get-nonce-LICENSE.txt) · [Source](https://www.npmjs.com/package/get-nonce/v/1.0.1) |
 | `libheif-js` | LGPL-3.0 | [License](/licenses/browser/libheif-js-LICENSE.txt) · [Source](https://github.com/catdad-experiments/libheif-js/tree/d8ec4bc3bc5bf8055975577bccbbc7e1d7313c2d) |

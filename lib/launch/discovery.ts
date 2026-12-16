@@ -1,4 +1,4 @@
-import { categories } from '../core/categories';
+import { categories, workspaceCategories } from '../core/categories';
 import { GITHUB_URL, SITE_NAME } from '../site-config';
 import { formatName, taskPages, toolHref } from './catalog';
 import { comparisons } from './comparisons';
@@ -6,7 +6,7 @@ import { formats } from './formats';
 import { absolute } from './metadata';
 import { siteDescription } from './site';
 
-export const knownPages = ['/', ...categories.map(({ href }) => href), '/tools/', '/about/', '/about/licenses/',
+export const knownPages = ['/', ...workspaceCategories.map(({ href }) => href), '/tools/', '/about/', '/about/licenses/',
   '/formats/', '/privacy/', '/changelog/', '/compare/', ...Object.keys(comparisons).map(slug => '/compare/' + slug + '/'),
   ...taskPages.map(({ slug }) => toolHref(slug))];
 

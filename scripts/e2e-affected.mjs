@@ -12,6 +12,7 @@ export const areas = {
   pdf: ['edited-media-thumbnails', 'pdf', 'pdf-edit', 'pdf-layout', 'pdf-ocr-convert', 'pdf-optimize', 'preview-view'],
   audio: ['audio', 'audio-preview', 'edited-media-thumbnails', 'select'],
   video: ['edited-media-thumbnails', 'select', 'video'],
+  data: ['data', 'navbar', 'landing'],
   social: ['social', 'offline-app', 'navbar', 'landing', 'launch', 'tool-deep-links'],
   pages: ['brand', 'info-pages', 'interaction-states', 'landing', 'launch', 'navbar', 'tool-deep-links'],
 };
@@ -34,6 +35,7 @@ const areaPaths = {
   pdf: [/^(?:app|components\/workspace|lib(?:\/(?:tools|workers))?|test\/fixtures)\/pdf[/.]/],
   audio: [/^(?:app|components\/workspace|lib(?:\/(?:tools|workers))?|test\/fixtures)\/audio[/.]/],
   video: [/^(?:app|components\/workspace|lib(?:\/(?:tools|workers))?|test\/fixtures)\/video[/.]/],
+  data: [/^(?:app|components\/workspace|lib\/(?:tools|workers))\/data[./-]/],
   social: [/^(?:app|components\/workspace|lib(?:\/(?:tools|workers\/image))?)\/social[/.]/],
   pages: [
     /^app\/(?:page|not-found|robots|sitemap)\./,
@@ -57,7 +59,7 @@ export function affectedSpecs(files) {
     for (const [area, patterns] of Object.entries(areaPaths)) {
       if (!patterns.some(pattern => pattern.test(file))) continue;
       for (const name of areas[area]) specs.add(name);
-      if (area !== 'pages') for (const name of workspaceSpecs) specs.add(name);
+      if (area !== 'pages' && area !== 'data') for (const name of workspaceSpecs) specs.add(name);
     }
   }
   return [...specs].sort();
