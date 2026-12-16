@@ -67,7 +67,11 @@ async function encode(
   }
   let last = -1;
   let written = 0;
+  let gifTimes: number[] | undefined = state.segments[0].info.codec === 'gif' ? [] : undefined;
   async function update(time: number) {
+    // Match the frame index limit in frameTimestamps, including normalized edits.
+    if (gifTimes?.length === 8192) gifTimes = undefined;
+    gifTimes?.push(time);
     await audio?.until(time + 0.12);
     const percent = Math.floor(100 * time / duration);
     if (percent > last) progress(`Encoding ${codecNames[encoder.codec] ?? encoder.codec} video`, percent / 100);
@@ -121,7 +125,7 @@ async function encode(
     audio?.source.close();
     await mux.output.finalize();
     progress('Writing video', 1);
-    return { blob: mux.blob(), duration, ...encoder };
+    return { blob: mux.blob(), duration, ...encoder, frameTimes: gifTimes };
   } catch (error) {
     await mux.output.cancel();
     throw error;

@@ -49,6 +49,7 @@ export async function keptMetadata(input: Input, keep: boolean): Promise<Metadat
 
 export interface RenderedVideo {
   blob: Blob;
+  frameTimes?: number[];
   duration: number;
   container: VideoContainer;
   codec: VideoCodec;

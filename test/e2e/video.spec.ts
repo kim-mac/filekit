@@ -1018,11 +1018,10 @@ test('converts animated GIFs through the WASM decoder without ImageDecoder', asy
   test.skip(info.project.name !== 'desktop-chromium');
   await page.route('**/workers/video.worker.js', async route => {
     const response = await route.fetch();
-    // Simulate WebKit stalling when the worker decodes the encoded preview for thumbnails.
+    // Stall worker readback of the encoded preview, including metadata-only reads.
     const overrides = `
       delete globalThis.ImageDecoder;
-      VideoDecoder.prototype.decode = () => {};
-      VideoDecoder.prototype.flush = () => new Promise(() => {});
+      Blob.prototype.stream = () => new ReadableStream();
     `;
     await route.fulfill({ response, body: overrides + await response.text() });
   });
