@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-16",
+  "browser": "Microsoft Edge 159.0.4402.55",
+  "machine": "Windows 10.0.26300, Snapdragon(R) X Plus - X1P42100 - Qualcomm(R) Oryon(TM) CPU",
+  "results": {
+    "remove-duplicates-excel": {
+      "sample": "Stock workbook with 500 rows",
+      "inputBytes": 76244,
+      "outputBytes": 34896,
+      "durationSeconds": null,
+      "settings": "Compared all columns and kept the first match. Removed 20 duplicates and reopened 480 rows.",
+      "elapsedMs": 35
+    },
+    "csv-to-excel": {
+      "sample": "CSV with 1,250 stock records",
+      "inputBytes": 26578,
+      "outputBytes": 74542,
+      "durationSeconds": null,
+      "settings": "Converted to XLSX with headers. All 1,250 rows kept their six-digit product codes.",
+      "elapsedMs": 39
+    },
+    "xlsx-to-csv": {
+      "sample": "Stock and Returns sheets with 720 and 84 rows",
+      "inputBytes": 113851,
+      "outputBytes": 4772,
+      "durationSeconds": null,
+      "settings": "Selected both sheets. The ZIP contained two CSVs with 720 and 84 rows.",
+      "elapsedMs": 9
+    },
+    "json-to-csv": {
+      "sample": "JSON array of 630 store records",
+      "inputBytes": 30673,
+      "outputBytes": 13679,
+      "durationSeconds": null,
+      "settings": "Used the three property names as headers. Reopened 630 rows in the CSV.",
+      "elapsedMs": 35
+    },
+    "csv-to-json": {
+      "sample": "CSV with 320 rows and three headers",
+      "inputBytes": 6537,
+      "outputBytes": 16123,
+      "durationSeconds": null,
+      "settings": "Used SKU, Store and Units as keys. Reopened 320 objects.",
+      "elapsedMs": 34
+    },
+    "json-to-excel": {
+      "sample": "870 JSON objects with stock quantities",
+      "inputBytes": 42433,
+      "outputBytes": 57093,
+      "durationSeconds": null,
+      "settings": "Saved one XLSX sheet with 870 rows. The first quantity reopened as the number 10.",
+      "elapsedMs": 36
+    },
+    "csv-viewer": {
+      "sample": "10,000 rows in a semicolon-delimited UTF-8 file",
+      "inputBytes": 227839,
+      "outputBytes": 237841,
+      "durationSeconds": null,
+      "settings": "Sorted by SKU and searched for Café 10000. The exported CSV reopened with all 10,000 rows.",
+      "elapsedMs": 12
+    },
+    "excel-viewer": {
+      "sample": "Two worksheets with 940 stock rows and 160 returns",
+      "inputBytes": 149888,
+      "outputBytes": 16679,
+      "durationSeconds": null,
+      "settings": "Switched to Returns and searched for Café 160. The XLSX copy contained the 160 rows on that tab.",
+      "elapsedMs": 15
+    },
+    "merge-csv-files": {
+      "sample": "Two CSVs with 350 and 250 rows",
+      "inputBytes": 12234,
+      "outputBytes": 12821,
+      "durationSeconds": null,
+      "settings": "Matched three headers and appended the second file. Reopened one CSV with 600 rows.",
+      "elapsedMs": 20
+    },
+    "split-csv": {
+      "sample": "CSV inventory with 2,345 rows",
+      "inputBytes": 51763,
+      "outputBytes": 13375,
+      "durationSeconds": null,
+      "settings": "Set 1,000 rows per file. Reopened three CSVs from the ZIP with 1,000, 1,000 and 345 rows.",
+      "elapsedMs": 36
+    },
+    "xls-to-xlsx": {
+      "sample": "Binary XLS with 420 stock rows and 65 returns",
+      "inputBytes": 38912,
+      "outputBytes": 35178,
+      "durationSeconds": null,
+      "settings": "Included both sheets. Reopened 485 rows in XLSX and verified the saved total of 10.",
+      "elapsedMs": 18
+    }
+  }
+}

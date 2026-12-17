@@ -13,7 +13,7 @@ const updated: Readonly<Record<string, string>> = {
   '/social/': '2026-12-13',
   '/tools/gif-to-mp4/': '2026-12-15',
   '/tools/convert-video/': '2026-12-15',
-  '/tools/': '2026-12-15',
+  '/tools/': '2026-12-16',
   '/formats/': '2026-12-10',
   '/about/': '2026-12-13',
   '/about/licenses/': '2026-12-08',
@@ -48,6 +48,8 @@ const updated: Readonly<Record<string, string>> = {
     .map(({ slug }) => [toolHref(slug), '2026-12-13'])),
   ...Object.fromEntries(taskPages.filter(page => page.parent).map(page => [toolHref(page.slug), '2026-12-15'])),
   ...Object.fromEntries(taskPages.filter(page => page.parent).map(page => [toolHref(page.parent!), '2026-12-15'])),
+  ...Object.fromEntries(taskPages.filter(({ workspace }) => workspace.category === 'data')
+    .map(({ slug }) => [toolHref(slug), '2026-12-16'])),
   '/tools/webm-to-mp4/': '2026-12-15',
   '/tools/combine-images/': '2026-12-15',
   '/tools/merge-pdf/': '2026-12-15',

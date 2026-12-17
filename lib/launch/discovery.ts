@@ -1,4 +1,4 @@
-import { categories, workspaceCategories } from '../core/categories';
+import { workspaceCategories } from '../core/categories';
 import { GITHUB_URL, SITE_NAME } from '../site-config';
 import { formatName, taskPages, toolHref } from './catalog';
 import { comparisons } from './comparisons';
@@ -21,11 +21,13 @@ export function llmsText(full = false) {
       ['Tool directory', '/tools/'], ['Web tool comparisons', '/compare/'], ['Changelog', '/changelog/'],
       ...(!full ? [['Extended reference', '/llms-full.txt']] : []),
     ].map(([label, path]) => '- [' + label + '](' + absolute(path) + ')').join('\n'),
-    ...categories.map(({ id, href, name }) => [
+    ...workspaceCategories.map(({ id, href, name }) => [
       '## ' + name,
       '[Open the ' + name + ' workspace](' + absolute(href) + ').',
-      'Input: ' + formats[id].input.map(formatName).join(', ') + '. Output: ' + formats[id].output.map(formatName).join(', ') + '.',
-      formats[id].detail,
+      ...(id === 'data' ? ['Input: CSV, TSV, XLSX, XLS, JSON. Output: CSV, TSV, XLSX, JSON.'] : [
+        'Input: ' + formats[id].input.map(formatName).join(', ') + '. Output: ' + formats[id].output.map(formatName).join(', ') + '.',
+        formats[id].detail,
+      ]),
       ...taskPages.filter(({ workspace }) => workspace.category === id).map(({ task, slug, answer, steps, faq }) => {
         const link = '[' + task + '](' + absolute(toolHref(slug)) + ')';
         if (!full) return '- ' + link;

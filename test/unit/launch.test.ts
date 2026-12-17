@@ -113,9 +113,9 @@ describe('launch catalog', () => {
   });
 
   it('starts every how-to with a verb and capitalizes only brands and format names', () => {
-    const names = new Set(['YouTube', 'Instagram', 'PDFs', 'JFIF', 'JPEG', 'SVG', ...Object.values(formatFacts).map(fact => fact.name)]);
+    const names = new Set(['YouTube', 'Instagram', 'PDFs', 'CSV', 'Excel', 'JSON', 'XLS', 'XLSX', 'JFIF', 'JPEG', 'SVG', ...Object.values(formatFacts).map(fact => fact.name)]);
     for (const { howTo, slug } of taskPages) {
-      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|fill|flatten|flip|highlight|invert|make|merge|organize|pixelate|protect|remove|resize|rotate|round|sign|split|trim|turn|unlock|upscale|watermark) /);
+      expect(howTo, slug).toMatch(/^How to (add|adjust|annotate|apply|beautify|blur|caption|change|combine|compress|convert|create|crop|edit|extract|fade|fill|flatten|flip|highlight|invert|make|merge|open|organize|pixelate|protect|remove|resize|rotate|round|sign|split|trim|turn|unlock|upscale|watermark) /);
       for (const word of howTo.slice(7).match(/[A-Z][a-zA-Z0-9]*/g) ?? []) expect(names.has(word), howTo).toBe(true);
     }
   });
@@ -167,6 +167,10 @@ describe('launch catalog', () => {
     }
     for (const page of taskPages) {
       const links = relatedTools(page);
+      if (page.workspace.category === 'data') {
+        expect(links).toEqual([]);
+        continue;
+      }
       const conversions = links.filter(isConversion).length;
       expect(new Set(links.map(link => link.slug)).size, page.slug).toBe(links.length);
       expect(conversions, page.slug).toBeGreaterThanOrEqual(page.workspace.category === 'social' ? 0 : 4);

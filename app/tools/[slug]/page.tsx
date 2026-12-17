@@ -4,7 +4,7 @@ import { SiteHeader } from '../../../components/site-header';
 import { StructuredData } from '../../../components/structured-data';
 import { ToolContent } from '../../../components/tool-content';
 import { EmbeddedWorkspace } from '../../../components/workspace/embedded-workspace';
-import { categories } from '../../../lib/core/categories';
+import { workspaceCategories as categories } from '../../../lib/core/categories';
 import { convertHref, taskPages, toolHref } from '../../../lib/launch/catalog';
 import { pageMetadata } from '../../../lib/launch/metadata';
 import { toolSchema } from '../../../lib/launch/tool-schema';
@@ -42,6 +42,7 @@ export default async function ToolPage(props: Props) {
         <header className="launch-article tool-intro page-container">
           <h1>{heading}</h1>
           <p>{answer}</p>
+          {workspace.category === 'data' && !convert && <p><a href={'/data/?tool=' + workspace.tool}>Open in Data</a></p>}
           {convert && <p><a href={convert}>Open Convert in {category.name}</a></p>}
           {page.slug === 'circle-crop' && <p><a href="/images/?tool=crop&shape=circle">Open Circle crop in Images</a></p>}
           {page.slug === 'combine-videos' && <p><a href="/video/?tool=combine">Open Combine in Video</a> · <a href="/tools/combine-images/">Combine Images</a></p>}

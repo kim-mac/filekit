@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { wrap, type Remote } from 'comlink';
 import { ArrowDown, ArrowUp, Download, PanelRight, Plus, Table2, Undo2 } from 'lucide-react';
+import type { LaunchProps } from '../../lib/launch/workspace-launch';
 import { dataTools, toggle } from '../../lib/tools/data';
 import { defaults, type FileInfo, type Options, type Tool, type View } from '../../lib/tools/data/types';
 import type { DataSession } from '../../lib/workers/data/engine';
@@ -61,14 +62,15 @@ function Grid({ api, result, view, change, tool }: {
   </div>;
 }
 
-export function DataWorkspace() {
+export function DataWorkspace({ embedded, tool: preset = 'dedupe', format }: LaunchProps<'data'>) {
   const input = useRef<HTMLInputElement>(null);
   const worker = useRef<Worker | null>(null);
   const api = useRef<Remote<DataSession> | null>(null);
   const [files,setFiles] = useState<FileInfo[]>([]);
   const [id,setId] = useState(0);
   const [sheets,setSheets] = useState<number[]>([]);
-  const [tool,setTool] = useState<Tool | null>('dedupe');
+  const [tool,setTool] = useState<Tool | null>(preset === 'view' ? null : preset);
+  const target = useRef(format);
   const [options,setOptions] = useState(defaults);
   const [result,setResult] = useState<Result>();
   const [view,setView] = useState<View>(initialView);
@@ -81,8 +83,13 @@ export function DataWorkspace() {
   const panel = useRef<HTMLElement>(null);
   const version = useRef(0);
   useEffect(() => {
-    const launch = new URLSearchParams(location.search).get('tool');
-    if (dataTools.list().some(t => t.id === launch)) setTool(launch as Tool);
+    if (!embedded) {
+      const params = new URLSearchParams(location.search);
+      const launch = params.get('tool'), to = params.get('to');
+      if (launch === 'view') setTool(null);
+      else if (dataTools.list().some(t => t.id === launch)) setTool(launch as Tool);
+      if (launch === 'convert' && (to === 'csv' || to === 'xlsx' || to === 'json' || to === 'tsv')) target.current = to;
+    }
     const media = matchMedia('(width < 840px)');
     const resize = () => setOpen(!media.matches);
     resize();
@@ -103,7 +110,7 @@ export function DataWorkspace() {
       document.removeEventListener('pointerdown',outside);
       worker.current?.terminate();
     };
-  },[]);
+  },[embedded]);
 
   async function refresh(nextTool: Tool | null, next: Options, index=id, tab=sheet, command?: 'apply'|'undo') {
     const request = ++version.current;
@@ -132,7 +139,8 @@ export function DataWorkspace() {
       const all = await api.current.add(incoming);
       setFiles(all);
       if (!files.length) {
-        const format = all[0].ext.startsWith('xls') ? 'csv' : 'xlsx';
+        const format = selected === 'convert' && target.current ? target.current :
+          all[0].ext.startsWith('xls') ? 'csv' : 'xlsx';
         await refresh(selected,{...defaults,format,sheets:[0]},0,0);
       }
     } catch (e) { setError((e as Error).message); }
@@ -150,7 +158,9 @@ export function DataWorkspace() {
   function select(index:number,tab:number) {
     setId(index); setSheets(old => { const copy = old.slice(); copy[index] = tab; return copy; });
     setView(initialView);
-    void refresh(tool,{...defaults,sheets:[tab],format:files[index].ext.startsWith('xls') ? 'csv' : 'xlsx'},index,tab);
+    const format = tool === 'convert' && target.current ? options.format :
+      files[index].ext.startsWith('xls') ? 'csv' : 'xlsx';
+    void refresh(tool,{...defaults,sheets:[tab],format},index,tab);
   }
   async function download() {
     setBusy('Creating download…');
@@ -175,7 +185,7 @@ export function DataWorkspace() {
     const active = tool === 'dedupe' ? tool : null;
     void refresh(active,active ? options : defaults,id,sheet,command);
   };
-  return <WorkspaceShell title="Data" icon={Table2} picker={null} locked={!!busy} onFiles={add}
+  return <WorkspaceShell embedded={embedded} title="Data" icon={Table2} picker={null} locked={!!busy} onFiles={add}
     description="Clean, convert and combine CSV, Excel and JSON. Files never leave your device.">
     <input aria-label="Add data files" ref={input} type="file" hidden multiple accept=".csv,.tsv,.xlsx,.xls,.json"
       onChange={e => { void add(Array.from(e.target.files ?? [])); e.target.value = ''; }}/>

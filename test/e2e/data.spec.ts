@@ -99,3 +99,58 @@ test('merges in selection order and treats cell markup as text',async ({page,isM
   await expect(page.locator('tbody tr').nth(4)).toContainText('three');
   await expect(page.locator('tbody tr').last()).toContainText('<b>two</b>');
 });
+
+for (const [slug, tool, option] of [
+  ['remove-duplicates-excel', 'Remove duplicates', 'All columns'],
+  ['csv-to-excel', 'Convert', 'Excel (.xlsx)'],
+  ['xlsx-to-csv', 'Convert', 'CSV'],
+  ['json-to-csv', 'Convert', 'CSV'],
+  ['csv-to-json', 'Convert', 'JSON'],
+  ['json-to-excel', 'Convert', 'Excel (.xlsx)'],
+  ['csv-viewer', null],
+  ['excel-viewer', null],
+  ['merge-csv-files', 'Merge files'],
+  ['split-csv', 'Split file', 'Row count'],
+  ['xls-to-xlsx', 'Convert', 'Excel (.xlsx)'],
+  ['', 'Remove duplicates', 'All columns'],
+] as const) {
+  test('Data preset opens ' + (slug || 'the unchanged default'), async ({page, isMobile}, info) => {
+    const path = slug ? '/tools/' + slug + '/' : '/data/';
+    const capture = info.project.name === 'desktop-chromium' && slug;
+    const references = capture && slug === 'csv-to-excel' ? ['/tools/svg-to-png/', '/tools/'] : [];
+    for (const route of [...references, path]) {
+      await page.goto(route);
+      if (!capture) continue;
+      await waitForFonts(page);
+      for (const [width,height] of [[1440,900],[390,844]]) {
+        await page.setViewportSize({width,height});
+        if (route === '/tools/') await page.locator('[data-category="data"]').scrollIntoViewIfNeeded();
+        const name = route.split('/')[2] || 'tools';
+        await page.screenshot({path:info.outputPath(name + '-' + width + '.png'), animations:'disabled'});
+      }
+      await page.setViewportSize({width:1440,height:900});
+    }
+
+    const href = slug ? await page.locator('.tool-intro a').getAttribute('href') : null;
+    if (slug) expect(href).toMatch(/^\/data\/\?tool=/);
+    for (const destination of href ? [path, href] : [path]) {
+      if (destination !== path) await page.goto(destination);
+      if (destination === path && slug) await expect(page.locator('.workspace:not([inert])')).toBeVisible();
+      const picker = page.waitForEvent('filechooser');
+      await page.getByRole('button', {name:'Add files', exact:true}).click();
+      await (await picker).setFiles(sample);
+      await expect(page.getByRole('table', {name:'Data preview'})).toBeVisible();
+      const active = page.locator('.data-toolbar [aria-pressed="true"]');
+      if (!tool) {
+        await expect(active).toHaveCount(0);
+        continue;
+      }
+      await expect(active).toHaveText(tool);
+      const show = page.getByRole('button', {name:'Show side panel'});
+      if (isMobile && await show.isVisible()) await show.click();
+      const choices = page.locator('.option-fields').getByRole('combobox');
+      if (option) await expect(choices.first()).toHaveText(option);
+      if (!slug) await expect(choices.last()).toHaveText('First match');
+    }
+  });
+}

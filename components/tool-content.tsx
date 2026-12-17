@@ -1,4 +1,5 @@
 import { toolHref, type TaskPage } from '../lib/launch/catalog';
+import dataExamples from '../lib/launch/data-examples.json';
 import taskExamples from '../lib/launch/task-examples.json';
 import formatExamples from '../lib/launch/format-examples.json';
 import { relatedTools } from '../lib/launch/tool-links';
@@ -8,8 +9,9 @@ import styles from './tool-content.module.css';
 const benefits = ['Free', 'No signup', 'No upload', 'Works offline'] as const;
 
 function MeasuredExample({ slug }: { slug: string }) {
-  const examples = slug in taskExamples.results ? taskExamples : formatExamples;
-  const result = taskExamples.results[slug as keyof typeof taskExamples.results] ??
+  const examples = slug in dataExamples.results ? dataExamples : slug in taskExamples.results ? taskExamples : formatExamples;
+  const result = dataExamples.results[slug as keyof typeof dataExamples.results] ??
+    taskExamples.results[slug as keyof typeof taskExamples.results] ??
     formatExamples.results[slug as keyof typeof formatExamples.results];
   if (!result) return null;
   const { sample, durationSeconds, inputBytes, outputBytes, settings, elapsedMs } = result;
@@ -75,7 +77,10 @@ export function ToolContent({ page }: { page: TaskPage }) {
     </section>
     <nav aria-labelledby="related">
       <h2 id="related">Related</h2>
-      <ul>{relatedTools(page).map(link => <li key={link.slug}><a href={toolHref(link.slug)}>{link.task}</a></li>)}</ul>
+      <ul>{page.workspace.category === 'data' && <>
+        <li><a href="/data/">Data workspace</a></li>
+        <li><a href="/tools/">Tool directory</a></li>
+      </>}{relatedTools(page).map(link => <li key={link.slug}><a href={toolHref(link.slug)}>{link.task}</a></li>)}</ul>
     </nav>
   </>;
 }
