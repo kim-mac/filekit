@@ -1,6 +1,6 @@
-import { ArrowUpRight, AudioLines, FileText, Image, PanelsTopLeft, Video } from 'lucide-react';
+import { ArrowUpRight, AudioLines, FileText, Image, PanelsTopLeft, Table2, Video } from 'lucide-react';
 import { LaunchArticle } from '../../components/launch-article';
-import { categories } from '../../lib/core/categories';
+import { workspaceCategories as categories } from '../../lib/core/categories';
 import { taskPages, toolHref } from '../../lib/launch/catalog';
 import { pageMetadata } from '../../lib/launch/metadata';
 import { isConversion } from '../../lib/launch/tool-links';
@@ -8,11 +8,11 @@ import { isConversion } from '../../lib/launch/tool-links';
 export const metadata = pageMetadata('/tools/', 'File Tools – Free, No Signup | FileKit',
   'Browse free file tools with no signup or uploads. Edit images and PDFs, extract video soundtracks, or convert audio on your device.');
 
-const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video, social: PanelsTopLeft };
+const icons = { image: Image, pdf: FileText, audio: AudioLines, video: Video, social: PanelsTopLeft, data: Table2 };
 const groups = [{ conversion: false, label: 'Editing tools' }, { conversion: true, label: 'Format conversions' }];
 
 export default function Tools() {
-  return <LaunchArticle title="FileKit tools — free, no signup" intro="Find a tool to edit or convert images, PDFs, audio, and video. Every tool runs in your browser for free with no file uploads or account.">
+  return <LaunchArticle title="FileKit tools — free, no signup" intro="Find a tool to edit or convert images, PDFs, audio, video, and data. Every tool runs in your browser for free with no file uploads or account.">
     {categories.map(({ id, name }) => {
       const Icon = icons[id];
       const pages = taskPages.filter(page => page.workspace.category === id);

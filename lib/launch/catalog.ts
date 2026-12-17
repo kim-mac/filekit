@@ -1,6 +1,6 @@
 import { audioFormats } from '../audio/settings';
 import type { AudioFormat } from '../audio/types';
-import { categories } from '../core/categories';
+import { categories, workspaceCategories } from '../core/categories';
 import type { CatalogCategory as Category } from '../core/categories';
 import { outputFormats, type OutputFormat } from '../tools/image/formats';
 import { conversionCopy, formatComparison } from './conversion-copy';
@@ -55,7 +55,7 @@ function formatHeading(pair: [FormatId, FormatId]) {
 }
 
 function formatPage(from: FormatId, to: FormatId, workspace: WorkspaceLaunch): TaskPage {
-  if (workspace.category === 'pdf' || workspace.category === 'social') throw new Error('This category uses dedicated tool copy');
+  if (workspace.category === 'pdf' || workspace.category === 'social' || workspace.category === 'data') throw new Error('This category uses dedicated tool copy');
   const pair: [FormatId, FormatId] = [from, to];
   const name = formatHeading(pair);
   const slug = `${from}-to-${to}`;
@@ -340,7 +340,7 @@ if (new Set(taskPages.map(({ slug }) => slug)).size !== taskPages.length) throw 
 
 export function convertHref(workspace: WorkspaceLaunch) {
   if (workspace.tool !== 'convert' || !('format' in workspace) || !workspace.format) return;
-  const href = categories.find(({ id }) => id === workspace.category)!.href;
+  const href = workspaceCategories.find(({ id }) => id === workspace.category)!.href;
   return href + '?tool=convert&to=' + (workspace.format === 'jpeg' ? 'jpg' : workspace.format);
 }
 
@@ -350,7 +350,7 @@ export function toolHref(slug: string) {
 
 export const searchEntries: SearchEntry[] = [
   ...categories.map(({ name, href, id }) => ({ title: name, href, keywords: categoryLabel[id] + ' workspace' })),
-  ...taskPages.map(({ task, slug, keywords }) => {
+  ...taskPages.filter(page => page.workspace.category !== 'data').map(({ task, slug, keywords }) => {
     const title = { 'annotate-image': 'Markup', 'adjust-image': 'Adjust' }[slug];
     return { title: title ?? task, href: toolHref(slug), keywords: title ? task + ' ' + keywords : keywords };
   }),

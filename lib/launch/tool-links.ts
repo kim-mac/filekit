@@ -20,10 +20,12 @@ const generalConversions = new Set(['video-to-mp3', 'extract-audio-from-video', 
 const watermarkRelatedTools = new Set(['text', 'markup', 'beautify']);
 
 export function isConversion(page: TaskPage) {
+  if (page.workspace.category === 'data') return page.workspace.tool === 'convert';
   return Boolean(page.pair) || generalConversions.has(page.slug);
 }
 
 export function relatedTools(page: TaskPage) {
+  if (page.workspace.category === 'data') return [];
   const candidates = taskPages.filter(other => {
     if (other.slug === page.slug) return false;
     if (other.parent) return other.parent === page.slug;

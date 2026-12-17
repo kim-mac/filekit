@@ -1,7 +1,8 @@
+import { dataGuides } from './data-guides';
 import type { TaskPage } from './catalog';
 
-type Guide = Pick<TaskPage, 'slug' | 'task' | 'workspace' | 'answer' | 'reasons' | 'steps' | 'faq'> & {
-  parent: string;
+export type Guide = Pick<TaskPage, 'slug' | 'task' | 'workspace' | 'answer' | 'reasons' | 'steps' | 'faq'> & {
+  parent?: string;
   phrase: string;
   detail: string;
   comparison: TaskPage['comparison'];
@@ -9,6 +10,7 @@ type Guide = Pick<TaskPage, 'slug' | 'task' | 'workspace' | 'answer' | 'reasons'
 };
 
 export const taskGuides: Guide[] = [
+  ...dataGuides,
   {
     slug: 'gif-to-mp4', task: 'GIF to MP4 Converter', parent: 'convert-video', phrase: 'convert GIF to MP4',
     workspace: { category: 'video', tool: 'convert', format: 'mp4' },

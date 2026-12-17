@@ -225,6 +225,7 @@ test('exports all tool pages, matching metadata and structured steps, and discov
       expect(html).toContain('property="og:image" content="' + absolute('/share/' + task.slug + '.png') + '"');
       expect(html).toContain('name="twitter:card" content="summary_large_image"');
       if (task.workspace.category === 'social' && !task.workspace.platform) expect(html).toContain('aria-label="Platforms"');
+      else if (task.workspace.category === 'data') expect(html).toContain('class="data-empty"');
       else expect(html).toContain('class="empty-state empty-picker"');
       expect(html).toContain(`<h1>${task.heading}</h1><p>`);
       expect(html).toContain('name="description" content="');
