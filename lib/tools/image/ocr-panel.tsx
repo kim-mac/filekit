@@ -1,3 +1,4 @@
+import { trackExport } from '@/lib/analytics/client';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Download } from 'lucide-react';
@@ -230,7 +231,7 @@ export default function ImageOcrPanel({ context, value }: { context: ImageToolCo
       </div>
       <div className="ocr-actions">
         <Button type="button" disabled={!text.trim()} onClick={() => void copy(text)}><Copy aria-hidden />Copy text</Button>
-        {downloadUrl && <Button asChild variant="outline"><a href={downloadUrl}
+        {downloadUrl && <Button asChild variant="outline"><a href={downloadUrl} onClick={() => trackExport('image', 'image-to-text', current.file.original.name, 'output.txt')}
           download={`${originalBaseName(selection?.name ?? current.file.original.name)}.txt`}><Download aria-hidden />Download .txt</a></Button>}
       </div>
     </>}

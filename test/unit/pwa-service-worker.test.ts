@@ -147,3 +147,12 @@ test('convert links only fetch the static workspace document', async () => {
   expect((await request('/images?tool=convert&to=private.jpg', 'navigate')).status).toBe(400);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+test('API requests bypass the service worker including POSTs and navigations', async () => {
+  const { handlers, request } = worker({}, vi.fn());
+  const respondWith = vi.fn();
+  handlers.get('fetch')!({ request: new Request('https://filekit.xyz/api/t', { method: 'POST', body: '{}' }), respondWith });
+  expect(respondWith).not.toHaveBeenCalled();
+  expect(await request('/api/t')).toBeUndefined();
+  expect(await request('/api/other?x=1', 'navigate')).toBeUndefined();
+});

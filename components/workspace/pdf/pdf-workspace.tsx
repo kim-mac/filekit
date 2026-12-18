@@ -1,5 +1,7 @@
 'use client';
 
+import { trackExport } from '@/lib/analytics/client';
+
 import { visibleFiles } from '../use-file-visibility';
 import { useIntakeFiles } from '../../file-intake';
 import { useOpenFiles } from '../../../lib/pwa/open-files';
@@ -461,6 +463,7 @@ export function PdfWorkspace({ embedded, tool, format, editPreset }: LaunchProps
       }, annotations.flatten);
       if (exportToken.current !== token) return;
       for (const file of result.files) documents.markExported(exportable[file.index].id, exportSettings, file.bytes);
+      trackExport('pdf', activeTool, exportable[0].stack.original.name, result.name);
       setDownload({ ...result, pdf: false });
       if (result.failures.length) setNotice({ type: 'error', text: result.failures.join(' · ') });
       else if (result.limited) setNotice({ type: 'warning', text: 'Some redacted pages were saved at a lower effective resolution.' });
@@ -520,9 +523,11 @@ export function PdfWorkspace({ embedded, tool, format, editPreset }: LaunchProps
             empty ? `Could not recognize text on ${pageCount(empty)}.` : '',
             limited ? 'Large pages used a lower recognition resolution.' : '',
           ].filter(Boolean).join(' ') });
+          trackExport('pdf', activeTool, entry.stack.original.name, 'output.pdf');
           setDownload({ blob: result.download ?? blob, name: `${request.baseName}-searchable.pdf`,
             pdf: true, originalBytes });
         } else if (result.blob && text.kind === 'conversion') {
+          trackExport('pdf', activeTool, entry.stack.original.name, `output.${text.options.format}`);
           setDownload({ blob: result.blob, name: `${request.baseName}.${text.options.format}`,
             pdf: false, tool });
           if (result.limited) setNotice({ type: 'warning', text: 'Some page images were resized to fit Word or this device’s export limits.' });
@@ -540,6 +545,7 @@ export function PdfWorkspace({ embedded, tool, format, editPreset }: LaunchProps
       if (command === 'protect') documents.edit(entry.id, { kind: 'protect', blob: result.blob }, command);
       if (command === 'unlock') documents.checkpointUnlocked(entry, final, result.blob);
       if (!options?.groups && !options?.raster && !options?.archive) documents.markExported(entry.id, exportSettings, result.blob.size);
+      trackExport('pdf', activeTool, entry.stack.original.name, result.name);
       setDownload({ ...result, file: origin === 'file' ? entry.id : undefined, tool, pdf: !options?.raster && !options?.archive,
         originalBytes: entry.stack.original.size || fileEstimates.get(entry.id)?.bytes || result.blob.size });
       if (result.compression && compressionEstimate &&

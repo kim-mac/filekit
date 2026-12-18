@@ -1,5 +1,7 @@
 'use client';
 
+import { trackExport } from '@/lib/analytics/client';
+
 import { useFileVisibility } from '../use-file-visibility';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Archive, ArrowDownToLine, ImagePlus, PanelsTopLeft } from 'lucide-react';
@@ -233,7 +235,10 @@ export function SocialWorkspace({ embedded, platform: launchPlatform, tool: laun
       const result = await client.run((worker, report) => worker.renderSocial({ sources }, report), update => {
         if (exportToken.current === token) setProgress(update);
       });
-      if (exportToken.current === token) setDownload(result);
+      if (exportToken.current === token) {
+        trackExport('social', tool.id, sources[0].original.name, result.name);
+        setDownload(result);
+      }
     } catch (cause) {
       if (exportToken.current === token) setError(processingMessage(cause, 'Could not export the image. Try again.'));
     } finally {

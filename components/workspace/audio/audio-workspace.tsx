@@ -1,5 +1,7 @@
 'use client';
 
+import { trackExport } from '@/lib/analytics/client';
+
 import { useFileVisibility } from '../use-file-visibility';
 import { useIntakeFiles } from '../../file-intake';
 import { useOpenFiles } from '../../../lib/pwa/open-files';
@@ -406,6 +408,7 @@ export function AudioWorkspace({ embedded, tool, format: initialFormat, preserve
     try {
       const result = await worker.run((remote, report) => zip ? remote.exportZip(requests, report) : remote.exportAudio(requests[0], report),
         setExportProgress);
+      trackExport('audio', activeTool, items[0].stack.original.name, result.name);
       setDownload({ ...result, file: fromFile ? items[0].id : undefined });
       const exported = new Set((result.exportedIndexes ?? [0]).map(index => items[index].id));
       setEntries(previous => previous.map(entry => exported.has(entry.id) ? { ...entry, exported: entry.stack } : entry));

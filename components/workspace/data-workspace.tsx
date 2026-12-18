@@ -1,5 +1,7 @@
 'use client';
 
+import { trackExport } from '@/lib/analytics/client';
+
 import { useEffect, useRef, useState } from 'react';
 import { wrap, type Remote } from 'comlink';
 import { ArrowDown, ArrowUp, Download, PanelRight, Plus, Table2, Undo2 } from 'lucide-react';
@@ -170,6 +172,7 @@ export function DataWorkspace({ embedded, tool: preset = 'dedupe', format }: Lau
       link.href = URL.createObjectURL(blob);
       link.download = file.name.replace(/\.[^.]+$/,'') + '-edited.' + result!.output.toLowerCase();
       link.click();
+      trackExport('data', tool ?? 'view', file.name, link.download);
       setTimeout(() => URL.revokeObjectURL(link.href),60000);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
