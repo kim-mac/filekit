@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { Analytics } from '../components/analytics';
 import { preload } from 'react-dom';
 import { OfflineApp } from '../components/pwa/offline-app';
 import { TouchFeedback } from '../components/touch-feedback';
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head><script dangerouslySetInnerHTML={{ __html: initTheme }} /></head>
       <body>
         <TouchFeedback />
+        <Suspense fallback={null}><Analytics /></Suspense>
         <StructuredData nodes={siteSchema} />
         <OfflineApp><FileIntake><CommandPalette entries={searchEntries}>{children}</CommandPalette></FileIntake></OfflineApp>
         <SiteFooter />

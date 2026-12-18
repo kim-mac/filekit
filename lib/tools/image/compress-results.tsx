@@ -1,3 +1,4 @@
+import { trackExport } from '@/lib/analytics/client';
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ImageComparison } from '../../../components/workspace/image-comparison';
 import { useObjectUrl } from '../../../components/workspace/use-object-url';
@@ -41,7 +42,7 @@ export function CompressionRow({ item, comparing, onCompare }: {
         <Button type="button" variant="outline" aria-expanded={comparing} onClick={onCompare}
           aria-label={`Compare ${file.original.name}`}>Compare</Button>
         <Button asChild variant="outline">
-          <a href={url} download={result.name} aria-label={`Download ${result.name}`}>Download</a>
+          <a href={url} download={result.name} onClick={() => trackExport('image', 'compress', file.original.name, result.name)} aria-label={`Download ${result.name}`}>Download</a>
         </Button>
       </div>}
       {result.alreadyOptimized && <p className="section-note">Already optimized</p>}

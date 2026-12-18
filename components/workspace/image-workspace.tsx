@@ -1,5 +1,7 @@
 'use client';
 
+import { trackExport } from '@/lib/analytics/client';
+
 import { transfer } from 'comlink';
 import { rasterizeSvg, isSvg } from '../../lib/tools/image/svg-input';
 import { defaultBlur } from '../../lib/tools/image/blur-options';
@@ -511,6 +513,7 @@ export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialForm
     const finish = (result: ImageExport | undefined, error = '') => {
       if (!pending) return;
       pending = false;
+      if (result) trackExport('image', activeTool, (exportJob.entries[0].svg ?? exportJob.entries[0].stack.original).name, result.name);
       setDownload(result && { ...result, file: exportJob.direct ? exportJob.entries[0].id : undefined });
       if (result && exportJob.clipboardFallback) setNotice('Clipboard unavailable. PNG ready to save.');
       setExportError(error);
@@ -625,6 +628,7 @@ export function ImageWorkspace({ embedded, acceptJfif, tool, format: initialForm
       setCopyFeedback(undefined);
       setExportError('');
       setExportWarnings([]);
+      if (encoded) trackExport('image', activeTool, entry.stack.original.name, encoded.name);
       setDownload(encoded);
       setNotice(encoded ? 'Clipboard unavailable. PNG ready to save.' : '');
       if (!encoded) setExportJob({ kind: 'image', entries: [{ ...entry, output: defaultConvertOptions }], clipboardFallback: true });

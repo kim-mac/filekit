@@ -1,3 +1,4 @@
+import { trackExport } from '@/lib/analytics/client';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Shrink } from 'lucide-react';
 import { ExportDownload } from '../../../components/workspace/export-feedback';
@@ -162,7 +163,10 @@ export default function CompressPanel({ value, context }: { value: CompressionOp
       const blob = await clients[0].run((worker, report) => worker.zipCompressed(outputs, report), (update: ImageProgress) => {
         if (!signal.aborted) setProgress({ message: 'Packaging ZIP', index: update.index, total: update.total });
       });
-      if (!signal.aborted) setDownload({ blob, name: 'compressed-images.zip' });
+      if (!signal.aborted) {
+        trackExport('image', 'compress', results[0].file.original.name, 'compressed-images.zip');
+        setDownload({ blob, name: 'compressed-images.zip' });
+      }
     } catch (failure) {
       if (!signal.aborted) setError(processingMessage(failure, 'Could not create the ZIP. Download the images individually or try again.'));
     } finally {

@@ -1,3 +1,4 @@
+import { trackExport } from '@/lib/analytics/client';
 import { AnnotationLayer, useAnnotation, useAnnotationEvent, useAnnotationState, type AnnotationPatch, type StampInput } from '@embedpdf/react/annotation';
 import { FormLayer, useForm, useFormEvent, useFormState, type FormFieldRef } from '@embedpdf/react/form';
 import { useHistory, useHistoryState } from '@embedpdf/react/history';
@@ -409,7 +410,10 @@ export function EditorSession({ entry, pages, sources, initialPage, editPreset, 
           blob = await flattenEditorAnnotations(blob, engine, editable, signal);
         }
         signal.throwIfAborted();
-        if (alive.current) setOutput(blob);
+        if (alive.current) {
+          trackExport('pdf', 'edit', entry.stack.original.name, outputName);
+          setOutput(blob);
+        }
       } catch (error) {
         if (!signal.aborted) throw error;
         if (alive.current) setStatus({ text: exit ? 'Saving edits canceled.' : 'Export canceled.' });

@@ -1,5 +1,7 @@
 'use client';
 
+import { trackExport } from '@/lib/analytics/client';
+
 import { useFileVisibility } from '../use-file-visibility';
 import { useIntakeFiles } from '../../file-intake';
 import { useOpenFiles } from '../../../lib/pwa/open-files';
@@ -544,6 +546,7 @@ export function VideoWorkspace({ embedded, tool, format: initialFormat, animatio
     try {
       const result = await exportWorker.run((remote, report) => zip ? remote.exportZip(requests, report) : remote.exportVideo(requests[0], report),
         setExportProgress);
+      trackExport('video', activeTool, items[0].stack.original.name, result.name);
       setDownload({ ...result, file: fromFile ? items[0].id : undefined });
       if (!job && !combined) {
         const exported = new Set((result.exportedIndexes ?? [0]).map(index => items[index].id));
